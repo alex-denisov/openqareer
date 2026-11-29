@@ -19,6 +19,8 @@ use crate::hh_apply_scripts::{literal, wrap};
 
 pub const HH_CARD: &str = r#"[data-qa="resume"]"#;
 pub const HH_CARD_MENU: &str = r#"[data-qa="resume-list-action-more"]"#;
+/// B787, дамп 1.1.309: на `/applicant/profile/me` у свёрнутого списка ссылка на полный список.
+pub const HH_FULL_LIST: &str = r#"[data-qa="compact-resume-show-more"]"#;
 pub const HH_MENU_ITEM: &str = r#"[data-qa^="operations-list-"]"#;
 pub const HH_MENU_DUPLICATE: &str = r#"[data-qa="operations-list-duplicate-resume"]"#;
 pub const HH_LIMIT_NOTICE: &str =
@@ -37,7 +39,8 @@ var all=function(s,r){return Array.prototype.slice.call((r||document).querySelec
 var st=window.__oqCopy=window.__oqCopy||{};";
 
 /// The list may be on screen as `/applicant/resumes` or, after a redirect, the profile.
-const ON_LIST: &str = "/^\\/applicant\\/(resumes|profile)(\\/|$)/.test(location.pathname)";
+const ON_LIST: &str =
+    "/^\\/applicant\\/(resumes|my_resumes|profile)(\\/|$)/.test(location.pathname)";
 
 /// Pressed once when the source's card is in a folded list: «Показать все», «Ещё 3».
 const EXPANDER: &str = "/^(показать\\s+(все|ещё|еще)|ещё\\s+\\d+|еще\\s+\\d+|все\\s+резюме)/i";
@@ -49,6 +52,7 @@ const EXPANDER: &str = "/^(показать\\s+(все|ещё|еще)|ещё\\s+
 pub fn menu_script(source_id: &str) -> String {
     wrap(&format!(
         "{GUARD}if(!{ON_LIST})return {{code:'waiting'}};var S={source};st.source=S;\
+if(/^\\/applicant\\/profile/.test(location.pathname)&&!st.menu&&all({full}).length>0)return {{code:'full_list'}};\
 var idsOf=function(c){{var ids=Array.prototype.map.call(c.querySelectorAll('a[href]'),function(a){{\
 var m=/^\\/resume\\/([A-Za-z0-9]+)\\/?$/.exec(a.pathname);return m?m[1]:null;}}).filter(Boolean);\
 Array.prototype.forEach.call(c.querySelectorAll('[data-qa^=\"resume-card-link-\"]'),function(a){{\
@@ -72,6 +76,7 @@ b.dispatchEvent(new MouseEvent(t,{{bubbles:true,cancelable:true,view:window}}));
         item = literal(HH_MENU_ITEM),
         more = literal(HH_CARD_MENU),
         expander = EXPANDER,
+        full = literal(HH_FULL_LIST),
     ))
 }
 

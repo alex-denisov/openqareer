@@ -39,6 +39,8 @@ export interface JobRow {
   readonly period: string;
   readonly team: string | null;
   readonly results: readonly string[];
+  /** s03d: результаты, записанные со слов кандидата, — с пометкой «с ваших слов». */
+  readonly ownResults: readonly string[];
   readonly stack: string;
   readonly editPath: string;
 }
@@ -46,7 +48,9 @@ export interface JobRow {
 export function jobRow(
   entry: ResumeExperienceInput,
   statements: ReadonlyMap<string, string>,
+  own: ReadonlySet<string> = new Set(),
 ): JobRow {
+  const textOf = (id: string) => statements.get(id)?.trim() || null;
   return {
     id: entry.id,
     title: entry.title?.trim() || 'Должность не указана',
@@ -55,6 +59,10 @@ export function jobRow(
     team: teamLabel(entry.teamSize),
     results: entry.bulletMemoryIds.flatMap((id) => {
       const text = statements.get(id)?.trim();
+      return text ? [text] : [];
+    }),
+    ownResults: entry.bulletMemoryIds.flatMap((id) => {
+      const text = own.has(id) ? textOf(id) : null;
       return text ? [text] : [];
     }),
     stack: (entry.skills ?? []).join(', '),
@@ -86,6 +94,8 @@ export interface RecordRow {
   readonly id: string;
   readonly title: string;
   readonly sub: string;
+  /** Адрес правки записи, если она правится. */
+  readonly href?: string;
 }
 
 function record(
@@ -116,7 +126,7 @@ export function recordRows(draft: ResumeDraft): RecordRows {
       record(item.id, item.institution, [
         item.qualification,
         yearsRange(item.startDate, item.endDate, false),
-      ]),
+      ]).map((row) => ({ ...row, href: buildNodePath('p07c', { entryId: item.id }) })),
     ),
     courses: [
       ...(draft.courses ?? []).flatMap((item) =>

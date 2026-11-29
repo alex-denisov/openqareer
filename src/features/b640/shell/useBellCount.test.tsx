@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useBellCount, type BellState } from './useBellCount';
+import { BELL_REFRESH, useBellCount, type BellState } from './useBellCount';
 
 const feed = vi.hoisted(() => ({ listB640Notifications: vi.fn() }));
 vi.mock('../today/b640NotificationsApi', () => feed);
@@ -37,6 +37,16 @@ describe('useBellCount (n01: счётчик колокольчика)', () => {
   it('важное непрочитанное делает счётчик критическим', async () => {
     feed.listB640Notifications.mockResolvedValue(page(1));
     expect(await mount('/app/today')).toEqual({ count: 3, critical: true });
+  });
+
+  it('отметка прочтения в ленте перечитывает счётчик', async () => {
+    feed.listB640Notifications.mockResolvedValue(page(0));
+    await mount('/app/today');
+    feed.listB640Notifications.mockResolvedValue({ ...page(0), unreadCount: 0 });
+    await act(async () => {
+      window.dispatchEvent(new Event(BELL_REFRESH));
+    });
+    expect(feed.listB640Notifications).toHaveBeenCalledTimes(2);
   });
 
   it('без важного — обычный счётчик', async () => {

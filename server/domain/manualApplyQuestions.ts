@@ -3,7 +3,12 @@ import { isJobTitle } from './jobTitleName';
 import type {
   QuestionnaireAnswer,
   QuestionnaireQuestion,
+  QuestionnaireSuggestion,
 } from '../../shared/applicationQuestionnaire';
+import {
+  canonicalizeSkill,
+  managementSkillMatcher,
+} from '../connectors/managementSkillsDictionary';
 
 const MAX_SKILLS = 6;
 /** Длиннее — уже фраза требования, а не навык. */
@@ -99,20 +104,47 @@ export interface WorkplaceSkills {
   readonly endDate?: string;
   readonly current: boolean;
   readonly skills?: readonly string[];
+  /** Должность и тексты места работы (описание, пункты): область видна и по ним. */
+  readonly title?: string;
+  readonly texts?: readonly string[];
+  /** Сколько людей кандидат вёл на этом месте. */
+  readonly teamSize?: number;
 }
 
-/** Месяцы от нулевого года; дата без месяца не годится: год опыта пришлось бы додумать. */
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const TEAM_SKILL = 'Управление командой';
+const SOURCE_EXPERIENCE = 'Из опыта в вашем профиле';
+
+/** Месяцы от нулевого года: «2023-04» или «Apr 2023»; дата без месяца не годится — год пришлось бы додумать. */
 function monthIndex(date: string | undefined): number | null {
-  const match = /^(\d{4})-(\d{2})/u.exec(date ?? '');
-  return match ? Number(match[1]) * MONTHS_IN_YEAR + Number(match[2]) - 1 : null;
+  const value = (date ?? '').trim();
+  const iso = /^(\d{4})-(\d{2})/u.exec(value);
+  if (iso) return Number(iso[1]) * MONTHS_IN_YEAR + Number(iso[2]) - 1;
+  const named = /^([a-z]{3})[a-z]*\.?\s+(\d{4})$/iu.exec(value);
+  const month = named ? MONTHS.indexOf(named[1]!.toLowerCase()) : -1;
+  return named && month >= 0 ? Number(named[2]) * MONTHS_IN_YEAR + month : null;
+}
+
+/** Место работы показывает навык: тот же навык или его синоним, область в должности и текстах, команда. */
+function showsSkill(skill: string, place: WorkplaceSkills): boolean {
+  const wanted = skill.trim().toLocaleLowerCase();
+  const canonical = canonicalizeSkill(skill);
+  const listed = (place.skills ?? []).some(
+    (item) => item.trim().toLocaleLowerCase() === wanted || canonicalizeSkill(item) === canonical,
+  );
+  if (listed) return true;
+  if (canonical === TEAM_SKILL && (place.teamSize ?? 0) > 0) return true;
+  const matcher = managementSkillMatcher(skill);
+  return matcher
+    ? [place.title ?? '', ...(place.texts ?? [])].some((text) => matcher.test(text))
+    : false;
 }
 
 function yearsOf(skill: string, places: readonly WorkplaceSkills[], now: Date): number {
-  const wanted = skill.trim().toLocaleLowerCase();
   const today = now.getUTCFullYear() * MONTHS_IN_YEAR + now.getUTCMonth();
   const months = new Set<number>();
   for (const place of places) {
-    if (!place.skills?.some((item) => item.trim().toLocaleLowerCase() === wanted)) continue;
+    if (!showsSkill(skill, place)) continue;
     const start = monthIndex(place.startDate);
     const end = place.current ? today : monthIndex(place.endDate);
     if (start === null || end === null) continue;
@@ -121,7 +153,7 @@ function yearsOf(skill: string, places: readonly WorkplaceSkills[], now: Date): 
   return Math.floor(months.size / MONTHS_IN_YEAR);
 }
 
-/** Годы опыта — только по местам работы, где кандидат сам записал этот навык. */
+/** Годы опыта — по местам работы, где навык или его область видны в профиле. */
 export function skillYearAnswers(
   skills: readonly string[],
   places: readonly WorkplaceSkills[],
@@ -130,6 +162,37 @@ export function skillYearAnswers(
   return uniqueSkills(skills).flatMap((skill) => {
     const years = yearsOf(skill, places, now);
     return years > 0 ? [{ questionId: skillQuestionId(skill), text: String(years) }] : [];
+  });
+}
+
+const YEARS_QUESTION = [
+  /^Сколько лет опыта: (.+)\?$/u,
+  /^How many years of (?:work )?experience do you (?:currently )?have (?:with|in|using) (.+?)\??$/iu,
+];
+
+/** Навык из вопроса о годах опыта: типового или со страницы LinkedIn. */
+function yearsSkill(question: QuestionnaireQuestion): string | undefined {
+  if (question.kind !== 'text') return undefined;
+  const label = question.text.trim();
+  for (const pattern of YEARS_QUESTION) {
+    const skill = pattern.exec(label)?.[1]?.trim();
+    if (skill) return skill;
+  }
+  return undefined;
+}
+
+/** B641: ответы на вопросы о годах опыта в уже сохранённой анкете; данных нет — ответа нет. */
+export function experienceYearAnswers(
+  questions: readonly QuestionnaireQuestion[],
+  places: readonly WorkplaceSkills[],
+  now: Date,
+): readonly QuestionnaireSuggestion[] {
+  return questions.flatMap((question) => {
+    const skill = yearsSkill(question);
+    const years = skill && !isJobTitle(skill) ? yearsOf(skill, places, now) : 0;
+    return years > 0
+      ? [{ questionId: question.id, text: String(years), source: SOURCE_EXPERIENCE }]
+      : [];
   });
 }
 

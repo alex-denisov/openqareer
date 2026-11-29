@@ -294,3 +294,28 @@ fn a_source_card_out_of_view_without_an_expander_is_never_pressed_hidden() {
     assert_eq!(codes(&out), ["waiting", "waiting"]);
     assert!(clicks(&out).is_empty());
 }
+
+/// B787, дамп 1.1.309: на /applicant/profile/me у compact-resume-list есть ссылка на полный
+/// список; кнопка карточки там жмётся, но меню с пунктами не появляется. Сначала полный список.
+#[test]
+fn a_profile_with_the_full_list_link_goes_to_the_full_list_and_presses_nothing() {
+    let html = format!(
+        r#"{}<a data-qa="compact-resume-show-more" href="/applicant/my_resumes">6</a>"#,
+        folded_profile().replace(" hidden", "")
+    );
+    let steps = [menu_script(SRC)];
+    let Some(out) = run(&html, "/applicant/profile/me", &menu(FULL), &steps) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["full_list"]);
+    assert!(clicks(&out).is_empty());
+}
+
+#[test]
+fn the_full_list_page_copies_the_source_card() {
+    let steps = [menu_script(SRC), menu_script(SRC), duplicate_script()];
+    let Some(out) = run(&list(), "/applicant/my_resumes", &menu(FULL), &steps) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["waiting", "menu_open", "duplicate_clicked"]);
+}

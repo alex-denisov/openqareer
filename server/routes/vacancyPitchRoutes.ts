@@ -336,6 +336,7 @@ export async function writeVacancyPitch(
     profile,
     facts: translatedFacts,
     conditions: context.conditions,
+    ...(context.draft.candidate?.contact?.location ? { residence: context.draft.candidate.contact.location } : {}),
     language,
     ...(gender ? { gender } : {}),
     ...(body?.language ? { chosenLanguage: body.language } : {}),

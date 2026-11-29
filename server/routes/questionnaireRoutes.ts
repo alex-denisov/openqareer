@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { profileWorkplaces } from '../candidate/profileWorkplaces';
 import { z } from 'zod';
 import {
   QUESTIONNAIRE_ANSWER_MAX_LENGTH,
@@ -327,6 +328,7 @@ export function questionnaireView(
     salaryMarket: market,
     ...vacancyLabel(deps, who.vacancyId),
     facts: profileFacts(deps, who, decision),
+    experience: profileWorkplaces(deps.candidateStore.getSnapshot(who.candidateId)),
     state: stored ? 'ready' : fallback.state,
     formUrl: stored?.formUrl ?? fallback.formUrl,
     questions: stored?.questions ?? [],

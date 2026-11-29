@@ -57,9 +57,15 @@ describe('b640 profile: запись опыта', () => {
       period: '2021 — сейчас',
       team: '9 человек',
       results: ['Релиз раз в 3 дня вместо 2 недель', 'Перевела платформу на Kubernetes'],
+      ownResults: [],
       stack: 'Go, Kotlin',
       editPath: '/app/profile/experience/e1',
     });
+  });
+
+  it('s03d: результат со слов кандидата помечен', () => {
+    const row = jobRow(job({}), STATEMENTS, new Set(['m2']));
+    expect(row.ownResults).toEqual(['Перевела платформу на Kubernetes']);
   });
 
   it('факт без текста пропускает, пустые поля не выдумывает', () => {
@@ -138,7 +144,12 @@ describe('b640 profile: шапка и списки', () => {
   it('образование, курсы, проекты и рекомендации — заголовок и подпись; пустые записи не показывает', () => {
     const rows = recordRows(draft);
     expect(rows.education).toEqual([
-      { id: 'ed1', title: 'МГТУ им. Баумана', sub: 'Информатика · 2009 — 2014' },
+      {
+        id: 'ed1',
+        title: 'МГТУ им. Баумана',
+        sub: 'Информатика · 2009 — 2014',
+        href: '/app/profile/education/ed1',
+      },
     ]);
     expect(rows.courses).toEqual([
       { id: 'c1', title: 'Go: продвинутый курс', sub: 'Онлайн-школа · 2019' },

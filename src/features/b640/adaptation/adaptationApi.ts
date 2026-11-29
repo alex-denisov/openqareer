@@ -97,3 +97,8 @@ export function scheduleMeeting(id: string, personId: string, date: string, topi
   const body = { date, topic: topic.trim() || null };
   return read(`${place(id)}/people/${encodeURIComponent(personId)}/meeting`, send('PUT', body));
 }
+
+/** s03d «В профиль: результат»: строка кандидата под текущим местом работы профиля. */
+export function addResultLine(id: string, line: string): Promise<{ readonly experienceId: string; readonly memoryId: string; readonly line: string }> {
+  return read(`${place(id)}/result-line`, send('POST', { line }));
+}

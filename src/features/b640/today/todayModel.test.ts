@@ -245,13 +245,13 @@ describe('b640 today: раскладка модулей по колонкам', 
     expect(keys(layout.side)).toEqual(['applications_summary']);
   });
 
-  it('«Работаю»: остаётся только план, встреча и результат не показаны', () => {
+  it('«Работаю» (s03d): план и встреча слева, «В профиль: результат» справа', () => {
     const layout = moduleLayout(
       'working',
       modules('onboarding_plan', 'next_meeting', 'record_result'),
     );
-    expect(keys(layout.main)).toEqual(['onboarding_plan']);
-    expect(layout.side).toEqual([]);
+    expect(keys(layout.main)).toEqual(['onboarding_plan', 'next_meeting']);
+    expect(keys(layout.side)).toEqual(['record_result']);
   });
 });
 
