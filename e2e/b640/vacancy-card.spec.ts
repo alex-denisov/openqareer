@@ -44,20 +44,28 @@ const FIT_VIEW = {
       {
         requirementId: 'a',
         status: 'matched',
-        evidence: [{ factId: 'f1', quote: 'Финтех Лаб · переход на Kubernetes, 2024' }],
+        evidence: [
+          { factId: 'f1', quote: 'Led migration of 40 services to Kubernetes across 3 regions' },
+        ],
       },
       {
         requirementId: 'b',
         status: 'partial',
-        evidence: [{ factId: 'f2', quote: 'Финтех Лаб · нанимали разработчиков' }],
+        evidence: [{ factId: 'f2', quote: 'Hired engineers' }],
       },
       { requirementId: 'c', status: 'unknown', evidence: [] },
       {
         requirementId: 'd',
         status: 'matched',
-        evidence: [{ factId: 'f3', quote: 'Финтех Лаб · Go, PostgreSQL' }],
+        evidence: [{ factId: 'f3', quote: 'Go' }],
       },
     ],
+  },
+  // B800 29.11: сервер отдаёт «Место · коротко» по-русски; английские цитаты выше на карточку не идут.
+  cited: {
+    a: 'Финтех Лаб · ИТ-директор',
+    b: 'Россети Цифра · Вице-президент по технологиям',
+    d: 'МИСИС · бакалавр инженерии',
   },
 } as unknown as VacancyFitView;
 
@@ -173,6 +181,15 @@ test.describe('B654: карточка вакансии нового кабине
     await expect(items).toHaveCount(4);
     for (const item of await items.all()) await expect(item.locator('svg').first()).toBeVisible();
     await expect(open.locator('.is-part')).toContainText('частично');
+    // v04o: у требования одна строка «Место · коротко» по-русски, без повторов и английских цитат.
+    const lines = await open.locator('.v4-fd-l li').allInnerTexts();
+    expect(lines.join('\n')).not.toMatch(/Led migration|Hired engineers/);
+    await expect(open.locator('.v4-fd-l')).toContainText('Финтех Лаб · ИТ-директор');
+    await expect(open.locator('.v4-fd-l')).toContainText(
+      'частично · Россети Цифра · Вице-президент по технологиям',
+    );
+    const placeLines = lines.filter((text) => text.includes(' · '));
+    expect(new Set(placeLines).size).toBe(placeLines.length);
     await expect(open.locator('.v4-fd-src')).toHaveText(
       /^Требования — из текста вакансии, .+, 11\.11 · 4 требования$/,
     );
