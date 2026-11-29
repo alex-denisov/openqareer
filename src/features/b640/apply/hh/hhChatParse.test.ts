@@ -73,6 +73,15 @@ describe('B807 negotiationChats', () => {
     ]);
   });
 
+  it('treats a chat closed by the employer as unavailable', () => {
+    const body = JSON.stringify({
+      applicantNegotiations: {
+        topicList: [{ vacancyId: 1, chatId: 2, inboxAvailabilityState: 'DISABLED_BY_EMPLOYER' }],
+      },
+    });
+    expect(negotiationChats(body)[0]!.archived).toBe(true);
+  });
+
   it('returns nothing for a page without the list', () => {
     expect(negotiationChats('<main>Войдите</main>')).toEqual([]);
   });
@@ -108,6 +117,33 @@ describe('B807 chatQuestionnaire', () => {
   it('needs at least two questions from the employer', () => {
     expect(chatQuestionnaire(chatJson([employer('Удобно созвониться завтра?')]), '1')).toBeNull();
     expect(chatQuestionnaire(chatJson([applicant('Опыт?\nКоманда?')]), '1')).toBeNull();
+  });
+
+  it('tells authors apart by resources.participants when ids are bare numbers', () => {
+    const participants = {
+      '1200001': { type: 'APPLICANT_USER', isCurrentUser: true },
+      '38000001': { type: 'EMPLOYER_USER', isCurrentUser: false },
+    };
+    const body = (items: readonly object[]) =>
+      JSON.stringify({ chat: { id: 1, messages: { items } }, resources: { participants } });
+    const asked = { text: 'Опыт?\nКоманда?', creationTime: '2026-11-12T12:30:00.123456+03:00' };
+    expect(chatQuestionnaire(body([{ ...asked, participantId: '38000001' }]), '1')).toMatchObject({
+      receivedAt: '2026-11-12T09:30:00.123Z',
+      questions: [{ text: 'Опыт?' }, { text: 'Команда?' }],
+    });
+    // Вопросы кандидата работодателю — не анкета.
+    expect(chatQuestionnaire(body([{ ...asked, participantId: '1200001' }]), '1')).toBeNull();
+  });
+
+  it('skips chats where the candidate cannot write', () => {
+    const body = JSON.stringify({
+      chat: {
+        id: 1,
+        writePossibility: { name: 'DISABLED_FOR_APPLICANT_BY_VACANCY_SETTINGS' },
+        messages: { items: [employer('Опыт?\nКоманда?')] },
+      },
+    });
+    expect(chatQuestionnaire(body, '1')).toBeNull();
   });
 
   it('skips hidden messages and returns null without a chat', () => {

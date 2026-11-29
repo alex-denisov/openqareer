@@ -14,7 +14,7 @@ export interface HhNegotiationChat {
   readonly vacancyId: string;
   readonly chatId: string;
   readonly lastState: string;
-  /** Чат в архиве или отклик удалён: туда уже не пишут, анкету не ищем. */
+  /** Чат в архиве, отклик удалён или работодатель закрыл переписку: ответить нельзя, анкету не ищем. */
   readonly archived: boolean;
   readonly messages: number;
 }
@@ -86,7 +86,8 @@ function topicChat(item: unknown): HhNegotiationChat | null {
     archived:
       topic.chatIsArchived === true ||
       topic.archived === true ||
-      topic.inboxAvailabilityState === 'ARCHIVED_TOPIC',
+      topic.inboxAvailabilityState === 'ARCHIVED_TOPIC' ||
+      topic.inboxAvailabilityState === 'DISABLED_BY_EMPLOYER',
     messages:
       typeof topic.conversationMessagesCount === 'number' ? topic.conversationMessagesCount : 0,
   };
@@ -119,22 +120,55 @@ interface ChatMessage {
   readonly fromApplicant: boolean;
 }
 
+type Author = 'employer' | 'applicant' | 'unknown';
+
+/** Участники чата: `resources.participants[id].type` (снято 29.11); `isCurrentUser` — кандидат. */
+function participantsOf(data: Record<string, unknown>): ReadonlyMap<string, Author> {
+  const entries = Object.entries(record(record(data.resources)?.participants) ?? {});
+  return new Map(
+    entries.map(([id, value]): [string, Author] => {
+      const participant = record(value);
+      if (participant?.isCurrentUser === true || participant?.type === 'APPLICANT_USER') {
+        return [id, 'applicant'];
+      }
+      return [id, participant?.type === 'EMPLOYER_USER' ? 'employer' : 'unknown'];
+    }),
+  );
+}
+
+/** Автор по словарю участников; старый вид id — `<число>-EMPLOYER_USER`. */
+function authorOf(participantId: unknown, participants: ReadonlyMap<string, Author>): Author {
+  const id = typeof participantId === 'number' ? String(participantId) : participantId;
+  if (typeof id !== 'string') return 'unknown';
+  const known = participants.get(id);
+  if (known) return known;
+  if (id.endsWith('-EMPLOYER_USER')) return 'employer';
+  return id.endsWith('-APPLICANT_USER') ? 'applicant' : 'unknown';
+}
+
 function messagesOf(data: Record<string, unknown>): readonly ChatMessage[] {
   const items = record(record(data.chat)?.messages)?.items;
   if (!Array.isArray(items)) return [];
+  const participants = participantsOf(data);
   return items.flatMap((item) => {
     const message = record(item);
-    const author = typeof message?.participantId === 'string' ? message.participantId : '';
     if (!message || typeof message.text !== 'string' || message.hidden === true) return [];
+    const author = authorOf(message.participantId, participants);
     return [
       {
         text: message.text,
         creationTime: typeof message.creationTime === 'string' ? message.creationTime : '',
-        fromEmployer: author.endsWith('-EMPLOYER_USER'),
-        fromApplicant: author.endsWith('-APPLICANT_USER'),
+        fromEmployer: author === 'employer',
+        fromApplicant: author === 'applicant',
       },
     ];
   });
+}
+
+/** Кандидату писать нельзя (`DISABLED_FOR_APPLICANT…`): анкету отправить некуда. */
+function writeClosed(data: Record<string, unknown>): boolean {
+  const name = record(record(data.chat)?.writePossibility)?.name;
+  return typeof name === 'string' && name.startsWith('DISABLED');
 }
 
 /**
@@ -146,7 +180,7 @@ export function chatQuestionnaire(body: string, chatId: string): HhChatFormInput
     jsonBlocks(body)
       .map(record)
       .find((block) => record(block?.chat)) ?? null;
-  if (!data) return null;
+  if (!data || writeClosed(data)) return null;
   const messages = messagesOf(data);
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]!;
