@@ -9,7 +9,7 @@ import {
   type StoredManualApply,
 } from '../candidate/sqliteManualApplyRepository';
 import { SqliteRejectionReviewRepository } from '../candidate/sqliteRejectionReviewRepository';
-import type { RejectionCandidateReason } from '../../shared/rejectionReview';
+import type { RejectionCandidateReason, RejectionStepMark } from '../../shared/rejectionReview';
 import type { EmployerRead } from './applicationEmployerReads';
 import { tableExists, whenTableExists } from './exportTableReader';
 import { SealedText } from './sealedText';
@@ -104,6 +104,8 @@ export interface TrackerExport {
   readonly manualApplications: Array<Omit<StoredManualApply, 'pitch'>>;
   readonly rejectionReasons: Array<{ applicationId: string } & RejectionCandidateReason>;
   readonly rejectionReviewHelped: boolean | null;
+  /** o07: отметки «Готово / Не подходит» по рекомендациям разбора. */
+  readonly rejectionStepMarks: Record<string, RejectionStepMark>;
   readonly actionBatches: ActionBatch[];
   readonly actionReceipts: Array<Omit<StoredActionReceipt, 'candidateId'>>;
   /** Этап отклика до перехода в «Интервью», который создал собеседование */
@@ -210,8 +212,9 @@ function createSeparateReaders({ database, encryptionKey }: TrackerExportSources
       (repository, candidateId) => ({
         reasons: [...repository.reasons(candidateId)].map(([applicationId, reason]) => ({ applicationId, ...reason })),
         helped: repository.helped(candidateId),
+        marks: repository.marks(candidateId),
       }),
-      () => ({ reasons: [], helped: null }),
+      () => ({ reasons: [], helped: null, marks: {} }),
     ),
   };
 }
@@ -258,6 +261,7 @@ export function createTrackerExport(sources: TrackerExportSources): (candidateId
       manualApplications: separate.manualApplications(candidateId),
       rejectionReasons: rejections.reasons,
       rejectionReviewHelped: rejections.helped,
+      rejectionStepMarks: rejections.marks,
       actionBatches: actionBatches(database, candidateId),
       actionReceipts: actionReceipts(database, candidateId),
       stagePromotions: stagePromotions(database, candidateId),
