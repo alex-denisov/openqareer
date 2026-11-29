@@ -82,6 +82,10 @@ export interface FootprintNetworkStatus {
   readonly state: FootprintNetworkState;
   /** Страница, которую кандидат может открыть сам; `null` — ни ссылки, ни ника. */
   readonly url: string | null;
+  /** Когда сеть проверена — у «найдено» и «не найдено». */
+  readonly checkedAt: string | null;
+  /** Почему не проверено — кандидат видит это на экране. */
+  readonly reason: string | null;
 }
 
 export interface FootprintRiskSummary {

@@ -288,6 +288,44 @@ describe('B668: канал YouTube в проверке следа', () => {
     expect(completed?.adapterStatuses.find((status) => status.adapterId === 'youtube')?.state).toBe('checked');
   });
 
+  it('канал по нику: адаптер получает адрес по нику, находка «не подтверждено»', async () => {
+    const nickDraft = {
+      ...candidateDraft,
+      candidate: { ...candidateDraft.candidate, contact: { ...candidateDraft.candidate.contact, telegram: '@ada_l' } },
+    };
+    const plan = buildCandidateFootprintQueryPlan(nickDraft, { youtube: true });
+    const item = plan.find((entry) => entry.adapterId === 'youtube' && 'username' in entry.input)!;
+    const run = vi.fn(async (input: YoutubeAdapterInput, _signal: AbortSignal) => [{
+      adapter: 'youtube',
+      kind: 'profile',
+      url: input.profileUrl,
+      title: 'Канал YouTube @ada_l',
+      detail: 'Канал с вашим ником существует.',
+      match: 'likely_self' as const,
+      observedAt: '2026-11-29T12:00:00.000Z',
+      receipt: { method: 'GET', source: 'YouTube Data API', query: 'forHandle=@ada_l' },
+    }]);
+    const repo = createRepository();
+    const audit = startCandidateFootprintAudit({
+      candidateId: 'candidate-1',
+      userId: 'user-1',
+      plan,
+      selectedQueryIds: [item.id],
+      ownershipConfirmedAt: '2026-11-29T12:00:00.000Z',
+      ownedProfileUrls: ['https://github.com/ada-lovelace'],
+      repo,
+      adapters: adapterSet({ youtube: adapter('youtube', run) }),
+      isAuthorized: () => true,
+    });
+    await waitForFootprintRun(audit.id);
+    expect(run).toHaveBeenCalledWith(
+      { profileUrl: 'https://www.youtube.com/@ada_l', byNick: true },
+      expect.any(AbortSignal),
+    );
+    const [found] = repo.getLatestFootprintAudit('candidate-1')!.findings;
+    expect(found).toMatchObject({ url: 'https://www.youtube.com/@ada_l', automatedMatch: 'unknown' });
+  });
+
   it('без пункта YouTube статусы прежние — пять источников', async () => {
     const plan = buildCandidateFootprintQueryPlan(youtubeDraft);
     const repo = createRepository();
