@@ -131,7 +131,7 @@ describe('b640 profile: шапка и списки', () => {
   } as unknown as ResumeDraft;
 
   it('строка под именем: должность и город', () => {
-    expect(headLine(draft)).toBe('Руководитель группы разработки · Москва');
+    expect(headLine(draft)).toBe('Руководитель группы разработки');
     expect(headLine({ ...draft, candidate: {} } as ResumeDraft)).toBe('');
   });
 

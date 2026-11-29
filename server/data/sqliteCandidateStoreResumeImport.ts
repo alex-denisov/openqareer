@@ -1,3 +1,4 @@
+import { importedResidence } from '../domain/residenceImport';
 import type { DatabaseSync } from 'node:sqlite';
 import type { SqliteProfileChangeLogRepository } from './sqliteProfileChangeLogRepository';
 import { buildResumeStudioProjection } from '../domain/resumeStudio';
@@ -235,7 +236,13 @@ function saveResumeImportDraft(
   input: ResumeImportCommit,
   prepared: PreparedResumeImport,
 ) {
-  const draft = remapResumeImportDraftEvidence(input.draft, prepared.memoryIdMap);
+  const previous = dependencies.resumeRepository.get(candidateId)?.draft;
+  const remapped = remapResumeImportDraftEvidence(input.draft, prepared.memoryIdMap);
+  const platform = input.sourceReceipt?.platform ?? input.evidence.platform;
+  const draft = {
+    ...remapped,
+    candidate: importedResidence(previous?.candidate, remapped.candidate, platform, new Date().toISOString()),
+  };
   const projection = buildResumeStudioProjection({
     ...draft,
     evidence: dependencies.conversations.snapshotParts(candidateId).memory,
@@ -243,7 +250,6 @@ function saveResumeImportDraft(
   if (input.media?.length) {
     dependencies.candidateMediaRepository.saveMany(candidateId, input.media);
   }
-  const previous = dependencies.resumeRepository.get(candidateId)?.draft;
   const resume = dependencies.resumeRepository.save(
     candidateId,
     draft,
