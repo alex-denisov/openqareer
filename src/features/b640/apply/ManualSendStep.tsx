@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { manualApplyReasonText, manualApplyUrl } from '../../../../shared/manualApply';
 import { apiErrorMessage } from '../../coach/apiClient';
 import type { ApprovedVacancyLetterResult } from '../../vacancies/vacancyLetterApi';
@@ -16,6 +16,8 @@ import { sheetFromDocument } from './model/resumeSheet';
 import { DownloadMenu } from './ResumeBar';
 import { CopyItem } from './SendStep';
 import type { ManualApplyFlow } from './useManualApply';
+import { easyApplyPayload } from './linkedin/easyApplyModel';
+import { useEasyApplyFill } from './linkedin/EasyApplyFill';
 
 type Closing =
   | { readonly kind: 'idle' | 'sending' | 'skipping' | 'sent' }
@@ -104,22 +106,25 @@ export function LetterItem({
 interface FooterProps {
   readonly closing: Closing;
   readonly missing: number;
+  /** B641: «Ответить в LinkedIn» в .app — первым действием. */
+  readonly fillAction?: ReactNode;
   readonly onForm: () => void;
   readonly onClose: (how: 'sent' | 'skip') => void;
 }
 
-function Footer({ closing, missing, onForm, onClose }: FooterProps) {
+function Footer({ closing, missing, fillAction, onForm, onClose }: FooterProps) {
   const busy = closing.kind === 'sending' || closing.kind === 'skipping';
   const noun = pluralRu(missing, ['вопрос', 'вопроса', 'вопросов']);
   return (
     <div className="actions">
+      {fillAction}
       {missing > 0 ? (
         <Button variant="primary" icon="edit" onClick={onForm}>
           {`Ответить · ${missing} ${noun}`}
         </Button>
       ) : null}
       <Button
-        {...(missing > 0 ? {} : { variant: 'primary' as const })}
+        {...(missing > 0 || fillAction ? {} : { variant: 'primary' as const })}
         icon="checkc"
         busy={closing.kind === 'sending'}
         disabled={busy}
@@ -192,6 +197,18 @@ export function OpenVacancy({ url }: { readonly url: string | null }) {
   );
 }
 
+/** Ответы анкеты, их готовность и «Ответить в LinkedIn» в .app (B641). */
+function useAnswers(url: string | null, questionnaire: QuestionnaireState) {
+  const questions = questionnaire.form?.questions ?? [];
+  const ready = readiness(questions, questionnaire.draft);
+  const easy = useEasyApplyFill({
+    url,
+    payload: () => easyApplyPayload(questions, questionnaire.draft),
+    primary: ready.missingRequired === 0,
+  });
+  return { questions, ready, easy };
+}
+
 /** Шаг «Отправка» у отклика, который кандидат отправляет сам (B787): всё собрано, остаётся вставить. */
 export function ManualSendStep({
   manual,
@@ -204,8 +221,7 @@ export function ManualSendStep({
 }: ManualSendStepProps) {
   const { item, refresh } = manual;
   const { closing, close } = useClosing(item.vacancyId);
-  const questions = questionnaire.form?.questions ?? [];
-  const ready = readiness(questions, questionnaire.draft);
+  const { questions, ready, easy } = useAnswers(item.url, questionnaire);
   // Вернулись с ответов: состояние очереди на сервере уже другое.
   useEffect(refresh, [refresh]);
 
@@ -234,10 +250,12 @@ export function ManualSendStep({
         <Footer
           closing={closing}
           missing={ready.missingRequired}
+          {...(easy.button ? { fillAction: easy.button } : {})}
           onForm={() => onStep('form')}
           onClose={close}
         />
       )}
+      {easy.line}
       {closing.kind === 'error' ? <StatusLine state="err" text={closing.text} /> : null}
     </section>
   );
