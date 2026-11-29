@@ -284,4 +284,35 @@ describe('s03d: «В профиль: результат» со слов канд
     expect(own.statusCode, own.body).toBe(200);
     expect(own.json().data.memoryIds).toEqual([saved.json().data.memoryId]);
   });
+
+  it('места из плана нет в профиле — оно создаётся из плана, текущее место не трогается', async () => {
+    const { app, candidateStore, candidateId } = await setup();
+    const created = await call(app, 'POST', `${DIARY}/workplaces`, {
+      company: 'Гринкод',
+      title: 'CTO',
+      startDate: '2026-10-15',
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const url = `${DIARY}/workplaces/${created.json().data.id}/result-line`;
+    const first = await call(app, 'POST', url, { line: LINE });
+    expect(first.statusCode, first.body).toBe(200);
+    const second = await call(app, 'POST', url, { line: 'Собрал команду платформы' });
+    expect(second.statusCode, second.body).toBe(200);
+    const experience = candidateStore.getSnapshot(candidateId).resume?.draft?.experience ?? [];
+    expect(experience).toHaveLength(2);
+    expect(experience[0]).toMatchObject({ id: 'e1', bulletMemoryIds: [] });
+    const place = experience[1]!;
+    expect(place).toMatchObject({
+      employer: 'Гринкод',
+      title: 'CTO',
+      startDate: '2026-10',
+      current: true,
+    });
+    expect(first.json().data.experienceId).toBe(place.id);
+    expect(second.json().data.experienceId).toBe(place.id);
+    expect(place.bulletMemoryIds).toEqual([
+      first.json().data.memoryId,
+      second.json().data.memoryId,
+    ]);
+  });
 });

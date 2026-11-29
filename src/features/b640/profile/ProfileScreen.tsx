@@ -28,7 +28,7 @@ import {
 } from './achievementsModel';
 import { questionCount } from './partTwoModel';
 import './profile.css';
-import { getIncome, getOwnResultIds, type ProfileIncome } from './profileExtrasApi';
+import { getIncome, type ProfileIncome } from './profileExtrasApi';
 import { getStatus } from './statusChoice';
 import { ProfileAside, TermsRowMobile } from './ProfileAside';
 import { loadTerms, type ProfileTerms } from './profileAsideApi';
@@ -97,9 +97,7 @@ interface ExperienceProps {
 
 function Experience({ view, draft, income }: ExperienceProps) {
   const statements = statementsOf(view);
-  const own = useLoad(getOwnResultIds);
-  const ownIds = own.state === 'ready' ? own.data : undefined;
-  const jobs = draft.experience.map((entry) => jobRow(entry, statements, ownIds));
+  const jobs = draft.experience.map((entry) => jobRow(entry, statements));
   return (
     <ProfileSection
       id="sec-exp"
