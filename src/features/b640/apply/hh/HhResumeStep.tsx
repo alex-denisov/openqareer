@@ -145,6 +145,13 @@ function EditsStatus({
   );
 }
 
+/** B787: пока список резюме hh.ru не пришёл, колонка не пустая: идёт чтение или оно не удалось. */
+function ResumesStatus({ resumes }: { readonly resumes: HhResumesState }) {
+  if (resumes.snapshot) return null;
+  if (resumes.loading) return <StatusLine state="wait" text="Читаем резюме hh.ru" />;
+  return resumes.failed ? <StatusLine state="err" text="Резюме hh.ru не загрузились." /> : null;
+}
+
 interface ResumeBodyProps {
   readonly resumes: HhResumesState;
   readonly edits: HhResumeEditsState;
@@ -181,6 +188,7 @@ function ResumeBody({
           onPick={resumes.pick}
         />
       ) : null}
+      <ResumesStatus resumes={resumes} />
       <CopyStatus copy={copy} missing={missing} ready={copyReady} />
       {selected && !read && !resumes.loading ? <NotRead onRetry={resumes.reread} /> : null}
       {running ? null : <EditsStatus loading={loading} failed={failed} retry={retry} />}
