@@ -18,18 +18,17 @@ export interface OfferFieldsProps {
   readonly fromLetter?: ReadonlySet<Key> | null;
 }
 
-type Mark = 'letter' | 'own' | null;
+type Mark = 'letter' | null;
 
 function describedBy(key: Key, error: string | undefined, mark: Mark): string | undefined {
   const ids = [error ? `of-${key}-err` : '', mark === 'letter' ? `of-${key}-src` : ''];
   return ids.filter(Boolean).join(' ') || undefined;
 }
 
-/** Из письма — рамка; заполненное кандидатом после разбора — «с ваших слов». */
+/** Из письма — рамка; заполненное кандидатом — без пометки источника. */
 function markOf(props: OfferFieldsProps, key: Key): Mark {
   if (!props.fromLetter) return null;
-  if (props.fromLetter.has(key)) return 'letter';
-  return key !== 'source' && props.form[key].trim() ? 'own' : null;
+  return props.fromLetter.has(key) ? 'letter' : null;
 }
 
 interface TextSpec {
@@ -71,7 +70,6 @@ function Field(props: {
           из письма, проверьте
         </span>
       ) : null}
-      {props.mark === 'own' ? <small className="of-src">с ваших слов</small> : null}
       {props.error ? (
         <small className="is-err" id={`of-${props.id}-err`}>
           <Icon name="warn" />
@@ -175,7 +173,7 @@ const WIDE_FIELDS: readonly TextSpec[] = [
   {
     key: 'source',
     label: 'Источник данных',
-    placeholder: 'с ваших слов',
+    placeholder: 'Письмо, звонок рекрутера, сайт компании',
     mode: 'text',
     wide: true,
   },

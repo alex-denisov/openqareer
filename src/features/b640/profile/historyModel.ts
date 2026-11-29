@@ -20,7 +20,7 @@ export interface SourceChip {
 export function sourceChips(sources: ProfileHistorySources | undefined): SourceChip[] {
   if (!sources) return [];
   const chips: Array<readonly [ProfileHistorySource, string]> = [
-    ['candidate', 'С ваших слов'],
+    ['candidate', 'Ваши правки'],
     ['consultant', 'Консультант'],
   ];
   return [

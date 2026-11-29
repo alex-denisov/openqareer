@@ -35,7 +35,7 @@ describe('b640 profile: история изменений', () => {
   it('чипы источника: счёт сервера, пустых нет', () => {
     expect(sourceChips(undefined)).toEqual([]);
     const chips = sourceChips({ all: 8, candidate: 3, consultant: 0 });
-    expect(chips.map((chip) => chip.label)).toEqual(['Все · 8', 'С ваших слов · 3']);
+    expect(chips.map((chip) => chip.label)).toEqual(['Все · 8', 'Ваши правки · 3']);
   });
 
   it('источник правки называет простым словом', () => {
