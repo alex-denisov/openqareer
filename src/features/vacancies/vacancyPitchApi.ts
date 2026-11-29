@@ -1,4 +1,5 @@
 import { apiFetch, readData } from '../coach/apiClient';
+import { LETTER_DEADLINE_MS, withLetterDeadline } from './letterDeadline';
 import type { CandidateWorkplaceForLetter } from './vacancyLetterApi';
 
 export interface VacancyPitchPayload {
@@ -58,17 +59,21 @@ export interface VacancyPitchResult {
  * десктопном WebKit падал на относительном адресе («The string did not match
  * the expected pattern») и не нёс ни токена, ни Origin (PRB-041).
  */
+/** B787: общий дедлайн запроса письма в .app (см. letterDeadline). */
+export const PITCH_DEADLINE_MS = LETTER_DEADLINE_MS;
+
 export async function requestVacancyPitch(
   vacancyId: string,
   payload?: VacancyPitchPayload,
 ): Promise<VacancyPitchResult> {
-  const response = await apiFetch(
-    `/api/v1/candidate/vacancies/${encodeURIComponent(vacancyId)}/pitch`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload ?? {}),
-    },
+  return withLetterDeadline(
+    'pitch',
+    () =>
+      apiFetch(`/api/v1/candidate/vacancies/${encodeURIComponent(vacancyId)}/pitch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload ?? {}),
+      }),
+    (response) => readData<VacancyPitchResult>(response),
   );
-  return readData<VacancyPitchResult>(response);
 }
