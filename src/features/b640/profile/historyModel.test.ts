@@ -35,7 +35,10 @@ describe('b640 profile: история изменений', () => {
   it('чипы источника: счёт сервера, пустых нет', () => {
     expect(sourceChips(undefined)).toEqual([]);
     const chips = sourceChips({ all: 8, candidate: 3, consultant: 0 });
-    expect(chips.map((chip) => chip.label)).toEqual(['Все · 8', 'Ваши правки · 3']);
+    expect(chips.map((chip) => chip.label)).toEqual(['Все · 8']);
+    // Правок кандидата чипом не выделяем: это пометка источника, владелец их запретил.
+    const both = sourceChips({ all: 8, candidate: 3, consultant: 2 });
+    expect(both.map((chip) => chip.label)).toEqual(['Все · 8', 'Консультант · 2']);
   });
 
   it('источник правки называет простым словом', () => {

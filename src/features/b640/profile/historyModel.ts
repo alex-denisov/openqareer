@@ -16,13 +16,13 @@ export interface SourceChip {
   readonly label: string;
 }
 
-/** Чипы источника с правками; чипа «Из LinkedIn» нет: журнал не различает импорт LinkedIn, hh и файла. */
+/**
+ * Чипы источника с правками. Правки кандидата чипом не выделяются (пометка источника,
+ * владелец запретил); чипа «Из LinkedIn» нет: журнал не различает импорт LinkedIn, hh и файла.
+ */
 export function sourceChips(sources: ProfileHistorySources | undefined): SourceChip[] {
   if (!sources) return [];
-  const chips: Array<readonly [ProfileHistorySource, string]> = [
-    ['candidate', 'Ваши правки'],
-    ['consultant', 'Консультант'],
-  ];
+  const chips: Array<readonly [ProfileHistorySource, string]> = [['consultant', 'Консультант']];
   return [
     { source: undefined, label: `Все · ${sources.all}` },
     ...chips
