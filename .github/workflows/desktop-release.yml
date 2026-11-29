@@ -160,20 +160,49 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           OPENQAREER_COMMIT_SHA: ${{ env.RELEASE_SHA }}
           VITE_OPENQAREER_RELEASE: ${{ env.RELEASE_SHA }}
-          # 29.11: a stable self-signed identity keeps the microphone grant across
-          # releases; an ad-hoc signature changes with every build and TCC forgets it.
-          APPLE_CERTIFICATE: ${{ secrets.MACOS_SIGNING_P12 }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: OpenQareer Code Signing
           # tsc упирается в предел кучи Node 2 ГБ на раннере macOS (падало с 12.11).
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
           set -euo pipefail
           [[ -n "$TAURI_SIGNING_PRIVATE_KEY" ]] || { echo 'TAURI_SIGNING_PRIVATE_KEY secret is missing' >&2; exit 1; }
-          [[ -n "$APPLE_CERTIFICATE" ]] || { echo 'MACOS_SIGNING_P12 secret is missing' >&2; exit 1; }
           npx tauri build --target universal-apple-darwin --bundles app \
-            --config src-tauri/tauri.release.conf.json \
-            --config "{\"version\":\"$VERSION\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"$APPLE_SIGNING_IDENTITY\"}}}"
+            --config src-tauri/tauri.release.conf.json --config "{\"version\":\"$VERSION\"}"
+
+      # 29.11: an ad-hoc signature changes with every build, so TCC forgets the
+      # microphone grant on each update. Tauri resolves only trusted identities,
+      # so the app is re-signed here with the stable self-signed one, and the
+      # updater archive is rebuilt and re-signed from the re-signed app.
+      - name: Re-sign with the stable identity
+        env:
+          P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ -n "$P12" && -n "$P12_PASSWORD" ]] || { echo 'MACOS_SIGNING_P12/MACOS_SIGNING_PASSWORD secrets are missing' >&2; exit 1; }
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 16)"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -p codesigning "$keychain" | awk '/OpenQareer Code Signing/ {print $2; exit}')"
+          [[ -n "$identity" ]] || { echo 'stable identity not found in the keychain' >&2; exit 1; }
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle/macos
+          codesign --force --deep --options runtime --timestamp=none \
+            --entitlements src-tauri/Entitlements.plist --keychain "$keychain" \
+            --sign "$identity" "$bundle/OpenQareer.app"
+          codesign -v --deep --strict "$bundle/OpenQareer.app"
+          rm -f "$bundle/OpenQareer.app.tar.gz" "$bundle/OpenQareer.app.tar.gz.sig"
+          COPYFILE_DISABLE=1 tar -czf "$bundle/OpenQareer.app.tar.gz" -C "$bundle" OpenQareer.app
+          npx tauri signer sign "$bundle/OpenQareer.app.tar.gz"
+          test -s "$bundle/OpenQareer.app.tar.gz.sig"
+          security delete-keychain "$keychain"
 
       # 29.11: hardened runtime without this entitlement denied the microphone silently.
       - name: Check the microphone entitlement
