@@ -21,4 +21,13 @@ describe('B807: модель анкеты из чата hh.ru', () => {
       chatMeta({ appliedAt: '2026-11-10T10:00:00.000Z', source: ' ', receivedAt: null }),
     ).toEqual(['отклик 10 ноября']);
   });
+
+  it('площадка без внутренних пометок сбора', () => {
+    const at = '2026-11-25T02:13:40.746Z';
+    for (const source of ['hh.ru (страница поиска)', 'src-hh-search']) {
+      expect(chatMeta({ appliedAt: at, source, receivedAt: null })).toEqual([
+        'отклик 25 ноября, hh.ru',
+      ]);
+    }
+  });
 });
