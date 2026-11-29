@@ -50,7 +50,7 @@ const SERVICE_HANDLES: Readonly<Record<FootprintNetwork, ReadonlySet<string>>> =
 };
 
 /** Ссылки и ники: им «скорее вы» ставится только по ссылке из профиля. */
-const LINK_ADAPTERS = new Set(['sherlock', 'maigret', 'wayback', 'youtube']);
+const LINK_ADAPTERS = new Set(['sherlock', 'maigret', 'wayback', 'youtube', 'instagram', 'tiktok', 'reddit']);
 const ARCHIVE_PREFIX = /^https?:\/\/web\.archive\.org\/web\/\d{1,14}[a-z_]*\/(.+)$/iu;
 
 function parse(raw: string): URL | null {

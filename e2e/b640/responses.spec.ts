@@ -450,6 +450,16 @@ test.describe('B656: «Отклики» нового кабинета', () => {
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
+    // Приёмка 29.11: после «Применить» строка не уходит под край чата — центр «Отменить» нажимается.
+    await expect
+      .poll(() =>
+        undo.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          return button === hit || button.contains(hit);
+        }),
+      )
+      .toBe(true);
     if (SHOTS)
       await page.screenshot({ path: `${SHOTS}/k06-reword-applied-${info.project.name}.png` });
     await undo.click();

@@ -153,6 +153,23 @@ describe('o07 → k06: правка резюме у консультанта', (
     expect(button(root, 'Применить')).toBeTruthy();
   });
 
+  it('B786: после «Применить» строка «Применено · Отменить» прокручена в видимую часть чата (390, приёмка 29.11)', async () => {
+    const scrolled: Element[] = [];
+    const scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this);
+    });
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true });
+    vi.stubGlobal('requestAnimationFrame', (step: FrameRequestCallback) => {
+      step(0);
+      return 0;
+    });
+    const root = await open();
+    await press(root, 'Применить');
+    expect(scrolled.some((item) => item.classList.contains('res-row'))).toBe(true);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('«Отклонить» больше не предлагает факты этого пункта', async () => {
     const root = await open();
     await press(root, 'Отклонить');

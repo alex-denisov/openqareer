@@ -235,7 +235,25 @@ describe('B668: YouTube в плане проверки', () => {
     const before = buildCandidateFootprintQueryPlan(draft(links));
     expect(before.some((item) => item.adapterId === 'youtube')).toBe(false);
     const withFlag = buildCandidateFootprintQueryPlan(draft(links), { youtube: true });
-    expect(withFlag.filter((item) => item.adapterId !== 'youtube')).toEqual(before);
+    const fresh = new Set(['youtube', 'instagram', 'tiktok', 'reddit']);
+    expect(withFlag.filter((item) => !fresh.has(item.adapterId))).toEqual(before);
+  });
+
+  it('с флагом ник проверяется в Instagram, TikTok и Reddit — в той же строке, что и ник', () => {
+    const withNick = {
+      candidate: { fullName: 'Мария Соколова', contact: { links: [], telegram: '@msokolova' } },
+      experience: [],
+    } as unknown as ResumeDraft;
+    const plan = buildCandidateFootprintQueryPlan(withNick, { youtube: true });
+    const networks = plan.filter((item) => ['instagram', 'tiktok', 'reddit'].includes(item.adapterId));
+    expect(networks.map((item) => [item.adapterId, item.kind, item.input])).toEqual([
+      ['instagram', 'username', { username: 'msokolova' }],
+      ['tiktok', 'username', { username: 'msokolova' }],
+      ['reddit', 'username', { username: 'msokolova' }],
+    ]);
+    const nickRow = plan.find((item) => item.adapterId === 'sherlock')!.preview;
+    expect(networks.every((item) => item.preview === nickRow)).toBe(true);
+    expect(buildCandidateFootprintQueryPlan(withNick).some((item) => item.adapterId === 'tiktok')).toBe(false);
   });
 });
 
@@ -287,7 +305,7 @@ describe('B668: канал YouTube по нику', () => {
       }),
     ]);
     const nickRow = plan.filter((item) => item.preview === byNick[0]!.preview).map((item) => item.adapterId);
-    expect(nickRow).toEqual(['sherlock', 'maigret', 'youtube']);
+    expect(nickRow).toEqual(['sherlock', 'maigret', 'youtube', 'instagram', 'tiktok', 'reddit']);
   });
 
   it('без флага пункта по нику нет', () => {
