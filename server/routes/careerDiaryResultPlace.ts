@@ -61,7 +61,8 @@ export function ensureResultPlace(
     const draft = materializeManualResumeEvidence(
       store as CandidateStore,
       candidate,
-      { ...base, experience: [...base.experience, place] },
+      // Профиль показывает места в порядке черновика: текущая работа из плана — первой.
+      { ...base, experience: [place, ...base.experience] },
       before,
       new Set(snapshot.memory.map((memory) => memory.id)),
     );
