@@ -1,3 +1,4 @@
+import { platformOf } from '../../responses/model/platform';
 import { longDate, pluralRu } from '../../responses/model/responseRow';
 
 /** «Ответьте на 2 вопроса»: главная кнопка ведёт к первому вопросу без ответа. */
@@ -15,7 +16,8 @@ export interface ChatMetaInput {
 export function chatMeta({ appliedAt, source, receivedAt }: ChatMetaInput): readonly string[] {
   const applied = longDate(appliedAt);
   const received = longDate(receivedAt);
-  const where = source?.trim();
+  // Площадка словами кандидата: «hh.ru (страница поиска)» и коды сбора сводятся к «hh.ru».
+  const where = source?.trim() ? platformOf(source).label : null;
   return [
     ...(applied ? [where ? `отклик ${applied}, ${where}` : `отклик ${applied}`] : []),
     ...(received ? [`анкета в чате hh.ru ${received}`] : []),
