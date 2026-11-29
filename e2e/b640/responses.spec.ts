@@ -460,6 +460,17 @@ test.describe('B656: «Отклики» нового кабинета', () => {
         }),
       )
       .toBe(true);
+    // Цель «Отменить» целиком в строке и в видимой части чата: строка не сжимается до 32 px.
+    await expect
+      .poll(() =>
+        undo.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          const row = button.closest('.res-row')!.getBoundingClientRect();
+          const chat = button.closest('.chat')!.getBoundingClientRect();
+          return rect.top >= row.top && rect.bottom <= row.bottom && rect.bottom <= chat.bottom;
+        }),
+      )
+      .toBe(true);
     if (SHOTS)
       await page.screenshot({ path: `${SHOTS}/k06-reword-applied-${info.project.name}.png` });
     await undo.click();

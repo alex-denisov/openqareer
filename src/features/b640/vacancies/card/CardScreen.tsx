@@ -12,6 +12,7 @@ import './card.css';
 import { CompanyBlock } from './CompanyBlock';
 import { ComposeView } from './ComposeView';
 import { fitBlockState } from './fitRows';
+import { countryRiskText } from './countryRisk';
 import { FitBlock } from './FitBlock';
 import { Head } from './Head';
 import { LetterBlock } from './LetterBlock';
@@ -115,11 +116,19 @@ function SaveFailure({ onRetry }: { readonly onRetry: () => void }) {
 }
 
 /** Процент совпадения и под ним «Требования: N из M есть в профиле» (v04). */
-function FitHead({ fit, source }: { readonly fit: VacancyFitState; readonly source: string }) {
+function FitHead({
+  fit,
+  source,
+  risk,
+}: {
+  readonly fit: VacancyFitState;
+  readonly source: string;
+  readonly risk?: string;
+}) {
   const state = fitBlockState(fit.view, fit.failed);
   return (
     <>
-      <FitBlock state={state} view={fit.view} sourceName={source} onRetry={fit.retry} />
+      <FitBlock state={state} view={fit.view} sourceName={source} onRetry={fit.retry} risk={risk} />
       {state === 'ready' ? <ReqsBox view={fit.view} sourceName={source} /> : null}
     </>
   );
@@ -148,7 +157,11 @@ function CardBody({ vacancyId, item, data, companyPath, onCompose }: CardBodyPro
       <div className="col">
         <Head item={item} companyPath={companyPath} save={save.button} />
         <div className="v4-head2">
-          <FitHead fit={fit} source={sourceName(item)} />
+          <FitHead
+            fit={fit}
+            source={sourceName(item)}
+            risk={countryRiskText(item.cluster.remoteScope)}
+          />
           <ActBar
             vacancyId={vacancyId}
             responseId={responseId}
