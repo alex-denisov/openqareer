@@ -4,6 +4,7 @@ import { deliveryState } from '../../../../../shared/applicationStage';
 import type { ApplicationView } from '../../../applications/applicationsApi';
 import { manualApplyReasonText, type ManualApplyItem } from '../../../../../shared/manualApply';
 import type { IconName } from '../../kit';
+import type { HhChatQuestionnaireMark } from '../../../../../shared/hhChatQuestionnaire';
 
 /** Цвет метки стадии: класс `.tag` макета. */
 export type TagTone = '' | 'ok' | 'part' | 'miss';
@@ -20,7 +21,7 @@ export interface ResponseRowAction {
   readonly short: string;
   readonly icon: IconName;
   /** Шаг отклика, к которому ведёт кнопка. */
-  readonly step?: 'form' | 'send';
+  readonly step?: 'form' | 'send' | 'chat';
 }
 
 export interface ResponseRow {
@@ -346,6 +347,8 @@ function face(
   failure: string | null,
   marks: RowMarks,
 ): Face {
+  const chat = marks.chatForm ? chatFormFace(marks.chatForm) : null;
+  if (chat && CHAT_FORM_STAGES.has(application.stage)) return chat;
   switch (application.stage) {
     case 'saved':
       return savedFace(application, marks);
@@ -382,12 +385,33 @@ function face(
   }
 }
 
+/** Анкета из чата бывает у отправленного отклика, пока процесс идёт. */
+const CHAT_FORM_STAGES: ReadonlySet<string> = new Set(['applied', 'responded', 'interview']);
+
+/** B807: работодатель прислал анкету в чат hh.ru — строка зовёт её заполнить (o04t). */
+function chatFormFace(mark: HhChatQuestionnaireMark): Face | null {
+  if (mark.submittedAt || mark.total === 0) return null;
+  const missing = Math.max(mark.total - mark.answered, 0);
+  const noun = pluralRu(missing, ['вопрос', 'вопроса', 'вопросов']);
+  return {
+    tag: { tone: 'part', label: 'нужна анкета' },
+    next: missing > 0 ? `${missing} ${noun} без ответа` : 'Отправьте анкету',
+    event: withDate('анкета в чате hh.ru', dotDate(mark.receivedAt)),
+    action: { kind: 'letter', label: 'Заполнить', short: 'Заполнить', icon: 'edit', step: 'chat' },
+    yours: true,
+    remind: false,
+    urgency: 1,
+  };
+}
+
 /** Что о строке известно сверх самого отклика (сводка B680). */
 export interface RowMarks {
   /** Письмо черновика одобрено: строка зовёт отправить, как экран письма. */
   readonly letterApproved?: boolean;
   /** Отклик из очереди «отправить вручную» (B787). */
   readonly manual?: ManualApplyItem;
+  /** B807: анкета из чата hh.ru по отклику. */
+  readonly chatForm?: HhChatQuestionnaireMark;
 }
 
 /** Строка таблицы «Отклики» из отклика: стадия, «что дальше», событие и действие. */
