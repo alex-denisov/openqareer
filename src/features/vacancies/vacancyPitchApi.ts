@@ -1,5 +1,5 @@
 import { apiFetch, readData } from '../coach/apiClient';
-import { logConnectorDiagnostic } from '../connections/connectorSession';
+import { LETTER_DEADLINE_MS, withLetterDeadline } from './letterDeadline';
 import type { CandidateWorkplaceForLetter } from './vacancyLetterApi';
 
 export interface VacancyPitchPayload {
@@ -59,46 +59,21 @@ export interface VacancyPitchResult {
  * десктопном WebKit падал на относительном адресе («The string did not match
  * the expected pattern») и не нёс ни токена, ни Origin (PRB-041).
  */
-/**
- * B787: в .app промис native fetch письма мог не завершиться, и шаг «Письмо»
- * висел на «Собираем письмо…». Общий дедлайн обрывает ожидание ошибкой —
- * экран показывает «Письмо не собралось» с повтором; журнал коннектора
- * пишет начало и конец запроса, чтобы проход показал, висит ли промис.
- */
-export const PITCH_DEADLINE_MS = 45_000;
-
-function pitchDeadline(): { readonly promise: Promise<never>; readonly cancel: () => void } {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const promise = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Письмо не собралось')), PITCH_DEADLINE_MS);
-  });
-  return { promise, cancel: () => clearTimeout(timer) };
-}
+/** B787: общий дедлайн запроса письма в .app (см. letterDeadline). */
+export const PITCH_DEADLINE_MS = LETTER_DEADLINE_MS;
 
 export async function requestVacancyPitch(
   vacancyId: string,
   payload?: VacancyPitchPayload,
 ): Promise<VacancyPitchResult> {
-  const startedAt = Date.now();
-  const deadline = pitchDeadline();
-  let status = 'error';
-  logConnectorDiagnostic('pitch', 'start', undefined);
-  try {
-    const response = await Promise.race([
+  return withLetterDeadline(
+    'pitch',
+    () =>
       apiFetch(`/api/v1/candidate/vacancies/${encodeURIComponent(vacancyId)}/pitch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload ?? {}),
       }),
-      deadline.promise,
-    ]);
-    status = String(response.status);
-    return await readData<VacancyPitchResult>(response);
-  } catch (reason) {
-    if (reason instanceof Error && reason.message === 'Письмо не собралось') status = 'timeout';
-    throw reason;
-  } finally {
-    deadline.cancel();
-    logConnectorDiagnostic('pitch', 'end', `status=${status} ms=${Date.now() - startedAt}`);
-  }
+    (response) => readData<VacancyPitchResult>(response),
+  );
 }
