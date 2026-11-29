@@ -14,7 +14,7 @@ import type { YoutubeAdapterInput } from './adapters/youtubeAdapter';
 import type { FootprintQueryPlanItem } from './candidateFootprintQueryPlan';
 import { findingsStillSearched } from './footprintSearchedData';
 import { mergeFootprintFindings } from './mergeFootprintFindings';
-import { withOwnership } from './footprintOwnership';
+import { previousWithOwnership, withOwnership } from './footprintOwnership';
 import type { FootprintAdapterSet } from './adapters/createFootprintAdapters';
 
 type AdapterSet = FootprintAdapterSet;
@@ -329,7 +329,10 @@ async function executeAudit(
     ...audit,
     state: 'completed',
     adapterStatuses: finalizedStatuses(statuses, now),
-    findings: mergeFootprintFindings(findings, findingsStillSearched(previous?.findings ?? [], input.plan)),
+    findings: mergeFootprintFindings(findings, previousWithOwnership(
+      findingsStillSearched(previous?.findings ?? [], input.plan),
+      input.ownedProfileUrls ?? [],
+    )),
     completedAt: now().toISOString(),
   };
 }

@@ -1,4 +1,7 @@
-import type { CandidateFootprintAudit } from '../../shared/candidateFootprint';
+import type {
+  CandidateFootprintAudit,
+  CandidateFootprintFinding,
+} from '../../shared/candidateFootprint';
 import type { FootprintFinding } from './adapters/footprintAdapter';
 
 /**
@@ -137,6 +140,33 @@ export function withOwnership(
       const mine = finding.url !== null && owned.has(pageKey(pageOf(finding.url)));
       return mine ? finding : { ...finding, match: 'unknown' };
     });
+}
+
+/**
+ * B668: прежние находки, найденные только по ссылке или нику, пересчитываются по тому же
+ * правилу: «скорее вы» остаётся, только если страница — ссылка из профиля. Решение
+ * кандидата («это я», «не я») не трогаем.
+ */
+export function previousWithOwnership(
+  findings: readonly CandidateFootprintFinding[],
+  ownedProfileUrls: readonly string[],
+): readonly CandidateFootprintFinding[] {
+  const owned = new Set(ownedProfileUrls.filter((url) => !isPlatformServiceUrl(url)).map(pageKey));
+  return findings.map((finding) => {
+    const sources = finding.sources?.length ? finding.sources : [finding.adapter];
+    if (
+      finding.automatedMatch !== 'likely_self' ||
+      !sources.every((source) => LINK_ADAPTERS.has(source))
+    ) {
+      return finding;
+    }
+    if (finding.url !== null && owned.has(pageKey(pageOf(finding.url)))) return finding;
+    return {
+      ...finding,
+      automatedMatch: 'unknown',
+      match: finding.review === 'unreviewed' ? 'unknown' : finding.match,
+    };
+  });
 }
 
 /**
