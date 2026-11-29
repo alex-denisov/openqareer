@@ -9,14 +9,21 @@ export interface HeadProps {
   /** `null` — у вакансии нет компании: ссылки на её карточку нет. */
   readonly companyPath: string | null;
   readonly save: Omit<SaveButtonProps, 'mobile'> | null;
+  /** v04f: удалёнка только из блока стран без России — «Удалённо · только EMEA». */
+  readonly countryRisk?: boolean;
 }
 
 const LONG_TITLE = 40;
 
+/** «Удалённо · EMEA» → «Удалённо · только EMEA». */
+export function onlyArea(geo: string): string {
+  return geo.replace(/^Удалённо · (?!только )/u, 'Удалённо · только ');
+}
+
 /** Шапка: компания, «Город · формат», название и «Сохранить» (на 390 — в углу шапки). */
-export function Head({ item, companyPath, save }: HeadProps) {
+export function Head({ item, companyPath, save, countryRisk = false }: HeadProps) {
   const { cluster } = item;
-  const geo = rowGeo(item);
+  const geo = countryRisk ? onlyArea(rowGeo(item)) : rowGeo(item);
   const format = rowFormat(item);
   // «Удалённо · везде» уже называет формат: второй раз его не пишем.
   const sub = [geo, geo.startsWith('Удалённо') ? '' : format].filter(Boolean).join(' · ');
