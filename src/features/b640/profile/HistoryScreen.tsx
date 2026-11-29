@@ -6,18 +6,12 @@ import { buildNodePath, type B640Node } from '../routes';
 import { BlockError, BlockSkeleton } from '../today/parts';
 import { useLoad } from '../today/useLoad';
 import { reapplyChange } from './profileExtrasApi';
-import {
-  historyDays,
-  historyHeading,
-  sourceChips,
-  type HistoryDay,
-  type HistoryRow,
-} from './historyModel';
+import { historyDays, historyHeading, type HistoryDay, type HistoryRow } from './historyModel';
 import { useHistoryFeed, type FeedState } from './useHistoryFeed';
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const HISTORY_TIP =
-  'Каждая правка профиля записывается с датой и источником. «Отменить» возвращает прежнее значение и тоже попадает в историю.';
+  'С 2 ноября. Каждая правка профиля записывается с датой. Правки консультанта попадают в профиль только после вашего «Верно». «Отменить» возвращает прежнее значение и тоже попадает в историю.';
 
 function loadFirstPage(signal: AbortSignal) {
   return getProfileHistory(0, signal);
@@ -175,8 +169,7 @@ function Empty() {
 }
 
 function History({ first }: { readonly first: FeedState }) {
-  const { feed, busy, failed, source, choose, more, markReverted } = useHistoryFeed(first);
-  const chips = sourceChips(feed.sources);
+  const { feed, busy, failed, more, markReverted } = useHistoryFeed(first);
   const left = feed.total - feed.entries.length;
   if ((feed.sources?.all ?? feed.total) === 0) return <Empty />;
   return (
@@ -187,21 +180,6 @@ function History({ first }: { readonly first: FeedState }) {
         </h2>
         <InfoTip label="Как ведётся история" text={HISTORY_TIP} />
       </div>
-      {chips.length > 0 && feed.sources?.all ? (
-        <div className="chips" role="group" aria-label="Источник правки">
-          {chips.map((chip) => (
-            <button
-              className="chip"
-              type="button"
-              key={chip.label}
-              aria-pressed={chip.source === source}
-              onClick={() => choose(chip.source)}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
       <Days
         days={historyDays(feed.entries, TIME_ZONE)}
         onReverted={(id) => void markReverted(id)}

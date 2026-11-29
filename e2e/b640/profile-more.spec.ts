@@ -241,15 +241,14 @@ test.describe('B651: «История изменений» (p10)', () => {
     await expect(screen.getByRole('button', { name: /Показать ещё/u })).toHaveCount(0);
   });
 
-  test('чипы источника: счёт с сервера и отбор', async ({ page }) => {
+  test('без фильтра по источнику; подсказка ⓘ — правила истории', async ({ page }) => {
     await openCabinet(page, '/app/profile/history');
-    const chips = node(page, 'p10').getByRole('group', { name: 'Источник правки' });
-    await expect(chips.getByRole('button')).toHaveText(['Все · 23', 'Консультант · 1']);
-    await chips.getByRole('button', { name: 'Консультант · 1' }).click();
-    await expect(node(page, 'p10').locator('.hx-row')).toHaveCount(1);
-    await expect(node(page, 'p10').locator('#hx-title')).toHaveText('23 правки профиля');
-    await chips.getByRole('button', { name: 'Все · 23' }).click();
-    await expect(node(page, 'p10').locator('.hx-row')).toHaveCount(20);
+    const screen = node(page, 'p10');
+    await expect(screen.locator('#hx-title')).toHaveText('23 правки профиля');
+    // Владелец запретил пометки источника: строки чипов «Источник правки» нет (макет p10).
+    await expect(screen.getByRole('group', { name: 'Источник правки' })).toHaveCount(0);
+    await expect(screen.locator('.chips')).toHaveCount(0);
+    await expect(screen.locator('.hx-row')).toHaveCount(20);
   });
 
   test('отмена не прошла: причина в строке правки, кнопка остаётся', async ({ page }) => {
