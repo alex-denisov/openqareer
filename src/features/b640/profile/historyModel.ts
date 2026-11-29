@@ -1,45 +1,10 @@
 import { pluralRu } from '../../../../shared/pluralRu';
-import type {
-  ProfileHistoryItem,
-  ProfileHistorySource,
-  ProfileHistorySources,
-} from '../../resume/profileHistoryApi';
+import type { ProfileHistoryItem } from '../../resume/profileHistoryApi';
 
 export function historyHeading(total: number): string {
   return total > 0
     ? pluralRu(total, ['правка профиля', 'правки профиля', 'правок профиля'])
     : 'Правок пока нет';
-}
-
-export interface SourceChip {
-  readonly source: ProfileHistorySource | undefined;
-  readonly label: string;
-}
-
-/** Чипы источника с правками; чипа «Из LinkedIn» нет: журнал не различает импорт LinkedIn, hh и файла. */
-export function sourceChips(sources: ProfileHistorySources | undefined): SourceChip[] {
-  if (!sources) return [];
-  const chips: Array<readonly [ProfileHistorySource, string]> = [
-    ['candidate', 'С ваших слов'],
-    ['consultant', 'Консультант'],
-  ];
-  return [
-    { source: undefined, label: `Все · ${sources.all}` },
-    ...chips
-      .filter(([source]) => sources[source] > 0)
-      .map(([source, name]) => ({ source, label: `${name} · ${sources[source]}` })),
-  ];
-}
-
-const SOURCE: Record<ProfileHistoryItem['actor'], string> = {
-  candidate: 'вы',
-  consultant: 'консультант',
-  import: 'импорт',
-  skill_check: 'проверка навыков',
-};
-
-export function sourceLabel(actor: ProfileHistoryItem['actor']): string {
-  return SOURCE[actor] ?? 'вы';
 }
 
 /** Разделы журнала вне профиля: статус, фото и доход правят на своих экранах. */
@@ -63,7 +28,6 @@ export function canReapply(entry: ProfileHistoryItem): boolean {
 export interface HistoryRow {
   readonly id: string;
   readonly what: string;
-  readonly source: string;
   readonly was: string;
   readonly now: string;
   readonly reverted: boolean;
@@ -82,7 +46,6 @@ function rowOf(entry: ProfileHistoryItem): HistoryRow {
   return {
     id: entry.id,
     what: entry.label,
-    source: sourceLabel(entry.actor),
     was: entry.previousText.trim() || '—',
     now: entry.appliedText.trim() || '—',
     reverted: entry.revertedAt !== null,

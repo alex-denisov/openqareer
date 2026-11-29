@@ -264,3 +264,56 @@ describe('B742: «Перенести» достигнутую цель в про
     expect(candidateStore.profileChangeLog.list(candidateId, 0, 50).total).toBe(0);
   });
 });
+
+describe('s03d: «В профиль: результат» со слов кандидата', () => {
+  it('строка встаёт под текущим местом работы; пустая — 400, цифры работодателя — 422', async () => {
+    const { app, candidateStore, candidateId } = await setup();
+    const created = await call(app, 'POST', `${DIARY}/workplaces`, {
+      company: 'Вектор Банк',
+      title: 'Руководитель разработки',
+      startDate: '2026-12-01',
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const url = `${DIARY}/workplaces/${created.json().data.id}/result-line`;
+    const saved = await call(app, 'POST', url, { line: `  ${LINE} ` });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().data).toMatchObject({ experienceId: 'e1', line: LINE });
+    expect(bullets(candidateStore, candidateId)).toEqual([saved.json().data.memoryId]);
+    expect((await call(app, 'POST', url, { line: ' ' })).statusCode).toBe(400);
+    const own = await call(app, 'GET', `${DIARY}/result-lines`);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(own.json().data.memoryIds).toEqual([saved.json().data.memoryId]);
+  });
+
+  it('места из плана нет в профиле — оно создаётся из плана, текущее место не трогается', async () => {
+    const { app, candidateStore, candidateId } = await setup();
+    const created = await call(app, 'POST', `${DIARY}/workplaces`, {
+      company: 'Гринкод',
+      title: 'CTO',
+      startDate: '2026-10-15',
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const url = `${DIARY}/workplaces/${created.json().data.id}/result-line`;
+    const first = await call(app, 'POST', url, { line: LINE });
+    expect(first.statusCode, first.body).toBe(200);
+    const second = await call(app, 'POST', url, { line: 'Собрал команду платформы' });
+    expect(second.statusCode, second.body).toBe(200);
+    const experience = candidateStore.getSnapshot(candidateId).resume?.draft?.experience ?? [];
+    expect(experience).toHaveLength(2);
+    // Текущая работа из плана — первой: профиль показывает места в порядке черновика.
+    expect(experience[1]).toMatchObject({ id: 'e1', bulletMemoryIds: [] });
+    const place = experience[0]!;
+    expect(place).toMatchObject({
+      employer: 'Гринкод',
+      title: 'CTO',
+      startDate: '2026-10',
+      current: true,
+    });
+    expect(first.json().data.experienceId).toBe(place.id);
+    expect(second.json().data.experienceId).toBe(place.id);
+    expect(place.bulletMemoryIds).toEqual([
+      first.json().data.memoryId,
+      second.json().data.memoryId,
+    ]);
+  });
+});

@@ -14,11 +14,11 @@ function samplePath(path: string): string {
 }
 
 describe('адреса узлов нового кабинета (B649)', () => {
-  it('описывает 72 узла карты без повторов кода и адреса', () => {
-    expect(B640_NODES).toHaveLength(72);
-    expect(new Set(B640_NODES.map((node) => node.code)).size).toBe(72);
-    expect(new Set(B640_NODES.map((node) => node.path)).size).toBe(72);
-    expect(new Set(B640_NODES.map((node) => node.slug)).size).toBe(72);
+  it('описывает 73 узла карты без повторов кода и адреса', () => {
+    expect(B640_NODES).toHaveLength(73);
+    expect(new Set(B640_NODES.map((node) => node.code)).size).toBe(73);
+    expect(new Set(B640_NODES.map((node) => node.path)).size).toBe(73);
+    expect(new Set(B640_NODES.map((node) => node.slug)).size).toBe(73);
   });
 
   it('раскладывает узлы по 15 разделам, в каждом есть узел', () => {

@@ -12,7 +12,7 @@ export interface SkillSuggestionsProps {
 }
 
 const isOn = (state: RoleSkillAssessmentUiState, id: string): boolean =>
-  state.suggestionDrafts[id]?.accepted ?? true;
+  state.suggestionDrafts[id]?.accepted ?? false;
 
 function SuggestionsFailed(props: {
   readonly busy: boolean;
@@ -67,6 +67,11 @@ export function SkillSuggestions({
       </ul>
       <ActionDock
         kind="commit"
+        secondary={
+          <button className="row-act" type="button" disabled={state.busy} onClick={onSkip}>
+            Пропустить
+          </button>
+        }
         primary={
           <Button variant="primary" icon="check" busy={state.busy} onClick={onSave}>
             {count > 0 ? `Добавить в профиль · ${count}` : 'Дальше без изменений'}

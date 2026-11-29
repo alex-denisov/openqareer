@@ -10,14 +10,16 @@ import {
 
 describe('hh.ru session polling', () => {
   it('coalesces overlapping polls and never navigates away from login verification', async () => {
-    let releaseInspection: ((page: {
-      ready: boolean;
-      url: string;
-      signedInApplicant: boolean;
-      login: boolean;
-      otp: boolean;
-      captcha: boolean;
-    }) => void) | undefined;
+    let releaseInspection:
+      | ((page: {
+          ready: boolean;
+          url: string;
+          signedInApplicant: boolean;
+          login: boolean;
+          otp: boolean;
+          captcha: boolean;
+        }) => void)
+      | undefined;
     const inspectCurrentPage = vi.fn(
       () =>
         new Promise<{
@@ -147,9 +149,7 @@ describe('hh.ru session polling', () => {
     );
 
     expect(readCurrentSession).toHaveBeenCalledOnce();
-    expect(readCurrentSession).toHaveBeenCalledWith(
-      'https://hh.ru/resume/resume-selected',
-    );
+    expect(readCurrentSession).toHaveBeenCalledWith('https://hh.ru/resume/resume-selected');
     expect(parsed?.targetRole).toBe('Product Director');
   });
 
@@ -232,14 +232,49 @@ describe('hh.ru session polling', () => {
       }).poll(),
     ).resolves.toMatchObject({
       status: 'ready',
-      resumes: [
-        { id: 'resume-one' },
-        { id: 'resume-two' },
-      ],
+      resumes: [{ id: 'resume-one' }, { id: 'resume-two' }],
       defaultParsed: undefined,
       rawUrl: undefined,
     });
     expect(readSessionPage).toHaveBeenCalledOnce();
+  });
+
+  it('B787: свёрнутый список профиля дочитывается с полного списка — новая копия в нём', async () => {
+    const card = (id: string, title: string) =>
+      `<a href="/resume/${id}" data-qa="resume-title">${title}</a>`;
+    const readSessionPage = vi.fn(async (url: string) =>
+      url.endsWith('/applicant/my_resumes')
+        ? {
+            ok: true,
+            url: 'https://hh.ru/applicant/my_resumes',
+            body:
+              card('resume-one', 'CIO') + card('resume-two', 'COO') + card('resume-copy', 'CIO'),
+          }
+        : {
+            ok: true,
+            url: 'https://hh.ru/applicant/profile/me',
+            body:
+              card('resume-one', 'CIO') +
+              card('resume-two', 'COO') +
+              '<a data-qa="compact-resume-show-more" href="/applicant/my_resumes">3</a>',
+          },
+    );
+    const result = await createHhSessionPoller({
+      inspectCurrentPage: async () => ({
+        ready: true,
+        url: 'https://hh.ru/applicant/profile/me',
+        signedInApplicant: true,
+        login: false,
+        otp: false,
+        captcha: false,
+      }),
+      readSessionPage,
+    }).poll();
+    expect(result).toMatchObject({
+      status: 'ready',
+      resumes: [{ id: 'resume-one' }, { id: 'resume-two' }, { id: 'resume-copy' }],
+    });
+    expect(readSessionPage).toHaveBeenCalledWith('https://hh.ru/applicant/my_resumes');
   });
 
   it('keeps capture plus slow server import single-flight for a lone resume', async () => {
@@ -262,19 +297,19 @@ describe('hh.ru session polling', () => {
         captcha: false,
       }),
       readSessionPage: vi.fn(async (url: string) => {
-          events.push(url.includes('/applicant/resumes') ? 'read-list' : 'read-detail');
-          return url.includes('/applicant/resumes')
-            ? {
-                ok: true,
-                url: 'https://hh.ru/applicant/resumes',
-                body: '<a href="/resume/resume-one" data-qa="resume-title">Product Director</a>',
-              }
-            : {
-                ok: true,
-                url: 'https://hh.ru/resume/resume-one',
-                body: '<div data-qa="resume-block-title-position">Product Director</div>',
-              };
-        }),
+        events.push(url.includes('/applicant/resumes') ? 'read-list' : 'read-detail');
+        return url.includes('/applicant/resumes')
+          ? {
+              ok: true,
+              url: 'https://hh.ru/applicant/resumes',
+              body: '<a href="/resume/resume-one" data-qa="resume-title">Product Director</a>',
+            }
+          : {
+              ok: true,
+              url: 'https://hh.ru/resume/resume-one',
+              body: '<div data-qa="resume-block-title-position">Product Director</div>',
+            };
+      }),
       onAuthenticated: async () => {
         events.push('closed');
       },
@@ -401,8 +436,7 @@ describe('hh.ru capture after the sign-in is already recognised', () => {
     otp: false,
     captcha: false,
   };
-  const listBody =
-    '<a href="/resume/resume-selected" data-qa="resume-title">Product Director</a>';
+  const listBody = '<a href="/resume/resume-selected" data-qa="resume-title">Product Director</a>';
   const noWait = vi.fn(async () => {});
 
   it('retries a resume list read that came back empty instead of losing the session', async () => {
@@ -567,10 +601,7 @@ describe('hh.ru session import with more than one resume', () => {
     expect(onChoiceRequired).toHaveBeenCalledOnce();
     expect(
       onChoiceRequired.mock.calls[0][0].resumes.map((item: { id: string }) => item.id),
-    ).toEqual([
-      'resume-one',
-      'resume-two',
-    ]);
+    ).toEqual(['resume-one', 'resume-two']);
   });
 
   it('sends a lone resume whose page could not be read to the picker, not to the profile', async () => {
@@ -687,9 +718,9 @@ describe('what the candidate is told when the chosen resume does not arrive', ()
     expect(hhResumeImportFailure(new Error('hh_resume_not_read'))).toContain(
       'Страница выбранного резюме не прочиталась',
     );
-    expect(
-      hhResumeImportFailure(new Error('hh_native_connection_not_persisted')),
-    ).toContain('сервер не подтвердил сохранение');
+    expect(hhResumeImportFailure(new Error('hh_native_connection_not_persisted'))).toContain(
+      'сервер не подтвердил сохранение',
+    );
     expect(hhResumeImportFailure(new Error('native_connection_receipt_missing'))).toContain(
       'сервер не подтвердил сохранение',
     );
@@ -803,9 +834,7 @@ describe('a resume list that has not finished rendering', () => {
 describe('a refusal that came from the server', () => {
   it('repeats what the server said instead of an apology of its own', () => {
     expect(
-      hhResumeImportFailure(
-        new Error('В документе не нашлось ни одного факта для профиля.'),
-      ),
+      hhResumeImportFailure(new Error('В документе не нашлось ни одного факта для профиля.')),
     ).toContain('В документе не нашлось ни одного факта');
   });
 });

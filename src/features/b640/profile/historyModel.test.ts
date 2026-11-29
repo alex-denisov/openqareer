@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileHistoryItem } from '../../resume/profileHistoryApi';
-import {
-  canReapply,
-  canRevert,
-  historyDays,
-  historyHeading,
-  sourceChips,
-  sourceLabel,
-} from './historyModel';
+import { canReapply, canRevert, historyDays, historyHeading } from './historyModel';
 
 function entry(overrides: Partial<ProfileHistoryItem>): ProfileHistoryItem {
   return {
@@ -30,19 +23,6 @@ describe('b640 profile: история изменений', () => {
     expect(historyHeading(8)).toBe('8 правок профиля');
     expect(historyHeading(1)).toBe('1 правка профиля');
     expect(historyHeading(0)).toBe('Правок пока нет');
-  });
-
-  it('чипы источника: счёт сервера, пустых нет', () => {
-    expect(sourceChips(undefined)).toEqual([]);
-    const chips = sourceChips({ all: 8, candidate: 3, consultant: 0 });
-    expect(chips.map((chip) => chip.label)).toEqual(['Все · 8', 'С ваших слов · 3']);
-  });
-
-  it('источник правки называет простым словом', () => {
-    expect(sourceLabel('candidate')).toBe('вы');
-    expect(sourceLabel('consultant')).toBe('консультант');
-    expect(sourceLabel('import')).toBe('импорт');
-    expect(sourceLabel('skill_check')).toBe('проверка навыков');
   });
 
   it('группирует по дням кандидата, новые сверху, порядок внутри дня сохраняет', () => {
@@ -70,9 +50,10 @@ describe('b640 profile: история изменений', () => {
 
   it('строка: что изменилось, было и стало; пустое «было» — прочерк', () => {
     const [day] = historyDays([entry({ previousText: '' })], 'UTC');
+    // Подписи источника у правки нет (макет p10, правило владельца).
+    expect(day.rows[0]).not.toHaveProperty('source');
     expect(day.rows[0]).toMatchObject({
       what: '«Финтех Лаб» · размер команды',
-      source: 'вы',
       was: '—',
       now: '9 человек',
       reverted: false,

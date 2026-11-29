@@ -19,6 +19,7 @@ import { LetterBlock } from './LetterBlock';
 import { MoneyBlock } from './MoneyBlock';
 import { QuotaLine } from './QuotaLine';
 import { ReqsBox } from './ReqsBox';
+import { RiskLine } from './RiskLine';
 import { StepTabs } from './StepTabs';
 import { useCardData, type CardData } from './useCardData';
 import { useSave } from './useSave';
@@ -130,6 +131,7 @@ function FitHead({
     <>
       <FitBlock state={state} view={fit.view} sourceName={source} onRetry={fit.retry} risk={risk} />
       {state === 'ready' ? <ReqsBox view={fit.view} sourceName={source} /> : null}
+      <RiskLine risk={risk} />
     </>
   );
 }
@@ -151,17 +153,19 @@ function CardBody({ vacancyId, item, data, companyPath, onCompose }: CardBodyPro
   const ways = waysFor(item, data);
   const existing = data.links.byCluster.get(item.cluster.id);
   const responseId = appliedOn(existing) ? existing?.id : undefined;
+  const risk = countryRiskText(item.cluster.remoteScope);
   return (
     <>
       <QuotaLine />
       <div className="col">
-        <Head item={item} companyPath={companyPath} save={save.button} />
+        <Head
+          item={item}
+          companyPath={companyPath}
+          save={save.button}
+          countryRisk={risk !== undefined}
+        />
         <div className="v4-head2">
-          <FitHead
-            fit={fit}
-            source={sourceName(item)}
-            risk={countryRiskText(item.cluster.remoteScope)}
-          />
+          <FitHead fit={fit} source={sourceName(item)} risk={risk} />
           <ActBar
             vacancyId={vacancyId}
             responseId={responseId}

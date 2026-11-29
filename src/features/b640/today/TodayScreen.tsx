@@ -7,15 +7,11 @@ import { BlockError, BlockSkeleton, LeadQuietContext } from './parts';
 import { useManualQueue } from '../responses/data/manualQueue';
 import { responseEvents } from './responseEventsModel';
 import { ResponseEventsBlock } from './ResponseEventsBlock';
+import { NextMeetingModule, OnboardingPlanModule, RecordResultModule } from './workingModules';
 import { AfterInterviewBlock } from './AfterInterviewBlock';
 import { afterInterview } from './afterInterviewModel';
 import { buildResponseRow } from '../responses/model/responseRow';
-import {
-  OnboardingPlanModule,
-  ProfessionFitModule,
-  RoleOptionsModule,
-  VacanciesModule,
-} from './roleModules';
+import { ProfessionFitModule, RoleOptionsModule, VacanciesModule } from './roleModules';
 import {
   ApplicationsModule,
   MoreActionsModule,
@@ -67,6 +63,10 @@ function TodayModule({ module, status, today, lead }: ModuleProps) {
       return <ProfessionFitModule title={module.title} />;
     case 'onboarding_plan':
       return <OnboardingPlanModule title={module.title} />;
+    case 'next_meeting':
+      return <NextMeetingModule title={module.title} />;
+    case 'record_result':
+      return <RecordResultModule title={module.title} />;
     default:
       return null;
   }

@@ -1,3 +1,4 @@
+import { residenceForVacancy, type ResidenceVacancy } from '../../shared/residenceForVacancy';
 import { candidateGenderFromName } from '../../shared/candidateGender';
 import { preferredApplySource } from '../../shared/hhVacancySource';
 import { randomUUID } from 'node:crypto';
@@ -144,6 +145,12 @@ export function resolvePitchVacancy(
     isRemote: body?.vacancy?.isRemote ?? cluster?.isRemote ?? poolVacancy?.isRemote ?? false,
     recipient: body?.recipient,
   };
+}
+
+/** B641: город проживания в письме допустим, только если вакансия в этом же городе. */
+function residenceInput(location: string | undefined, vacancy: ResidenceVacancy): { readonly residence?: string } {
+  const residence = residenceForVacancy(location, vacancy);
+  return residence ? { residence } : {};
 }
 
 function vacancyNotFoundResponse(
@@ -336,6 +343,7 @@ export async function writeVacancyPitch(
     profile,
     facts: translatedFacts,
     conditions: context.conditions,
+    ...residenceInput(context.draft.candidate?.contact?.location, vacancy),
     language,
     ...(gender ? { gender } : {}),
     ...(body?.language ? { chosenLanguage: body.language } : {}),

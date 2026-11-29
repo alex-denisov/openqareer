@@ -157,7 +157,9 @@ function RunStep({ check, onLater }: { readonly check: SkillCheck; readonly onLa
           })
         }
         onSave={() => void actions.saveSuggestions()}
-        onSkip={() => void actions.skipSuggestions()}
+        onSkip={() =>
+          void (suggestionsFailed ? actions.skipSuggestions() : actions.declineSuggestions())
+        }
         onRetry={() => void actions.retryModel()}
       />
     );

@@ -15,6 +15,9 @@ import {
 } from './sessionWaitingStage';
 
 const HH_RESUME_LIST_URL = 'https://hh.ru/applicant/resumes';
+/** B787: профиль показывает свёрнутый список; все резюме, и новая копия, — на полном. */
+const HH_FULL_RESUME_LIST_URL = 'https://hh.ru/applicant/my_resumes';
+const FOLDED_LIST_MARK = 'data-qa="compact-resume-show-more"';
 
 export interface HhResumeItem {
   readonly id: string;
@@ -252,11 +255,13 @@ async function pollOnce(dependencies: HhSessionPollDependencies): Promise<HhSess
   // hh.ru serves the resume list on the account's profile page, so the same
   // capture already carries the name, the city and the languages the resume
   // page itself no longer renders (B172).
+  let folded = false;
   const captured = await captureSignedInPage({
     read: () => dependencies.readSessionPage(HH_RESUME_LIST_URL),
     interpret: (page) => {
       if (!isResumeListUrl(page.url)) return undefined;
       dependencies.onResumeList?.(page.body);
+      folded = (page.body ?? '').includes(FOLDED_LIST_MARK);
       const listed = parseHhResumesList(page.body);
       const profile = parseHhProfilePage(page.body);
       if (listed.length > 0) return { resumes: listed, profile };
@@ -266,7 +271,10 @@ async function pollOnce(dependencies: HhSessionPollDependencies): Promise<HhSess
     failureCode: 'hh_authenticated_capture_failed',
     waitBeforeRetry: dependencies.waitBeforeRetry,
   });
-  const { resumes, profile } = captured;
+  const { profile } = captured;
+  const resumes = folded
+    ? await fullResumeList(dependencies.readSessionPage, captured.resumes)
+    : captured.resumes;
   if (resumes.length === 0) return { status: 'authenticated_empty' };
 
   if (resumes.length > 1) {
@@ -330,12 +338,24 @@ function isSignedInApplicantPage(page: SessionInspectionResult): boolean {
  * The host check stays: a redirect to any other host that happens to serve one
  * of these paths must never be read as the candidate's resume list.
  */
+/** Полный список, если он прочитался и в нём не меньше резюме; иначе — свёрнутый. */
+async function fullResumeList(
+  readSessionPage: (url: string) => Promise<SessionPageResult>,
+  folded: ReturnType<typeof parseHhResumesList>,
+): Promise<ReturnType<typeof parseHhResumesList>> {
+  const page = await readSessionPage(HH_FULL_RESUME_LIST_URL).catch(() => null);
+  if (!page?.ok || !page.body || !isResumeListUrl(page.url)) return folded;
+  const full = parseHhResumesList(page.body);
+  return full.length >= folded.length ? full : folded;
+}
+
 function isResumeListUrl(rawUrl?: string): boolean {
   if (!rawUrl || !isAllowedHhUrl(rawUrl)) return false;
   try {
     const path = new URL(rawUrl).pathname.replace(/\/+$/u, '');
     return (
       path === '/applicant/resumes' ||
+      path === '/applicant/my_resumes' ||
       path === '/applicant/profile' ||
       path === '/applicant/profile/me'
     );

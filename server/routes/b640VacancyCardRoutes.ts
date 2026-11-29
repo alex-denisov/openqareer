@@ -5,6 +5,7 @@ import { resolveVacancyApplyTarget } from '../vacancies/vacancyApplyTarget';
 import { SqliteHhSessionRepository } from '../candidate/sqliteHhSessionRepository';
 import type { VacancyCluster } from '../domain/unifiedVacancy';
 import { withHhAttempt } from '../vacancies/hhAttemptHold';
+import { withRemoteScope } from '../vacancies/clusterRemoteScope';
 import { resolveRowVacancyCluster } from '../vacancies/poolVacancyCluster';
 import { matchCandidateWithVacancy } from '../vacancies/vacancyMatcher';
 import type { MatchedVacancyItem } from '../vacancies/multiSourceVacancyEngine';
@@ -22,7 +23,9 @@ type VacancyCard = MatchedVacancyItem & { readonly applyTarget: ApplyTarget | nu
 type CardDeps = RouteDeps & { readonly hh: SqliteHhSessionRepository };
 
 function cardCluster(deps: CardDeps, candidateId: string, id: string): VacancyCluster | undefined {
-  const cluster = resolveRowVacancyCluster(deps.multiSourceEngine, id);
+  const engine = deps.multiSourceEngine;
+  const resolved = resolveRowVacancyCluster(engine, id);
+  const cluster = resolved && withRemoteScope(resolved, (key) => engine.getVacancy?.(key));
   return cluster && withHhAttempt(cluster, deps.hh.vacancyInProgress(candidateId, id, new Date()));
 }
 

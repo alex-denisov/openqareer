@@ -313,8 +313,10 @@ test.describe('B651: «Профиль» (s01)', () => {
     if (!mobile) {
       const head = await screen.locator('.phead').boundingBox();
       expect(Math.round(head?.height ?? 0)).toBe(72);
-      await expect(screen.locator('.phead-role')).toHaveCSS('white-space', 'nowrap');
     }
+    // B641 s01g: город своей строкой «Город: Москва · Изменить», без заголовка роль не выводится.
+    await expect(screen.locator('.phead-city')).toContainText('Город: Москва');
+    await expect(screen.locator('.phead-city > span')).toHaveCSS('white-space', 'nowrap');
     await expect(screen.locator('#sec-exp .exp-check')).toContainText('Уточнить · 3 вопроса');
     await expect(screen.locator('#unk-title ~ .actions')).toContainText('Ответить на 3 вопроса');
     // B645 s01: пустые разделы — подзаголовки макета и «Не указано · Добавить» под каждым.
