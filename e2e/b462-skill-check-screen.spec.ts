@@ -317,8 +317,9 @@ test('connects mobile checklist, suggestions, detail screens and role links', as
       if (width === 390) await answerUsingVoice(surface);
       await answerDialogue(surface, width);
       await capture(surface, `${width}-dialogue-summary`);
+      // B801: факты не отмечены заранее.
       await expect(surface.locator('.career-role-assessment-suggestion input:checked')).toHaveCount(
-        12,
+        0,
       );
       if (width === 1440) {
         await surface.getByRole('button', { name: 'Принять всё' }).click();
