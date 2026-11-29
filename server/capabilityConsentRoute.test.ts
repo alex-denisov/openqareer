@@ -263,6 +263,9 @@ describe('capability consents API routes', () => {
       wayback: { id: 'wayback', passive: true, run: waybackRun },
       exa: noAdapter('exa'),
       youtube: noAdapter('youtube'),
+      instagram: noAdapter('instagram'),
+      tiktok: noAdapter('tiktok'),
+      reddit: noAdapter('reddit'),
     };
     const plan: FootprintQueryPlanItem[] = [
       {

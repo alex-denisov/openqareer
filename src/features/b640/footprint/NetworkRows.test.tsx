@@ -21,6 +21,8 @@ describe('B668: четыре сети в «Проверках и запроса�
           status({ network: 'youtube', label: 'YouTube', state: 'found',
             url: 'https://www.youtube.com/@ada', checkedAt: '2026-11-29T12:10:40.000Z' }),
           status({ network: 'reddit', label: 'Reddit', state: 'not_found', checkedAt: '2026-11-29T12:10:40.000Z' }),
+          status({ network: 'tiktok', label: 'TikTok', state: 'found', unconfirmed: true,
+            url: 'https://www.tiktok.com/@ada', checkedAt: '2026-11-29T12:10:40.000Z' }),
         ]} />
       </dl>,
     );
@@ -31,6 +33,7 @@ describe('B668: четыре сети в «Проверках и запроса�
       ['TikTok', 'Не проверено | Нет ника или ссылки на канал'],
       ['YouTube', 'Найдено · 29 ноября | Открыть'],
       ['Reddit', 'Не найдено · 29 ноября'],
+      ['TikTok', 'Найдено · 29 ноября · не подтверждено | Открыть'],
     ]);
     const link = view.container.querySelector<HTMLAnchorElement>('a[href="https://www.youtube.com/@ada"]');
     expect(link?.target).toBe('_blank');

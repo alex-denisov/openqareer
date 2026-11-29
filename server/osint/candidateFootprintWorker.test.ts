@@ -35,6 +35,9 @@ function adapterSet(options: {
   wayback?: FootprintAdapter<WaybackAdapterInput>;
   exa?: FootprintAdapter<ExaAdapterInput>;
   youtube?: FootprintAdapter<YoutubeAdapterInput>;
+  instagram?: FootprintAdapter<UsernamePresenceInput>;
+  tiktok?: FootprintAdapter<UsernamePresenceInput>;
+  reddit?: FootprintAdapter<UsernamePresenceInput>;
 } = {}): FootprintAdapterSet {
   return {
     sherlock: options.sherlock ? [options.sherlock] : [],
@@ -43,6 +46,9 @@ function adapterSet(options: {
     wayback: options.wayback ?? noAdapter<WaybackAdapterInput>('wayback'),
     exa: options.exa ?? noAdapter<ExaAdapterInput>('exa'),
     youtube: options.youtube ?? noAdapter<YoutubeAdapterInput>('youtube'),
+    instagram: options.instagram ?? noAdapter<UsernamePresenceInput>('instagram'),
+    tiktok: options.tiktok ?? noAdapter<UsernamePresenceInput>('tiktok'),
+    reddit: options.reddit ?? noAdapter<UsernamePresenceInput>('reddit'),
   };
 }
 
@@ -343,5 +349,39 @@ describe('B668: канал YouTube в проверке следа', () => {
     expect(repo.getLatestFootprintAudit('candidate-1')?.adapterStatuses.map((s) => s.adapterId)).toEqual([
       'sherlock', 'maigret', 'hibp', 'wayback', 'exa',
     ]);
+  });
+});
+
+describe('B668: Instagram, TikTok и Reddit по нику', () => {
+  it('сеть проверена по нику — свой статус с датой; не ответила — статус «ошибка»', async () => {
+    const nickDraft = {
+      ...candidateDraft,
+      candidate: { ...candidateDraft.candidate, contact: { ...candidateDraft.candidate.contact, telegram: '@ada_l' } },
+    };
+    const plan = buildCandidateFootprintQueryPlan(nickDraft, { youtube: true });
+    const ids = plan.filter((entry) => ['instagram', 'tiktok', 'reddit'].includes(entry.adapterId)).map((entry) => entry.id);
+    const tiktok = vi.fn(async (input: UsernamePresenceInput, _signal: AbortSignal) => [{
+      adapter: 'tiktok', kind: 'profile', url: `https://www.tiktok.com/@${input.username}`, title: 'TikTok',
+      detail: 'Страница с вашим ником существует.', match: 'unknown' as const,
+      observedAt: '2026-11-29T14:00:00.000Z',
+      receipt: { method: 'GET', source: 'TikTok', query: `username=${input.username}` },
+    }]);
+    const reddit = vi.fn(async () => { throw new FootprintSourceError('reddit', 'source_error', 'нет'); });
+    const repo = createRepository();
+    const audit = startCandidateFootprintAudit({
+      candidateId: 'candidate-1', userId: 'user-1', plan, selectedQueryIds: ids,
+      ownershipConfirmedAt: '2026-11-29T14:00:00.000Z', repo,
+      adapters: adapterSet({ tiktok: adapter('tiktok', tiktok), reddit: adapter('reddit', reddit) }),
+      isAuthorized: () => true,
+    });
+    await waitForFootprintRun(audit.id);
+    expect(tiktok).toHaveBeenCalledWith({ username: 'ada_l' }, expect.any(AbortSignal));
+    const completed = repo.getLatestFootprintAudit('candidate-1')!;
+    const state = Object.fromEntries(completed.adapterStatuses.map((entry) => [entry.adapterId, entry.state]));
+    expect(state).toMatchObject({ instagram: 'checked', tiktok: 'checked', reddit: 'source_error' });
+    expect(completed.findings.map((finding) => [finding.url, finding.match])).toContainEqual(
+      ['https://www.tiktok.com/@ada_l', 'unknown'],
+    );
+    expect(completed.findings.every((finding) => finding.match === 'unknown')).toBe(true);
   });
 });

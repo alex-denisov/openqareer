@@ -14,11 +14,12 @@ interface NetworkRowsProps {
   readonly networks: readonly FootprintNetworkStatus[] | undefined;
 }
 
-/** «Найдено · 29 ноября»; «Не проверено» — без даты, причина строкой ниже. */
+/** «Найдено · 29 ноября · не подтверждено»; «Не проверено» — без даты, причина строкой ниже. */
 function stateLine(item: FootprintNetworkStatus): string {
   const dated = item.state === 'found' || item.state === 'not_found';
   const date = dated ? dayMonth(item.checkedAt) : null;
-  return [STATE_TEXT[item.state], date].filter(Boolean).join(' · ');
+  const unconfirmed = item.state === 'found' && item.unconfirmed ? 'не подтверждено' : null;
+  return [STATE_TEXT[item.state], date, unconfirmed].filter(Boolean).join(' · ');
 }
 
 /** B668: Instagram, TikTok, YouTube, Reddit — найдено, не найдено, не проверено с причиной или «проверьте сами». */

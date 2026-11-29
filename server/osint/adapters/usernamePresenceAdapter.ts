@@ -72,7 +72,7 @@ function profileUrl(site: UsernamePresenceSite, username: string): URL {
   return parsed;
 }
 
-async function readLimitedText(response: Response, site: string): Promise<string> {
+export async function readLimitedText(response: Response, site: string): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) return '';
   const decoder = new TextDecoder();
@@ -104,7 +104,7 @@ function hasPresenceSignal(site: UsernamePresenceSite, body: string): boolean {
   return site.presenseStrs.some((marker) => body.includes(marker));
 }
 
-async function discardResponseBody(response: Response): Promise<void> {
+export async function discardResponseBody(response: Response): Promise<void> {
   try {
     await response.body?.cancel();
   } catch {
