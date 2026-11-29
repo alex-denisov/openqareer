@@ -11,6 +11,12 @@ export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 /** Format the candidate accepted for LinkedIn's remote/on-site/hybrid label. */
 export type WorkplaceType = 'on_site' | 'hybrid' | 'remote';
 
+export const RESIDENCE_ORIGINS = ['hh', 'linkedin', 'candidate_entered'] as const;
+export interface ResidenceOrigin {
+  readonly kind: (typeof RESIDENCE_ORIGINS)[number];
+  readonly at: string;
+}
+
 export interface ResumeCandidateInput {
   readonly fullName?: string;
   readonly photoUrl?: string;
@@ -29,6 +35,8 @@ export interface ResumeCandidateInput {
   readonly aboutMemoryId?: string;
   /** B541: set when the candidate or an accepted consultant edit wrote the text. */
   readonly aboutOrigin?: { readonly kind: 'candidate' | 'consultant'; readonly at: string };
+  /** B641: where `contact.location` (the city the candidate lives in) came from. */
+  readonly locationOrigin?: ResidenceOrigin;
   readonly contact?: {
     readonly email?: string;
     readonly phone?: string;
@@ -426,6 +434,10 @@ export const resumeDraftSchema = z
         aboutMemoryId: z.string().trim().min(1).max(200).optional(),
         aboutOrigin: z
           .object({ kind: z.enum(['candidate', 'consultant']), at: z.string().datetime() })
+          .strict()
+          .optional(),
+        locationOrigin: z
+          .object({ kind: z.enum(RESIDENCE_ORIGINS), at: z.string().datetime() })
           .strict()
           .optional(),
         contact: z

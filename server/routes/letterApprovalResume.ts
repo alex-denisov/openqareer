@@ -1,3 +1,4 @@
+import { residenceForVacancy } from '../../shared/residenceForVacancy';
 import { createHash } from 'node:crypto';
 import type { StoredCandidateDocument } from '../data/candidateStore';
 import type { ResumeDocument, TargetedResumeSlice } from '../domain/resumeStudioTypes';
@@ -144,6 +145,13 @@ const candidateVersion = (deps: RouteDeps, candidateId: string, versionId: strin
   deps.candidateStore.getResumeVersion(candidateId, versionId) ?? undefined;
 
 /** Существующая механика версий: черновик из мастер-резюме, затем одобрение тем же содержимым. */
+/** B641: город проживания остаётся в резюме, только если вакансия в этом же городе. */
+export function withVacancyResidence<T extends { readonly document: ResumeDocument }>(fitted: T, cluster: Pick<VacancyCluster, 'canonicalLocation' | 'isRemote'>): T {
+  const { contact } = fitted.document;
+  const location = residenceForVacancy(contact.location, { location: cluster.canonicalLocation, isRemote: cluster.isRemote }) ?? null;
+  return location === contact.location ? fitted : { ...fitted, document: { ...fitted.document, contact: { ...contact, location } } };
+}
+
 function approvedVersion(
   deps: RouteDeps,
   candidateId: string,
@@ -162,7 +170,7 @@ function approvedVersion(
     translatedDocument(fitted, choices.lang, choices.translations ?? {}, tailored, facts);
   const { candidateStore } = deps;
   const relevance = vacancyRelevance(deps, candidateId, cluster);
-  const fit = (slice: TargetedResumeSlice) => fitVacancyResume(slice, relevance);
+  const fit = (slice: TargetedResumeSlice) => withVacancyResidence(fitVacancyResume(slice, relevance), cluster);
   // Разбор появился после первой версии: она собирается заново, уже по нему.
   const versionId = stableVersionId(candidateId, cluster.id, master.revision, choices, relevance.evidence.length > 0);
   const { title, requirements } = versionTarget(cluster);
@@ -246,20 +254,21 @@ function versionPlan(applicationId: string, version: StoredResumeVersion): Snaps
 }
 
 /** Free: общее резюме как есть, без подгонки под вакансию и без версии «под вакансию». */
-function masterPlan(applicationId: string, master: CandidateResumeMaster, approvedAt: string): SnapshotPlan {
+function masterPlan(applicationId: string, master: CandidateResumeMaster, approvedAt: string, cluster: VacancyCluster): SnapshotPlan {
+  const { document } = withVacancyResidence({ document: master.document }, cluster);
   const revisionKey = createHash('sha256').update(master.revision).digest('hex').slice(0, 32);
   return {
     kind: 'master',
     versionId: null,
     fileName: snapshotFilePrefix(applicationId) + 'master-' + revisionKey + '.json',
     snapshotAt: approvedAt,
-    content: { resumeVersionId: null, sourceMasterRevision: master.revision, title: 'Общее резюме', snapshot: { document: master.document } },
+    content: { resumeVersionId: null, sourceMasterRevision: master.revision, title: 'Общее резюме', snapshot: { document } },
   };
 }
 
 function planSnapshot(deps: RouteDeps, candidateId: string, applicationId: string, cluster: VacancyCluster, approvedAt: string, master: CandidateResumeMaster, choices: ResumeEditChoices): SnapshotPlan {
   return letterResumeKind(deps, candidateId) === 'master'
-    ? masterPlan(applicationId, master, approvedAt)
+    ? masterPlan(applicationId, master, approvedAt, cluster)
     : targetedPlan(deps, candidateId, applicationId, master, cluster, choices);
 }
 
