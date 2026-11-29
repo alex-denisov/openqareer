@@ -28,7 +28,6 @@ import {
 } from './achievementsModel';
 import { questionCount } from './partTwoModel';
 import './profile.css';
-import { ResidenceRow } from './ResidenceRow';
 import { getIncome, type ProfileIncome } from './profileExtrasApi';
 import { getStatus } from './statusChoice';
 import { ProfileAside, TermsRowMobile } from './ProfileAside';
@@ -59,7 +58,6 @@ function Head({ draft }: { readonly draft: ResumeDraft }) {
           {name || 'Имя не указано'}
         </h2>
         {role ? <p className="phead-role">{role}</p> : null}
-        <ResidenceRow draft={draft} />
       </div>
       <Link className="icon-btn" to={buildNodePath('p08')} aria-label="Изменить фото">
         <Icon name="edit" />
