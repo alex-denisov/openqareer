@@ -73,8 +73,8 @@ export interface FootprintRiskCategory {
 
 export type FootprintRiskState = 'not_checked' | 'checking' | 'ready' | 'failed';
 
-/** B668: найдено, не найдено или не проверено — по каждой из четырёх сетей. */
-export type FootprintNetworkState = 'found' | 'not_found' | 'not_checked';
+/** B668: найдено, не найдено, не проверено или «проверьте сами» — по каждой из четырёх сетей. */
+export type FootprintNetworkState = 'found' | 'not_found' | 'not_checked' | 'check_yourself';
 
 export interface FootprintNetworkStatus {
   readonly network: 'instagram' | 'tiktok' | 'youtube' | 'reddit';

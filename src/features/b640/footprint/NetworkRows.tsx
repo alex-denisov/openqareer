@@ -7,6 +7,7 @@ const STATE_TEXT: Record<FootprintNetworkState, string> = {
   found: 'Найдено',
   not_found: 'Не найдено',
   not_checked: 'Не проверено',
+  check_yourself: 'Проверьте сами',
 };
 
 interface NetworkRowsProps {
@@ -15,11 +16,12 @@ interface NetworkRowsProps {
 
 /** «Найдено · 29 ноября»; «Не проверено» — без даты, причина строкой ниже. */
 function stateLine(item: FootprintNetworkStatus): string {
-  const date = item.state === 'not_checked' ? null : dayMonth(item.checkedAt);
+  const dated = item.state === 'found' || item.state === 'not_found';
+  const date = dated ? dayMonth(item.checkedAt) : null;
   return [STATE_TEXT[item.state], date].filter(Boolean).join(' · ');
 }
 
-/** B668: Instagram, TikTok, YouTube, Reddit — найдено, не найдено или не проверено с причиной. */
+/** B668: Instagram, TikTok, YouTube, Reddit — найдено, не найдено, не проверено с причиной или «проверьте сами». */
 export function NetworkRows({ networks }: NetworkRowsProps) {
   if (!networks?.length) return null;
   return (

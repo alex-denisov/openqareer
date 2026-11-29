@@ -11,15 +11,12 @@ const NETWORKS: readonly { readonly network: Network; readonly label: string }[]
   { network: 'reddit', label: 'Reddit' },
 ];
 
-/** Страница по нику — кандидат открывает её сам; сервер туда не ходит. */
-const BY_NICK: Readonly<Record<Exclude<Network, 'youtube'>, (nick: string) => string>> = {
-  instagram: (nick) => `https://www.instagram.com/${nick}/`,
-  tiktok: (nick) => `https://www.tiktok.com/@${nick}`,
-  reddit: (nick) => `https://www.reddit.com/user/${nick}/`,
+/** Поиск площадки по нику — кандидат открывает его сам; сервер туда не ходит. */
+const SEARCH_BY_NICK: Readonly<Record<Exclude<Network, 'youtube'>, (nick: string) => string>> = {
+  instagram: (nick) => `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(nick)}`,
+  tiktok: (nick) => `https://www.tiktok.com/search/user?q=${encodeURIComponent(nick)}`,
+  reddit: (nick) => `https://www.reddit.com/search/?q=${encodeURIComponent(nick)}&type=people`,
 };
-
-/** S13-platform-research, B668: у Instagram, TikTok и Reddit разрешённого способа проверки нет. */
-const NOT_ALLOWED = 'Площадка не разрешает автоматический поиск';
 
 function notChecked(network: Network, label: string, url: string | null, reason: string): FootprintNetworkStatus {
   return { network, label, state: 'not_checked', url, checkedAt: null, reason };
@@ -55,8 +52,8 @@ function youtubeStatus(
 
 /**
  * B668: состояние по каждой из четырёх сетей. YouTube проверяется официальным API по ссылке
- * из профиля и по нику; Instagram, TikTok и Reddit — «не проверено» с причиной и ссылкой,
- * которую кандидат открывает сам.
+ * из профиля и по нику; Instagram, TikTok и Reddit — «проверьте сами» со ссылкой на поиск
+ * площадки по нику.
  */
 export function footprintNetworkStatuses(
   audit: CandidateFootprintAudit | null,
@@ -68,6 +65,8 @@ export function footprintNetworkStatuses(
   return NETWORKS.map(({ network, label }) => {
     const link = owned.find((url) => networkOf(url) === network);
     if (network === 'youtube') return youtubeStatus(audit, link, nick);
-    return notChecked(network, label, link ?? (nick ? BY_NICK[network](nick) : null), NOT_ALLOWED);
+    // S13-deviations (B668): эти три сети кандидат проверяет сам; почему — не показываем (B263).
+    const url = nick ? SEARCH_BY_NICK[network](nick) : link ?? null;
+    return { network, label, state: 'check_yourself', url, checkedAt: null, reason: null };
   });
 }

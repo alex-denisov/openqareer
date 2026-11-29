@@ -11,12 +11,13 @@ const status = (patch: Partial<FootprintNetworkStatus> & Pick<FootprintNetworkSt
   ({ url: null, checkedAt: null, reason: null, ...patch }) as FootprintNetworkStatus;
 
 describe('B668: четыре сети в «Проверках и запросах»', () => {
-  it('найдено и не найдено — с датой; не проверено — с причиной; «Открыть» отдельной строкой', () => {
+  it('найдено и не найдено — с датой; «проверьте сами» без пояснения; не проверено — с причиной; «Открыть» отдельной строкой', () => {
     view = mount(
       <dl>
         <NetworkRows networks={[
-          status({ network: 'instagram', label: 'Instagram', state: 'not_checked',
-            reason: 'Площадка не разрешает автоматический поиск', url: 'https://www.instagram.com/ada/' }),
+          status({ network: 'instagram', label: 'Instagram', state: 'check_yourself',
+            url: 'https://www.instagram.com/explore/search/keyword/?q=ada' }),
+          status({ network: 'tiktok', label: 'TikTok', state: 'not_checked', reason: 'Нет ника или ссылки на канал' }),
           status({ network: 'youtube', label: 'YouTube', state: 'found',
             url: 'https://www.youtube.com/@ada', checkedAt: '2026-11-29T12:10:40.000Z' }),
           status({ network: 'reddit', label: 'Reddit', state: 'not_found', checkedAt: '2026-11-29T12:10:40.000Z' }),
@@ -26,7 +27,8 @@ describe('B668: четыре сети в «Проверках и запроса�
     const rows = [...view.container.querySelectorAll('dt')].map((dt) =>
       [dt.textContent, [...dt.nextElementSibling!.childNodes].map((node) => node.textContent).join(' | ')]);
     expect(rows).toEqual([
-      ['Instagram', 'Не проверено | Площадка не разрешает автоматический поиск | Открыть'],
+      ['Instagram', 'Проверьте сами | Открыть'],
+      ['TikTok', 'Не проверено | Нет ника или ссылки на канал'],
       ['YouTube', 'Найдено · 29 ноября | Открыть'],
       ['Reddit', 'Не найдено · 29 ноября'],
     ]);

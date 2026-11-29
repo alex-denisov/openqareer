@@ -29,7 +29,9 @@ describe('B668: состояние по четырём сетям', () => {
   it('всегда четыре строки в порядке Instagram, TikTok, YouTube, Reddit', () => {
     const statuses = footprintNetworkStatuses(null, [], []);
     expect(statuses.map((status) => status.label)).toEqual(['Instagram', 'TikTok', 'YouTube', 'Reddit']);
-    expect(statuses.every((status) => status.state === 'not_checked' && status.reason)).toBe(true);
+    expect(statuses.map((status) => status.state)).toEqual([
+      'check_yourself', 'check_yourself', 'not_checked', 'check_yourself',
+    ]);
   });
 
   it('канал по ссылке из профиля найден — с датой проверки', () => {
@@ -72,14 +74,21 @@ describe('B668: состояние по четырём сетям', () => {
     });
   });
 
-  it('Instagram, TikTok и Reddit: не проверено с причиной; ссылка из профиля или по нику', () => {
-    const statuses = footprintNetworkStatuses(audit([]), ['https://www.instagram.com/ada.l/'], ['ada']);
+  it('Instagram, TikTok и Reddit: «проверьте сами» — поиск площадки по нику, без пояснения', () => {
+    const statuses = footprintNetworkStatuses(audit([]), ['https://www.instagram.com/ada.l/'], ['ada_l']);
     const other = Object.fromEntries(statuses.map((status) => [status.network, status]));
-    expect(other.instagram).toMatchObject({ state: 'not_checked', url: 'https://www.instagram.com/ada.l/' });
-    expect(other.tiktok).toMatchObject({ url: 'https://www.tiktok.com/@ada' });
-    expect(other.reddit).toMatchObject({ url: 'https://www.reddit.com/user/ada/' });
-    for (const network of ['instagram', 'tiktok', 'reddit']) {
-      expect(other[network]!.reason).toBe('Площадка не разрешает автоматический поиск');
-    }
+    expect(other.instagram).toEqual({
+      network: 'instagram', label: 'Instagram', state: 'check_yourself',
+      url: 'https://www.instagram.com/explore/search/keyword/?q=ada_l', checkedAt: null, reason: null,
+    });
+    expect(other.tiktok?.url).toBe('https://www.tiktok.com/search/user?q=ada_l');
+    expect(other.reddit?.url).toBe('https://www.reddit.com/search/?q=ada_l&type=people');
+  });
+
+  it('без ника — ссылка из профиля; ни ника, ни ссылки — без «Открыть»', () => {
+    const statuses = footprintNetworkStatuses(audit([]), ['https://www.instagram.com/ada.l/'], []);
+    const other = Object.fromEntries(statuses.map((status) => [status.network, status]));
+    expect(other.instagram?.url).toBe('https://www.instagram.com/ada.l/');
+    expect(other.tiktok).toMatchObject({ state: 'check_yourself', url: null, reason: null });
   });
 });
