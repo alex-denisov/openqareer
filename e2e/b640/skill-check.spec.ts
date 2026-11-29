@@ -119,7 +119,9 @@ test.describe('B653: «Карьера» — проверка навыков C04'
     await screen.getByLabel('Ваш ответ').fill('Команда из 12 человек');
     await screen.getByRole('button', { name: 'Ответить' }).click();
     await expect(screen.getByRole('heading', { name: 'Что добавить в профиль' })).toBeVisible();
-    await screen.getByLabel('Планировал релизы по кварталам').uncheck();
+    // B801: факты не отмечены заранее — кандидат отмечает их по одному.
+    await expect(screen.getByLabel('Планировал релизы по кварталам')).not.toBeChecked();
+    await screen.getByRole('checkbox').first().check();
     await screen.getByRole('button', { name: 'Добавить в профиль · 1' }).click();
     await expect(screen.getByText('Go, PostgreSQL · вопрос 4 из 6')).toBeVisible();
     const saved = calls.posts.find((post) => post.path.endsWith('/suggestions'));
