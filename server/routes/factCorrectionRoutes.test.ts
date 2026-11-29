@@ -250,7 +250,12 @@ describe('B796: исправление факта', () => {
   it('варианты резюме и постов ушедшего отклика и публикации остаются', async () => {
     const { call, candidate, variants, database } = await setup();
     const now = '2026-11-25T00:00:00.000Z';
-    const add = (kind: 'resume' | 'post' | 'headline', subjectId: string, payload?: object, text = 'Margin from 16% to 80%') =>
+    const add = (
+      kind: 'resume' | 'post' | 'headline',
+      subjectId: string,
+      payload?: object,
+      text = 'Margin from 16% to 80%',
+    ) =>
       variants.add({
         candidateId: candidate.id,
         kind,
