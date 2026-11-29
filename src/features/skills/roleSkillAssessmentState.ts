@@ -131,7 +131,7 @@ function updateSuggestionInputs(
   const suggestionDrafts = Object.fromEntries(
     next.suggestions.map((suggestion) => [
       suggestion.id,
-      { accepted: true, statement: suggestion.statement },
+      { accepted: false, statement: suggestion.statement },
     ]),
   );
   return { ...state, suggestionDrafts };
