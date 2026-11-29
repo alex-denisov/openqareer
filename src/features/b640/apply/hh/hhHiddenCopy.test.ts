@@ -232,4 +232,13 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     expect(await create()).toEqual({ ok: false, code: 'not_signed_in' });
     expect(saved).toEqual([]);
   });
+  it('копии нет в свёрнутом списке hh.ru — читается по своему адресу и заполняется', async () => {
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: true, copyId: 'new' });
+    expect(deps.copy).not.toHaveBeenCalled();
+    expect(deps.readContent).toHaveBeenCalledWith(item('new', 'Резюме hh.ru'));
+    expect(log).toContain('edit skills new');
+    const [list] = deps.choose.mock.calls[0] as [ReturnType<typeof item>[]];
+    expect(list.map((entry) => entry.id)).toEqual(['src', 'other', 'new']);
+  });
 });
