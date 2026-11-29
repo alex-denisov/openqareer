@@ -59,6 +59,7 @@ async fn traced<T>(app: &AppHandle, event: &str, result: Result<T, String>) -> R
     result
 }
 const LIST_URL: &str = "https://hh.ru/applicant/resumes";
+const FULL_LIST_URL: &str = "https://hh.ru/applicant/my_resumes";
 const VISIBILITY_BLOCK: &str = "visibility";
 const STEP_POLL: Duration = Duration::from_millis(500);
 const STEP_WAIT: Duration = Duration::from_secs(12);
@@ -192,9 +193,22 @@ async fn copy(app: &AppHandle, request: &HhCopyRequest) -> Result<String, String
     let window = open_clean(app, LIST_URL)
         .await?
         .ok_or("target_redirect_rejected")?;
-    let menu = wait_for(&window, &menu_script(&request.source_id), STEP_WAIT).await;
+    let mut menu = wait_for(&window, &menu_script(&request.source_id), STEP_WAIT).await;
     note(app, "menu", &menu);
-    expect(menu, "menu_open", "source_missing")?;
+    let window = if menu == "full_list" {
+        // B787: в свёрнутом списке профиля меню карточки не открывается — полный список.
+        note(app, "navigate", "full_list");
+        let full = open_clean(app, FULL_LIST_URL)
+            .await?
+            .ok_or("target_redirect_rejected")?;
+        menu = wait_for(&full, &menu_script(&request.source_id), STEP_WAIT).await;
+        note(app, "menu", &menu);
+        full
+    } else {
+        window
+    };
+    // Таймаут — hh.ru не открыл меню; резюме при этом на месте.
+    expect(menu, "menu_open", "menu_timeout")?;
     human_pause().await;
     // From this press on the copy may exist: its code is never a plain refusal.
     let pressed = wait_for(&window, &duplicate_script(), STEP_WAIT).await;

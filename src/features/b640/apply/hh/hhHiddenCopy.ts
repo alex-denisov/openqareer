@@ -7,7 +7,12 @@ import {
   type HhResumeSummary,
 } from '../../../../../shared/hhCandidateSession';
 import type { HhResumeItem } from '../../../connections/hhSessionPoll';
-import type { HhCopyReport, HhResumeEditInput, HhResumeEditReport, HhSessionRead } from './hhDesktop';
+import type {
+  HhCopyReport,
+  HhResumeEditInput,
+  HhResumeEditReport,
+  HhSessionRead,
+} from './hhDesktop';
 import { desktopFailureCode } from './hhSendModel';
 import { canApply, editInput } from './useHhResumeApply';
 
@@ -36,15 +41,26 @@ export interface HiddenCopyInput {
   readonly started?: HhResumeCopy | undefined;
 }
 
-export type HiddenCopyStep = { readonly kind: 'copying' } | { readonly kind: 'hiding' } | { readonly kind: 'filling'; readonly done: number; readonly total: number };
-export type HiddenCopyResult = { readonly ok: true; readonly copyId: string } | { readonly ok: false; readonly code: string };
+export type HiddenCopyStep =
+  | { readonly kind: 'copying' }
+  | { readonly kind: 'hiding' }
+  | { readonly kind: 'filling'; readonly done: number; readonly total: number };
+export type HiddenCopyResult =
+  { readonly ok: true; readonly copyId: string } | { readonly ok: false; readonly code: string };
 
 /** Заголовок карточки без названия в списке hh.ru. */
 const UNTITLED = 'Резюме hh.ru';
 const TITLE_MAX = 100;
 /** Копии ещё нет: окно hh.ru до «Дублировать» не дошло. */
 const BEFORE_COPY: ReadonlySet<string> = new Set([
-  'limit_reached', 'not_signed_in', 'hh_busy', 'source_missing', 'source_ambiguous', 'menu_missing', 'menu_unexpected',
+  'limit_reached',
+  'not_signed_in',
+  'hh_busy',
+  'source_missing',
+  'source_ambiguous',
+  'menu_missing',
+  'menu_unexpected',
+  'menu_timeout',
 ]);
 
 class Stop extends Error {}
@@ -68,7 +84,11 @@ async function listOf(deps: HiddenCopyDeps): Promise<readonly HhResumeItem[]> {
 }
 
 /** Появившееся после начала резюме — копия, если оно одно и называется как исходное. */
-function appeared(list: readonly HhResumeItem[], started: HhResumeCopy, source: HhResumeSummary): string | null {
+function appeared(
+  list: readonly HhResumeItem[],
+  started: HhResumeCopy,
+  source: HhResumeSummary,
+): string | null {
   const fresh = list.filter((item) => !started.knownIds.includes(item.id));
   if (fresh.length === 0) return null;
   const [only] = fresh;
@@ -76,10 +96,18 @@ function appeared(list: readonly HhResumeItem[], started: HhResumeCopy, source: 
   return fresh.length === 1 && named ? only.id : stop('copy_ambiguous');
 }
 
-async function newCopy(deps: HiddenCopyDeps, source: HhResumeSummary, list: readonly HhResumeItem[]): Promise<HhResumeCopy> {
+async function newCopy(
+  deps: HiddenCopyDeps,
+  source: HhResumeSummary,
+  list: readonly HhResumeItem[],
+): Promise<HhResumeCopy> {
   if (!list.some((item) => item.id === source.id)) stop('source_missing');
   if (list.length >= HH_RESUMES_MAX) stop('limit_reached');
-  const started: HhResumeCopy = { sourceId: source.id, knownIds: list.map((item) => item.id), stage: 'creating' };
+  const started: HhResumeCopy = {
+    sourceId: source.id,
+    knownIds: list.map((item) => item.id),
+    stage: 'creating',
+  };
   await deps.saveCopy(started);
   const made = await report(() => deps.copy(source.id, started.knownIds));
   const code = made.failureCode ?? 'copy_unconfirmed';
@@ -94,7 +122,10 @@ async function newCopy(deps: HiddenCopyDeps, source: HhResumeSummary, list: read
 }
 
 /** Копия, начатая раньше, или новая. */
-async function ownCopy(deps: HiddenCopyDeps, { source, started }: HiddenCopyInput): Promise<HhResumeCopy> {
+async function ownCopy(
+  deps: HiddenCopyDeps,
+  { source, started }: HiddenCopyInput,
+): Promise<HhResumeCopy> {
   if (started?.copyId) return started;
   const list = await listOf(deps);
   // Начатую копию ищем по её исходному резюме, даже если теперь выбрано другое.
@@ -134,16 +165,33 @@ async function readCopy(deps: HiddenCopyDeps, copyId: string): Promise<HhResumeC
 }
 
 /** На hh.ru у резюме разные должности: без своей правки копия берёт должность вакансии. */
-function inputsFor(copyId: string, edits: readonly HhResumeEdit[], content: HhResumeContent, input: HiddenCopyInput): HhResumeEditInput[] {
+function inputsFor(
+  copyId: string,
+  edits: readonly HhResumeEdit[],
+  content: HhResumeContent,
+  input: HiddenCopyInput,
+): HhResumeEditInput[] {
   const ready = edits.filter(canApply).flatMap((edit) => editInput(copyId, edit) ?? []);
   const title = input.vacancyTitle.trim().slice(0, TITLE_MAX);
   const titled = ready.some((edit) => edit.section === 'title');
   const same = content.title.trim() === input.source.title.trim() && title !== content.title.trim();
-  const own: HhResumeEditInput[] = !titled && same && title ? [{ resumeId: copyId, section: 'title', text: title, skills: [] }] : [];
-  return [...own, ...ready.filter((edit) => edit.section === 'title'), ...ready.filter((edit) => edit.section !== 'title')];
+  const own: HhResumeEditInput[] =
+    !titled && same && title
+      ? [{ resumeId: copyId, section: 'title', text: title, skills: [] }]
+      : [];
+  return [
+    ...own,
+    ...ready.filter((edit) => edit.section === 'title'),
+    ...ready.filter((edit) => edit.section !== 'title'),
+  ];
 }
 
-async function fill(deps: HiddenCopyDeps, copy: Owned, input: HiddenCopyInput, onStep: (step: HiddenCopyStep) => void): Promise<void> {
+async function fill(
+  deps: HiddenCopyDeps,
+  copy: Owned,
+  input: HiddenCopyInput,
+  onStep: (step: HiddenCopyStep) => void,
+): Promise<void> {
   const content = await readCopy(deps, copy.copyId);
   const queue = inputsFor(copy.copyId, await deps.edits(), content, input);
   for (const [index, edit] of queue.entries()) {
@@ -159,7 +207,11 @@ async function fill(deps: HiddenCopyDeps, copy: Owned, input: HiddenCopyInput, o
   await readCopy(deps, copy.copyId);
 }
 
-async function run(deps: HiddenCopyDeps, input: HiddenCopyInput, onStep: (step: HiddenCopyStep) => void): Promise<string> {
+async function run(
+  deps: HiddenCopyDeps,
+  input: HiddenCopyInput,
+  onStep: (step: HiddenCopyStep) => void,
+): Promise<string> {
   onStep({ kind: 'copying' });
   const made = await ownCopy(deps, input);
   const copyId = made.copyId ?? stop('copy_unconfirmed');
@@ -183,6 +235,9 @@ export async function createHiddenCopy(
   try {
     return { ok: true, copyId: await run(deps, input, onStep) };
   } catch (reason: unknown) {
-    return { ok: false, code: reason instanceof Stop ? reason.message : desktopFailureCode(reason) };
+    return {
+      ok: false,
+      code: reason instanceof Stop ? reason.message : desktopFailureCode(reason),
+    };
   }
 }

@@ -4,7 +4,13 @@ import { createHiddenCopy, type HiddenCopyDeps, type HiddenCopyStep } from './hh
 
 const item = (id: string, title = 'CTO') => ({ id, title, url: `https://hh.ru/resume/${id}` });
 const PLACES = [{ employer: 'Ромашка', title: 'CTO', period: '2020', text: 'Вёл платформу' }];
-const SKILLS: HhResumeEdit = { id: 's', section: 'skills', was: 'Go', now: 'Go, Kotlin', added: ['Kotlin'] };
+const SKILLS: HhResumeEdit = {
+  id: 's',
+  section: 'skills',
+  was: 'Go',
+  now: 'Go, Kotlin',
+  added: ['Kotlin'],
+};
 const SOURCE = { id: 'src', title: 'CTO' };
 const KNOWN = ['src', 'other'];
 
@@ -17,14 +23,18 @@ beforeEach(() => {
   log = [];
   saved = [];
   listed = [item('src'), item('other', 'COO')];
-  const act = (name: string, result: object) => vi.fn(async (...args: unknown[]) => {
-    log.push(`${name} ${String(typeof args[0] === 'string' ? args[0] : '')}`.trim());
-    return result;
-  });
+  const act = (name: string, result: object) =>
+    vi.fn(async (...args: unknown[]) => {
+      log.push(`${name} ${String(typeof args[0] === 'string' ? args[0] : '')}`.trim());
+      return result;
+    });
   deps = {
     readList: vi.fn(async () => ({ kind: 'ready', resumes: listed })),
     readContent: vi.fn(async (entry: { id: string; title: string }) => ({
-      id: entry.id, title: entry.title, text: 'x', sections: { title: entry.title, about: '', skills: [], places: PLACES },
+      id: entry.id,
+      title: entry.title,
+      text: 'x',
+      sections: { title: entry.title, about: '', skills: [], places: PLACES },
     })),
     copy: vi.fn(async () => {
       log.push('copy');
@@ -53,14 +63,26 @@ beforeEach(() => {
 
 const steps: HiddenCopyStep[] = [];
 const create = (started?: HhResumeCopy) =>
-  createHiddenCopy(deps as unknown as HiddenCopyDeps, { source: SOURCE, vacancyTitle: 'Head of Platform', started }, (step) => steps.push(step));
+  createHiddenCopy(
+    deps as unknown as HiddenCopyDeps,
+    { source: SOURCE, vacancyTitle: 'Head of Platform', started },
+    (step) => steps.push(step),
+  );
 
 describe('B787: скрытая копия резюме hh.ru', () => {
   it('скрывает копию до первой правки, сверяет видимость после должности и в конце', async () => {
     expect(await create()).toEqual({ ok: true, copyId: 'new' });
     expect(log).toEqual([
-      'save creating', 'copy', 'save creating', 'hide new', 'save hidden',
-      'edit title new', 'hide new', 'edit skills new', 'hide new', 'save ready',
+      'save creating',
+      'copy',
+      'save creating',
+      'hide new',
+      'save hidden',
+      'edit title new',
+      'hide new',
+      'edit skills new',
+      'hide new',
+      'save ready',
     ]);
     expect(deps.copy).toHaveBeenCalledWith('src', KNOWN);
     expect(deps.choose).toHaveBeenCalledTimes(2);
@@ -68,7 +90,8 @@ describe('B787: скрытая копия резюме hh.ru', () => {
 
   it('правит только копию', async () => {
     await create();
-    for (const [input] of deps.edit.mock.calls) expect((input as { resumeId: string }).resumeId).toBe('new');
+    for (const [input] of deps.edit.mock.calls)
+      expect((input as { resumeId: string }).resumeId).toBe('new');
   });
 
   it('не скрылась — копия удалена, ничего не заполнено', async () => {
@@ -81,7 +104,10 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     expect(saved.at(-1)).toBeNull();
   });
 
-  it.each([['visibility_unconfirmed', 'copy_left_visible'], ['captcha', 'copy_left_captcha']])(
+  it.each([
+    ['visibility_unconfirmed', 'copy_left_visible'],
+    ['captcha', 'copy_left_captcha'],
+  ])(
     'не скрылась (%s) и не удалилась — об этом сказано, повтор возьмёт ту же копию',
     async (code, shown) => {
       deps.hide.mockResolvedValue({ outcome: 'failed', failureCode: code });
@@ -111,7 +137,9 @@ describe('B787: скрытая копия резюме hh.ru', () => {
   });
 
   it('после должности hh.ru открыл копию всем и не скрыл — удаляем', async () => {
-    deps.hide.mockResolvedValueOnce({ outcome: 'hidden' }).mockResolvedValue({ outcome: 'failed', failureCode: 'x' });
+    deps.hide
+      .mockResolvedValueOnce({ outcome: 'hidden' })
+      .mockResolvedValue({ outcome: 'failed', failureCode: 'x' });
     expect(await create()).toEqual({ ok: false, code: 'copy_removed' });
     expect(deps.edit).toHaveBeenCalledOnce();
   });
@@ -129,6 +157,12 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     expect(saved.at(-1)).toBeNull();
   });
 
+  it('B787: hh.ru не открыл меню — до копии не дошло, начатое снято, повтор возможен', async () => {
+    deps.copy.mockResolvedValue({ outcome: 'failed', failureCode: 'menu_timeout' });
+    expect(await create()).toEqual({ ok: false, code: 'menu_timeout' });
+    expect(saved.at(-1)).toBeNull();
+  });
+
   it('ответа hh.ru нет, а копия в списке — берём её, второй раз не нажимаем', async () => {
     deps.copy.mockImplementation(async () => {
       listed = [...listed, item('new')];
@@ -140,7 +174,10 @@ describe('B787: скрытая копия резюме hh.ru', () => {
 
   it('повтор после сбоя находит копию, появившуюся с начала', async () => {
     listed = [...listed, item('new')];
-    expect(await create({ sourceId: 'src', knownIds: KNOWN, stage: 'creating' })).toEqual({ ok: true, copyId: 'new' });
+    expect(await create({ sourceId: 'src', knownIds: KNOWN, stage: 'creating' })).toEqual({
+      ok: true,
+      copyId: 'new',
+    });
     expect(deps.copy).not.toHaveBeenCalled();
   });
 
@@ -148,7 +185,10 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     'непонятно, какое резюме копия, — останавливаемся и чужое не трогаем',
     async (extra) => {
       listed = [...listed, ...extra];
-      expect(await create({ sourceId: 'src', knownIds: KNOWN, stage: 'creating' })).toEqual({ ok: false, code: 'copy_ambiguous' });
+      expect(await create({ sourceId: 'src', knownIds: KNOWN, stage: 'creating' })).toEqual({
+        ok: false,
+        code: 'copy_ambiguous',
+      });
       expect(deps.copy).not.toHaveBeenCalled();
       expect(deps.hide).not.toHaveBeenCalled();
       expect(deps.remove).not.toHaveBeenCalled();
