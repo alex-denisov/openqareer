@@ -14,6 +14,7 @@ type App = Awaited<ReturnType<typeof buildApp>>;
 const cleanups: Array<() => Promise<void> | void> = [];
 const RISKS = '/api/v1/candidate/footprint/risks';
 const ID = 'a'.repeat(24);
+const REFUSAL = `/api/v1/candidate/footprint/findings/${ID}/removal-refusal`;
 const REQUEST = `/api/v1/candidate/footprint/findings/${ID}/removal-request`;
 const RECHECK = `/api/v1/candidate/footprint/findings/${ID}/recheck`;
 
@@ -171,5 +172,33 @@ describe('B382: путь удаления находки', () => {
     expect(recheck).not.toHaveBeenCalled();
     saveAudit('other', [finding('b'.repeat(24), { kind: 'breach' })]);
     expect((await post(app, REQUEST, 'token-other')).statusCode).toBe(404);
+  });
+
+  it('f03e «Сайт отказал» сохраняет ответ сайта и дату ввода; пустой ответ не принимается', async () => {
+    const { app, saveAudit } = await setup();
+    saveAudit('flagged', [finding(ID, { kind: 'breach', url: 'https://board.test/ad/1' })]);
+    await post(app, REQUEST, 'token-flagged');
+    const send = (text: string) =>
+      app.inject({
+        method: 'POST',
+        url: REFUSAL,
+        headers: { origin: 'http://localhost:3000', authorization: 'Bearer token-flagged' },
+        payload: { text },
+      });
+    expect((await send('   ')).statusCode).toBe(400);
+    const saved = await send('  Архивные объявления не удаляем ');
+    expect(saved.statusCode).toBe(200);
+    const removal = saved.json().data.removal;
+    expect(removal.refusalText).toBe('Архивные объявления не удаляем');
+    expect(Date.parse(removal.refusedAt)).not.toBeNaN();
+    expect(removal.requestedAt).toBeTruthy();
+    const risks = await app.inject({
+      method: 'GET',
+      url: RISKS,
+      headers: { authorization: 'Bearer token-flagged' },
+    });
+    expect(risks.json().data.items[0].removal).toMatchObject({
+      refusalText: 'Архивные объявления не удаляем',
+    });
   });
 });

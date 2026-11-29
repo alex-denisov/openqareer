@@ -10,4 +10,10 @@ export interface FootprintRemoval {
   /** Последняя проверка адреса находки и её итог. */
   readonly checkedAt?: string;
   readonly result?: FootprintRemovalResult;
+  /** f03e: день, когда кандидат внёс отказ сайта, и сам ответ сайта. */
+  readonly refusedAt?: string;
+  readonly refusalText?: string;
 }
+
+/** Длина ответа сайта, который кандидат вносит в f03e. */
+export const REFUSAL_TEXT_MAX = 2000;

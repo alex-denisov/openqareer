@@ -4,6 +4,7 @@ import { Icon, Link, StatusLine, useToast } from '../kit';
 import { buildNodePath, type B640Node } from '../routes';
 import { useScreenChrome, useShell } from '../shell/ShellContext';
 import { FindingDock, RemovalDoneLine } from './FindingDock';
+import { removalDock } from './removalModel';
 import { reviewTarget, useReview } from './FindingRow';
 import { FootprintLoad, StartPage, hasSummary } from './FootprintScreen';
 import {
@@ -15,6 +16,7 @@ import {
   openRisks,
   pageAttrs,
   riskLine,
+  shortDate,
 } from './footprintModel';
 import type { FootprintData } from './useFootprint';
 import { reportFailure } from './reportFailure';
@@ -28,33 +30,58 @@ interface ViewProps {
 function Facts({ item }: { readonly item: FootprintRiskItem }) {
   return (
     <dl className="kv fp-kv">
-      {item.detail ? (<><dt>Где</dt><dd>{item.detail}</dd></>) : null}
+      {item.detail ? (
+        <>
+          <dt>Где</dt>
+          <dd>{item.detail}</dd>
+        </>
+      ) : null}
       {item.mismatch ? (
         <>
           <dt>Что видно</dt>
-          <dd>{item.mismatch.field}: «{item.mismatch.foundValue}», в профиле — «{item.mismatch.profileValue}»</dd>
+          <dd>
+            {item.mismatch.field}: «{item.mismatch.foundValue}», в профиле — «
+            {item.mismatch.profileValue}»
+          </dd>
         </>
       ) : null}
-      {item.levelLabel ? (<><dt>Риск</dt><dd>{riskLine(item)}</dd></>) : null}
+      {item.levelLabel ? (
+        <>
+          <dt>Риск</dt>
+          <dd>{riskLine(item)}</dd>
+        </>
+      ) : null}
     </dl>
   );
 }
 
-function QuietRow({ item, onDone }: { readonly item: FootprintRiskItem; readonly onDone: () => void }) {
+function QuietRow({
+  item,
+  onDone,
+}: {
+  readonly item: FootprintRiskItem;
+  readonly onDone: () => void;
+}) {
   const review = useReview(onDone);
   const target = reviewTarget(item);
   if (!target) return null;
   return (
     <>
       <div className="actions fp-quiet-row">
-        <button className="row-act" type="button"
-          onClick={() => void review.mark(target, 'hidden', 'Отмечено: не проблема')}>
+        <button
+          className="row-act"
+          type="button"
+          onClick={() => void review.mark(target, 'hidden', 'Отмечено: не проблема')}
+        >
           Это не проблема
         </button>
         {/* Расхождение — данные о самом кандидате: «Это не я» к нему не относится. */}
         {target.kind === 'finding' ? (
-          <button className="row-act" type="button"
-            onClick={() => void review.mark(target, 'not_self', 'Отмечено: это не вы')}>
+          <button
+            className="row-act"
+            type="button"
+            onClick={() => void review.mark(target, 'not_self', 'Отмечено: это не вы')}
+          >
             Это не я
           </button>
         ) : null}
@@ -83,8 +110,13 @@ function Letter({ item }: { readonly item: FootprintRiskItem }) {
       <blockquote className="fp-letter" id="fp-letter">
         <p className="fp-clamp">{text}</p>
       </blockquote>
-      <button className="icon-btn li-copy fp-copy" type="button" aria-label="Скопировать письмо"
-        aria-controls="fp-letter" onClick={() => void copy()}>
+      <button
+        className="icon-btn li-copy fp-copy"
+        type="button"
+        aria-label="Скопировать письмо"
+        aria-controls="fp-letter"
+        onClick={() => void copy()}
+      >
         <Icon name="copy" />
       </button>
     </div>
@@ -98,13 +130,23 @@ function ExternalRow({ item }: { readonly item: FootprintRiskItem }) {
         <Icon name="mail" />
         Письмо сайту
       </a>
-      <a className="btn fp-ext" href={GOOGLE_REMOVAL_URL} rel="noopener noreferrer" target="_blank"
-        aria-label="Google: «Результаты с вашими данными», откроется в новой вкладке">
+      <a
+        className="btn fp-ext"
+        href={GOOGLE_REMOVAL_URL}
+        rel="noopener noreferrer"
+        target="_blank"
+        aria-label="Google: «Результаты с вашими данными», откроется в новой вкладке"
+      >
         Google
         <Icon name="out" />
       </a>
-      <a className="btn fp-ext" href={YANDEX_REMOVAL_URL} rel="noopener noreferrer" target="_blank"
-        aria-label="Яндекс: удаление по запросам с именем, откроется в новой вкладке">
+      <a
+        className="btn fp-ext"
+        href={YANDEX_REMOVAL_URL}
+        rel="noopener noreferrer"
+        target="_blank"
+        aria-label="Яндекс: удаление по запросам с именем, откроется в новой вкладке"
+      >
         Яндекс
         <Icon name="out" />
       </a>
@@ -116,25 +158,44 @@ function ExternalRow({ item }: { readonly item: FootprintRiskItem }) {
  * B382: страница найдена по нику, чья она — неизвестно. Сама страница открывается отсюда (из списка
  * внешних ссылок нет); «Это моё» подтверждает её, «Это не моё» убирает из сводки.
  */
-function OwnerRow({ item, onDone }: { readonly item: FootprintRiskItem; readonly onDone: () => void }) {
+function OwnerRow({
+  item,
+  onDone,
+}: {
+  readonly item: FootprintRiskItem;
+  readonly onDone: () => void;
+}) {
   const review = useReview(onDone);
   const target = reviewTarget(item);
   if (!item.url || !target) return null;
   return (
     <>
       <div className="actions fp-owner-row">
-        <a className="btn is-primary" href={item.url} rel="noopener noreferrer" target="_blank"
-          aria-label={`Открыть страницу ${item.title}, откроется в новой вкладке`}>
+        <a
+          className="btn is-primary"
+          href={item.url}
+          rel="noopener noreferrer"
+          target="_blank"
+          aria-label={`Открыть страницу ${item.title}, откроется в новой вкладке`}
+        >
           Открыть страницу
           <Icon name="out" />
         </a>
-        <button className="btn" type="button" disabled={review.busy}
-          onClick={() => void review.confirm(target, 'Отмечено: это ваша страница')}>
+        <button
+          className="btn"
+          type="button"
+          disabled={review.busy}
+          onClick={() => void review.confirm(target, 'Отмечено: это ваша страница')}
+        >
           <Icon name="check" />
           Это моё
         </button>
-        <button className="row-act" type="button" disabled={review.busy}
-          onClick={() => void review.mark(target, 'not_self', 'Отмечено: это не ваша страница')}>
+        <button
+          className="row-act"
+          type="button"
+          disabled={review.busy}
+          onClick={() => void review.mark(target, 'not_self', 'Отмечено: это не ваша страница')}
+        >
           Это не моё
         </button>
       </div>
@@ -143,9 +204,29 @@ function OwnerRow({ item, onDone }: { readonly item: FootprintRiskItem; readonly
   );
 }
 
+/** F3д: сайт отказал — его ответ, письмо и формы поисковиков, повторная проверка. */
+function Refused({ data, item, reload }: ViewProps) {
+  const date = shortDate(item.removal?.refusedAt ?? null);
+  return (
+    <section className="lead" aria-labelledby="pf-t">
+      <h2 className="lead-title is-long" id="pf-t">
+        Сайт отказал
+      </h2>
+      <p className="lead-sub">{item.title} · отказ</p>
+      <dl className="kv fp-kv">
+        <dt>Ответ сайта {date ? <span className="num">{date}</span> : null}</dt>
+        <dd>«{item.removal?.refusalText}»</dd>
+      </dl>
+      <ExternalRow item={item} />
+      <FindingDock data={data} item={item} reload={reload} />
+    </section>
+  );
+}
+
 function Finding({ data, item, reload }: ViewProps) {
   const { navigate } = useShell();
   useScreenChrome({ crumb: item.title });
+  if (removalDock(item) === 'refused') return <Refused data={data} item={item} reload={reload} />;
   const risks = openRisks(data.summary);
   const index = risks.findIndex((entry) => entry.id === item.id);
   const position = index >= 0 ? `Находка ${index + 1} из ${risks.length} · ` : '';
@@ -155,8 +236,13 @@ function Finding({ data, item, reload }: ViewProps) {
   };
   return (
     <section className="lead" aria-labelledby="pf-t">
-      <h2 className="lead-title is-long" id="pf-t">{item.title}</h2>
-      <p className="lead-sub">{position}{FOOTPRINT_CATEGORY_TITLES[item.category].toLowerCase()}</p>
+      <h2 className="lead-title is-long" id="pf-t">
+        {item.title}
+      </h2>
+      <p className="lead-sub">
+        {position}
+        {FOOTPRINT_CATEGORY_TITLES[item.category].toLowerCase()}
+      </p>
       <Facts item={item} />
       {confirmsOwner(item) ? (
         <OwnerRow item={item} onDone={toSummary} />
@@ -175,11 +261,12 @@ function Finding({ data, item, reload }: ViewProps) {
 function Missing() {
   return (
     <section className="lead" aria-labelledby="pf-t">
-      <h2 className="lead-title is-long" id="pf-t">Находки больше нет</h2>
+      <h2 className="lead-title is-long" id="pf-t">
+        Находки больше нет
+      </h2>
       <div className="actions">
         <Link className="btn is-primary" to={buildNodePath('f03')}>
-          <Icon name="list" />
-          К сводке
+          <Icon name="list" />К сводке
         </Link>
       </div>
     </section>
@@ -187,7 +274,13 @@ function Missing() {
 }
 
 /** F3б: одна находка и путь удаления — письмо сайту, формы поисковиков, повторная проверка. */
-export function FindingScreen({ node, findingId }: { readonly node: B640Node; readonly findingId: string }) {
+export function FindingScreen({
+  node,
+  findingId,
+}: {
+  readonly node: B640Node;
+  readonly findingId: string;
+}) {
   return (
     <FootprintLoad node={node}>
       {(data, reload) => {
