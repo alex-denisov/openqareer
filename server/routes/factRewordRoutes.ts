@@ -1,13 +1,9 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { CandidateSnapshot } from '../data/candidateStore';
 import { writeCheckedVariant } from '../domain/checkedVariant';
-import {
-  buildFactRewriteRequest,
-  factRewriteDigest,
-  type FactRewriteProposal,
-} from '../domain/experienceFactRewrite';
+import type { FactRewriteProposal } from '../domain/experienceFactRewrite';
 import { checkFactRewriteVariant } from '../domain/factRewriteVariant';
 import { rewordProposal, rewordRequest, rewordTarget, type RewordTarget } from '../domain/factReword';
 import { EMPTY_RESUME_DRAFT } from '../domain/resumeDraft';
@@ -29,9 +25,23 @@ export type RewordResult =
   | { readonly state: 'none' }
   | { readonly state: 'failed' };
 
-function digestOf(snapshot: CandidateSnapshot): string {
+/**
+ * Отпечаток правки строки: сама строка, её место и факты, из которых она собрана. Правка чужого факта
+ * правку этой строки не гасит (приёмка 29.11: «Другой вариант» отвечал 409 после правки SLA).
+ */
+export function rewordDigest(target: RewordTarget): string {
+  const { language: _language, ...place } = target.place;
+  const { experienceId, memoryId, current, facts } = target;
+  return createHash('sha256')
+    .update(JSON.stringify({ experienceId, memoryId, current, place, facts }))
+    .digest('hex');
+}
+
+/** Отпечаток строки места на этом снимке; `null` — места или строки больше нет. */
+export function rewordDigestOf(snapshot: CandidateSnapshot, experienceId: string): string | null {
   const draft = snapshot.resume?.draft ?? EMPTY_RESUME_DRAFT;
-  return factRewriteDigest(buildFactRewriteRequest(draft, snapshot.memory));
+  const target = rewordTarget(draft, snapshot.memory, experienceId);
+  return target ? rewordDigest(target) : null;
 }
 
 /** Цель сохранённой правки, если строка и факты места те же, что при её подготовке. */
@@ -52,7 +62,7 @@ export function keptRewordTarget(
 
 function keptFor(snapshot: CandidateSnapshot, target: RewordTarget): FactRewriteProposal | null {
   const kept = snapshot.resume?.draft.factRewordProposal;
-  if (kept?.digest !== digestOf(snapshot)) return null;
+  if (kept?.digest !== rewordDigest(target)) return null;
   const same = keptRewordTarget(snapshot, kept.proposal);
   return same?.experienceId === target.experienceId ? kept.proposal : null;
 }
@@ -89,12 +99,12 @@ export async function prepareReword(
   try {
     const text = await writeReword(deps, target, log);
     if (!text) return { state: 'failed' };
-    const digest = digestOf(snapshot);
+    const digest = rewordDigest(target);
     const proposal = rewordProposal(target, text, randomUUID());
     deps.candidateStore.saveFactRewriteProposal(
       candidateId,
       { digest, proposal },
-      (latest) => digestOf(latest) === digest,
+      (latest) => rewordDigestOf(latest, experienceId) === digest,
       'factRewordProposal',
     );
     return { state: 'ready', proposal, before: target.current };

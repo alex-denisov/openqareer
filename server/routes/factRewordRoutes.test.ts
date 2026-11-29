@@ -88,6 +88,35 @@ describe('B786: k06 переписывает строку места, когда
     expect((await reword()).statusCode).toBe(502);
   });
 
+  it('правка чужого факта не гасит правку строки: «Другой вариант» — 201, «Применить» — 200', async () => {
+    const { call, lines, reword, candidates, candidateId } = await harness([REWORDED, VARIANT]);
+    const { proposal } = (await reword()).json().data;
+    // Кандидат сам поправил другой факт того же места (приёмка 29.11: проход B796 правил 99.5–100% SLA).
+    candidates.changeMemory(candidateId, 'margin', { action: 'correct', statement: 'Россети Цифра: рентабельность 41 %' });
+    candidates.changeMemory(candidateId, 'line-2', { action: 'correct', statement: 'Довёл рентабельность до 41%.' });
+    const made = await call('POST', `${URL}/${proposal.id}/variants`, { key: KEY });
+    expect(made.statusCode).toBe(201);
+    expect((await reword()).json().data.proposal.id).toBe(proposal.id);
+    const applied = await call('POST', `${URL}/${proposal.id}/apply`, {
+      only: [KEY], variantId: made.json().data.variants[0].id,
+    });
+    expect(applied.statusCode).toBe(200);
+    expect(lines()).toEqual([VARIANT, 'Довёл рентабельность до 41%.']);
+  });
+
+  it('изменилась сама строка — прежняя правка устарела: 409, новая правка по свежей строке', async () => {
+    const { call, reword, candidates, candidateId } = await harness([
+      REWORDED, 'Возглавлял два направления, где работали 260 специалистов.',
+    ]);
+    const { proposal } = (await reword()).json().data;
+    candidates.changeMemory(candidateId, 'line-1', { action: 'correct', statement: 'Руководил двумя направлениями из 260 специалистов.' });
+    const stale = await call('POST', `${URL}/${proposal.id}/variants`, { key: KEY });
+    expect([stale.statusCode, stale.json().error.code]).toEqual([409, 'rewrite_stale']);
+    const fresh = (await reword()).json().data;
+    expect(fresh.proposal.id).not.toBe(proposal.id);
+    expect(fresh.before).toBe('Руководил двумя направлениями из 260 специалистов.');
+  });
+
   it('места нет — правки нет', async () => {
     const { call } = await harness([REWORDED]);
     const none = await call('POST', `${URL}/reword`, { experienceId: 'missing' });
