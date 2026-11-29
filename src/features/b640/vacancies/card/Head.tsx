@@ -36,7 +36,10 @@ export function Head({ item, companyPath, save }: HeadProps) {
         )}
       </p>
       <p className="v4-co-sub">{sub}</p>
-      <h2 className={cluster.canonicalTitle.length > LONG_TITLE ? 'lead-title is-long' : 'lead-title'} id="vc-title">
+      <h2
+        className={cluster.canonicalTitle.length > LONG_TITLE ? 'lead-title is-long' : 'lead-title'}
+        id="vc-title"
+      >
         {cluster.canonicalTitle}
       </h2>
       {save ? <SaveButton {...save} mobile /> : null}
