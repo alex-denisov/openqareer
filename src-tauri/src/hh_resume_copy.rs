@@ -12,7 +12,8 @@ use crate::connector_session::{
 };
 use crate::hh_apply::{on_hh, wait_for, RunningGuard};
 use crate::hh_resume_copy_scripts::{
-    delete_script, duplicate_script, hide_script, landed_script, menu_script, visibility_script,
+    delete_script, duplicate_script, hide_script, landed_script, landing_code, menu_script,
+    visibility_script,
 };
 use crate::hh_resume_edit::{
     editor_url, open_editor, pause_ms, reset_editor, save, wait_before_next_edit,
@@ -214,7 +215,19 @@ async fn copy(app: &AppHandle, request: &HhCopyRequest) -> Result<String, String
     let pressed = wait_for(&window, &duplicate_script(), STEP_WAIT).await;
     note(app, "duplicate", &pressed);
     match pressed.as_str() {
-        "duplicate_clicked" => landed(&window, &request.known_ids).await,
+        "duplicate_clicked" => {
+            let id = landed(&window, &request.known_ids).await;
+            // B787: куда hh.ru увёл после «Дублировать» — черновик или готовое резюме.
+            if let Ok(url) = window.url() {
+                let query = url.query().map(|q| format!("?{q}")).unwrap_or_default();
+                note(
+                    app,
+                    "landed",
+                    &landing_code(&format!("{}{query}", url.path())),
+                );
+            }
+            id
+        }
         "script_error" => Err("copy_unconfirmed".into()),
         "timeout" => Err("menu_missing".into()),
         _ => Err(pressed),

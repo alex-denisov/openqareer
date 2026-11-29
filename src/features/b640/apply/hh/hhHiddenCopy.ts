@@ -163,7 +163,11 @@ async function readCopy(deps: HiddenCopyDeps, copyId: string): Promise<HhResumeC
   const list = await listOf(deps);
   const listed = list.find((entry) => entry.id === copyId);
   const item = listed ?? { id: copyId, title: UNTITLED, url: `https://hh.ru/resume/${copyId}` };
-  const content = await deps.readContent(item);
+  const content = await deps.readContent(item).catch((reason: unknown) => {
+    // Черновик hh.ru (не опубликован) по своему адресу открывает мастер нового резюме.
+    if (listed?.draft) return stop('copy_is_draft');
+    throw reason;
+  });
   if (!hhSectionsRead(content.sections)) stop(listed ? 'copy_not_read' : 'copy_not_listed');
   const title = content.title.trim() || UNTITLED;
   await deps.choose(listed ? list : [...list, { ...item, title }], content);

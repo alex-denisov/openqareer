@@ -347,12 +347,14 @@ export function parseHhResumesList(html: string, now = new Date()): Array<{
   title: string;
   url: string;
   updatedLabel?: string;
+  draft?: true;
 }> {
   const resumes: Array<{
     id: string;
     title: string;
     url: string;
     updatedLabel?: string;
+    draft?: true;
   }> = [];
 
   // The link is the contract, not the attribute name next to it.
@@ -392,5 +394,23 @@ export function parseHhResumesList(html: string, now = new Date()): Array<{
     }
   }
 
-  return resumes;
+  return [...resumes, ...draftResumeCards(html, resumes)];
+}
+
+/**
+ * B787: неопубликованный черновик hh.ru — карточка без ссылки на /resume/<id>
+ * (`resume-card-link-<id>` с aria-disabled). Так выглядит копия после «Дублировать».
+ */
+function draftResumeCards(html: string, linked: ReadonlyArray<{ id: string }>) {
+  const cardRegex = /<div\b[^>]*data-qa="resume-card-link-([0-9a-f]{30,64})"[^>]*>/giu;
+  const drafts: Array<{ id: string; title: string; url: string; draft: true }> = [];
+  for (const match of html.matchAll(cardRegex)) {
+    const id = match[1];
+    const known = linked.some((resume) => resume.id === id) || drafts.some((resume) => resume.id === id);
+    if (known || !/aria-disabled="true"/iu.test(match[0])) continue;
+    const rest = html.slice(match.index, match.index + 2000);
+    const heading = /data-qa="title"[^>]*>([^<]*)</iu.exec(rest)?.[1]?.trim();
+    drafts.push({ id, title: heading || 'Резюме hh.ru', url: `https://hh.ru/resume/${id}`, draft: true });
+  }
+  return drafts;
 }
