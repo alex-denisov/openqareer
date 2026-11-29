@@ -148,6 +148,30 @@ describe('B796: исправление факта', () => {
     ]);
   });
 
+  // Возврат приёмки 26.11: «Было/Станет» не предлагал «О себе» с «99.5%+».
+  it('правка диапазона предлагает «О себе» с тем же процентом', async () => {
+    const { call, store, candidate } = await setup();
+    const sla = 'Achieved 99.5–100% SLA compliance across all commercial enterprise services';
+    const about = 'Leader, achieving 99.5%+ SLA compliance across all commercial services.';
+    const SLA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4';
+    store.addManualExperienceFact(candidate.id, SLA, sla);
+    const draft = store.getSnapshot(candidate.id).resume!.draft;
+    store.saveResumeDraft(candidate.id, { ...draft, candidate: { ...draft.candidate, about } }, []);
+    const response = await call('POST', URL, {
+      target: { kind: 'memory', id: SLA },
+      before: sla,
+      after: sla.replace('99.5', '99.7'),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().data.proposals).toContainEqual(
+      expect.objectContaining({
+        target: { kind: 'about' },
+        before: about,
+        after: about.replace('99.5%+', '99.7%+'),
+      }),
+    );
+  });
+
   // Набор из аудита 25.11 (S13-80pct-audit.md): память ×3, «О себе», правки и переводы, черновик, варианты.
   it('неотправленное меняется и возвращается, ушедшее с откликом цело', async () => {
     const { call, text, messages, candidate, edits, variants, database, store } = await setup();
@@ -226,7 +250,12 @@ describe('B796: исправление факта', () => {
   it('варианты резюме и постов ушедшего отклика и публикации остаются', async () => {
     const { call, candidate, variants, database } = await setup();
     const now = '2026-11-25T00:00:00.000Z';
-    const add = (kind: 'resume' | 'post' | 'headline', subjectId: string, payload?: object, text = 'Margin from 16% to 80%') =>
+    const add = (
+      kind: 'resume' | 'post' | 'headline',
+      subjectId: string,
+      payload?: object,
+      text = 'Margin from 16% to 80%',
+    ) =>
       variants.add({
         candidateId: candidate.id,
         kind,

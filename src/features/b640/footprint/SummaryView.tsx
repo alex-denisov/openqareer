@@ -9,6 +9,7 @@ import type { FootprintData } from './useFootprint';
 import { repeatIds, useStartSearch } from './useStartSearch';
 import { reportFailure } from './reportFailure';
 import { checksStatus } from './removalModel';
+import { NetworkRows } from './NetworkRows';
 
 const PAGE = 20;
 
@@ -92,7 +93,7 @@ function ChecksModule({ data, reload }: ViewProps) {
   return (
     <section className="mod" aria-labelledby="fp-sum">
       <h3 className="mod-title" id="fp-sum">Проверки и запросы</h3>
-      {checked || status.requests.length > 0 ? (
+      {checked || status.requests.length > 0 || data.summary.networks?.length ? (
         <dl className="kv">
           {checked ? (
             <>
@@ -106,6 +107,7 @@ function ChecksModule({ data, reload }: ViewProps) {
               <dd>{`${request.title} — сайту ${request.date}`}</dd>
             </Fragment>
           ))}
+          <NetworkRows networks={data.summary.networks} />
         </dl>
       ) : null}
       {repeat.error ? <StatusLine state="err" text={repeat.error} /> : null}
