@@ -146,7 +146,7 @@ test.describe('B658: «Офферы» нового кабинета', () => {
     await expect(page.getByLabel('Оклад', { exact: true })).toHaveValue('520 000');
     await expect(page.getByLabel('Валюта')).toHaveValue('RUB');
     await expect(page.getByLabel('Налог, %')).toHaveValue('0');
-    // «до 2 окладов» — потолок, а не бонус (B645, o06a): поле остаётся прежним и «с ваших слов».
+    // «до 2 окладов» — потолок, а не бонус (B645, o06a): поле остаётся прежним, без пометки источника.
     await expect(page.getByLabel('Годовой бонус / премия')).toHaveValue('0');
     await expect(page.getByLabel('Формат работы')).toHaveValue('hybrid');
     await expect(page.getByLabel('Срок ответа')).toHaveValue('14.11.2026');
@@ -157,9 +157,10 @@ test.describe('B658: «Офферы» нового кабинета', () => {
     await expectGates(page);
     await page.getByLabel('Оклад', { exact: true }).fill('530 000');
     await expect(page.locator('.of-f.is-letter')).toHaveCount(8);
+    // Пометок источника нет (правило владельца): поле, исправленное кандидатом, без подписи.
     await expect(
       page.locator('.of-f', { has: page.getByLabel('Оклад', { exact: true }) }).locator('.of-src'),
-    ).toHaveText('с ваших слов');
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Сохранить условия' }).click();
     await expect(page.getByText('Условия сохранены')).toBeVisible();
     const put = mock.calls.find((call) => call.startsWith('PUT offer o-green')) ?? '';
