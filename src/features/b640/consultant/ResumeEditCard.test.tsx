@@ -300,6 +300,30 @@ describe('o07 → k06: правка резюме у консультанта', (
     expect(button(root, 'Отклонить')).toBeTruthy();
   });
 
+  it('B786: правка устарела — «Другой вариант» заново просит правку строки, а не шлёт прежний id', async () => {
+    const line = (id: string, text: string) => ({
+      proposal: {
+        id,
+        places: [{ experienceId: 'e1', bullets: [{ text, sourceFactIds: ['line'], replacesMemoryId: 'line' }] }],
+        leftOutFactIds: [],
+        sourceFactIds: ['line'],
+      },
+      before: 'Вела бэкенд платёжного шлюза.',
+    });
+    api.requestFactReword.mockResolvedValueOnce(line('old', NOW));
+    api.requestFactReword.mockResolvedValueOnce(line('fresh', 'Отвечала за бэкенд платёжного шлюза.'));
+    api.createFactRewriteVariant.mockRejectedValueOnce(
+      new CoachApiError('Факты или места работы изменились.', 'rewrite_stale', true),
+    );
+    const root = await open('m1', { kind: 'reword', experienceId: 'e1' });
+    await press(root, 'Другой вариант');
+    await settle();
+    expect(api.requestFactReword).toHaveBeenCalledTimes(2);
+    expect(api.createFactRewriteVariant).toHaveBeenCalledTimes(1);
+    expect(shown(root)).toBe('Отвечала за бэкенд платёжного шлюза.');
+    expect(root.textContent).not.toContain('Факты или места работы изменились');
+  });
+
   it('вариант не собрался — прежний текст на месте, «Повторить» просит снова', async () => {
     api.createFactRewriteVariant.mockRejectedValueOnce(new Error('503'));
     api.createFactRewriteVariant.mockResolvedValueOnce({ variants: [variant(1)], remaining: 2 });

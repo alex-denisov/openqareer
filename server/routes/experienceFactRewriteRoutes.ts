@@ -22,7 +22,7 @@ import { EMPTY_RESUME_DRAFT, MAX_REWRITE_BULLETS, type ResumePendingFactRewrite 
 import type { ExperienceFactRewriter } from '../providers/experienceFactRewriter';
 import type { RouteDeps } from './deps';
 import { factRewriteSubject, registerFactRewriteVariantRoutes } from './factRewriteVariantRoutes';
-import { keptRewordTarget, registerFactRewordRoutes } from './factRewordRoutes';
+import { keptRewordTarget, registerFactRewordRoutes, rewordDigest, rewordDigestOf } from './factRewordRoutes';
 import {
   authenticateCandidate,
   csrfError,
@@ -266,15 +266,25 @@ function pendingById(snapshot: CandidateSnapshot, id: string): ResumePendingFact
 /** Variants of a rewording read their facts from memory: they are not the facts on offer. */
 function variantSourceOf(snapshot: CandidateSnapshot, id: string) {
   const pending = pendingById(snapshot, id);
+  if (!pending) return null;
   const request = rewriteRequestOf(snapshot);
-  if (pending?.digest !== requestDigest(request)) return null;
   if (pending !== snapshot.resume?.draft.factRewordProposal) {
-    return { proposal: pending.proposal, request };
+    return pending.digest === requestDigest(request) ? { proposal: pending.proposal, request } : null;
   }
   // Факты строятся заново, как при подготовке: ставшие чувствительными или неподтверждёнными к модели не идут.
+  // Правку строки гасит только сама строка и её место, не чужие факты (B786, приёмка 29.11).
   const target = keptRewordTarget(snapshot, pending.proposal);
-  if (!target) return null;
+  if (!target || pending.digest !== rewordDigest(target)) return null;
   return { proposal: pending.proposal, request: { ...request, facts: target.facts } };
+}
+
+/** Действует ли предложение на этом снимке: правка строки сверяется по своей строке и месту. */
+function stillCurrent(pending: ResumePendingFactRewrite, reword: boolean) {
+  const experienceId = pending.proposal.places[0]?.experienceId;
+  return (snapshot: CandidateSnapshot): boolean =>
+    reword && experienceId
+      ? rewordDigestOf(snapshot, experienceId) === pending.digest
+      : digestOf(snapshot) === pending.digest;
 }
 
 const handleApply = (variants: SqliteTextVariantRepository): Handler => async (deps, request, reply) => {
@@ -283,8 +293,10 @@ const handleApply = (variants: SqliteTextVariantRepository): Handler => async (d
   const { id } = idParams.parse(request.params);
   const body = applyBody.safeParse(request.body ?? undefined);
   if (!body.success) return editError(request, reply);
-  const pending = pendingById(deps.candidateStore.getSnapshot(candidate.id), id);
+  const snapshot = deps.candidateStore.getSnapshot(candidate.id);
+  const pending = pendingById(snapshot, id);
   if (!pending) return staleError(request, reply);
+  const reword = pending === snapshot.resume?.draft.factRewordProposal;
   const variantText = variantTextOf(variants, candidate.id, id, body.data);
   if (variantText === null) return editError(request, reply);
   const proposal = editedProposal(pending.proposal, body.data?.edits ?? {}, body.data?.only, variantText);
@@ -293,7 +305,7 @@ const handleApply = (variants: SqliteTextVariantRepository): Handler => async (d
     const rewrite = deps.candidateStore.applyExperienceFactRewrite(
       candidate.id,
       proposal,
-      (snapshot) => digestOf(snapshot) === pending.digest,
+      stillCurrent(pending, reword),
     );
     return reply200(request, { rewrite });
   } catch (error) {

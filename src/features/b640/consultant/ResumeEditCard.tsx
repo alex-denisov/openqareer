@@ -174,16 +174,26 @@ function HalfSheet() {
   return <span ref={end} hidden />;
 }
 
-/** Варианты пункта: показанный текст и его номер; в резюме идёт показанный. */
-function useEditVariants(edit: ResumeEdit) {
+/**
+ * Варианты пункта: показанный текст и его номер; в резюме идёт показанный. Правка устарела — «Другой
+ * вариант» и «Повторить» просят правку заново на свежем снимке, а не прежний id (приёмка 29.11).
+ */
+function useEditVariants(edit: ResumeEdit, onStale: () => void) {
   const { proposalId, key } = edit;
   const [text, setText] = useState(edit.text);
   const source = useMemo(
     () => ({
       load: (signal: AbortSignal) => listFactRewriteVariants(proposalId, key, signal),
-      create: (wish: VariantWish) => createFactRewriteVariant(proposalId, key, wish),
+      create: async (wish: VariantWish) => {
+        try {
+          return await createFactRewriteVariant(proposalId, key, wish);
+        } catch (reason) {
+          if (isStale(reason)) onStale();
+          throw reason;
+        }
+      },
     }),
-    [proposalId, key],
+    [proposalId, key, onStale],
   );
   return { text, variants: useTextVariants(source, { draftText: edit.text, text, setText }) };
 }
@@ -268,10 +278,11 @@ interface EditSectionProps {
   readonly error: ReactNode;
   readonly onApply: (variantId?: string) => void;
   readonly onDecline: () => void;
+  readonly onStale: () => void;
 }
 
-function EditSection({ edit, reason, busy, error, onApply, onDecline }: EditSectionProps) {
-  const { text, variants } = useEditVariants(edit);
+function EditSection({ edit, reason, busy, error, onApply, onDecline, onStale }: EditSectionProps) {
+  const { text, variants } = useEditVariants(edit, onStale);
   return (
     <section
       className="ec"
@@ -353,6 +364,7 @@ export function ResumeEditCard({ source, reason, memory, messages }: ResumeEditC
         error={error}
         onApply={(variantId) => apply(edit, variantId)}
         onDecline={() => decline(edit)}
+        onStale={reload}
       />
       <HalfSheet />
     </>

@@ -1,4 +1,5 @@
 import { withoutWriteClaims } from '../domain/factCorrection';
+import { withoutWishRequest } from '../domain/resumeEditReply';
 import { correctionCards } from '../domain/factCorrectionProposals';
 import { resumeEditRequest, type ResumeEditRequest } from '../domain/resumeEditRequest';
 import { prepareReword } from './factRewordRoutes';
@@ -172,7 +173,11 @@ async function honestTurn(
   const withCards = cards.length > 0 ? { ...input, correctionCards: cards } : input;
   return {
     input: edit && ready ? { ...withCards, resumeEditCard: { place: edit.place } } : withCards,
-    honest: (message) => withoutWriteClaims(message, cards.length > 0 || ready),
+    honest: (message) => {
+      const truthful = withoutWriteClaims(message, cards.length > 0 || ready);
+      // B786: у «Другой вариант» k06 нет окна пожелания — просьбу «скажите, что поправить» не показываем.
+      return edit && ready ? withoutWishRequest(truthful) : truthful;
+    },
   };
 }
 
