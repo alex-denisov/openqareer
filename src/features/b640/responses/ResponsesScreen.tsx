@@ -140,7 +140,7 @@ function useResponsesList(): ListState {
   const { state, reload, setData } = useAsync(loadResponses, 'Отклики не загрузились.');
   const marks = useResponseMarks();
   const manual = useManualQueue();
-  const chatForms = useChatForms();
+  const chatForms = useChatForms(state.data);
   const all = useMemo<readonly ListedResponse[]>(() => {
     const now = new Date();
     const rows = (state.data ?? []).map((application) => ({

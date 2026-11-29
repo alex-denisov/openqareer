@@ -1,32 +1,70 @@
 import type { HhChatFormInput } from '../../../../../shared/hhChatQuestionnaire';
+import { readSessionPage } from '../../../connections/connectorSession';
+import { chatDataUrl, chatQuestionnaire, negotiationChats } from './hhChatParse';
+import { ensureSettledHhWindow } from './hhWindow';
 
 /**
- * B807: чтение анкеты из чата отклика hh.ru в окне приложения. Чат читается только в сессии
- * кандидата и только на чтение: приложение ничего в него не пишет.
- *
- * Разбор чата ещё не подключён: разметку чата hh.ru сначала снимают в окне приложения
- * (правило «сначала изучить страницу»), и только по снятой разметке пишется чтение.
+ * B807: анкеты из чатов откликов hh.ru, прочитанные в окне hh.ru кандидата. Только чтение:
+ * список откликов и JSON истории чата; страница чата не открывается (она ставит «прочитано»),
+ * в чат приложение ничего не пишет.
  */
-export interface HhChatReader {
-  /** Анкета из чата отклика; `null` — анкеты нет или чат не читается. */
-  read(application: HhChatTarget): Promise<HhChatFormInput | null>;
-}
-
-/** Отклик, чей чат читается: адрес вакансии на hh.ru и, если известен, чат. */
 export interface HhChatTarget {
   readonly applicationId: string;
-  readonly vacancyUrl: string | null;
-  readonly chatUrl: string | null;
+  /** Номер вакансии на hh.ru из адреса отклика. */
+  readonly hhVacancyId: string;
 }
 
-/** Пока разбор чата не подключён, анкет из чата нет. */
-export const hhChatReader: HhChatReader = {
-  read: async () => null,
+export interface HhChatFound {
+  readonly applicationId: string;
+  readonly form: HhChatFormInput;
+}
+
+/** Чтение страницы в окне hh.ru; подменяется в тестах. */
+export type HhPageReader = (url: string) => Promise<string | null>;
+
+const NEGOTIATIONS_URL = 'https://hh.ru/applicant/negotiations';
+/** Чатов за один проход: окно hh.ru одно, остальные действия ждут его. */
+export const HH_CHAT_READS_MAX = 10;
+
+const readInWindow: HhPageReader = async (url) => {
+  const page = await readSessionPage('hh', url);
+  return page.ok && page.body ? page.body : null;
 };
 
+/** Анкеты в активных чатах тех откликов, что знает кабинет. */
+export async function findChatForms(
+  targets: readonly HhChatTarget[],
+  read: HhPageReader = readInWindow,
+): Promise<readonly HhChatFound[]> {
+  if (targets.length === 0) return [];
+  const list = await read(NEGOTIATIONS_URL);
+  if (!list) return [];
+  const byVacancy = new Map(targets.map((target) => [target.hhVacancyId, target.applicationId]));
+  const chats = negotiationChats(list)
+    .filter((chat) => !chat.archived && chat.messages > 1 && byVacancy.has(chat.vacancyId))
+    .slice(0, HH_CHAT_READS_MAX);
+  const found: HhChatFound[] = [];
+  for (const chat of chats) {
+    const body = await read(chatDataUrl(chat.chatId));
+    const form = body ? chatQuestionnaire(body, chat.chatId) : null;
+    if (form) found.push({ applicationId: byVacancy.get(chat.vacancyId)!, form });
+  }
+  return found;
+}
+
+/** Проход в настольном приложении: без входа в hh.ru не читаем ничего. */
+export async function readChatFormsInApp(
+  targets: readonly HhChatTarget[],
+): Promise<readonly HhChatFound[]> {
+  if (targets.length === 0) return [];
+  if ((await ensureSettledHhWindow()) !== 'ready') return [];
+  return findChatForms(targets);
+}
+
 /**
- * Ответы уходят в чат только по кнопке кандидата. Приложение вставит их в поле чата, когда
- * разбор чата будет подключён; до тех пор — `unavailable`, и кнопка копирует ответы и открывает чат.
+ * Ответы уходят в чат только по кнопке кандидата. Вставка в поле чата из приложения не подключена:
+ * страница чата при открытии ставит «прочитано», а отправку проверяем только на настоящем ответе
+ * владельца. До тех пор — `unavailable`, и кнопка копирует ответы и открывает чат.
  */
 export interface HhChatAnswerPlacer {
   place(chatUrl: string, text: string): Promise<'placed' | 'unavailable'>;
