@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FootprintFinding } from './adapters/footprintAdapter';
-import { isPlatformServiceUrl, pageOf, withOwnership } from './footprintOwnership';
+import type { CandidateFootprintFinding } from '../../shared/candidateFootprint';
+import {
+  isPlatformServiceUrl,
+  pageOf,
+  previousWithOwnership,
+  withOwnership,
+} from './footprintOwnership';
 
 const found = (adapter: string, url: string, kind = 'profile'): FootprintFinding => ({
   adapter,
@@ -108,5 +114,42 @@ describe('B668: «скорее вы» только по ссылке из про
       [...owned, 'https://www.youtube.com/@YouTube'],
     );
     expect(result).toEqual([]);
+  });
+});
+
+describe('B668: прежние находки по ссылке и нику пересчитываются', () => {
+  const previous = (
+    sources: string[],
+    url: string,
+    review: CandidateFootprintFinding['review'] = 'unreviewed',
+  ) =>
+    ({
+      ...found(sources[0], url),
+      id: url,
+      sources,
+      receipts: [],
+      automatedMatch: 'likely_self',
+      review,
+      match: review === 'confirmed_self' ? 'confirmed_self' : 'likely_self',
+    }) as CandidateFootprintFinding;
+
+  it('по нику без ссылки из профиля — «не подтверждено»; решение кандидата остаётся', () => {
+    const result = previousWithOwnership(
+      [
+        previous(['sherlock'], 'https://www.duolingo.com/profile/ada'),
+        previous(['maigret'], 'https://github.com/ada', 'confirmed_self'),
+        previous(['sherlock'], 'https://t.me/ada'),
+        previous(['exa'], 'https://aeroleads.com/in/ada'),
+        previous(['sherlock', 'exa'], 'https://habr.com/ada'),
+      ],
+      ['https://t.me/ada'],
+    );
+    expect(result.map((f) => [f.automatedMatch, f.match])).toEqual([
+      ['unknown', 'unknown'],
+      ['unknown', 'confirmed_self'],
+      ['likely_self', 'likely_self'],
+      ['likely_self', 'likely_self'],
+      ['likely_self', 'likely_self'],
+    ]);
   });
 });

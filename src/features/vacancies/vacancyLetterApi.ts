@@ -1,5 +1,6 @@
 import type { LetterDeliveryChannel } from '../../../shared/recruiterChannel';
 import { apiFetch, readData } from '../coach/apiClient';
+import { withLetterDeadline } from './letterDeadline';
 export type LetterLanguage = 'ru' | 'en';
 export type LetterTone = 'executive' | 'confident' | 'technical';
 
@@ -131,11 +132,15 @@ export interface ApprovedVacancyLetterResult {
 export async function getVacancyConnectionCircles(
   vacancyId: string,
 ): Promise<VacancyConnectionCircles> {
-  const response = await apiFetch(
-    '/api/v1/candidate/vacancies/' + encodeURIComponent(vacancyId) + '/connection-circles',
-    { method: 'GET' },
+  return withLetterDeadline(
+    'circles',
+    () =>
+      apiFetch(
+        '/api/v1/candidate/vacancies/' + encodeURIComponent(vacancyId) + '/connection-circles',
+        { method: 'GET' },
+      ),
+    (response) => readData<VacancyConnectionCircles>(response),
   );
-  return readData<VacancyConnectionCircles>(response);
 }
 
 export async function approveVacancyLetter(
