@@ -1,5 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { RejectionCandidateReason, RejectionReason } from '../../shared/rejectionReview';
+import type {
+  RejectionCandidateReason,
+  RejectionReason,
+  RejectionStepMark,
+} from '../../shared/rejectionReview';
 import { SealedText } from '../data/sealedText';
 import { applySqliteBusyTimeout } from '../data/sqliteBusyTimeout';
 
@@ -22,6 +26,13 @@ CREATE TABLE IF NOT EXISTS rejection_review_feedback (
   candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
   helped INTEGER NOT NULL CHECK (helped IN (0, 1)),
   recorded_at TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS rejection_review_step_marks (
+  candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+  step_key TEXT NOT NULL,
+  mark TEXT NOT NULL CHECK (mark IN ('done', 'unfit')),
+  recorded_at TEXT NOT NULL,
+  PRIMARY KEY (candidate_id, step_key)
 ) STRICT;
 `;
 
@@ -130,5 +141,31 @@ export class SqliteRejectionReviewRepository {
            helped = excluded.helped, recorded_at = excluded.recorded_at`,
       )
       .run(candidateId, helped ? 1 : 0, recordedAt);
+  }
+
+  /** o07: отметки кандидата по рекомендациям разбора. */
+  marks(candidateId: string): Record<string, RejectionStepMark> {
+    const rows = this.database
+      .prepare('SELECT step_key, mark FROM rejection_review_step_marks WHERE candidate_id = ?')
+      .all(candidateId) as unknown as { step_key: string; mark: RejectionStepMark }[];
+    return Object.fromEntries(rows.map((row) => [row.step_key, row.mark]));
+  }
+
+  /** `null` снимает отметку: рекомендация возвращается. */
+  saveMark(candidateId: string, key: string, mark: RejectionStepMark | null, recordedAt: string): void {
+    if (mark === null) {
+      this.database
+        .prepare('DELETE FROM rejection_review_step_marks WHERE candidate_id = ? AND step_key = ?')
+        .run(candidateId, key);
+      return;
+    }
+    this.database
+      .prepare(
+        `INSERT INTO rejection_review_step_marks (candidate_id, step_key, mark, recorded_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(candidate_id, step_key) DO UPDATE SET
+           mark = excluded.mark, recorded_at = excluded.recorded_at`,
+      )
+      .run(candidateId, key, mark, recordedAt);
   }
 }

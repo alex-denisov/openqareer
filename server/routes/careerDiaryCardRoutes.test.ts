@@ -551,6 +551,24 @@ describe('B684: план адаптации под флагом', () => {
     expect(titles.sort()).toEqual(['Задача a', 'Задача b', 'Задача c', 'Задача d']);
   });
 
+  it('s03d: встречи плана (что, дата и время) сохраняются, неверное время — 400', async () => {
+    const { app } = await setup();
+    const workplaceId = await workplaceWithPlan(app, flagged, [task('a')]);
+    const url = `${DIARY}/workplaces/${workplaceId}/adaptation`;
+    const meetings = [
+      { id: 'm1', what: 'Встреча один на один с руководителем', at: '2026-12-15T11:00' },
+    ];
+    const saved = await call(app, 'PATCH', url, flagged, { meetings });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().data.meetings).toEqual(meetings);
+    const kept = await call(app, 'PATCH', url, flagged, { relocated: true });
+    expect(kept.json().data.meetings).toEqual(meetings);
+    const bad = await call(app, 'PATCH', url, flagged, {
+      meetings: [{ id: 'm2', what: 'Встреча', at: '15 декабря' }],
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it('шаг, группа, цель задачи, цели этапов и поля кандидата сохраняются', async () => {
     const { app, databasePath } = await setup();
     const goal = await legacyGoal(app, flagged, 'Выпускать релиз за неделю');

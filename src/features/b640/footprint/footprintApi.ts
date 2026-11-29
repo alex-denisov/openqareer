@@ -69,6 +69,22 @@ export async function recheckFinding(findingId: string): Promise<FootprintRemova
   return (await readData<RemovalResponse>(response)).removal;
 }
 
+/** f03e «Сайт отказал»: ответ сайта сохраняется у находки. */
+export async function saveRemovalRefusal(
+  findingId: string,
+  text: string,
+): Promise<FootprintRemoval> {
+  const response = await apiFetch(
+    `/api/v1/candidate/footprint/findings/${encodeURIComponent(findingId)}/removal-refusal`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+    },
+  );
+  return (await readData<RemovalResponse>(response)).removal;
+}
+
 const profileFactUrl = (findingId: string): string =>
   `/api/v1/candidate/footprint/findings/${encodeURIComponent(findingId)}/profile-fact`;
 

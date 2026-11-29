@@ -5,6 +5,8 @@ import {
   REJECTION_NOTE_MAX_LENGTH,
   REJECTION_REASONS,
   REJECTION_REVIEW_MIN_SAMPLE,
+  REJECTION_STEP_KEY_MAX_LENGTH,
+  REJECTION_STEP_MARKS,
 } from '../../shared/rejectionReview';
 import { SqliteRejectionReviewRepository } from '../candidate/sqliteRejectionReviewRepository';
 import {
@@ -45,6 +47,12 @@ const reasonSchema = z
   })
   .strict();
 const feedbackSchema = z.object({ helped: z.boolean() }).strict();
+const stepMarkSchema = z
+  .object({
+    key: z.string().trim().min(1).max(REJECTION_STEP_KEY_MAX_LENGTH),
+    mark: z.enum(REJECTION_STEP_MARKS).nullable(),
+  })
+  .strict();
 
 function candidateId(deps: BoundDeps, request: FastifyRequest, reply: FastifyReply): string | null {
   const principal = requireCabinetB640(request, reply, deps);
@@ -148,7 +156,8 @@ const getReview: Handler = async (deps, request, reply) => {
     resumeFactIds: resumeFactIds(deps, candidate),
   });
   const checks = lowDataChecks(deps, candidate, stored);
-  return { data: checks ? { ...review, checks } : review, meta: { requestId: request.id } };
+  const marked = { ...review, marks: deps.review.marks(candidate) };
+  return { data: checks ? { ...marked, checks } : marked, meta: { requestId: request.id } };
 };
 
 const putReason: Handler = async (deps, request, reply) => {
@@ -208,6 +217,18 @@ const putFeedback: Handler = async (deps, request, reply) => {
   return { data: { helped: parsed.data.helped }, meta: { requestId: request.id } };
 };
 
+const putStepMark: Handler = async (deps, request, reply) => {
+  const candidate = candidateId(deps, request, reply);
+  if (!candidate) return reply;
+  const parsed = stepMarkSchema.safeParse(request.body ?? {});
+  if (!parsed.success) {
+    return sendError(reply, request, 400, 'invalid_step_mark', 'Отметка не распознана.', false);
+  }
+  const { key, mark } = parsed.data;
+  deps.review.saveMark(candidate, key, mark, new Date().toISOString());
+  return { data: { key, mark }, meta: { requestId: request.id } };
+};
+
 export function registerRejectionReviewRoutes(
   app: FastifyInstance,
   deps: RejectionReviewRouteDeps,
@@ -226,6 +247,11 @@ export function registerRejectionReviewRoutes(
     '/api/v1/candidate/applications/rejection-review/feedback',
     write,
     withDeps(bound, putFeedback),
+  );
+  app.put(
+    '/api/v1/candidate/applications/rejection-review/steps',
+    write,
+    withDeps(bound, putStepMark),
   );
   app.put('/api/v1/candidate/applications/:id/rejection-reason', write, withDeps(bound, putReason));
 }
