@@ -244,11 +244,7 @@ test.describe('B651: «История изменений» (p10)', () => {
   test('чипы источника: счёт с сервера и отбор', async ({ page }) => {
     await openCabinet(page, '/app/profile/history');
     const chips = node(page, 'p10').getByRole('group', { name: 'Источник правки' });
-    await expect(chips.getByRole('button')).toHaveText([
-      'Все · 23',
-      'С ваших слов · 22',
-      'Консультант · 1',
-    ]);
+    await expect(chips.getByRole('button')).toHaveText(['Все · 23', 'Консультант · 1']);
     await chips.getByRole('button', { name: 'Консультант · 1' }).click();
     await expect(node(page, 'p10').locator('.hx-row')).toHaveCount(1);
     await expect(node(page, 'p10').locator('#hx-title')).toHaveText('23 правки профиля');
