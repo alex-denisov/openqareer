@@ -296,6 +296,16 @@ it('B787: выбор «Правки в текущее» — без копии, �
   expect(desktop.copyHhResume).not.toHaveBeenCalled();
 });
 
+it('B787: пока список резюме не пришёл — «Читаем резюме hh.ru», не пустая колонка', async () => {
+  api.getHhResumes.mockReturnValue(new Promise(() => undefined));
+  expect(await render()).toContain('Читаем резюме hh.ru');
+});
+
+it('B787: список резюме не загрузился — сообщение, не пустая колонка', async () => {
+  api.getHhResumes.mockRejectedValue(new Error('network'));
+  expect(await render()).toContain('Резюме hh.ru не загрузились.');
+});
+
 it('B787: вакансия закрыта (vacancy_not_found) — «Вакансия закрыта на hh.ru», без «Повторить»', async () => {
   const { CoachApiError } = await import('../../../coach/apiClient');
   api.getHhResumeEdits.mockRejectedValue(
