@@ -161,6 +161,25 @@ export function editReply(
   return [head, ...facts].join(' ');
 }
 
+/**
+ * Строка «Применено · Отменить» в видимой части чата. На 390 после «Применить» половинный лист
+ * закрывается, возвращаются реплика и поле ввода, и строка уходила под край чата (приёмка 29.11).
+ * Два кадра — после того, как оболочка сняла половинный лист.
+ */
+function ShowAbove() {
+  const mark = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() =>
+        mark.current?.previousElementSibling?.scrollIntoView({ block: 'nearest' }),
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <span ref={mark} hidden />;
+}
+
 const HALF_SHEET = { rootData: { half: '1' } } as const;
 
 /** K6: ширина панели 400, на 390 — половина экрана без поля ввода; карточка в видимой части. */
@@ -333,6 +352,7 @@ export function ResumeEditCard({ source, reason, memory, messages }: ResumeEditC
     return (
       <>
         <ResultLine text="Применено" onUndo={busy ? undefined : () => revert(state.rewriteId)} />
+        <ShowAbove />
         {error}
       </>
     );
