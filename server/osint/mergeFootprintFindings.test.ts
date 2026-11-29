@@ -77,4 +77,30 @@ describe('mergeFootprintFindings', () => {
       sources: ['sherlock', 'maigret'],
     });
   });
+
+  it('B668: оценку даёт текущий прогон — прежняя «скорее вы» не перебивает «не подтверждено»', () => {
+    const earlier: CandidateFootprintFinding = {
+      ...profileFinding('sherlock', 'https://www.duolingo.com/profile/ada'),
+      id: 'finding-nick',
+      sources: ['sherlock'],
+      receipts: [profileFinding('sherlock', 'https://www.duolingo.com/profile/ada').receipt],
+      automatedMatch: 'likely_self',
+      review: 'unreviewed',
+      match: 'likely_self',
+    };
+    const merged = mergeFootprintFindings(
+      [{ ...profileFinding('sherlock', 'https://www.duolingo.com/profile/ada'), match: 'unknown' }],
+      [earlier],
+    );
+    expect(merged[0]).toMatchObject({ id: 'finding-nick', automatedMatch: 'unknown', match: 'unknown' });
+  });
+
+  it('B668: в одном прогоне два источника одной страницы — сильнейшая оценка', () => {
+    const url = 'https://t.me/ada';
+    const merged = mergeFootprintFindings([
+      { ...profileFinding('sherlock', url), match: 'unknown' },
+      profileFinding('wayback', url),
+    ], []);
+    expect(merged[0]).toMatchObject({ automatedMatch: 'likely_self' });
+  });
 });
