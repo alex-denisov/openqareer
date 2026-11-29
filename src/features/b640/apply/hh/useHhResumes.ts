@@ -31,6 +31,8 @@ export interface HhResumesState {
   /** Что прочитано в прошлый раз: выбранное резюме и весь список. */
   readonly snapshot: HhResumeSnapshot | null;
   readonly loading: boolean;
+  /** B787: список резюме не загрузился — кандидат видит это, а не пустую колонку. */
+  readonly failed: boolean;
   readonly picker: HhPicker;
   /** Открыть выбор: список и содержимое резюме читаются в сессии кандидата заново. */
   readonly openPicker: () => void;
@@ -148,6 +150,11 @@ async function pickerList(previous: HhResumeSnapshot | null, vacancyId: string, 
 const signInHh = () => void openHhSignIn();
 
 /** Резюме hh.ru кандидата: список и содержимое — из его сессии hh.ru; сверка с вакансией — на сервере. */
+/** Чтение списка: идёт (в том числе повторное) или не удалось. */
+function loadStatus(status: string, refreshing: boolean): { readonly loading: boolean; readonly failed: boolean } {
+  return { loading: status === 'loading' || refreshing, failed: status === 'error' };
+}
+
 export function useHhResumes(vacancyId: string, options: HhResumesOptions = {}): HhResumesState {
   const load = useCallback((signal: AbortSignal) => getHhResumes(signal, vacancyId), [vacancyId]);
   const { state, replaceData } = useAsync(load, '');
@@ -193,7 +200,7 @@ export function useHhResumes(vacancyId: string, options: HhResumesOptions = {}):
 
   return {
     snapshot,
-    loading: state.status === 'loading' || refreshing,
+    ...loadStatus(state.status, refreshing),
     picker,
     openPicker,
     closePicker: () => setPicker({ kind: 'closed' }),
