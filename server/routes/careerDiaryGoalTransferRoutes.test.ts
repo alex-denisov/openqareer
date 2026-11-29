@@ -300,8 +300,9 @@ describe('s03d: «В профиль: результат» со слов канд
     expect(second.statusCode, second.body).toBe(200);
     const experience = candidateStore.getSnapshot(candidateId).resume?.draft?.experience ?? [];
     expect(experience).toHaveLength(2);
-    expect(experience[0]).toMatchObject({ id: 'e1', bulletMemoryIds: [] });
-    const place = experience[1]!;
+    // Текущая работа из плана — первой: профиль показывает места в порядке черновика.
+    expect(experience[1]).toMatchObject({ id: 'e1', bulletMemoryIds: [] });
+    const place = experience[0]!;
     expect(place).toMatchObject({
       employer: 'Гринкод',
       title: 'CTO',
