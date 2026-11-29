@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { HhResumeItem } from '../../connections/hhSessionPoll';
-import { Button, Dialog, ResultLine, StatusLine } from '../kit';
+import { Button, ResultLine, StatusLine } from '../kit';
 import { chooseHhResume, readHhResumeList, refreshHhProfile } from './hhResumeSession';
 import {
   refreshLinkedInProfile,
@@ -150,9 +150,38 @@ interface ChooserProps {
   readonly onClose: () => void;
 }
 
-/** B710: резюме hh.ru строками, как при отклике; выбранное — то, которым уходят отклики. */
-function ResumeChooser({ resumes, selectedId, onChoose, onClose }: ChooserProps) {
+interface PicksProps {
+  readonly resumes: readonly HhResumeItem[];
+  readonly picked: string | null;
+  readonly onPick: (id: string) => void;
+}
+
+function ResumePicks({ resumes, picked, onPick }: PicksProps) {
   const name = useId();
+  return (
+    <ul className="hh2-picks" aria-label="Резюме на hh.ru">
+      {resumes.map((resume) => (
+        <li className="hh2-pick" key={resume.id}>
+          <label className="vt-opt">
+            <input
+              type="radio"
+              name={name}
+              checked={picked === resume.id}
+              onChange={() => onPick(resume.id)}
+            />
+            <span className="vt-opt-t">
+              <b>{resume.title}</b>
+              {resume.updatedLabel ? <span className="hh2-sub">{resume.updatedLabel}</span> : null}
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** B710, n03c: резюме hh.ru в самой строке, как при отклике; выбранное — то, которым уходят отклики. */
+function ResumeChooser({ resumes, selectedId, onChoose, onClose }: ChooserProps) {
   const [picked, setPicked] = useState(selectedId ?? resumes[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -168,35 +197,20 @@ function ResumeChooser({ resumes, selectedId, onChoose, onClose }: ChooserProps)
       setBusy(false);
     }
   }
-  const footer = (
-    <Button variant="primary" busy={busy} disabled={!chosen} onClick={() => void confirm()}>
-      Подтвердить
-    </Button>
-  );
   return (
-    <Dialog open title="Резюме для откликов" onClose={onClose} footer={footer}>
-      <ul className="hh2-picks" aria-label="Резюме на hh.ru">
-        {resumes.map((resume) => (
-          <li className="hh2-pick" key={resume.id}>
-            <label className="vt-opt">
-              <input
-                type="radio"
-                name={name}
-                checked={picked === resume.id}
-                onChange={() => setPicked(resume.id)}
-              />
-              <span className="vt-opt-t">
-                <b>{resume.title}</b>
-                {resume.updatedLabel ? (
-                  <span className="hh2-sub"> · {resume.updatedLabel}</span>
-                ) : null}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
+    <fieldset className="hh-choose">
+      <legend className="set-t">Какое резюме hh.ru взять</legend>
+      <ResumePicks resumes={resumes} picked={picked} onPick={setPicked} />
       {failed ? <ErrorLine text="Резюме не сохранилось" /> : null}
-    </Dialog>
+      <div className="hh-choose-acts">
+        <Button variant="primary" busy={busy} disabled={!chosen} onClick={() => void confirm()}>
+          Подтвердить
+        </Button>
+        <button className="res-act" type="button" onClick={onClose}>
+          Отмена
+        </button>
+      </div>
+    </fieldset>
   );
 }
 
