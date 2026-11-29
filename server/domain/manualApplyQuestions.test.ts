@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { knownAnswers, skillYearAnswers, standardQuestions } from './manualApplyQuestions';
+import {
+  experienceYearAnswers,
+  knownAnswers,
+  skillYearAnswers,
+  standardQuestions,
+} from './manualApplyQuestions';
 
 const NOW = new Date('2026-11-25T00:00:00Z');
 
@@ -61,5 +66,77 @@ describe('типовые вопросы ручного отклика', () => {
     const french = standardQuestions({ vacancyId: 'v1', skills: [], location: 'Париж, Франция' });
     const right = german.find((question) => question.text.startsWith('Есть право'))!;
     expect(knownAnswers(french, [{ questionId: right.id, text: 'Да' }], [])).toEqual([]);
+  });
+
+  describe('B641: годы опыта по навыку или области из мест работы', () => {
+    // Места работы adenisov.test на проде 29.11: навыки по-английски, даты «Apr 2023».
+    const places = [
+      {
+        title: 'VP of Technology & IT Operations',
+        startDate: 'Apr 2023',
+        endDate: 'Oct 2025',
+        current: false,
+        skills: ['P&L Management', 'Business Strategy'],
+        teamSize: 250,
+      },
+      {
+        title: 'IT Lead (Acting Head of IT)',
+        startDate: 'Dec 2012',
+        endDate: 'Jul 2016',
+        current: false,
+        skills: ['Agile Methodologies', 'Leadership'],
+        texts: ['Owned budgeting for the IT department'],
+      },
+      {
+        title: 'Premium Support Lead',
+        startDate: 'Dec 2010',
+        endDate: 'Dec 2012',
+        current: false,
+        skills: ['Linux'],
+      },
+    ];
+
+    it('синоним навыка на другом языке считается тем же навыком', () => {
+      const [strategy] = skillYearAnswers(['Стратегическое планирование'], places, NOW);
+      expect(strategy?.text).toBe('2');
+    });
+
+    it('управление командой — по размеру команды и навыку лидерства', () => {
+      const [team] = skillYearAnswers(['Управление командой'], places, NOW);
+      expect(team?.text).toBe('6');
+    });
+
+    it('область из описания места работы тоже считается', () => {
+      const [budget] = skillYearAnswers(['Бюджетирование'], places, NOW);
+      expect(budget?.text).toBe('3');
+    });
+
+    it('без данных в профиле вопрос остаётся пустым', () => {
+      expect(skillYearAnswers(['Управление подрядчиками', 'Kafka'], places, NOW)).toEqual([]);
+    });
+
+    it('отвечает на сохранённые вопросы анкеты, в том числе со страницы LinkedIn', () => {
+      const questions = [
+        ...standardQuestions({ vacancyId: 'v1', skills: ['Управление командой'] }),
+        {
+          id: 'li-1',
+          text: 'How many years of work experience do you have with Linux?',
+          required: true,
+          kind: 'text' as const,
+        },
+        {
+          id: 'li-2',
+          text: 'How many years of work experience do you have with Kafka?',
+          required: true,
+          kind: 'text' as const,
+        },
+      ];
+      const answers = experienceYearAnswers(questions, places, NOW);
+      expect(answers.map(({ questionId, text }) => [questionId.slice(0, 9), text])).toEqual([
+        ['std-years', '6'],
+        ['li-1', '2'],
+      ]);
+      expect(answers[0]?.source).toBe('Из опыта в вашем профиле');
+    });
   });
 });

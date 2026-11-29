@@ -12,6 +12,8 @@ export interface LetterPlaceSources {
   readonly vacancyLocation?: string;
   /** Название вакансии, компания, получатель: город в них — часть названия, а не слова кандидата. */
   readonly vacancyNames: readonly string[];
+  /** Город из контактов профиля: только им письмо может сказать, где кандидат живёт (B641). */
+  readonly residence?: string;
 }
 
 interface Place {
@@ -128,8 +130,35 @@ function claimsPlace(sentence: string, place: Place, names: readonly string[]): 
   });
 }
 
+/** «Dubai-based», «based in», «живу в»: утверждение о том, где кандидат живёт. */
+const RESIDENCE_CLAIM =
+  /\p{L}-based(?!\p{L})|\bbased (?:in|out of)\b|\b(?:located|living|residing|reside|live) in\b|\bresident of\b|(?:живу|проживаю|нахожусь|базируюсь)\s+(?:в|во)(?!\p{L})/iu;
+/** Право на работу и виза в подтверждённых фактах не хранятся: письмо их не утверждает. */
+const WORK_RIGHT_CLAIM =
+  /authori[sz]ed to work|right to work|eligible to work|work (?:permit|authori[sz]ation|visa)|visa sponsorship|residence (?:permit|visa)|golden visa|прав\p{L}* на работу|разрешени\p{L}* на работу|рабоч\p{L}* виз|вид\p{L}* на жительство/iu;
+
+/** Место жительства в письме — только город из контактов, право на работу — никогда. */
+function residenceCheck(residence: string | undefined): (sentence: string) => boolean {
+  const home = residence ?? '';
+  return (sentence) => {
+    if (WORK_RIGHT_CLAIM.test(sentence)) return true;
+    if (!RESIDENCE_CLAIM.test(sentence)) return false;
+    const named = PLACES.filter((place) => isMentioned(place, sentence));
+    return named.length === 0 ? !home : named.some((place) => !isMentioned(place, home));
+  };
+}
+
 /** Фраза называет место или обещает переезд, которых нет у кандидата. */
 export function letterPlaceCheck(sources: LetterPlaceSources): (sentence: string) => boolean {
+  const claimsResidence = residenceCheck(sources.residence);
+  const placeCheck = ownPlaceCheck({
+    ...sources,
+    candidate: [...sources.candidate, ...(sources.residence ? [sources.residence] : [])],
+  });
+  return (sentence) => claimsResidence(sentence) || placeCheck(sentence);
+}
+
+function ownPlaceCheck(sources: LetterPlaceSources): (sentence: string) => boolean {
   const own = sources.candidate.join('\n');
   const names = sources.vacancyNames.filter((name) => name.trim().length > 1);
   const named = names.join('\n');

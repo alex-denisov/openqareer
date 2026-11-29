@@ -183,4 +183,19 @@ describe('B641: готовность анкеты', () => {
     });
     expect(view.state).toBe('none');
   });
+
+  it('B641: годы опыта из мест работы профиля подставляются в сохранённую анкету', () => {
+    const questions: QuestionnaireQuestion[] = [
+      { id: 'std-years-a', text: 'Сколько лет опыта: Управление командой?', required: true, kind: 'text' },
+      { id: 'std-years-b', text: 'Сколько лет опыта: Управление подрядчиками?', required: true, kind: 'text' },
+    ];
+    const view = buildQuestionnaire({
+      vacancyId: 'v1', state: 'ready', formUrl: null, questions, answers: [], profile: null, readAt: null, submittedAt: null,
+      experience: [{ startDate: '2020-01', endDate: '2022-12', current: false, teamSize: 12 }],
+      now: new Date('2026-11-29T00:00:00Z'),
+    });
+    expect(view.answers).toEqual([{ questionId: 'std-years-a', text: '3' }]);
+    expect(view.suggestions[0]?.source).toBe('Из опыта в вашем профиле');
+    expect(view.missingRequired).toBe(1);
+  });
 });
