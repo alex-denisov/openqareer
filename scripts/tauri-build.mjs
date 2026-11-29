@@ -1,6 +1,16 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { desktopBuildSha } from './desktopBuildSha.mjs';
@@ -18,10 +28,7 @@ function git(args) {
   }
 }
 
-const { sha, reason } = desktopBuildSha(
-  git(['rev-parse', 'HEAD']),
-  git(['status', '--porcelain']),
-);
+const { sha, reason } = desktopBuildSha(git(['rev-parse', 'HEAD']), git(['status', '--porcelain']));
 
 if (reason === 'head') {
   console.log(`desktop build marked as ${sha.slice(0, 7)}`);
@@ -56,7 +63,21 @@ if (process.platform === 'darwin') {
   if (!existsSync(executable) || statSync(executable).mtimeMs < startedAt - 2_000) {
     throw new Error('Fresh OpenQareer.app must exist after the macOS build');
   }
-  const signed = spawnSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' });
+  const signed = spawnSync(
+    'codesign',
+    [
+      '--force',
+      '--deep',
+      '--options',
+      'runtime',
+      '--entitlements',
+      join(process.cwd(), 'src-tauri', 'Entitlements.plist'),
+      '--sign',
+      '-',
+      app,
+    ],
+    { stdio: 'inherit' },
+  );
   if (signed.status !== 0) throw new Error('Could not ad-hoc sign the local OpenQareer.app');
 
   mkdirSync(dmgRoot, { recursive: true });
@@ -66,14 +87,30 @@ if (process.platform === 'darwin') {
     const copied = spawnSync('ditto', [app, stagedApp], { stdio: 'inherit' });
     if (copied.status !== 0) throw new Error('Could not stage OpenQareer.app for the DMG');
     symlinkSync('/Applications', join(staging, 'Applications'));
-    const created = spawnSync('hdiutil', [
-      'create', '-volname', 'OpenQareer', '-srcfolder', staging, '-format', 'UDZO', temporaryImage,
-    ], { stdio: 'inherit' });
-    if (created.status !== 0 || !existsSync(temporaryImage) || statSync(temporaryImage).mtimeMs < startedAt - 2_000) {
+    const created = spawnSync(
+      'hdiutil',
+      [
+        'create',
+        '-volname',
+        'OpenQareer',
+        '-srcfolder',
+        staging,
+        '-format',
+        'UDZO',
+        temporaryImage,
+      ],
+      { stdio: 'inherit' },
+    );
+    if (
+      created.status !== 0 ||
+      !existsSync(temporaryImage) ||
+      statSync(temporaryImage).mtimeMs < startedAt - 2_000
+    ) {
       throw new Error('Could not create a fresh OpenQareer disk image');
     }
     const verified = spawnSync('hdiutil', ['verify', temporaryImage], { stdio: 'inherit' });
-    if (verified.status !== 0) throw new Error('The generated OpenQareer disk image did not verify');
+    if (verified.status !== 0)
+      throw new Error('The generated OpenQareer disk image did not verify');
     renameSync(temporaryImage, originalImage);
     copyFileSync(originalImage, temporaryCopy);
     renameSync(temporaryCopy, imageCopy);

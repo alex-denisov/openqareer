@@ -168,6 +168,16 @@ jobs:
           npx tauri build --target universal-apple-darwin --bundles app \
             --config src-tauri/tauri.release.conf.json --config "{\"version\":\"$VERSION\"}"
 
+      # 29.11: hardened runtime without this entitlement denied the microphone silently.
+      - name: Check the microphone entitlement
+        run: |
+          set -euo pipefail
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/OpenQareer.app
+          codesign -d --entitlements - "$app" | tee entitlements.txt
+          codesign -dv "$app" 2>&1 | grep -q 'flags=.*runtime' || { echo 'hardened runtime is off' >&2; exit 1; }
+          grep -q 'com.apple.security.device.audio-input' entitlements.txt ||
+            { echo 'audio-input entitlement is missing' >&2; exit 1; }
+
       - name: Package the disk image
         run: |
           set -euo pipefail
