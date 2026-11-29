@@ -124,13 +124,16 @@ function CopyStatus({
 function EditsStatus({
   loading,
   failed,
+  closed,
   retry,
 }: {
   readonly loading: boolean;
   readonly failed: boolean;
+  readonly closed: boolean;
   readonly retry: () => void;
 }) {
   if (loading) return <StatusLine state="wait" text="Готовим правки" />;
+  if (closed) return <StatusLine state="err" text="Вакансия закрыта на hh.ru" />;
   if (!failed) return null;
   return (
     <StatusLine
@@ -157,7 +160,7 @@ interface ResumeBodyProps {
 
 function ResumeBody({
   resumes,
-  edits: { edits, loading, failed, retry },
+  edits: { edits, loading, failed, closed, retry },
   copy,
   missing,
   copyReady,
@@ -183,7 +186,9 @@ function ResumeBody({
       ) : null}
       <CopyStatus copy={copy} missing={missing} ready={copyReady} />
       {selected && !read && !resumes.loading ? <NotRead onRetry={resumes.reread} /> : null}
-      {running ? null : <EditsStatus loading={loading} failed={failed} retry={retry} />}
+      {running ? null : (
+        <EditsStatus loading={loading} failed={failed} closed={closed} retry={retry} />
+      )}
       {selected && edits.length > 0 ? (
         <HhEditsList
           key={selected.id}
