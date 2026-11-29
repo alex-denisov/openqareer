@@ -26,19 +26,13 @@ export function NetworkRows({ networks }: NetworkRowsProps) {
           <dd>
             {STATE_TEXT[item.state]}
             {item.url ? (
-              <>
-                {' · '}
-                <a
-                  className="row-act"
-                  href={item.url}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                  aria-label={`Открыть ${item.label}, откроется в новой вкладке`}
-                >
+              <span className="sub">
+                <a className="row-act" href={item.url} rel="noopener noreferrer" target="_blank"
+                  aria-label={`Открыть ${item.label}, откроется в новой вкладке`}>
                   Открыть
                   <Icon name="out" />
                 </a>
-              </>
+              </span>
             ) : null}
           </dd>
         </Fragment>

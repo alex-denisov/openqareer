@@ -32,11 +32,12 @@ describe('B668: четыре сети в «Проверках и запроса�
       (dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`,
     );
     expect(rows).toEqual([
-      'Instagram: Не проверено · Открыть',
+      'Instagram: Не провереноОткрыть',
       'TikTok: Не проверено',
-      'YouTube: Найдено · Открыть',
+      'YouTube: НайденоОткрыть',
       'Reddit: Не найдено',
     ]);
+    expect(view.container.querySelector('dd .sub a')?.textContent).toBe('Открыть');
     const link = view.container.querySelector<HTMLAnchorElement>(
       'a[href="https://www.youtube.com/@ada"]',
     );
