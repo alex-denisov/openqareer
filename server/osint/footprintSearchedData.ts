@@ -10,7 +10,7 @@ type Receipt = FootprintFinding['receipt'];
 function plannedQueries(plan: readonly FootprintQueryPlanItem[]): ReadonlySet<string> {
   return new Set(
     plan.flatMap(({ input }) => {
-      if ('username' in input) return [`username=${input.username}`];
+      if ('username' in input) return [`username=${input.username}`, `forHandle=@${input.username}`];
       if (!('profileUrl' in input)) return [];
       const channel = youtubeChannelQueryText(input.profileUrl);
       return [`url=${input.profileUrl}`, ...(channel ? [channel] : [])];
