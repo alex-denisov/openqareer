@@ -97,7 +97,11 @@ export function NotificationsPanel({ onClose }: NotificationsPanelProps) {
       if (event.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      // Закрытая панель отдаёт фокус колокольчику, который её открыл.
+      document.querySelector<HTMLElement>(`[aria-controls="${NOTIFICATIONS_PANEL_ID}"]`)?.focus();
+    };
   }, [onClose]);
   return (
     <div
