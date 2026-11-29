@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { requestVacancyPitch } from './vacancyPitchApi';
+import { PITCH_DEADLINE_MS, requestVacancyPitch } from './vacancyPitchApi';
+import * as connectorSession from '../connections/connectorSession';
 import * as apiClient from '../coach/apiClient';
 
 // Владелец 2026-09-20: «Подготовить отклик» в .app показывало «The string did
@@ -42,5 +43,36 @@ describe('requestVacancyPitch', () => {
       ),
     );
     await expect(requestVacancyPitch('v-404')).rejects.toThrow('Вакансия не найдена.');
+  });
+});
+
+// B787: в .app 1.1.303 шаг «Письмо» висел на «Собираем письмо…» больше 2 минут —
+// промис native fetch не завершался. Запрос письма обязан закончиться ошибкой
+// к дедлайну, а в журнале коннектора — начало и конец с длительностью.
+describe('requestVacancyPitch deadline (B787)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('rejects with «Письмо не собралось» when the request never settles', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'apiFetch').mockReturnValue(new Promise(() => undefined));
+    const pending = requestVacancyPitch('v-1');
+    const outcome = expect(pending).rejects.toThrow('Письмо не собралось');
+    await vi.advanceTimersByTimeAsync(PITCH_DEADLINE_MS);
+    await outcome;
+  });
+
+  it('logs start and end with status and duration to the connector journal', async () => {
+    const log = vi
+      .spyOn(connectorSession, 'logConnectorDiagnostic')
+      .mockImplementation(() => undefined);
+    vi.spyOn(apiClient, 'apiFetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: { vacancyId: 'v-1' } }), { status: 200 }),
+    );
+    await requestVacancyPitch('v-1');
+    expect(log).toHaveBeenCalledWith('pitch', 'start', undefined);
+    expect(log).toHaveBeenCalledWith('pitch', 'end', expect.stringMatching(/^status=200 ms=\d+$/));
   });
 });
