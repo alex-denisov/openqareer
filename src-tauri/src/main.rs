@@ -27,6 +27,7 @@ mod hh_resume_edit;
 mod hh_resume_edit_scripts;
 mod hh_resume_experience;
 mod hh_resume_experience_scripts;
+mod linkedin_easy_apply;
 mod linkedin_form_capture;
 mod linkedin_read_guard;
 mod native_answer;
@@ -147,6 +148,20 @@ async fn run_hh_apply(
         return Err("forbidden_caller".into());
     }
     hh_apply::run_hh_apply(&app, request).await
+}
+
+/// B641: confirmed answers in the LinkedIn Easy Apply form in the candidate's own
+/// LinkedIn window; the candidate presses «Submit application» there.
+#[tauri::command]
+async fn run_linkedin_easy_apply(
+    app: AppHandle,
+    webview: tauri::Webview,
+    request: linkedin_easy_apply::EasyApplyRequest,
+) -> Result<linkedin_easy_apply::EasyApplyReport, String> {
+    if webview.label() != "main" {
+        return Err("forbidden_caller".into());
+    }
+    linkedin_easy_apply::run_easy_apply(&app, request).await
 }
 
 /// B787: the employer's application form in a hidden window. Only the cabinet
@@ -844,6 +859,7 @@ fn main() {
             stop_tunnel,
             execute_local_action,
             run_hh_apply,
+            run_linkedin_easy_apply,
             read_hh_apply_window,
             ats_form_open,
             ats_form_read,
