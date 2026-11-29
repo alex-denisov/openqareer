@@ -107,6 +107,38 @@ function get(app: App, url: string, token?: string) {
 }
 
 describe('GET /candidate/footprint/risks', () => {
+  it('B668: страниц самих площадок нет, по четырём сетям есть состояние', async () => {
+    const { app, repo, people, saveAudit } = await setup();
+    saveAudit('flagged', [
+      finding('f'.repeat(24), { url: 'https://github.com/ada' }),
+      finding('d'.repeat(24), {
+        adapter: 'wayback',
+        kind: 'archive',
+        review: 'unreviewed',
+        automatedMatch: 'likely_self',
+        url: 'https://web.archive.org/web/20221117015233/https://www.youtube.com/@YouTube',
+      }),
+      finding('e'.repeat(24), {
+        adapter: 'youtube',
+        review: 'not_self',
+        url: 'https://www.youtube.com/@YouTube',
+      }),
+    ]);
+    const data = (await get(app, RISKS, 'token-flagged')).json().data;
+    expect(JSON.stringify(data.items)).not.toMatch(/youtube/iu);
+    expect(
+      data.networks.map((n: { label: string; state: string }) => `${n.label}:${n.state}`),
+    ).toEqual([
+      'Instagram:not_checked',
+      'TikTok:not_checked',
+      'YouTube:not_checked',
+      'Reddit:not_checked',
+    ]);
+    // Очистка сохраняется: прежние копии не возвращаются и в основном маршруте следа.
+    const stored = repo.getLatestFootprintAudit(people.flagged.candidate!.id);
+    expect(stored?.findings.map((item) => item.url)).toEqual(['https://github.com/ada']);
+  });
+
   it('без флага B640 отвечает как несуществующий адрес; прежний маршрут следа не меняется', async () => {
     const { app, saveAudit } = await setup();
     const audit = saveAudit('plain', [finding('a'.repeat(24), { kind: 'breach' })]);

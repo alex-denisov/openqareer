@@ -5,6 +5,7 @@ import type { FootprintAdapterId } from '../../shared/candidateFootprint';
 import type { ResumeDraft } from '../domain/resumeDraft';
 import { MAIGRET_SITES } from './adapters/maigretSiteCatalogue';
 import { isYoutubeUrl } from './adapters/youtubeAdapter';
+import { isPlatformServiceUrl } from './footprintOwnership';
 
 export type { FootprintAdapterId } from '../../shared/candidateFootprint';
 export type FootprintQueryKind = 'username' | 'email' | 'profile_url' | 'name' | 'work_context';
@@ -263,7 +264,7 @@ function extractUsernamesAndLinks(draft: ResumeDraft): {
     ...(contact?.links ?? []),
     normalizeLinkedin(contact?.linkedinUrl) ?? contact?.linkedinUrl,
   ];
-  const links = rawCandidateLinks.map(profileUrl).filter((v): v is string => v !== null);
+  const links = ownedProfileUrls(draft);
   const usernames = new Set<string>();
   const tgUser = usernameFromTelegram(contact?.telegram);
   if (tgUser) usernames.add(tgUser);
@@ -271,6 +272,7 @@ function extractUsernamesAndLinks(draft: ResumeDraft): {
   for (const raw of rawCandidateLinks) {
     if (!raw) continue;
     const url = profileUrl(raw);
+    if (url && isPlatformServiceUrl(url)) continue;
     if (url) {
       const u = usernameFromProfileUrl(url);
       if (u) usernames.add(u);
@@ -289,6 +291,22 @@ function extractUsernamesAndLinks(draft: ResumeDraft): {
     }
   }
   return { usernames: [...usernames], links: allLinks };
+}
+
+/**
+ * B668: ссылки, которые кандидат сам дал в профиле, — без догаданных адресов и без
+ * страниц самих площадок (канал @YouTube кандидату не принадлежит).
+ */
+export function ownedProfileUrls(draft: ResumeDraft): readonly string[] {
+  const contact = draft.candidate.contact;
+  const raw = [
+    ...(contact?.links ?? []),
+    normalizeLinkedin(contact?.linkedinUrl) ?? contact?.linkedinUrl,
+  ];
+  const urls = raw
+    .map(profileUrl)
+    .filter((v): v is string => v !== null && !isPlatformServiceUrl(v));
+  return [...new Set(urls)];
 }
 
 /** Адрес в плане → ссылка, как она записана в контактах профиля. */

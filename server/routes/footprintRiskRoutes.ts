@@ -1,6 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { buildFootprintRiskSummary, mismatchKey } from '../domain/footprintRisk';
+import { footprintNetworkStatuses } from '../domain/footprintNetworks';
+import { EMPTY_RESUME_DRAFT } from '../domain/resumeDraft';
+import {
+  buildCandidateFootprintQueryPlan,
+  ownedProfileUrls,
+} from '../osint/candidateFootprintQueryPlan';
+import { cleanedLatestFootprintAudit } from '../osint/footprintOwnership';
 import { isFootprintRunActive } from '../osint/candidateFootprintWorker';
 import { requireCabinetB640 } from './cabinetB640Flag';
 import type { RouteDeps } from './deps';
@@ -30,14 +37,21 @@ async function handleGetFootprintRisks(
   }
   const repository = deps.candidateReputationRepo;
   const candidateId = principal.candidate.id;
-  const audit = repository?.getLatestFootprintAudit(candidateId) ?? null;
+  const audit = cleanedLatestFootprintAudit(repository, candidateId);
+  const draft = deps.candidateStore.getSnapshot(candidateId).resume?.draft ?? EMPTY_RESUME_DRAFT;
+  const usernames = buildCandidateFootprintQueryPlan(draft).flatMap(({ input }) =>
+    'username' in input ? [input.username] : [],
+  );
   const discrepancies =
     repository?.getLatestAudit(candidateId, { trustedOnly: true })?.consistencyDiscrepancies ?? [];
   reply.header('Cache-Control', 'no-store');
   return {
-    data: buildFootprintRiskSummary(audit, discrepancies, {
-      checkRunning: audit ? isFootprintRunActive(audit.id) : false,
-    }),
+    data: {
+      ...buildFootprintRiskSummary(audit, discrepancies, {
+        checkRunning: audit ? isFootprintRunActive(audit.id) : false,
+      }),
+      networks: footprintNetworkStatuses(audit, ownedProfileUrls(draft), usernames),
+    },
     meta: { requestId: request.id },
   };
 }
