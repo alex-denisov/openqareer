@@ -7,11 +7,12 @@ import { shortDate } from './footprintModel';
  * `check` — проверка адреса этой находки; `rerun` — новая проверка всего следа,
  * когда находку нечем проверить по отдельности.
  */
-export type RemovalDock = 'request' | 'check' | 'rerun';
+export type RemovalDock = 'request' | 'check' | 'rerun' | 'refused';
 
 export function removalDock(item: FootprintRiskItem): RemovalDock {
   if (!item.findingId) return 'rerun';
   if (!item.removal?.requestedAt) return 'request';
+  if (item.removal.refusedAt && item.removal.refusalText) return 'refused';
   return item.url ? 'check' : 'rerun';
 }
 
