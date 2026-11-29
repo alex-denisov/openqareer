@@ -54,6 +54,19 @@ describe('B796: копии исправленного факта', () => {
     expect(suggestedCopy(cut, support)).not.toBeNull();
   });
 
+  // Возврат приёмки 26.11: «99.5–100%» исправили, а «99.5%+» в «О себе» даже не предложили.
+  it('процент у диапазона узнаётся и в записи «99.5%+»', () => {
+    const own = 'Achieved 99.5–100% SLA compliance across all commercial enterprise services.';
+    const sla = changesOf(own.replace('99.5', '99.7'), own);
+    const about =
+      'Led two tech divisions at Rosseti Digital, growing profitability from 16% to 40% and achieving 99.5%+ SLA compliance across all commercial services.';
+    expect(suggestedCopy(about, sla)).toBe(about.replace('99.5%+', '99.7%+'));
+    expect(correctedCopy('SLA compliance 99.5%+ across all commercial services', sla, 'same')).toBe(
+      'SLA compliance 99.7%+ across all commercial services',
+    );
+    expect(suggestedCopy('Uptime 99.5 hours of commercial services', sla)).toBeNull();
+  });
+
   it('правка слов чисел не меняет, а лишнее число не угадывается', () => {
     expect(numberChanges('вёл 3 проекта', 'руководил 3 проектами')).toEqual([]);
     expect(numberChanges('вёл 3 проекта', 'вёл 4 проекта из 9')).toBeNull();
