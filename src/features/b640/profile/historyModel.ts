@@ -7,17 +7,6 @@ export function historyHeading(total: number): string {
     : 'Правок пока нет';
 }
 
-const SOURCE: Record<ProfileHistoryItem['actor'], string> = {
-  candidate: 'вы',
-  consultant: 'консультант',
-  import: 'импорт',
-  skill_check: 'проверка навыков',
-};
-
-export function sourceLabel(actor: ProfileHistoryItem['actor']): string {
-  return SOURCE[actor] ?? 'вы';
-}
-
 /** Разделы журнала вне профиля: статус, фото и доход правят на своих экранах. */
 const OWN_SCREEN_SECTIONS: ReadonlySet<string> = new Set(['status', 'photo', 'income']);
 
@@ -39,7 +28,6 @@ export function canReapply(entry: ProfileHistoryItem): boolean {
 export interface HistoryRow {
   readonly id: string;
   readonly what: string;
-  readonly source: string;
   readonly was: string;
   readonly now: string;
   readonly reverted: boolean;
@@ -58,7 +46,6 @@ function rowOf(entry: ProfileHistoryItem): HistoryRow {
   return {
     id: entry.id,
     what: entry.label,
-    source: sourceLabel(entry.actor),
     was: entry.previousText.trim() || '—',
     now: entry.appliedText.trim() || '—',
     reverted: entry.revertedAt !== null,

@@ -101,7 +101,6 @@ function Row({ row, day, onReverted }: RowProps) {
       <details className="hx-it" open>
         <summary className="hx-sum">
           <span className="hx-what">{row.what}</span>
-          <span className="hx-src">{row.source}</span>
           <Icon name="down" className="hx-chev" />
         </summary>
         <RowDiff row={row} day={day} busy={state === 'busy'} onReapply={reapply} />
