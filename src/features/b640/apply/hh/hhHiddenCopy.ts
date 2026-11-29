@@ -155,12 +155,18 @@ async function hidden(deps: HiddenCopyDeps, copy: Owned): Promise<void> {
   return stop('copy_removed');
 }
 
+/**
+ * Копия читается по своему адресу, даже если её нет в прочитанном списке: свёрнутый профиль
+ * hh.ru показывает не все резюме, а id копии уже подтвердило её скрытие на hh.ru.
+ */
 async function readCopy(deps: HiddenCopyDeps, copyId: string): Promise<HhResumeContent> {
   const list = await listOf(deps);
-  const item = list.find((entry) => entry.id === copyId) ?? stop('copy_not_listed');
+  const listed = list.find((entry) => entry.id === copyId);
+  const item = listed ?? { id: copyId, title: UNTITLED, url: `https://hh.ru/resume/${copyId}` };
   const content = await deps.readContent(item);
-  if (!hhSectionsRead(content.sections)) stop('copy_not_read');
-  await deps.choose(list, content);
+  if (!hhSectionsRead(content.sections)) stop(listed ? 'copy_not_read' : 'copy_not_listed');
+  const title = content.title.trim() || UNTITLED;
+  await deps.choose(listed ? list : [...list, { ...item, title }], content);
   return content;
 }
 
