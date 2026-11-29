@@ -10,8 +10,8 @@ const URL = '/api/v1/candidate/experience-fact-rewrite';
 const PLACE = 'e-rosseti';
 const KEY = `${PLACE}#0`;
 const LINE = 'Руководил двумя направлениями из 250 специалистов.';
-const REWORDED = 'Руководил двумя направлениями из 250 специалистов, рентабельность выросла до 40%.';
-const VARIANT = 'Руководил двумя направлениями из 250 специалистов при рентабельности 40%.';
+const REWORDED = 'Возглавлял два направления, где работали 250 специалистов.';
+const VARIANT = 'Отвечал за два направления с командой из 250 специалистов.';
 
 async function harness(answers: (string | null)[]) {
   const rewriteVariant = vi.fn(async (_request: FactRewriteVariantRequest) => {
@@ -51,7 +51,7 @@ describe('B786: k06 переписывает строку места, когда
     expect(proposal.places[0].bullets[0]).toMatchObject({ text: REWORDED, replacesMemoryId: 'line-1' });
     const asked = rewriteVariant.mock.calls[0]![0];
     expect(asked.current).toBe(LINE);
-    expect(asked.facts.map((fact) => fact.statement)).toEqual([LINE, 'Россети Цифра: рентабельность 40 %']);
+    expect(asked.facts.map((fact) => fact.statement)).toEqual([LINE]);
     expect((await reword()).json().data.proposal.id).toBe(proposal.id);
     expect(rewriteVariant).toHaveBeenCalledTimes(1);
 
@@ -61,6 +61,8 @@ describe('B786: k06 переписывает строку места, когда
     const variant = made.json().data.variants[0];
     expect(variant.text).toBe(VARIANT);
     expect(rewriteVariant.mock.calls[1]![0].avoid).toEqual([REWORDED]);
+    // «Другой вариант» переформулирует ту же строку: из фактов к модели идёт только она.
+    expect(rewriteVariant.mock.calls[1]![0].facts.map((fact) => fact.statement)).toEqual([LINE]);
     expect(lines()).toEqual([LINE, 'Довёл рентабельность до 40%.']);
 
     const applied = await call('POST', `${URL}/${proposal.id}/apply`, { only: [KEY], variantId: variant.id });
@@ -110,8 +112,8 @@ describe('B786: сохранённая правка строки места', ()
     const snapshot = (items: object[]) => ({ resume: { draft }, memory: items }) as unknown as CandidateSnapshot;
     const target = rewordTarget(draft as never, memory as never, PLACE)!;
     const proposal = rewordProposal(target, REWORDED, 'r1');
-    expect(keptRewordTarget(snapshot(memory), proposal)?.facts.map((item) => item.id)).toEqual(['line-1', 'margin']);
-    const hidden = [memory[0], { ...memory[1], sensitive: true }];
+    expect(keptRewordTarget(snapshot(memory), proposal)?.facts.map((item) => item.id)).toEqual(['line-1']);
+    const hidden = [{ ...memory[0], sensitive: true }, memory[1]];
     expect(keptRewordTarget(snapshot(hidden), proposal)).toBeNull();
   });
 });

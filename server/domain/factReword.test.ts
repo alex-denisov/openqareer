@@ -43,21 +43,25 @@ const draft = {
 } as unknown as ResumeDraft;
 
 describe('B786: новая формулировка строки места (k06)', () => {
-  it('берёт первую строку места и только подтверждённые факты беседы о нём', () => {
+  it('берёт первую строку места, и только её: другие факты о месте строку не подменяют', () => {
     const target = rewordTarget(draft, memory, 'e-ros');
     expect(target?.memoryId).toBe('line-1');
     expect(target?.current).toBe('Руководил двумя направлениями из 250 специалистов.');
-    expect(target?.facts.map((item) => item.id)).toEqual(['line-1', 'margin', 'revenue']);
+    expect(target?.facts.map((item) => item.id)).toEqual(['line-1']);
     expect(rewordTarget(draft, memory, 'missing')).toBeNull();
   });
 
-  it('не принимает чисел, которых нет в строке и фактах (80 % вместо 40 %)', () => {
+  it('не принимает чисел и фактов, которых нет в строке (40 % и 80 % из беседы)', () => {
     const request = rewordRequest(rewordTarget(draft, memory, 'e-ros')!);
     expect(request.avoid).toEqual([request.current]);
-    const good = 'Руководил двумя направлениями из 250 специалистов, выручка выросла с 230 до 920 млн рублей.';
+    const good = 'Возглавлял два направления, где работали 250 специалистов.';
     expect(checkFactRewriteVariant(request, { text: good })).toBe(good);
-    const invented = 'Руководил двумя направлениями из 250 специалистов, рентабельность выросла до 80%.';
-    expect(checkFactRewriteVariant(request, { text: invented })).toBeNull();
+    for (const other of [
+      'Руководил двумя направлениями из 250 специалистов, рентабельность выросла до 40%.',
+      'Руководил двумя направлениями из 250 специалистов, рентабельность выросла до 80%.',
+    ]) {
+      expect(checkFactRewriteVariant(request, { text: other })).toBeNull();
+    }
   });
 
   it('«Применить» ставит новую строку на место прежней, «Отменить» возвращает прежнюю', () => {

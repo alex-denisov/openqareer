@@ -232,19 +232,18 @@ describe('o07 → k06: правка резюме у консультанта', (
     expect(api.revertFactRewrite).toHaveBeenCalledWith('rw1');
   });
 
-  it('B786: реплика к новой формулировке строки — только место, без перечня записей', () => {
-    const edit = {
-      proposalId: 'r1',
-      key: 'e1#0',
-      place: 'Сфера Платежи',
-      text: NOW,
-      sourceFactIds: ['line', 'm1'],
-      replaces: 'line',
+  it('B786: у новой формулировки строки своей реплики нет — как в макете k06, говорит ответ консультанта', async () => {
+    const reword = {
+      id: 'r1',
+      places: [{ experienceId: 'e1', bullets: [{ text: NOW, sourceFactIds: ['line'], replacesMemoryId: 'line' }] }],
+      leftOutFactIds: [],
+      sourceFactIds: ['line'],
     };
-    const memory = [
-      { id: 'm1', statement: 'Место работы. Должность: VP', sourceMessageIds: [], status: 'confirmed' },
-    ] as unknown as CandidateMemory[];
-    expect(editReply(edit, memory, [])).toBe('Новая формулировка первой строки: «Сфера Платежи».');
+    api.requestFactReword.mockResolvedValue({ proposal: reword, before: 'Вела бэкенд.' });
+    const root = await open('m1', { kind: 'reword', experienceId: 'e1' });
+    expect(root.querySelector('.ec')).not.toBeNull();
+    expect(root.querySelector('.msg')).toBeNull();
+    expect(root.textContent).not.toContain('Новая формулировка первой строки');
   });
 
   it('правка не подготовилась — понятная строка, «Попробовать ещё раз» спрашивает снова', async () => {
@@ -264,19 +263,25 @@ describe('o07 → k06: правка резюме у консультанта', (
   });
   const shown = (root: HTMLElement) => root.querySelector('.ec-diff .now dd')?.textContent;
 
-  it('«Другой вариант» ничего не пишет, прежние листаются, применяется показанный', async () => {
-    api.createFactRewriteVariant.mockResolvedValue({ variants: [variant(1)], remaining: 2 });
+  it('«Другой вариант» сразу готовит и показывает новый вариант, ожидание видно; прежние листаются', async () => {
+    let made: (value: unknown) => void = () => undefined;
+    api.createFactRewriteVariant.mockReturnValue(
+      new Promise((done) => {
+        made = done;
+      }),
+    );
     const root = await open();
     await press(root, 'Другой вариант');
-    expect(root.querySelector('[role=dialog]')?.textContent).toContain('Что поменять');
-    await press(root, 'Короче');
-    await press(root, 'Сделать вариант');
-    expect(api.createFactRewriteVariant).toHaveBeenCalledWith('p1', 'e1#1', {
-      chips: ['shorter'],
-      text: '',
-    });
+    expect(api.createFactRewriteVariant).toHaveBeenCalledWith('p1', 'e1#1', { chips: [], text: '' });
+    expect(root.querySelector('[role=dialog]')).toBeNull();
+    expect(root.querySelector('.ec [role=status]')?.textContent).toContain('Готовлю другой вариант');
+    expect(button(root, 'Другой вариант').getAttribute('aria-busy')).toBe('true');
+    expect((button(root, 'Применить') as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => made({ variants: [variant(1)], remaining: 2 }));
+    await settle();
     expect(shown(root)).toBe('Вариант 1 из 18 человек.');
     expect(root.querySelector('.var-sw')?.textContent).toBe('2 из 2');
+    expect(root.querySelector('.ec [role=status]')).toBeNull();
     expect(api.applyFactRewrite).not.toHaveBeenCalled();
     await press(root, 'Предыдущий вариант');
     expect(shown(root)).toBe(NOW);
@@ -295,13 +300,15 @@ describe('o07 → k06: правка резюме у консультанта', (
     expect(button(root, 'Отклонить')).toBeTruthy();
   });
 
-  it('вариант не собрался — прежний текст на месте, можно повторить', async () => {
-    api.createFactRewriteVariant.mockRejectedValue(new Error('503'));
+  it('вариант не собрался — прежний текст на месте, «Повторить» просит снова', async () => {
+    api.createFactRewriteVariant.mockRejectedValueOnce(new Error('503'));
+    api.createFactRewriteVariant.mockResolvedValueOnce({ variants: [variant(1)], remaining: 2 });
     const root = await open();
     await press(root, 'Другой вариант');
-    await press(root, 'Сделать вариант');
-    expect(root.textContent).toContain('Другой вариант не собрался');
+    expect(root.querySelector('.ec [role=alert]')?.textContent).toContain('Другой вариант не собрался');
     expect(shown(root)).toBe(NOW);
-    expect((button(root, 'Сделать вариант') as HTMLButtonElement).disabled).toBe(false);
+    await press(root, 'Повторить');
+    expect(api.createFactRewriteVariant).toHaveBeenCalledTimes(2);
+    expect(shown(root)).toBe('Вариант 1 из 18 человек.');
   });
 });
