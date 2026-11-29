@@ -1,4 +1,10 @@
-import { Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  type ComponentType,
+  type LazyExoticComponent,
+  type ReactNode,
+} from 'react';
 import { Icon } from '../kit/Icon';
 import { panelPath } from '../consultant/panelRoute';
 import { stageOfNav } from '../consultant/model';
@@ -23,8 +29,9 @@ export interface NotificationsPanelProps {
  * колокольчик ведёт на «Все уведомления»; раздел уведомлений подключает сюда свою панель:
  * `lazy(() => import('../today/NotificationsPanel'))`.
  */
-export const NOTIFICATIONS_PANEL: LazyExoticComponent<ComponentType<NotificationsPanelProps>> | null =
-  null;
+export const NOTIFICATIONS_PANEL: LazyExoticComponent<
+  ComponentType<NotificationsPanelProps>
+> | null = lazy(() => import('../today/NotificationsPanel'));
 
 /** Адрес, которым колокольчик связан с панелью (`aria-controls`). */
 export const NOTIFICATIONS_PANEL_ID = 'notif-pop';

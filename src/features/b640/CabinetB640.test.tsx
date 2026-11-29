@@ -42,7 +42,15 @@ describe('CabinetB640 (корень нового кабинета, B649)', () =>
 
   it('показывает рейл из шести разделов и «Аккаунта», текущий раздел отмечен', () => {
     const html = render('/app/profile');
-    for (const label of ['Сегодня', 'Профиль', 'Карьера', 'Вакансии', 'Отклики', 'Дневник', 'Аккаунт']) {
+    for (const label of [
+      'Сегодня',
+      'Профиль',
+      'Карьера',
+      'Вакансии',
+      'Отклики',
+      'Дневник',
+      'Аккаунт',
+    ]) {
       expect(html).toContain(`<span>${label}</span>`);
     }
     expect(html).toMatch(
@@ -105,10 +113,10 @@ describe('CabinetB640 (корень нового кабинета, B649)', () =>
     expect(html).toContain('<span>Компании<span class="only-desk"> и люди</span></span>');
   });
 
-  it('колокольчик без подключённой панели остаётся ссылкой на «Все уведомления»', () => {
+  it('колокольчик полосы открывает панель n01, адрес «Все уведомления» остаётся запасным', () => {
     const html = render('/app/vacancies');
     expect(html).toMatch(/class="icon-btn bell"[^>]*href="\/app\/notifications"/u);
-    expect(html).not.toContain('aria-controls="notif-pop"');
+    expect(html).toContain('aria-controls="notif-pop"');
   });
 
   it('не содержит запрещённых формулировок', () => {
