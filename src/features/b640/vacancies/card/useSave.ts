@@ -4,7 +4,11 @@ import { appliedOn, isSaved, type VacancyLinks } from '../vacancyLinks';
 
 export interface SaveModel {
   /** Нет, если по вакансии уже есть отклик: сохранять нечего. */
-  readonly button: { readonly saved: boolean; readonly busy: boolean; readonly onToggle: () => void } | null;
+  readonly button: {
+    readonly saved: boolean;
+    readonly busy: boolean;
+    readonly onToggle: () => void;
+  } | null;
   readonly failed: boolean;
   readonly retry: () => void;
 }
