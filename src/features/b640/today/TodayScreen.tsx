@@ -7,6 +7,9 @@ import { BlockError, BlockSkeleton, LeadQuietContext } from './parts';
 import { useManualQueue } from '../responses/data/manualQueue';
 import { responseEvents } from './responseEventsModel';
 import { ResponseEventsBlock } from './ResponseEventsBlock';
+import { AfterInterviewBlock } from './AfterInterviewBlock';
+import { afterInterview } from './afterInterviewModel';
+import { buildResponseRow } from '../responses/model/responseRow';
 import {
   OnboardingPlanModule,
   ProfessionFitModule,
@@ -73,6 +76,19 @@ async function loadApplications(signal: AbortSignal): Promise<readonly Applicati
   return (await listApplicationsPool({}, signal)).items;
 }
 
+/** Макет s03b: прошедшее интервью без разбора. */
+function useApplicationsToday() {
+  const applications = useLoad(loadApplications);
+  const items = applications.state === 'ready' ? applications.data : null;
+  const manual = useManualQueue();
+  const now = new Date();
+  return {
+    items,
+    events: items ? responseEvents(items, now, manual) : [],
+    debrief: items ? afterInterview(items, now, (item) => buildResponseRow(item, now)) : null,
+  };
+}
+
 interface TodayBodyProps {
   readonly status: CandidateStatusToday;
   readonly today: TodayDay;
@@ -82,16 +98,12 @@ interface TodayBodyProps {
 
 function TodayBody({ status, today, revertedTitle, onReverted }: TodayBodyProps) {
   const layout = moduleLayout(status.status, status.modules);
-  // Сбой чтения откликов строку пути прячет: она второстепенна, а «Отклики» покажут ошибку сами.
-  const applications = useLoad(loadApplications);
-  const items = applications.state === 'ready' ? applications.data : null;
-  const manual = useManualQueue();
-  const events = items ? responseEvents(items, new Date(), manual) : [];
+  const { items, events, debrief } = useApplicationsToday();
   const { snapshot } = today;
   const shown = new Set(events.map((event) => event.id));
   const day = snapshot ? { ...today, snapshot: withoutEvents(snapshot, shown) } : today;
   const funnel = items ? funnelLine(items, status.since) : null;
-  // Макет s04: при «Присматриваюсь» вопрос стоит над колонками, иначе — в правой (s05b).
+  // s04: при «Присматриваюсь» вопрос над колонками, иначе — справа (s05b); сбой откликов прячет строку пути.
   const wideSignal = status.status === 'looking' || layout.side.length === 0;
   const [signalShown, setSignalShown] = useState(false);
   const questionOnTop = wideSignal && signalShown;
@@ -121,7 +133,8 @@ function TodayBody({ status, today, revertedTitle, onReverted }: TodayBodyProps)
       <div className="col">
         {/* Макет s05b: события откликов первыми в левой колонке; нет событий — блока нет. */}
         <ResponseEventsBlock events={events} />
-        {modules(layout.main, true)}
+        {debrief && <AfterInterviewBlock data={debrief} />}
+        {modules(layout.main, debrief === null)}
       </div>
       {layout.side.length > 0 ? (
         <div className="col">
