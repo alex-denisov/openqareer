@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { LetterScreenState } from '../../vacancies/vacancyLetterController';
 import { Button, Icon, ResultLine, StatusLine } from '../kit';
 import type { LetterVariantsState } from './useLetterVariants';
@@ -9,6 +9,8 @@ import {
   type ApplyHead,
   type RecipientOption,
 } from './model/applyModel';
+import type { ReferralKind } from './model/referralModel';
+import { ReferralChain, ReferralLetter, SentMessages, useSentHistory } from './ReferralLetter';
 
 const TONES = [
   { value: 'executive', label: 'Деловой' },
@@ -30,13 +32,16 @@ function isLocked(letter: LetterScreenState): boolean {
 interface RecipientProps {
   readonly letter: LetterScreenState;
   readonly options: readonly RecipientOption[];
+  readonly selected: RecipientOption | undefined;
+  readonly onPick: (option: RecipientOption) => void;
+  /** Цепочка знакомств под выбором (o02g). */
+  readonly children?: ReactNode;
 }
 
 /** «Кому»: работодателю напрямую или через знакомого. Строка видна и при одном адресате (B645). */
-function Recipient({ letter, options }: RecipientProps) {
+function Recipient({ letter, options, selected, onPick, children }: RecipientProps) {
   const id = useId();
   if (options.length === 0) return null;
-  const value = letter.circle.selectedPathId ?? COLD_RECIPIENT;
   return (
     <div className="lt-to">
       <label className="lt-to-l" htmlFor={id}>
@@ -44,13 +49,11 @@ function Recipient({ letter, options }: RecipientProps) {
       </label>
       <select
         id={id}
-        value={options.some((option) => option.value === value) ? value : COLD_RECIPIENT}
+        value={selected?.value ?? COLD_RECIPIENT}
         disabled={isLocked(letter)}
         onChange={(event) => {
           const picked = options.find((option) => option.value === event.currentTarget.value);
-          if (!picked) return;
-          letter.circle.setCircle(picked.circle);
-          letter.circle.setSelectedPathId(picked.pathId);
+          if (picked) onPick(picked);
         }}
       >
         {options.map((option) => (
@@ -59,8 +62,21 @@ function Recipient({ letter, options }: RecipientProps) {
           </option>
         ))}
       </select>
+      {children}
     </div>
   );
+}
+
+/** Выбранный адресат: путь из контроллера и вид просьбы знакомому. */
+function selectedOption(
+  options: readonly RecipientOption[],
+  letter: LetterScreenState,
+  kind: ReferralKind | null,
+): RecipientOption | undefined {
+  const pathId = letter.circle.selectedPathId;
+  if (!pathId) return options.find((option) => option.value === COLD_RECIPIENT);
+  const ofPath = options.filter((option) => option.pathId === pathId);
+  return ofPath.find((option) => option.referral?.kind === kind) ?? ofPath[0];
 }
 
 interface SelectFieldProps {
@@ -242,12 +258,7 @@ function DraftFailure({ letter }: { readonly letter: LetterScreenState }) {
       state="err"
       text="Письмо не собралось"
       action={
-        <Button
-          size="sm"
-          variant="primary"
-          icon="repeat"
-          onClick={draft.retry}
-        >
+        <Button size="sm" variant="primary" icon="repeat" onClick={draft.retry}>
           Повторить
         </Button>
       }
@@ -262,10 +273,55 @@ export interface LetterStepProps {
   readonly onSend: () => void;
 }
 
-/** Шаг «Письмо» (O2): адресат, тон и язык, текст и одобрение. */
-export function LetterStep({ letter, variants, head, onSend }: LetterStepProps) {
+interface ReferralStepProps {
+  readonly letter: LetterScreenState;
+  readonly options: readonly RecipientOption[];
+  readonly selected: RecipientOption & {
+    readonly referral: NonNullable<RecipientOption['referral']>;
+  };
+  readonly onPick: (option: RecipientOption) => void;
+}
+
+/** O2g: письмо знакомому — цепочка, черновик B698 и отправленные ему сообщения. */
+function ReferralStep({ letter, options, selected, onPick }: ReferralStepProps) {
+  const path = letter.circle.selectedPath;
+  const vacancyId = letter.circles.data?.vacancyId ?? '';
+  const [sent, setSent] = useState(0);
+  const history = useSentHistory(selected.referral.contactId, sent);
+  const cold = options.find((option) => option.value === COLD_RECIPIENT);
+  return (
+    <>
+      <section className="lead" aria-labelledby="lt-title">
+        <h2 className="lead-title is-long" id="lt-title">
+          Проверьте письмо
+        </h2>
+        <Recipient letter={letter} options={options} selected={selected} onPick={onPick}>
+          {path ? <ReferralChain path={path} pick={selected.referral} /> : null}
+        </Recipient>
+        {path && vacancyId ? (
+          <ReferralLetter
+            vacancyId={vacancyId}
+            path={path}
+            pick={selected.referral}
+            onSent={() => setSent((count) => count + 1)}
+            onClose={() => {
+              if (cold) onPick(cold);
+            }}
+          />
+        ) : null}
+      </section>
+      <SentMessages items={history} name={selected.referral.via.fullName} />
+    </>
+  );
+}
+
+interface EmployerLetterProps extends LetterStepProps {
+  readonly recipient: ReactNode;
+}
+
+/** Письмо работодателю: тон и язык, текст и одобрение. */
+function EmployerLetter({ letter, variants, onSend, recipient }: EmployerLetterProps) {
   const { draft, circles, approval } = letter;
-  const options = recipientOptions(circles.data?.circles ?? [], head.source);
   // B716: одобренное письмо — свой текст с сервера; пересборка черновика ему не нужна.
   const saved = isLocked(letter);
   // B724: после «Изменить письмо» в поле одобренный (или исправленный) текст — его не прячем,
@@ -279,7 +335,7 @@ export function LetterStep({ letter, variants, head, onSend }: LetterStepProps) 
       <h2 className="lead-title is-long" id="lt-title">
         {approval.saved ? 'Письмо одобрено' : 'Проверьте письмо'}
       </h2>
-      <Recipient letter={letter} options={options} />
+      {recipient}
       <ToneAndLanguage letter={letter} />
       {pending ? (
         <p className="ls-state" role="status">
@@ -309,5 +365,36 @@ export function LetterStep({ letter, variants, head, onSend }: LetterStepProps) 
         </>
       ) : null}
     </section>
+  );
+}
+
+/** Шаг «Письмо» (O2): адресат; работодателю — письмо, знакомому — просьба (O2g). */
+export function LetterStep(props: LetterStepProps) {
+  const { letter, head } = props;
+  const options = recipientOptions(letter.circles.data?.circles ?? [], head.source);
+  const [kind, setKind] = useState<ReferralKind | null>(null);
+  const selected = selectedOption(options, letter, kind);
+  const onPick = (option: RecipientOption) => {
+    letter.circle.setCircle(option.circle);
+    letter.circle.setSelectedPathId(option.pathId);
+    setKind(option.referral?.kind ?? null);
+  };
+  if (selected?.referral) {
+    return (
+      <ReferralStep
+        letter={letter}
+        options={options}
+        selected={{ ...selected, referral: selected.referral }}
+        onPick={onPick}
+      />
+    );
+  }
+  return (
+    <EmployerLetter
+      {...props}
+      recipient={
+        <Recipient letter={letter} options={options} selected={selected} onPick={onPick} />
+      }
+    />
   );
 }

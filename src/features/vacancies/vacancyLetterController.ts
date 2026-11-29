@@ -98,8 +98,7 @@ function useConnectionCircles(vacancyId: string): ConnectionCirclesState {
       .catch((reason: unknown) => {
         if (!active) return;
         if (hasNoCircles(reason)) setData(null);
-        else
-          setError(reason instanceof Error ? reason.message : 'Не удалось загрузить пути.');
+        else setError(reason instanceof Error ? reason.message : 'Не удалось загрузить пути.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -230,10 +229,7 @@ function usePitchRequestEffect(input: PitchRequestInput): void {
     [input.path],
   );
   const requestSequence = useRef(0);
-  useEffect(
-    () => runPitchRequestEffect(input, recipient, requestSequence),
-    [input, recipient],
-  );
+  useEffect(() => runPitchRequestEffect(input, recipient, requestSequence), [input, recipient]);
 }
 
 type PitchGenerationInput = Omit<
@@ -329,13 +325,11 @@ export function useVacancyLetterController(
       !held &&
       // Работодателю напрямую письмо пишется и без знакомых.
       !circles.loading &&
+      // B808: знакомому пишет сообщение B698 — письмо работодателю не нужно.
+      !circle.selectedPath?.contactId &&
       (circle.circle === 3 || Boolean(circle.selectedPath)),
     resetWhenDisabled:
-      !held &&
-      !circles.loading &&
-      !circles.error &&
-      circle.circle !== 3 &&
-      !circle.selectedPath,
+      !held && !circles.loading && !circles.error && circle.circle !== 3 && !circle.selectedPath,
   });
   const approval = useLetterApproval({
     vacancyId,

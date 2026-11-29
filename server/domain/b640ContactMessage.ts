@@ -29,6 +29,8 @@ export interface ContactMessageFacts {
   readonly recipientRole?: string;
   /** Как кандидат связан со знакомым («Коллега»); только для знакомого. */
   readonly relationship?: string;
+  /** B808: человек компании вакансии, которого знает знакомый: познакомить с ним или порекомендовать ему. */
+  readonly introduceTo?: { readonly name: string; readonly role?: string };
 }
 
 const KIND_TASK: Readonly<Record<B640ContactMessageKind, string>> = {
@@ -48,9 +50,22 @@ const COMPANY_TASK: Readonly<Record<Exclude<B640ContactMessageKind, 'recruiter'>
     `знакомому: попроси представить кандидата тому, кто нанимает на вакансию в компании ${company}`,
 };
 
+/** B808: знакомый знает человека компании — просим познакомить с ним или порекомендовать ему. */
+const TARGET_TASK: Readonly<Record<Exclude<B640ContactMessageKind, 'recruiter'>, (person: string, company: string) => string>> = {
+  known_contact: (person, company) =>
+    `знакомому, который знает ${person} из компании ${company}: скажи, что тебя интересует вакансия ${company}, и попроси порекомендовать тебя ${person}`,
+  ask_introduction: (person, company) =>
+    `знакомому, который знает ${person} из компании ${company}: скажи, что тебя интересует вакансия ${company}, и попроси познакомить тебя с ${person}`,
+};
+
+function personLine(person: NonNullable<ContactMessageFacts['introduceTo']>): string {
+  return person.role ? `${person.name} (${person.role})` : person.name;
+}
+
 function taskOf(facts: ContactMessageFacts): string {
   const company = facts.vacancyCompany || facts.recipientCompany;
   if (facts.kind === 'recruiter' || !facts.vacancyTitle || !company) return KIND_TASK[facts.kind];
+  if (facts.introduceTo) return TARGET_TASK[facts.kind](personLine(facts.introduceTo), company);
   return COMPANY_TASK[facts.kind](company);
 }
 
@@ -157,6 +172,15 @@ export function fallbackContactMessage(facts: ContactMessageFacts): string {
     return `${greeting} Меня заинтересовала ${title}. Могу коротко рассказать о своём опыте и ответить на вопросы. Удобно ли вам обсудить?`;
   }
   const vacancies = quoted([facts.vacancyTitle, facts.alsoVacancyTitle]);
+  if (facts.introduceTo && vacancies && company) {
+    // Имя без склонения: падеж имени из карточки не угадать.
+    const person = personLine(facts.introduceTo);
+    const ask =
+      facts.kind === 'ask_introduction'
+        ? `Не могли бы вы познакомить меня с человеком, которого знаете там, — ${person}?`
+        : `Не порекомендуете ли меня человеку, которого знаете там, — ${person}?`;
+    return `${greeting} Вижу, что в «${company}» открыта вакансия ${vacancies}. Я сейчас в поиске${role}. ${ask} Заранее спасибо!`;
+  }
   if (facts.kind === 'ask_introduction') {
     const where = company ? ` в компании «${company}»` : '';
     const onto = vacancies ? ` на ${facts.alsoVacancyTitle ? 'вакансии' : 'вакансию'} ${vacancies}` : '';
