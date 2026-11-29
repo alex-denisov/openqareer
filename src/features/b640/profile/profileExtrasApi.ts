@@ -149,15 +149,3 @@ const RUBLES = new Intl.NumberFormat('ru-RU');
 export function incomeLabel(value: number | null): string | null {
   return value === null ? null : `${RUBLES.format(value)} ₽ на руки`;
 }
-
-/** s03d: факты профиля со слов кандидата; сбой чтения — без пометок. */
-export async function getOwnResultIds(signal?: AbortSignal): Promise<ReadonlySet<string>> {
-  try {
-    const page = await readData<{ readonly memoryIds: readonly string[] }>(
-      await apiFetch('/api/v1/candidate/career-diary/result-lines', { signal }),
-    );
-    return new Set(page.memoryIds);
-  } catch {
-    return new Set();
-  }
-}
