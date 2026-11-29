@@ -43,7 +43,11 @@ function WayAction({ way, action, vacancyId, responseId, onCompose }: WayActionP
   }
   if (responseId) return <AppliedLink responseId={responseId} className="btn" />;
   return (
-    <Link className="btn" to={buildNodePath('o02', { responseId: vacancyId })} onClick={() => pressApply(vacancyId)}>
+    <Link
+      className="btn"
+      to={buildNodePath('o02', { responseId: vacancyId })}
+      onClick={() => pressApply(vacancyId)}
+    >
       {icon}
       {action.label}
     </Link>
@@ -61,7 +65,15 @@ interface WayItemProps {
   readonly onCompose: (action: ComposeAction) => void;
 }
 
-function WayItem({ way, vacancyId, responseId, group, checked, onSelect, onCompose }: WayItemProps) {
+function WayItem({
+  way,
+  vacancyId,
+  responseId,
+  group,
+  checked,
+  onSelect,
+  onCompose,
+}: WayItemProps) {
   return (
     <li className={way.recommended ? 'ha-item is-next' : 'ha-item'}>
       <label className="ha-opt">
@@ -76,7 +88,13 @@ function WayItem({ way, vacancyId, responseId, group, checked, onSelect, onCompo
       </label>
       {way.action ? (
         <div className="ha-go">
-          <WayAction way={way} action={way.action} vacancyId={vacancyId} responseId={responseId} onCompose={onCompose} />
+          <WayAction
+            way={way}
+            action={way.action}
+            vacancyId={vacancyId}
+            responseId={responseId}
+            onCompose={onCompose}
+          />
         </div>
       ) : null}
     </li>

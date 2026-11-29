@@ -10,8 +10,7 @@ export function QuotaLine() {
   const [quota, setQuota] = useState<B640ApplicationQuota | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    getApplicationQuota(controller.signal)
-      .then(setQuota, () => setQuota(null));
+    getApplicationQuota(controller.signal).then(setQuota, () => setQuota(null));
     return () => controller.abort();
   }, []);
   const line = quotaLine(quota);

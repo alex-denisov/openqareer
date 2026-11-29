@@ -129,3 +129,19 @@ describe('ReqsBox', () => {
     expect(renderToStaticMarkup(<ReqsBox view={undefined} sourceName="hh.ru" />)).toBe('');
   });
 });
+
+describe('FitBlock: риск страны (v04f)', () => {
+  it('окно «Почему» называет риск страны вместо общего вывода', () => {
+    const risk = 'Сначала проверьте страну: удалённо только из EMEA, Россия в тексте не названа.';
+    const html = renderToStaticMarkup(
+      <FitBlock
+        state="ready"
+        view={view}
+        sourceName="hh.ru"
+        onRetry={() => undefined}
+        risk={risk}
+      />,
+    );
+    expect(html).toContain(risk);
+  });
+});
