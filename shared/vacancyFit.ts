@@ -19,6 +19,11 @@ export interface VacancyFitView {
   readonly textHidden?: true;
   /** List payload only: requirement text and verdict, no quotes, so the card lists match the percent. */
   readonly points?: readonly VacancyFitPoint[];
+  /**
+   * B800: requirementId → «Место · коротко» по-русски из профиля (карточка, v04o). Есть — карточка
+   * берёт доказательство отсюда, а не из цитаты; требования без своей строки в объекте нет.
+   */
+  readonly cited?: Readonly<Record<string, string>>;
 }
 export interface VacancyFitPoint {
   readonly text: string;
