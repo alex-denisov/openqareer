@@ -298,4 +298,26 @@ describe('rejection review routes with the B640 flag', () => {
     expect((await call(app, 'GET', REVIEW, flagged)).json().data.helped).toBe(true);
     expect((await call(app, 'GET', REVIEW, other)).json().data.helped).toBeNull();
   });
+  it('o07: «Готово» и «Не подходит» по рекомендации хранятся у кандидата и снимаются', async () => {
+    const { app } = await setup();
+    const url = `${REVIEW}/steps`;
+    expect((await call(app, 'PUT', url, flagged, { key: 'x', mark: 'maybe' })).statusCode).toBe(
+      400,
+    );
+    expect((await call(app, 'PUT', url, flagged, { key: '', mark: 'done' })).statusCode).toBe(400);
+    const key = 'show_in_resume:Команда от 20';
+    expect((await call(app, 'PUT', url, flagged, { key, mark: 'done' })).statusCode).toBe(200);
+    expect(
+      (await call(app, 'PUT', url, flagged, { key: 'match_vacancies:', mark: 'unfit' })).statusCode,
+    ).toBe(200);
+    expect((await call(app, 'GET', REVIEW, flagged)).json().data.marks).toEqual({
+      [key]: 'done',
+      'match_vacancies:': 'unfit',
+    });
+    expect((await call(app, 'GET', REVIEW, other)).json().data.marks).toEqual({});
+    expect((await call(app, 'PUT', url, flagged, { key, mark: null })).statusCode).toBe(200);
+    expect((await call(app, 'GET', REVIEW, flagged)).json().data.marks).toEqual({
+      'match_vacancies:': 'unfit',
+    });
+  });
 });

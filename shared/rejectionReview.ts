@@ -85,6 +85,18 @@ export interface RejectionReviewChecks {
   readonly late: RejectionCheckCount;
 }
 
+/** o07: отметка кандидата по рекомендации — сделал или не подходит; отмеченная скрыта. */
+export const REJECTION_STEP_MARKS = ['done', 'unfit'] as const;
+export type RejectionStepMark = (typeof REJECTION_STEP_MARKS)[number];
+export const REJECTION_STEP_KEY_MAX_LENGTH = 300;
+
+/** Ключ рекомендации для отметки: вид и требование. */
+export function rejectionStepKey(
+  step: Pick<RejectionRecommendation, 'kind' | 'requirement'>,
+): string {
+  return `${step.kind}:${step.requirement ?? ''}`;
+}
+
 export interface RejectionReview {
   /** `low_data` — откликов меньше порога: отказы показываем, выводов и рекомендаций нет. */
   readonly state: 'low_data' | 'ready';
@@ -96,6 +108,8 @@ export interface RejectionReview {
   readonly recommendations: readonly RejectionRecommendation[];
   /** Ответ на «Разбор помог?»; `null` — ещё не отвечали. */
   readonly helped: boolean | null;
+  /** o07: отметки по рекомендациям, ключ — `rejectionStepKey`. */
+  readonly marks?: Readonly<Record<string, RejectionStepMark>>;
   /** B645: только при `low_data`. */
   readonly checks?: RejectionReviewChecks;
 }

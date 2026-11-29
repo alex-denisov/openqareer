@@ -29,6 +29,7 @@ import {
   reviewTitle,
 } from './model/reviewText';
 import { ReviewChecks, ReviewThreshold } from './ReviewChecks';
+import { MarkButtons, useStepMarks, type MarkStep } from './StepMarks';
 
 /** Ширина полосы шагами по 5 %: атрибут `style` в кабинете запрещён. */
 export function meterStep(value: number, total: number): number {
@@ -128,9 +129,10 @@ function StepButton({ step, rejections, primary }: StepActionProps) {
 interface OtherStepsProps {
   readonly steps: readonly RejectionRecommendation[];
   readonly rejections: readonly RejectionReviewItem[];
+  readonly onMark: MarkStep;
 }
 
-function OtherSteps({ steps, rejections }: OtherStepsProps) {
+function OtherSteps({ steps, rejections, onMark }: OtherStepsProps) {
   if (steps.length === 0) return null;
   return (
     <section className="mod" aria-labelledby="fn-alt">
@@ -150,6 +152,7 @@ function OtherSteps({ steps, rejections }: OtherStepsProps) {
                 <p className="rec-why">{text.why}</p>
                 <div className="actions">
                   <StepButton step={step} rejections={rejections} primary={false} />
+                  <MarkButtons step={step} onMark={onMark} />
                 </div>
               </div>
             </li>
@@ -217,7 +220,12 @@ function Helped({ initial }: { readonly initial: boolean | null }) {
  * Главное действие экрана. На 390 — закреплённая полоса над навигацией (она сама оставляет
  * место под собой); на 1440 и 1176 кнопка стоит в блоке, как в макете.
  */
-function LeadAction({ review }: { readonly review: RejectionReview }) {
+interface LeadProps {
+  readonly review: RejectionReview;
+  readonly onMark: MarkStep;
+}
+
+function LeadAction({ review, onMark }: LeadProps) {
   const step = review.firstStep;
   const mobile = useIsMobile();
   const link = step ? (
@@ -228,10 +236,24 @@ function LeadAction({ review }: { readonly review: RejectionReview }) {
       Посмотреть вакансии
     </Link>
   );
-  return mobile ? <ActionDock kind="auto" primary={link} /> : <div className="actions">{link}</div>;
+  const marks = step ? <MarkButtons step={step} onMark={onMark} /> : null;
+  if (!mobile) {
+    return (
+      <div className="actions">
+        {link}
+        {marks}
+      </div>
+    );
+  }
+  return (
+    <>
+      {marks ? <div className="actions">{marks}</div> : null}
+      <ActionDock kind="auto" primary={link} />
+    </>
+  );
 }
 
-function ReviewLead({ review }: { readonly review: RejectionReview }) {
+function ReviewLead({ review, onMark }: LeadProps) {
   const step = review.firstStep;
   const low = review.state === 'low_data';
   return (
@@ -252,22 +274,23 @@ function ReviewLead({ review }: { readonly review: RejectionReview }) {
       {low ? <DataMeter review={review} /> : null}
       {step && !low ? <p className="lead-text">{recommendationText(step).why}</p> : null}
       {/* B645: при малых данных главное действие — в первой из трёх проверок, как в O7c. */}
-      {low && review.checks ? <ReviewChecks checks={review.checks} /> : <LeadAction review={review} />}
+      {low && review.checks ? <ReviewChecks checks={review.checks} /> : <LeadAction review={review} onMark={onMark} />}
     </section>
   );
 }
 
-function Review({ review }: { readonly review: RejectionReview }) {
+function Review({ review: loaded }: { readonly review: RejectionReview }) {
+  const { shown: review, mark } = useStepMarks(loaded);
   const ready = review.state === 'ready';
   return (
     <div className="page two" data-b640-node="o07" data-b640-section="responses">
       <div className="col">
-        <ReviewLead review={review} />
+        <ReviewLead review={review} onMark={mark} />
         <RejectedList items={review.rejections} total={review.rejectedCount} />
       </div>
       <div className="col">
         {!ready && review.checks ? <ReviewThreshold threshold={review.threshold} /> : null}
-        {ready ? <OtherSteps steps={review.recommendations} rejections={review.rejections} /> : null}
+        {ready ? <OtherSteps steps={review.recommendations} rejections={review.rejections} onMark={mark} /> : null}
         {ready && review.firstStep ? <Helped initial={review.helped} /> : null}
       </div>
     </div>
