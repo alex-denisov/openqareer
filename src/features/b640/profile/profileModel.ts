@@ -74,12 +74,9 @@ export function experienceSummary(experience: readonly ResumeExperienceInput[], 
   return years > 0 ? `${pluralRu(years, ['год', 'года', 'лет'])} · ${places}` : places;
 }
 
-/** Строка под именем: «Руководитель группы разработки · Москва». */
+/** Строка под именем: «Руководитель группы разработки»; город проживания — отдельной строкой (B641). */
 export function headLine(draft: ResumeDraft): string {
-  return [draft.candidate.headline, draft.candidate.contact?.location]
-    .map((part) => part?.trim())
-    .filter(Boolean)
-    .join(' · ');
+  return draft.candidate.headline?.trim() ?? '';
 }
 
 export interface RecordRow {
