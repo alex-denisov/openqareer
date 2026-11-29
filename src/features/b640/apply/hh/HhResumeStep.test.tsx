@@ -171,12 +171,17 @@ const EDITS = {
 };
 const COPY = { sourceId: 'cio', knownIds: ['cio', 'coo'], copyId: 'new' };
 
-it('B787: резюме подходит — создавать другое не предлагаем', async () => {
+it('B787: резюме подходит, правки есть — по умолчанию копия под вакансию, исходное не правим', async () => {
   bridge.isTauriEnvironment.mockReturnValue(true);
   api.getHhResumeEdits.mockResolvedValue(EDITS);
   await render();
-  expect(button('Создать резюме под вакансию')).toBeUndefined();
-  expect(button('Применить все на hh.ru')).toBeDefined();
+  const group = document.querySelector('[role="radiogroup"][aria-label="Куда внести правки"]')!;
+  expect(group.querySelector('input:checked')!.closest('label')!.textContent).toBe(
+    'Копия под вакансию',
+  );
+  expect(button('Создать резюме под вакансию')).toBeDefined();
+  expect(button('Применить все на hh.ru')).toBeUndefined();
+  expect(button('Применить')).toBeUndefined();
 });
 
 it('B787: не подходит — одно нажатие создаёт, это резюме на hh.ru не правим', async () => {
