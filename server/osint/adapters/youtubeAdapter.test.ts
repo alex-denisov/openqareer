@@ -67,6 +67,20 @@ describe('B668: канал YouTube по ссылке кандидата', () => 
     expect(JSON.stringify(findings)).not.toMatch(/Чужое название|UC1234567890/u);
   });
 
+  it('по нику: находка «канал с вашим ником», а не «по вашей ссылке»', async () => {
+    const adapter = createYoutubeAdapter({
+      apiKey: 'fixture-key',
+      fetch: vi.fn(async () => channel('UC1234567890abcdefghijkl')),
+      now: NOW,
+      requestGate: gate(),
+    });
+    const [finding] = await adapter.run(
+      { profileUrl: 'https://www.youtube.com/@msokolova', byNick: true },
+      new AbortController().signal,
+    );
+    expect(finding?.detail).toBe('Канал с вашим ником существует.');
+  });
+
   it('канала нет — находок нет; без ключа — источник не подключён; сбой API — ошибка источника', async () => {
     const empty = createYoutubeAdapter({
       apiKey: 'k',

@@ -224,9 +224,14 @@ async function runExternalAdapters(
     ));
   }
   for (const item of plan.filter((entry) => entry.adapterId === 'youtube')) {
-    if (!('profileUrl' in item.input)) continue;
+    const youtubeInput: YoutubeAdapterInput | null = 'profileUrl' in item.input
+      ? { profileUrl: item.input.profileUrl }
+      : 'username' in item.input
+        ? { profileUrl: `https://www.youtube.com/@${item.input.username}`, byNick: true }
+        : null;
+    if (!youtubeInput) continue;
     findings.push(...await runSingleInputAdapter<YoutubeAdapterInput>(
-      input.adapters.youtube, { profileUrl: item.input.profileUrl }, 'youtube', input, statuses, signal, now,
+      input.adapters.youtube, youtubeInput, 'youtube', input, statuses, signal, now,
     ));
   }
   const exa = await runExa(plan, input, statuses, signal, now);

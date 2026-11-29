@@ -269,3 +269,29 @@ describe('B668: брендовый аккаунт площадки в конта
     ]);
   });
 });
+
+describe('B668: канал YouTube по нику', () => {
+  const draft = (telegram: string, links: readonly string[] = []): ResumeDraft => ({
+    candidate: { fullName: 'Мария Соколова', contact: { telegram, links: [...links] } },
+    experience: [],
+  }) as unknown as ResumeDraft;
+
+  it('с флагом — пункт YouTube по нику в той же строке плана, что и ник', () => {
+    const plan = buildCandidateFootprintQueryPlan(draft('@msokolova'), { youtube: true });
+    const byNick = plan.filter((item) => item.adapterId === 'youtube' && 'username' in item.input);
+    expect(byNick).toEqual([
+      expect.objectContaining({
+        kind: 'username',
+        preview: 'Проверить открытые профили под ником «msokolova»',
+        input: { username: 'msokolova' },
+      }),
+    ]);
+    const nickRow = plan.filter((item) => item.preview === byNick[0]!.preview).map((item) => item.adapterId);
+    expect(nickRow).toEqual(['sherlock', 'maigret', 'youtube']);
+  });
+
+  it('без флага пункта по нику нет', () => {
+    const plan = buildCandidateFootprintQueryPlan(draft('@msokolova'));
+    expect(plan.some((item) => item.adapterId === 'youtube')).toBe(false);
+  });
+});
