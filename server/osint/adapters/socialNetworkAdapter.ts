@@ -38,9 +38,8 @@ const CHECKS: Readonly<Record<SocialNetwork, NetworkCheck>> = {
     profileUrl: (nick) => `https://www.instagram.com/${nick}/`,
     accept: 'text/html',
     verdict: (status, body) => {
-      if (status !== 200) return 'unknown';
-      if (body.includes('EmbedFrameWithProfile')) return 'present';
-      return body.includes('EmbedIsBroken') ? 'absent' : 'unknown';
+      // Без входа закрытый профиль и несуществующий выглядят одинаково: «нет» не утверждаем.
+      return status === 200 && body.includes('EmbedFrameWithProfile') ? 'present' : 'unknown';
     },
   },
   tiktok: {

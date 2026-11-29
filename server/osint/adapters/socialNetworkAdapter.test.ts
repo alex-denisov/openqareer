@@ -56,9 +56,9 @@ describe('B668: Instagram, TikTok и Reddit по нику кандидата', (
     expect(finding).toMatchObject({ adapter: 'instagram', url: 'https://www.instagram.com/ada_l/', match: 'unknown' });
   });
 
-  it('Instagram: «карточка сломана» — ника нет; вход по редиректу — проверка не удалась', async () => {
+  it('Instagram: «карточка сломана» — закрытый или нет профиля, не различить: проверка не удалась', async () => {
     await expect(run('instagram', page('<div class="Embed EmbedIsBroken"></div>')).result)
-      .resolves.toEqual([]);
+      .rejects.toBeInstanceOf(FootprintSourceError);
     await expect(run('instagram', new Response(null, { status: 302, headers: { location: '/accounts/login/' } })).result)
       .rejects.toBeInstanceOf(FootprintSourceError);
   });
