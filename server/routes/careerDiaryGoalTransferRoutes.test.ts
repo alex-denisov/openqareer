@@ -280,5 +280,8 @@ describe('s03d: «В профиль: результат» со слов канд
     expect(saved.json().data).toMatchObject({ experienceId: 'e1', line: LINE });
     expect(bullets(candidateStore, candidateId)).toEqual([saved.json().data.memoryId]);
     expect((await call(app, 'POST', url, { line: ' ' })).statusCode).toBe(400);
+    const own = await call(app, 'GET', `${DIARY}/result-lines`);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(own.json().data.memoryIds).toEqual([saved.json().data.memoryId]);
   });
 });

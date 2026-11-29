@@ -22,6 +22,10 @@ export interface ResultLineDeps {
   readonly candidateId: (request: FastifyRequest, reply: FastifyReply) => string | null;
   readonly workplaceId: (request: FastifyRequest, reply: FastifyReply) => string | null;
   readonly workplaceOf: (candidate: string, workplaceId: string) => CareerDiaryWorkplace | null;
+  /** Запомнить строку s03d: профиль помечает её «с ваших слов». */
+  readonly remember: (candidate: string, workplaceId: string, memoryId: string) => void;
+  /** Все строки s03d кандидата. */
+  readonly ownLines: (candidate: string) => readonly string[];
   readonly rateLimit: object;
 }
 
@@ -116,10 +120,17 @@ async function addLine(deps: ResultLineDeps, request: FastifyRequest, reply: Fas
     const [status, code, text] = REFUSALS[outcome ?? 'changed'];
     return refuse(reply, request, status, code, text);
   }
+  deps.remember(candidate, workplaceId, memoryId);
   return {
     data: { experienceId: target.experienceId, memoryId, line: target.line },
     meta: { requestId: request.id },
   };
+}
+
+async function listLines(deps: ResultLineDeps, request: FastifyRequest, reply: FastifyReply) {
+  const candidate = deps.candidateId(request, reply);
+  if (!candidate) return undefined;
+  return { data: { memoryIds: deps.ownLines(candidate) }, meta: { requestId: request.id } };
 }
 
 /** s03d «В профиль: результат»: строка кандидата под текущим местом работы, со слов кандидата. */
@@ -127,5 +138,6 @@ export function registerCareerDiaryResultLineRoutes(
   app: FastifyInstance,
   deps: ResultLineDeps,
 ): void {
+  app.get(`${BASE}/result-lines`, withDeps(deps, listLines));
   app.post(`${BASE}/workplaces/:workplaceId/result-line`, deps.rateLimit, withDeps(deps, addLine));
 }

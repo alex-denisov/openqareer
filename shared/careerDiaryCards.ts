@@ -139,6 +139,8 @@ export interface CareerDiaryAdaptationDetails {
   readonly relocated: boolean | null;
   /** s03d: встречи, которые кандидат назначил себе в плане (d01c); у старых записей нет. */
   readonly meetings?: readonly CareerDiaryMeeting[];
+  /** s03d: факты профиля, записанные со слов кандидата («В профиль: результат»). */
+  readonly resultLines?: readonly string[];
 }
 
 /** Встреча плана адаптации: что и когда — местное время кандидата «2026-12-15T11:00». */

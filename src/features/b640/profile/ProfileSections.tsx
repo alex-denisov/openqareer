@@ -60,6 +60,9 @@ function JobFacts({ job, extra }: { readonly job: JobRow; readonly extra?: React
               {job.results.map((result) => (
                 <li className="rec" key={result}>
                   <span className="rec-text">{result}</span>
+                  {job.ownResults.includes(result) ? (
+                    <span className="tag">с ваших слов</span>
+                  ) : null}
                 </li>
               ))}
             </ul>

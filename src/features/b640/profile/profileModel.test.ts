@@ -57,9 +57,15 @@ describe('b640 profile: запись опыта', () => {
       period: '2021 — сейчас',
       team: '9 человек',
       results: ['Релиз раз в 3 дня вместо 2 недель', 'Перевела платформу на Kubernetes'],
+      ownResults: [],
       stack: 'Go, Kotlin',
       editPath: '/app/profile/experience/e1',
     });
+  });
+
+  it('s03d: результат со слов кандидата помечен', () => {
+    const row = jobRow(job({}), STATEMENTS, new Set(['m2']));
+    expect(row.ownResults).toEqual(['Перевела платформу на Kubernetes']);
   });
 
   it('факт без текста пропускает, пустые поля не выдумывает', () => {

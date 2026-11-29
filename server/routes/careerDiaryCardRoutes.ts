@@ -538,6 +538,17 @@ function registerResultLine(
     candidateId: (request, reply) => candidateId(bound, request, reply),
     workplaceId: (request, reply) => routeId(request, reply, 'workplaceId'),
     workplaceOf: (candidate, id) => deps.candidateStore.careerDiaryRepo.getWorkplace(candidate, id),
+    remember: (candidate, workplaceId, memoryId) => {
+      const current = bound.details().adaptationDetails(candidate, workplaceId);
+      const resultLines = [...(current.resultLines ?? []), memoryId];
+      bound.details().saveAdaptationDetails(candidate, workplaceId, { ...current, resultLines });
+    },
+    ownLines: (candidate) =>
+      deps.candidateStore.careerDiaryRepo
+        .listWorkplaces(candidate)
+        .flatMap(
+          (place) => bound.details().adaptationDetails(candidate, place.id).resultLines ?? [],
+        ),
     rateLimit: write,
   });
 }
