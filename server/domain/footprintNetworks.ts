@@ -11,7 +11,7 @@ const NETWORKS: readonly { readonly network: Network; readonly label: string }[]
   { network: 'reddit', label: 'Reddit' },
 ];
 
-/** Поиск площадки по нику — кандидат открывает его сам; сервер туда не ходит. */
+/** Поиск площадки по нику — для кандидата, когда проверка сети не удалась. */
 const SEARCH_BY_NICK: Readonly<Record<Exclude<Network, 'youtube'>, (nick: string) => string>> = {
   instagram: (nick) => `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(nick)}`,
   tiktok: (nick) => `https://www.tiktok.com/search/user?q=${encodeURIComponent(nick)}`,
@@ -30,30 +30,41 @@ function youtubeReason(audit: CandidateFootprintAudit | null, link: string | und
   return link || nick ? 'В последнюю проверку не входил' : 'Нет ника или ссылки на канал';
 }
 
+/** Сеть проверена в последнем запуске: «найдено» со страницей или «не найдено», с датой. */
+function checkedStatus(
+  audit: CandidateFootprintAudit | null,
+  network: Network,
+  label: string,
+  link: string | undefined,
+): FootprintNetworkStatus | null {
+  const status = audit?.state === 'completed'
+    ? audit.adapterStatuses.find((entry) => entry.adapterId === network)
+    : undefined;
+  if (status?.state !== 'checked') return null;
+  const page = audit!.findings.find((finding) =>
+    (finding.sources?.length ? finding.sources : [finding.adapter]).includes(network) &&
+    finding.review !== 'not_self' && finding.url !== null && !isPlatformServiceUrl(finding.url));
+  const checkedAt = status.checkedAt ?? audit!.completedAt ?? null;
+  const unconfirmed = page && page.review !== 'confirmed_self' && page.match !== 'likely_self';
+  return page
+    ? { network, label, state: 'found', url: page.url, checkedAt, reason: null, ...(unconfirmed ? { unconfirmed: true } : {}) }
+    : { network, label, state: 'not_found', url: link ?? null, checkedAt, reason: null };
+}
+
 /** YouTube: канал по ссылке из профиля или по нику, через официальный API. */
 function youtubeStatus(
   audit: CandidateFootprintAudit | null,
   link: string | undefined,
   nick: string | undefined,
 ): FootprintNetworkStatus {
-  const base = { network: 'youtube', label: 'YouTube' } as const;
-  const status = audit?.state === 'completed'
-    ? audit.adapterStatuses.find((entry) => entry.adapterId === 'youtube')
-    : undefined;
-  if (status?.state !== 'checked') return notChecked('youtube', 'YouTube', link ?? null, youtubeReason(audit, link, nick));
-  const channel = audit!.findings.find((finding) =>
-    (finding.sources?.length ? finding.sources : [finding.adapter]).includes('youtube') &&
-    finding.review !== 'not_self' && finding.url !== null && !isPlatformServiceUrl(finding.url));
-  const checkedAt = status.checkedAt ?? audit!.completedAt ?? null;
-  return channel
-    ? { ...base, state: 'found', url: channel.url, checkedAt, reason: null }
-    : { ...base, state: 'not_found', url: link ?? null, checkedAt, reason: null };
+  return checkedStatus(audit, 'youtube', 'YouTube', link)
+    ?? notChecked('youtube', 'YouTube', link ?? null, youtubeReason(audit, link, nick));
 }
 
 /**
  * B668: состояние по каждой из четырёх сетей. YouTube проверяется официальным API по ссылке
- * из профиля и по нику; Instagram, TikTok и Reddit — «проверьте сами» со ссылкой на поиск
- * площадки по нику.
+ * из профиля и по нику; Instagram, TikTok и Reddit — открытой страницей по нику. Если сеть
+ * не проверена — «проверьте сами» со ссылкой на поиск площадки по нику.
  */
 export function footprintNetworkStatuses(
   audit: CandidateFootprintAudit | null,
@@ -65,7 +76,9 @@ export function footprintNetworkStatuses(
   return NETWORKS.map(({ network, label }) => {
     const link = owned.find((url) => networkOf(url) === network);
     if (network === 'youtube') return youtubeStatus(audit, link, nick);
-    // S13-deviations (B668): эти три сети кандидат проверяет сам; почему — не показываем (B263).
+    const checked = checkedStatus(audit, network, label, link);
+    if (checked) return checked;
+    // Проверка не удалась или не шла: кандидат смотрит сам; почему — не показываем (B263).
     const url = nick ? SEARCH_BY_NICK[network](nick) : link ?? null;
     return { network, label, state: 'check_yourself', url, checkedAt: null, reason: null };
   });

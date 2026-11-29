@@ -188,6 +188,18 @@ function addUsernameItems(list: FootprintQueryPlanItem[], usernames: readonly st
   }
 }
 
+/** B668: Instagram, TikTok и Reddit по нику — та же строка «Данных для поиска», что у ника. */
+const NETWORK_NICK = /^[A-Za-z0-9._-]{1,30}$/u;
+const MAX_NETWORK_NICKS = 3;
+
+function addNetworkItems(list: FootprintQueryPlanItem[], usernames: readonly string[]): void {
+  for (const username of usernames.filter((name) => NETWORK_NICK.test(name)).slice(0, MAX_NETWORK_NICKS)) {
+    for (const adapterId of ['instagram', 'tiktok', 'reddit'] as const) {
+      addItem(list, adapterId, 'username', usernamePreview(username), username, { username });
+    }
+  }
+}
+
 function addWorkContextItems(
   list: FootprintQueryPlanItem[],
   draft: ResumeDraft,
@@ -364,6 +376,7 @@ export function buildCandidateFootprintQueryPlan(
     for (const username of usernames.filter((name) => YOUTUBE_HANDLE.test(name)).slice(0, MAX_YOUTUBE_LINKS)) {
       addItem(plan, 'youtube', 'username', usernamePreview(username), username, { username });
     }
+    addNetworkItems(plan, usernames);
   }
   return plan;
 }
