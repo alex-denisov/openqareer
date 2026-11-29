@@ -13,7 +13,7 @@ const PLAN: ScreenAction = { label: 'Открыть план', icon: 'path', pat
 const PLAN_DAYS = 90;
 const WORKING_CACHE = 'today:working-day';
 const RESULT_TIP =
-  'Результат вы называете сами: в профиль он попадает с пометкой «с ваших слов» и остаётся редактируемым.';
+  'Результат вы называете сами: в профиле он встаёт под это место работы и остаётся редактируемым.';
 
 interface WorkingDay {
   readonly workplace: CareerDiaryWorkplace;

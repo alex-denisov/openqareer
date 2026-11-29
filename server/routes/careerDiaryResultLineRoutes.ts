@@ -6,6 +6,7 @@ import type { CareerDiaryWorkplace } from '../../shared/careerDiary';
 import { hasEmployerFigures } from '../../shared/employerFigures';
 import type { CandidateStore } from '../data/candidateStore';
 import { CandidateStoreConflictError } from '../data/sqliteCandidateStore';
+import { ensureResultPlace } from './careerDiaryResultPlace';
 import { sendError, withDeps } from './helpers';
 
 const BASE = '/api/v1/candidate/career-diary';
@@ -17,12 +18,16 @@ const lineSchema = z
 export interface ResultLineDeps {
   readonly candidateStore: Pick<
     CandidateStore,
-    'addManualExperienceFact' | 'getSnapshot' | 'profileChangeLog'
+    | 'addManualExperienceFact'
+    | 'getSnapshot'
+    | 'profileChangeLog'
+    | 'saveResumeDraft'
+    | 'transaction'
   >;
   readonly candidateId: (request: FastifyRequest, reply: FastifyReply) => string | null;
   readonly workplaceId: (request: FastifyRequest, reply: FastifyReply) => string | null;
   readonly workplaceOf: (candidate: string, workplaceId: string) => CareerDiaryWorkplace | null;
-  /** Запомнить строку s03d: профиль помечает её «с ваших слов». */
+  /** Запомнить строку s03d: источник хранится в данных, в профиле не показывается. */
   readonly remember: (candidate: string, workplaceId: string, memoryId: string) => void;
   /** Все строки s03d кандидата. */
   readonly ownLines: (candidate: string) => readonly string[];
@@ -36,17 +41,6 @@ const refuse = (
   code: string,
   text: string,
 ) => sendError(reply, request, status, code, text, false);
-
-/** Место работы в профиле: связанное с дневником, иначе текущее. */
-function experienceOf(
-  deps: ResultLineDeps,
-  candidate: string,
-  workplace: CareerDiaryWorkplace,
-): string | null {
-  const experience = deps.candidateStore.getSnapshot(candidate).resume?.draft?.experience ?? [];
-  const linked = experience.find((entry) => entry.id === workplace.sourceExperienceId);
-  return (linked ?? experience.find((entry) => entry.current))?.id ?? null;
-}
 
 /** Строка под местом работы и запись в журнале правок; `false` — место работы изменилось. */
 function writeLine(
@@ -73,11 +67,6 @@ const REFUSALS = {
   empty: [400, 'invalid_request', 'Напишите результат.'],
   figures: [422, 'employer_figures', 'Уберите из строки внутренние цифры работодателя.'],
   missing: [404, 'career_diary_record_not_found', 'Место работы не найдено.'],
-  noExperience: [
-    409,
-    'career_diary_experience_missing',
-    'Добавьте текущее место работы в профиль.',
-  ],
   changed: [
     409,
     'career_diary_experience_missing',
@@ -99,8 +88,8 @@ function resolve(
   if (hasEmployerFigures(parsed.data.line)) return 'figures';
   const workplace = deps.workplaceOf(candidate, workplaceId);
   if (!workplace) return 'missing';
-  const experienceId = experienceOf(deps, candidate, workplace);
-  return experienceId ? { line: parsed.data.line, experienceId } : 'noExperience';
+  const experienceId = ensureResultPlace(deps.candidateStore, candidate, workplace);
+  return { line: parsed.data.line, experienceId };
 }
 
 async function addLine(deps: ResultLineDeps, request: FastifyRequest, reply: FastifyReply) {
@@ -133,7 +122,7 @@ async function listLines(deps: ResultLineDeps, request: FastifyRequest, reply: F
   return { data: { memoryIds: deps.ownLines(candidate) }, meta: { requestId: request.id } };
 }
 
-/** s03d «В профиль: результат»: строка кандидата под текущим местом работы, со слов кандидата. */
+/** s03d «В профиль: результат»: строка кандидата под местом работы из плана адаптации. */
 export function registerCareerDiaryResultLineRoutes(
   app: FastifyInstance,
   deps: ResultLineDeps,
