@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as apiClient from '../coach/apiClient';
 import { approveVacancyLetter, getVacancyConnectionCircles } from './vacancyLetterApi';
+import { PITCH_DEADLINE_MS } from './vacancyPitchApi';
+import * as connectorSession from '../connections/connectorSession';
 
 describe('vacancy letter API', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -45,5 +47,34 @@ describe('vacancy letter API', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify(snapshot) }),
     );
     expect(request.mock.calls.some(([path]) => String(path).includes('/send'))).toBe(false);
+  });
+});
+
+// B787: «Собираем письмо…» держит и загрузка знакомых. Зависший запрос кругов
+// обрывается тем же дедлайном, что и письмо, а журнал пишет начало и конец.
+describe('connection circles deadline (B787)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('rejects when the circles request never settles', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'apiFetch').mockReturnValue(new Promise(() => undefined));
+    const outcome = expect(getVacancyConnectionCircles('v-1')).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(PITCH_DEADLINE_MS);
+    await outcome;
+  });
+
+  it('logs circles start and end to the connector journal', async () => {
+    const log = vi
+      .spyOn(connectorSession, 'logConnectorDiagnostic')
+      .mockImplementation(() => undefined);
+    vi.spyOn(apiClient, 'apiFetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: { circles: [] } }), { status: 200 }),
+    );
+    await getVacancyConnectionCircles('v-1');
+    expect(log).toHaveBeenCalledWith('circles', 'start', undefined);
+    expect(log).toHaveBeenCalledWith('circles', 'end', expect.stringMatching(/^status=200 ms=\d+$/));
   });
 });

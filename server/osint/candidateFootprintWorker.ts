@@ -14,7 +14,7 @@ import type { YoutubeAdapterInput } from './adapters/youtubeAdapter';
 import type { FootprintQueryPlanItem } from './candidateFootprintQueryPlan';
 import { findingsStillSearched } from './footprintSearchedData';
 import { mergeFootprintFindings } from './mergeFootprintFindings';
-import { withOwnership } from './footprintOwnership';
+import { previousWithOwnership, withOwnership } from './footprintOwnership';
 import type { FootprintAdapterSet } from './adapters/createFootprintAdapters';
 
 type AdapterSet = FootprintAdapterSet;
@@ -224,9 +224,14 @@ async function runExternalAdapters(
     ));
   }
   for (const item of plan.filter((entry) => entry.adapterId === 'youtube')) {
-    if (!('profileUrl' in item.input)) continue;
+    const youtubeInput: YoutubeAdapterInput | null = 'profileUrl' in item.input
+      ? { profileUrl: item.input.profileUrl }
+      : 'username' in item.input
+        ? { profileUrl: `https://www.youtube.com/@${item.input.username}`, byNick: true }
+        : null;
+    if (!youtubeInput) continue;
     findings.push(...await runSingleInputAdapter<YoutubeAdapterInput>(
-      input.adapters.youtube, { profileUrl: item.input.profileUrl }, 'youtube', input, statuses, signal, now,
+      input.adapters.youtube, youtubeInput, 'youtube', input, statuses, signal, now,
     ));
   }
   const exa = await runExa(plan, input, statuses, signal, now);
@@ -324,7 +329,10 @@ async function executeAudit(
     ...audit,
     state: 'completed',
     adapterStatuses: finalizedStatuses(statuses, now),
-    findings: mergeFootprintFindings(findings, findingsStillSearched(previous?.findings ?? [], input.plan)),
+    findings: mergeFootprintFindings(findings, previousWithOwnership(
+      findingsStillSearched(previous?.findings ?? [], input.plan),
+      input.ownedProfileUrls ?? [],
+    )),
     completedAt: now().toISOString(),
   };
 }

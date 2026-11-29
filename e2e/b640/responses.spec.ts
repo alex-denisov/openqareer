@@ -347,17 +347,11 @@ test.describe('B656: «Отклики» нового кабинета', () => {
       await page.screenshot({ path: `${SHOTS}/k06-${info.project.name}.png` });
     }
     expect(mock.calls).toEqual([]);
+    // Макет k06: «Другой вариант» без окна «Что поменять» — новый вариант сразу в «Станет».
     await card.getByRole('button', { name: 'Другой вариант' }).click();
-    const wish = page.getByRole('dialog', { name: 'Что поменять' });
-    await expect(wish).toBeVisible();
-    await wish.getByRole('button', { name: 'Сделать вариант' }).scrollIntoViewIfNeeded();
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/k06-wish-${info.project.name}.png` });
-    await page.keyboard.press('Escape');
-    await expect(wish).toHaveCount(0);
-    await expect(card).toBeVisible();
-    await card.getByRole('button', { name: 'Другой вариант' }).click();
-    await wish.getByRole('button', { name: 'Сделать вариант' }).click();
     await expect(card.locator('.now dd')).toHaveText(RESUME_VARIANT);
+    await expect(page.getByRole('dialog', { name: 'Что поменять' })).toHaveCount(0);
+    await expect(card.locator('.var-sw')).toHaveText('2 из 2');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/k06-variant-${info.project.name}.png` });
     await card.getByRole('button', { name: 'Предыдущий вариант' }).click();
     await expect(card.locator('.now dd')).toHaveText(RESUME_BULLET);
@@ -397,8 +391,6 @@ test.describe('B656: «Отклики» нового кабинета', () => {
       await page.screenshot({ path: `${SHOTS}/k06-ask-${info.project.name}.png` });
     }
     await card.getByRole('button', { name: 'Другой вариант' }).click();
-    const wish = page.getByRole('dialog', { name: 'Что поменять' });
-    await wish.getByRole('button', { name: 'Сделать вариант' }).click();
     await expect(card.locator('.now dd')).toHaveText(RESUME_VARIANT);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/k06-ask-variant-${info.project.name}.png` });
     expect(mock.calls).toEqual(['variant']);
@@ -442,17 +434,25 @@ test.describe('B656: «Отклики» нового кабинета', () => {
       mkdirSync(SHOTS, { recursive: true });
       await page.screenshot({ path: `${SHOTS}/k06-reword-${info.project.name}.png` });
     }
+    // Как в макете k06: своей реплики у карточки нет, говорит ответ консультанта.
+    await expect(panel.getByText('Новая формулировка первой строки')).toHaveCount(0);
     await card.getByRole('button', { name: 'Другой вариант' }).click();
-    await page
-      .getByRole('dialog', { name: 'Что поменять' })
-      .getByRole('button', { name: 'Сделать вариант' })
-      .click();
     await expect(card.locator('.now dd')).toHaveText(RESUME_VARIANT);
+    await expect(card.locator('.var-sw')).toHaveText('2 из 2');
     if (SHOTS)
       await page.screenshot({ path: `${SHOTS}/k06-reword-variant-${info.project.name}.png` });
     await card.getByRole('button', { name: 'Применить' }).click();
     await expect(panel.getByText('Применено', { exact: true })).toBeVisible();
-    await panel.getByRole('button', { name: 'Отменить' }).click();
+    const undo = panel.getByRole('button', { name: 'Отменить' });
+    if (mobile) {
+      // На 390 цель «Отменить» — не меньше 44×44 по самому элементу.
+      const box = await undo.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    if (SHOTS)
+      await page.screenshot({ path: `${SHOTS}/k06-reword-applied-${info.project.name}.png` });
+    await undo.click();
     await expect(card).toBeVisible();
     // После «Отменить» карточка снова читает сохранённую правку.
     expect(mock.calls).toEqual([

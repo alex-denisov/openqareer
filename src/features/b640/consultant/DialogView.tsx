@@ -14,7 +14,7 @@ import {
   type ConsultantLimit,
 } from './model';
 import { ErrorRow, Message, Reply } from './parts';
-import { FactCorrectionCard } from './FactCorrectionCard';
+import { FactCorrectionList } from './FactCorrectionList';
 import { ResumeEditCard, type EditSource } from './ResumeEditCard';
 import type { ConsultantReplyExtras } from './replyModel';
 import { ReplyExtras } from './ReplyExtras';
@@ -122,9 +122,9 @@ function Feed({ dialog, placed, onDecide, resumeFactId, resumeReason }: FeedProp
               message={message}
               extra={extra ? <ReplyExtras extras={extra} memory={dialog.memory} /> : null}
             />
-            {extra?.corrections?.map((proposal) => (
-              <FactCorrectionCard key={proposal.before} proposal={proposal} />
-            ))}
+            {extra?.corrections?.length ? (
+              <FactCorrectionList proposals={extra.corrections} />
+            ) : null}
             {placed.get(message.id)?.map((fact) => (
               <FactCard key={fact.id} fact={fact} onDecide={onDecide} />
             ))}
