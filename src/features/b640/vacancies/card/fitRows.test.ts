@@ -190,3 +190,35 @@ describe('fitBlockState', () => {
     expect(fitBlockState(view({ state: 'no_requirements', result: undefined }), false)).toBe('few');
   });
 });
+
+describe('B800 29.11: строка «Место · коротко» с сервера вместо цитаты', () => {
+  it('есть cited — строка из него, частично с пометкой, без строки — пусто, а не цитата', () => {
+    const cited = view({ cited: { b: 'Россети Цифра · Вице-президент по технологиям' } });
+    const rows = fitRows(cited);
+    expect(rows[0]).toMatchObject({ id: 'a', evidence: '' });
+    expect(rows[1]).toMatchObject({
+      id: 'b',
+      evidence: 'частично · Россети Цифра · Вице-президент по технологиям',
+    });
+    expect(rows[2]).toMatchObject({ evidence: 'неизвестно' });
+  });
+  it('частичное пожелание тоже берёт строку из cited', () => {
+    const wish = view({
+      requirements: [...view().requirements, { ...req('e', 'Kafka'), importance: 'low' as const }],
+      cited: { e: 'Финтех Лаб · ИТ-директор' },
+      result: {
+        ...view().result!,
+        assessments: [
+          ...view().result!.assessments,
+          {
+            requirementId: 'e',
+            status: 'partial',
+            evidence: [{ factId: 'f', quote: 'Kafka streams' }],
+          },
+        ],
+      },
+    });
+    const row = listedRows(wish).find((item) => item.id === 'e');
+    expect(row?.evidence).toBe('частично · Финтех Лаб · ИТ-директор');
+  });
+});

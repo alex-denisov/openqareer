@@ -52,6 +52,18 @@ function evidenceText(
 }
 
 /**
+ * B800 (29.11): строка у требования — «Место · коротко» по-русски из `view.cited`; сырая цитата
+ * резюме идёт, только пока сервер не прислал `cited` (старый ответ). Нет строки — нет цитаты.
+ */
+function quoteOf(
+  view: VacancyFitView | undefined,
+  id: string,
+  evidence: readonly { readonly quote: string }[],
+): string | undefined {
+  return view?.cited ? view.cited[id] : evidence[0]?.quote;
+}
+
+/**
  * Требования, по которым посчитан процент, с тем же вердиктом, что у предложения над списком
  * (навык, следующий из опыта, — «есть»); условия и обязанности в список не идут.
  */
@@ -62,7 +74,7 @@ export function fitRows(view: VacancyFitView | undefined): readonly FitRow[] {
       id: requirement.id,
       text: requirement.label?.trim() || requirement.text,
       status,
-      evidence: evidenceText(status, evidence[0]?.quote, impliedRole),
+      evidence: evidenceText(status, quoteOf(view, requirement.id, evidence), impliedRole),
       canCheck: status === 'partial' || status === 'unknown',
     };
   });
@@ -77,7 +89,9 @@ export function listedRows(view: VacancyFitView | undefined): readonly FitRow[] 
       id: requirement.id,
       text: requirement.label?.trim() || requirement.text,
       status: partial ? status : ('unknown' as const),
-      evidence: partial ? evidenceText(status, evidence[0]?.quote, undefined) : 'желательно',
+      evidence: partial
+        ? evidenceText(status, quoteOf(view, requirement.id, evidence), undefined)
+        : 'желательно',
       canCheck: false,
     };
   });
