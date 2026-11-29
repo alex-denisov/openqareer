@@ -2,6 +2,7 @@ import { startEarlyRead } from '../../shell/earlyRead';
 import { NodeStub } from '../shell/NodeStub';
 import type { SectionProps } from '../sections';
 import { ConnectionsScreen } from './ConnectionsScreen';
+import { EducationEditScreen } from './EducationEditScreen';
 import { ExperienceEditScreen } from './ExperienceEditScreen';
 import { ExperienceNewScreen } from './ExperienceNewScreen';
 import { NEW_ENTRY_ID } from './newExperience';
@@ -36,6 +37,8 @@ export default function Section({ node, params }: SectionProps) {
     if (params.entryId === NEW_ENTRY_ID) return <ExperienceNewScreen node={node} />;
     return <ExperienceEditScreen node={node} entryId={params.entryId ?? ''} />;
   }
+  if (node.code === 'p07c')
+    return <EducationEditScreen node={node} entryId={params.entryId ?? ''} />;
   if (node.code === 'p04') return <SourcesScreen node={node} />;
   if (node.code === 'p08') return <PhotoScreen node={node} />;
   if (node.code === 'p09') return <QuestionScreen node={node} />;

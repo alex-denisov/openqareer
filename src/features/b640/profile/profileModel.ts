@@ -86,6 +86,8 @@ export interface RecordRow {
   readonly id: string;
   readonly title: string;
   readonly sub: string;
+  /** Адрес правки записи, если она правится. */
+  readonly href?: string;
 }
 
 function record(
@@ -116,7 +118,7 @@ export function recordRows(draft: ResumeDraft): RecordRows {
       record(item.id, item.institution, [
         item.qualification,
         yearsRange(item.startDate, item.endDate, false),
-      ]),
+      ]).map((row) => ({ ...row, href: buildNodePath('p07c', { entryId: item.id }) })),
     ),
     courses: [
       ...(draft.courses ?? []).flatMap((item) =>
