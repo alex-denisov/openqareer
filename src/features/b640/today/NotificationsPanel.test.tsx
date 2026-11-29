@@ -104,4 +104,21 @@ describe('NotificationsPanel (n01, n01c)', () => {
     });
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('после закрытия фокус возвращается на колокольчик', async () => {
+    api.listB640Notifications.mockResolvedValue({
+      items: [],
+      pinned: [],
+      unreadCount: 0,
+      nextCursor: null,
+    });
+    const bell = document.createElement('a');
+    bell.setAttribute('aria-controls', 'notif-pop');
+    bell.href = '#';
+    document.body.append(bell);
+    await mount();
+    act(() => roots.splice(0).forEach((root) => root.unmount()));
+    expect(document.activeElement).toBe(bell);
+    bell.remove();
+  });
 });
