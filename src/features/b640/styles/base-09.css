@@ -703,4 +703,9 @@
   .b640 .vt-hid-line { display: flex; margin-block: var(--career-space-2) 0; }
   .b640 .vt-sheet-body .vt-hid-line { margin-block: var(--career-space-4); }
   .b640 .va-pop.va-m[hidden] { display: none; }
+  /* n03c: выбор резюме hh.ru в строке «Подключений» */
+  .b640 .hh-choose { display: grid; gap: var(--career-space-2); min-inline-size: 0; margin: var(--career-space-3) 0 0; padding: 0; border: 0; }
+  .b640 .hh-choose > legend { padding: 0; margin-block-end: var(--career-space-2); }
+  .b640 .hh-choose .hh2-sub { display: block; }
+  .b640 .hh-choose-acts { display: flex; align-items: center; gap: var(--career-space-3); }
 }

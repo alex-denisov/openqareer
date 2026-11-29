@@ -132,7 +132,11 @@ describe('n03, строка hh.ru: «Обновить сейчас» и «Сме
   it('B704: вход истёк — «Подключить» на месте; после входа данные обновлены, пометки нет', async () => {
     api.getHhSessionState.mockResolvedValue({ expired: true });
     let signedIn: (ok: boolean) => void = () => undefined;
-    api.signInToHh.mockReturnValue(new Promise<boolean>((resolve) => { signedIn = resolve; }));
+    api.signInToHh.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        signedIn = resolve;
+      }),
+    );
     const root = await open();
     const connect = root.querySelector('[aria-label="Подключить hh.ru"]');
     expect(connect?.textContent).toBe('Подключить');
@@ -211,9 +215,7 @@ describe('n03, строка hh.ru: «Обновить сейчас» и «Сме
     const root = await open();
     click(menuItem(root, 'Сменить резюме') ?? null);
     await settle();
-    const radios = [
-      ...document.querySelectorAll<HTMLInputElement>('.hh2-pick input[type="radio"]'),
-    ];
+    const radios = [...root.querySelectorAll<HTMLInputElement>('.hh2-pick input[type="radio"]')];
     expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
     click(radios[0]);
     const confirm = [...document.querySelectorAll('button')].find(
@@ -223,6 +225,23 @@ describe('n03, строка hh.ru: «Обновить сейчас» и «Сме
     await settle();
     expect(api.chooseHhResume).toHaveBeenCalledWith(resumes, resumes[0]);
     expect(result(root)).toContain('Резюме для откликов: Руководитель разработки');
+  });
+
+  it('n03c: выбор резюме — в самой строке hh.ru, не окном; «Отмена» убирает выбор', async () => {
+    const root = await open();
+    click(menuItem(root, 'Сменить резюме') ?? null);
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const chooser = root.querySelector('.cn-row .hh-choose');
+    expect(chooser?.querySelector('legend')?.textContent).toBe('Какое резюме hh.ru взять');
+    expect(chooser?.querySelectorAll('input[type="radio"]').length).toBe(2);
+    const cancel = [...(chooser?.querySelectorAll('button') ?? [])].find(
+      (item) => item.textContent === 'Отмена',
+    );
+    click(cancel ?? null);
+    await settle();
+    expect(root.querySelector('.hh-choose')).toBeNull();
+    expect(api.chooseHhResume).not.toHaveBeenCalled();
   });
 });
 
@@ -257,7 +276,9 @@ describe('n03, строка LinkedIn: «Обновить сейчас» (B645)',
     await settle();
     expect(root.textContent).toContain('Нужен вход в LinkedIn');
     expect(api.showLinkedInWindow).not.toHaveBeenCalled();
-    const button = [...root.querySelectorAll('button')].find((item) => item.textContent === 'Открыть окно');
+    const button = [...root.querySelectorAll('button')].find(
+      (item) => item.textContent === 'Открыть окно',
+    );
     click(button ?? null);
     await settle();
     expect(api.showLinkedInWindow).toHaveBeenCalledOnce();

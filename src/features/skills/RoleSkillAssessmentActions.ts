@@ -193,6 +193,24 @@ export class RoleSkillAssessmentActions {
     );
   };
 
+  /** B801: the candidate skips the facts step without adding any of them. */
+  declineSuggestions = async (): Promise<boolean> => {
+    const run = this.run;
+    if (!run || run.status !== 'suggestions') return false;
+    const payload = {
+      expectedRevision: run.revision,
+      suggestions: run.suggestions.map((suggestion) => ({
+        id: suggestion.id,
+        accepted: false,
+        statement: suggestion.statement,
+      })),
+    };
+    const requestId = this.requestId('suggestions', payload);
+    return this.performMutation(() =>
+      decideRoleAssessmentSuggestions({ runId: run.id, ...payload, requestId }),
+    );
+  };
+
   rollbackSuggestions = async (): Promise<boolean> => {
     const run = this.run;
     if (!run?.profileChange?.memoryIds.length || run.profileChange.revertedAt) return false;
