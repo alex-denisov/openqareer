@@ -33,12 +33,17 @@ async function press(name: string): Promise<void> {
 const words = () => view!.container.textContent ?? '';
 
 it('«Применено» только после ответа о записи, отмена возвращает все копии', async () => {
-  api.correctFact.mockResolvedValue({ id: 'c1', changes: [PROPOSAL], proposals: [{ ...PROPOSAL, before: 'маржа у другой записи 80 %', place: 'Проект' }] });
+  api.correctFact.mockResolvedValue({
+    id: 'c1',
+    changes: [PROPOSAL],
+    proposals: [{ ...PROPOSAL, before: 'маржа у другой записи 80 %', place: 'Проект' }],
+  });
   api.revertFactCorrection.mockResolvedValue(undefined);
-  view = mount(<FactCorrectionCard proposal={PROPOSAL} />);
+  const onApplied = vi.fn();
+  view = mount(<FactCorrectionCard proposal={PROPOSAL} onApplied={onApplied} />);
   await press('Применить');
   expect(words()).toContain('Применено');
-  expect(words()).toContain('маржа у другой записи 80 %');
+  expect(onApplied).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }));
   await press('Отменить');
   expect(words()).toContain('Применить');
   expect(api.revertFactCorrection).toHaveBeenCalledWith('c1');

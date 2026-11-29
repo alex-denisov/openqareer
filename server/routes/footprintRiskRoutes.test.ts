@@ -129,10 +129,10 @@ describe('GET /candidate/footprint/risks', () => {
     expect(
       data.networks.map((n: { label: string; state: string }) => `${n.label}:${n.state}`),
     ).toEqual([
-      'Instagram:not_checked',
-      'TikTok:not_checked',
+      'Instagram:check_yourself',
+      'TikTok:check_yourself',
       'YouTube:not_checked',
-      'Reddit:not_checked',
+      'Reddit:check_yourself',
     ]);
     // Очистка сохраняется: прежние копии не возвращаются и в основном маршруте следа.
     const stored = repo.getLatestFootprintAudit(people.flagged.candidate!.id);

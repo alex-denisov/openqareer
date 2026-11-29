@@ -7,49 +7,39 @@ import { NetworkRows } from './NetworkRows';
 let view: Mounted | null = null;
 afterEach(() => view?.unmount());
 
-const status = (
-  network: FootprintNetworkStatus['network'],
-  label: string,
-  state: FootprintNetworkStatus['state'],
-  url: string | null = null,
-): FootprintNetworkStatus => ({ network, label, state, url });
+const status = (patch: Partial<FootprintNetworkStatus> & Pick<FootprintNetworkStatus, 'network' | 'label' | 'state'>) =>
+  ({ url: null, checkedAt: null, reason: null, ...patch }) as FootprintNetworkStatus;
 
 describe('B668: четыре сети в «Проверках и запросах»', () => {
-  it('у каждой сети своё состояние; есть страница — «Открыть» в новой вкладке', () => {
+  it('найдено и не найдено — с датой; «проверьте сами» без пояснения; не проверено — с причиной; «Открыть» отдельной строкой', () => {
     view = mount(
       <dl>
-        <NetworkRows
-          networks={[
-            status('instagram', 'Instagram', 'not_checked', 'https://www.instagram.com/ada/'),
-            status('tiktok', 'TikTok', 'not_checked'),
-            status('youtube', 'YouTube', 'found', 'https://www.youtube.com/@ada'),
-            status('reddit', 'Reddit', 'not_found'),
-          ]}
-        />
+        <NetworkRows networks={[
+          status({ network: 'instagram', label: 'Instagram', state: 'check_yourself',
+            url: 'https://www.instagram.com/explore/search/keyword/?q=ada' }),
+          status({ network: 'tiktok', label: 'TikTok', state: 'not_checked', reason: 'Нет ника или ссылки на канал' }),
+          status({ network: 'youtube', label: 'YouTube', state: 'found',
+            url: 'https://www.youtube.com/@ada', checkedAt: '2026-11-29T12:10:40.000Z' }),
+          status({ network: 'reddit', label: 'Reddit', state: 'not_found', checkedAt: '2026-11-29T12:10:40.000Z' }),
+        ]} />
       </dl>,
     );
-    const rows = [...view.container.querySelectorAll('dt')].map(
-      (dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`,
-    );
+    const rows = [...view.container.querySelectorAll('dt')].map((dt) =>
+      [dt.textContent, [...dt.nextElementSibling!.childNodes].map((node) => node.textContent).join(' | ')]);
     expect(rows).toEqual([
-      'Instagram: Не проверено · Открыть',
-      'TikTok: Не проверено',
-      'YouTube: Найдено · Открыть',
-      'Reddit: Не найдено',
+      ['Instagram', 'Проверьте сами | Открыть'],
+      ['TikTok', 'Не проверено | Нет ника или ссылки на канал'],
+      ['YouTube', 'Найдено · 29 ноября | Открыть'],
+      ['Reddit', 'Не найдено · 29 ноября'],
     ]);
-    const link = view.container.querySelector<HTMLAnchorElement>(
-      'a[href="https://www.youtube.com/@ada"]',
-    );
+    const link = view.container.querySelector<HTMLAnchorElement>('a[href="https://www.youtube.com/@ada"]');
     expect(link?.target).toBe('_blank');
     expect(link?.rel).toBe('noopener noreferrer');
+    expect(link?.parentElement?.className).toBe('sub');
   });
 
   it('старый ответ без сетей — строк нет', () => {
-    view = mount(
-      <dl>
-        <NetworkRows networks={undefined} />
-      </dl>,
-    );
+    view = mount(<dl><NetworkRows networks={undefined} /></dl>);
     expect(view.container.querySelectorAll('dt')).toHaveLength(0);
   });
 });

@@ -171,9 +171,17 @@ function addItem(
   list.push({ id, adapterId, kind, preview, selectedByDefault: true, input });
 }
 
+/** У ника одна строка плана на все источники (B668, #906). */
+function usernamePreview(username: string): string {
+  return `Проверить открытые профили под ником «${username}»`;
+}
+
+/** Ник YouTube: 3–30 знаков, буквы, цифры, точка, дефис, подчёркивание. */
+const YOUTUBE_HANDLE = /^[A-Za-z0-9._-]{3,30}$/u;
+
 function addUsernameItems(list: FootprintQueryPlanItem[], usernames: readonly string[]): void {
   for (const username of usernames) {
-    const preview = `Проверить открытые профили под ником «${username}»`;
+    const preview = usernamePreview(username);
     for (const adapterId of ['sherlock', 'maigret'] as const) {
       addItem(list, adapterId, 'username', preview, username, { username });
     }
@@ -351,6 +359,10 @@ export function buildCandidateFootprintQueryPlan(
       addItem(plan, 'youtube', 'profile_url', linkPreview(link), link, {
         profileUrl: link,
       });
+    }
+    // Канал с ником кандидата: тот же вызов API, та же строка, что у ника.
+    for (const username of usernames.filter((name) => YOUTUBE_HANDLE.test(name)).slice(0, MAX_YOUTUBE_LINKS)) {
+      addItem(plan, 'youtube', 'username', usernamePreview(username), username, { username });
     }
   }
   return plan;

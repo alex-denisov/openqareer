@@ -91,11 +91,16 @@ function withCandidateFields(
   };
 }
 
+/**
+ * B668: оценку страницы даёт текущий прогон: прежняя «скорее вы» не перебивает новое
+ * «не подтверждено». Сильнейшая — только между источниками одного прогона.
+ */
 function mergeFinding(
   existing: CandidateFootprintFinding,
   incoming: FootprintFinding,
+  sameRun: boolean,
 ): CandidateFootprintFinding {
-  const base = strongerMatch(existing.automatedMatch, incoming.match);
+  const base = sameRun ? strongerMatch(existing.automatedMatch, incoming.match) : automaticMatch(incoming.match);
   return {
     ...incoming,
     url: incoming.url ? canonicalUrl(incoming.url) : null,
@@ -116,10 +121,15 @@ export function mergeFootprintFindings(
   for (const finding of previousFindings) {
     merged.set(findingKey(finding), previousFinding(finding));
   }
+  const seenThisRun = new Set<string>();
   for (const finding of currentFindings) {
     const key = findingKey(finding);
     const previous = merged.get(key);
-    merged.set(key, previous ? mergeFinding(previous, finding) : withCandidateFields(finding, 'unreviewed'));
+    merged.set(
+      key,
+      previous ? mergeFinding(previous, finding, seenThisRun.has(key)) : withCandidateFields(finding, 'unreviewed'),
+    );
+    seenThisRun.add(key);
   }
   return [...merged.values()];
 }

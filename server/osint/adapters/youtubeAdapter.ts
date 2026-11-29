@@ -22,6 +22,8 @@ const CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/u;
 
 export interface YoutubeAdapterInput {
   readonly profileUrl: string;
+  /** B668: адрес собран по нику кандидата, а не взят из его ссылки. */
+  readonly byNick?: boolean;
 }
 
 export interface YoutubeAdapterOptions {
@@ -181,7 +183,7 @@ export function createYoutubeAdapter(
           kind: 'profile',
           url: input.profileUrl,
           title: channelTitle(query),
-          detail: 'Канал по вашей ссылке существует.',
+          detail: input.byNick ? 'Канал с вашим ником существует.' : 'Канал по вашей ссылке существует.',
           match: 'likely_self',
           observedAt: now().toISOString(),
           receipt: { method: 'GET', source: SOURCE_NAME, query: queryText(query) },
