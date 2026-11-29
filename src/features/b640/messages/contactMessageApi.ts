@@ -44,7 +44,9 @@ export async function listB640ContactMessageVariants(
   signal?: AbortSignal,
 ): Promise<TextVariantList<null>> {
   const query = new URLSearchParams({ kind: 'message', subjectId: id });
-  const response = await apiFetch(`/api/v1/candidate/text-variants?${query.toString()}`, { signal });
+  const response = await apiFetch(`/api/v1/candidate/text-variants?${query.toString()}`, {
+    signal,
+  });
   return readData<TextVariantList<null>>(response);
 }
 
@@ -97,6 +99,17 @@ export async function listB640SentMessages(
   vacancyId: string,
   signal?: AbortSignal,
 ): Promise<readonly B640SentContactMessage[]> {
-  const response = await apiFetch(`${BASE}/sent?vacancyId=${encodeURIComponent(vacancyId)}`, { signal });
+  const response = await apiFetch(`${BASE}/sent?vacancyId=${encodeURIComponent(vacancyId)}`, {
+    signal,
+  });
   return (await readData<{ readonly items: readonly B640SentContactMessage[] }>(response)).items;
+}
+
+/** B808: последние сообщения контакту с отметкой «Отправил» — для «Сообщения» в письме через знакомого. */
+export async function listB640ContactMessages(
+  contactId: string,
+  signal?: AbortSignal,
+): Promise<readonly B640ContactMessage[]> {
+  const response = await apiFetch(`${BASE}?contactId=${encodeURIComponent(contactId)}`, { signal });
+  return (await readData<{ readonly items: readonly B640ContactMessage[] }>(response)).items;
 }
