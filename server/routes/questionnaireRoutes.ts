@@ -39,6 +39,7 @@ import { greenhouseJobRef, readGreenhouseQuestions } from '../vacancies/greenhou
 import { requireCabinetB640 } from './cabinetB640Flag';
 import type { RouteDeps } from './deps';
 import { sendError, withDeps } from './helpers';
+import { registerHhChatQuestionnaireRoutes } from './hhChatQuestionnaireRoutes';
 
 /**
  * B641: анкета работодателя для нового кабинета. Маршруты начинаются с `requireCabinetB640`:
@@ -57,11 +58,15 @@ export type QuestionnaireRouteDeps = RouteDeps & {
   readonly questionnaireReader?: QuestionnaireReader;
 };
 
-type BoundDeps = RouteDeps & {
+export type BoundDeps = RouteDeps & {
   readonly forms: SqliteQuestionnaireRepository;
   readonly reader: QuestionnaireReader;
 };
-type Handler = (deps: BoundDeps, request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
+export type Handler = (
+  deps: BoundDeps,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => Promise<unknown>;
 
 const VACANCY_ID_MAX_LENGTH = 200;
 /** Через сутки вопросы читаются заново; анкета с ответами кандидата не перечитывается. */
@@ -98,7 +103,7 @@ export function mergeReadQuestions(
   return [...fresh.slice(0, QUESTIONNAIRE_MAX_QUESTIONS - kept.length), ...kept];
 }
 
-const answersSchema = z
+export const answersSchema = z
   .object({
     answers: z
       .array(
@@ -371,7 +376,7 @@ const getQuestionnaire: Handler = async (deps, request, reply) => {
 };
 
 /** Нетронутая рыночная цифра не сохраняется: она обновляется вместе с данными и со своим источником. */
-function withoutLive(
+export function withoutLive(
   answers: readonly QuestionnaireAnswer[],
   shown: ApplicationQuestionnaire,
 ): readonly QuestionnaireAnswer[] {
@@ -545,4 +550,5 @@ export function registerQuestionnaireRoutes(
   app.put(`${base}/ats-form`, write, withDeps(bound, putAtsForm));
   app.put(`${base}/hh-form`, write, withDeps(bound, putHhForm));
   app.post(`${base}/submitted`, write, withDeps(bound, postSubmitted));
+  registerHhChatQuestionnaireRoutes(app, bound);
 }

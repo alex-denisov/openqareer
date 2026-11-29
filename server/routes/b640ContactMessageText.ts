@@ -32,6 +32,11 @@ export interface MessageRecipient {
   readonly relationship: string | null;
   /** Должность получателя из контакта; пусто — null. */
   readonly role: string | null;
+  /**
+   * B808: человек вакансии, которого знает этот знакомый (его связь с рекрутёром): просьба
+   * познакомить с ним или порекомендовать ему. Берётся из данных контакта, не из запроса.
+   */
+  readonly introducesTo?: { readonly name: string; readonly role: string | null } | null;
 }
 
 interface TextInput {
@@ -166,6 +171,16 @@ function messageFacts(input: TextInput, context: MessageContext): ContactMessage
     ...(input.recipient.relationship ? { relationship: input.recipient.relationship } : {}),
     ...(input.recipient.role ? { recipientRole: shortRoleTitle(input.recipient.role) } : {}),
     ...(also && also.title !== vacancy?.title ? { alsoVacancyTitle: also.title } : {}),
+    ...(vacancy && input.recipient.introducesTo
+      ? {
+          introduceTo: {
+            name: input.recipient.introducesTo.name,
+            ...(input.recipient.introducesTo.role
+              ? { role: shortRoleTitle(input.recipient.introducesTo.role) }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -240,6 +255,7 @@ async function writeMessage(
   const known = [
     profile, roles.targetRole, input.recipient.name, input.recipient.company, message.recipientRole ?? '',
     vacancy?.title ?? '', vacancy?.company ?? '', also?.title ?? '', draft.targetRole ?? '',
+    message.introduceTo?.name ?? '', message.introduceTo?.role ?? '',
   ].join('\n');
   try {
     const gender = candidateGenderFromName(draft.candidate?.fullName);

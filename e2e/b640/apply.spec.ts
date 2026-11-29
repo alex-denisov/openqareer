@@ -32,9 +32,42 @@ interface ApplyOptions extends ResponsesMockOptions {
   readonly approvedResume?: boolean;
   /** Длинный текст вакансии, как у настоящих на hh.ru (B645). */
   readonly longVacancy?: boolean;
+  /** B808: знакомый Игорь знает рекрутёра Анну (o02g). */
+  readonly viaFriend?: boolean;
 }
 
-function circles(vacancyId: string, withPath: boolean) {
+const ME = { id: 'me', fullName: 'Марина Соколова', roleTitle: null, companyName: null };
+const IGOR = { id: 'igor', fullName: 'Игорь Шаталов', roleTitle: 'CTO', companyName: 'Финтех Лаб' };
+
+/** B808: путь через знакомого — Игорь знает рекрутёра вакансии Анну. */
+function friendCircle() {
+  const anna = {
+    id: 'rec-anna',
+    fullName: 'Анна Ветрова',
+    roleTitle: 'HRD',
+    companyName: 'Гринкод',
+  };
+  return {
+    circle: 2,
+    state: 'available',
+    message: '',
+    paths: [
+      {
+        id: 'circle-2:igor:rec-anna',
+        circle: 2,
+        path: [ME, IGOR, anna],
+        recipient: anna,
+        evidence: ['работали вместе в «Финтех Лаб», 2021–2023'],
+        strength: 'strong',
+        source: 'manual',
+        nextStep: 'ask_for_introduction',
+        contactId: 'igor',
+      },
+    ],
+  };
+}
+
+function circles(vacancyId: string, withPath: boolean, viaFriend = false) {
   const anna = { id: 'anna', fullName: 'Анна Ветрова', roleTitle: 'HRD', companyName: 'Гринкод' };
   return {
     vacancyId,
@@ -64,12 +97,69 @@ function circles(vacancyId: string, withPath: boolean) {
             ]
           : [],
       },
-      { circle: 2, state: 'none', message: '', paths: [] },
+      viaFriend ? friendCircle() : { circle: 2, state: 'none', message: '', paths: [] },
       { circle: 3, state: 'available', message: '', paths: [] },
     ],
     resume: { available: true, kind: 'master' },
     linkedinImport: { state: 'unknown', importedAt: null, importedCount: null },
   };
+}
+
+/** B808: сообщения знакомому (B698): черновик, одобрение, история. Платформа ничего не отправляет. */
+async function mockFriendMessages(page: Page, calls: string[]): Promise<void> {
+  const base = '**/api/v1/candidate/b640/contact-messages';
+  const message = (kind: string) => ({
+    id: `m-${kind}`,
+    kind,
+    text:
+      kind === 'ask_introduction'
+        ? 'Игорь, привет! Откликаюсь в Гринкод на Head of Engineering. Удобно ли познакомить с Анной Ветровой?'
+        : 'Игорь, привет! Не порекомендуешь меня Анне Ветровой на Head of Engineering?',
+    recipient: { name: 'Игорь Шаталов', linkedinUrl: 'https://www.linkedin.com/in/igor-shatalov' },
+    createdAt: '2026-11-29T10:00:00.000Z',
+  });
+  await page.route(`${base}?contactId=*`, (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          items: [
+            {
+              ...message('known_contact'),
+              id: 'old',
+              text: 'Игорь, давно не общались!',
+              sentAt: '2026-10-03T10:00:00.000Z',
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route(base, async (route) => {
+    const body = route.request().postDataJSON() as { contactId: string; kind: string };
+    calls.push(`message ${body.contactId} ${body.kind}`);
+    await route.fulfill({ status: 201, json: { data: message(body.kind) } });
+  });
+  await page.route('**/api/v1/candidate/text-variants?*', (route) =>
+    route.fulfill({ json: { data: { variants: [], remaining: 3 } } }),
+  );
+  await page.route(`${base}/*`, async (route) => {
+    const body = route.request().postDataJSON() as { text: string };
+    calls.push('message edit');
+    await route.fulfill({ json: { data: { ...message('ask_introduction'), text: body.text } } });
+  });
+  await page.route(`${base}/*/approve`, async (route) => {
+    calls.push('message approve');
+    await route.fulfill({
+      json: {
+        data: {
+          ...message('ask_introduction'),
+          state: 'approved',
+          approvedAt: new Date().toISOString(),
+          openUrl: null,
+        },
+      },
+    });
+  });
 }
 
 /** Заглушки механик единого отклика поверх заглушек раздела «Отклики». */
@@ -88,9 +178,16 @@ async function mockApply(page: Page, options: ApplyOptions = {}): Promise<ApplyM
   );
   await page.route('**/api/v1/candidate/vacancies/*/connection-circles', (route) =>
     route.fulfill({
-      json: { data: circles(vacancyOf(route.request().url()), options.withPath === true) },
+      json: {
+        data: circles(
+          vacancyOf(route.request().url()),
+          options.withPath === true,
+          options.viaFriend === true,
+        ),
+      },
     }),
   );
+  if (options.viaFriend) await mockFriendMessages(page, calls);
   await page.route('**/api/v1/candidate/vacancies/*/detail', (route) =>
     route.fulfill({
       json: {
@@ -564,6 +661,38 @@ test.describe('B657: единый экран отклика', () => {
     await expect(page.getByLabel('Текст письма')).toHaveValue(/Здравствуйте/u);
     await page.getByLabel('Кому').selectOption({ label: 'Анна Ветрова · знакомый' });
     await expect.poll(() => mock.calls.some((call) => call.includes('Анна Ветрова'))).toBe(true);
+  });
+
+  test('B808 o02g: письмо через знакомого — цепочка, просьба, «Одобрить», сообщения', async ({
+    page,
+  }, testInfo) => {
+    const mock = await open(page, '/app/responses/a-draft/letter', { viaFriend: true });
+    await page
+      .getByLabel('Кому')
+      .selectOption({ label: 'Игорю Шаталову — попросить познакомить с Анной' });
+    const chain = page.getByRole('list', { name: 'Цепочка знакомств' });
+    await expect(chain).toContainText('Игорь Шаталов');
+    await expect(chain).toContainText('Анна Ветрова');
+    await expect(page.getByLabel('Текст письма')).toHaveValue(/познакомить с Анной/u);
+    expect(mock.calls).toContain('message igor ask_introduction');
+    await expect(page.locator('.lt-msgs')).toContainText('Вы → Игорь Шаталов · 3 октября');
+    await page
+      .getByLabel('Кому')
+      .selectOption({ label: 'Игорю Шаталову — рекомендовать вас Анне' });
+    await expect(page.getByLabel('Текст письма')).toHaveValue(/порекомендуешь/u);
+    expect(mock.calls).toContain('message igor known_contact');
+    expect(mock.calls.some((call) => call.startsWith('pitch') && call.includes('Игорь'))).toBe(
+      false,
+    );
+    await page.getByLabel('Текст письма').fill('Игорь, привет! Познакомишь с Анной?');
+    const approve = page.getByRole('button', { name: 'Одобрить', exact: true });
+    if (SHOTS) {
+      mkdirSync(SHOTS, { recursive: true });
+      await page.screenshot({ path: `${SHOTS}/o02g-${testInfo.project.name}.png`, fullPage: true });
+    }
+    await approve.click();
+    await expect.poll(() => mock.calls.includes('message approve')).toBe(true);
+    await expect(page.getByRole('button', { name: 'Отправил' })).toBeVisible();
   });
 
   test('письмо не собралось: ошибка на месте и «Повторить»', async ({ page }) => {
