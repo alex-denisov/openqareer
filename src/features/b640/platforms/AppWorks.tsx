@@ -1,4 +1,4 @@
-import { DESKTOP_DOWNLOAD_PATH } from '../../site/DesktopDownload';
+import { DESKTOP_DOWNLOAD_PATH, WINDOWS_DOWNLOAD_PATH } from '../../site/DesktopDownload';
 import { Icon } from '../kit/Icon';
 
 const PERKS = {
@@ -8,7 +8,6 @@ const PERKS = {
 
 /**
  * a10 (LinkedIn) и a10b (hh.ru): на сайте, пока данных площадки из приложения нет.
- * Сборки для Windows нет — кнопку не показываем (отклонение от макета, согласует оркестратор).
  */
 export function AppWorks({ platform }: { readonly platform: keyof typeof PERKS }) {
   return (
@@ -20,6 +19,10 @@ export function AppWorks({ platform }: { readonly platform: keyof typeof PERKS }
         <a className="btn is-primary" href={DESKTOP_DOWNLOAD_PATH} download>
           <Icon name="download" />
           Скачать для macOS
+        </a>
+        <a className="btn" href={WINDOWS_DOWNLOAD_PATH} download>
+          <Icon name="download" />
+          Скачать для Windows
         </a>
       </div>
       <h3 className="li-sec-t" id="app-works-perks">

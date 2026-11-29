@@ -52,14 +52,14 @@ const downloads = (root: HTMLElement) =>
 const perks = (root: HTMLElement) => [...root.querySelectorAll('.app-works li')].map((li) => li.textContent);
 
 describe('a10, a10b: «Работает в приложении» на сайте, пока данных из приложения нет', () => {
-  it('a10b: hh.ru не подключён на сайте — скачать для macOS и что ждёт в приложении; Windows нет', async () => {
+  it('a10b: hh.ru не подключён на сайте — скачать для macOS и что ждёт в приложении', async () => {
     desktop.tauri = false;
     vi.mocked(coach.getConnections).mockResolvedValue([hh('disconnected')] as never);
     vi.mocked(raise.getHhRaise).mockRejectedValue(new Error('x'));
     const view = mount(<Section node={node('a11')} params={{}} />);
     await flush();
     expect(view.container.querySelector('.app-works h2')!.textContent).toBe('Работает в приложении');
-    expect(downloads(view.container)).toEqual(['Скачать для macOS']);
+    expect(downloads(view.container)).toEqual(['Скачать для macOS', 'Скачать для Windows']);
     expect(perks(view.container)).toEqual(['Автоподнятие резюме', 'Автоотклики', 'Аналитика резюме']);
     expect(view.container.querySelector('a[aria-label="Подключить hh.ru"]')).toBeNull();
     view.unmount();
@@ -78,7 +78,7 @@ describe('a10, a10b: «Работает в приложении» на сайт�
     vi.mocked(profile.getLinkedinProfile).mockResolvedValue({ kind: 'no_import' } as never);
     const view = mount(<Section node={node('a03')} params={{}} />);
     await flush();
-    expect(downloads(view.container)).toEqual(['Скачать для macOS']);
+    expect(downloads(view.container)).toEqual(['Скачать для macOS', 'Скачать для Windows']);
     expect(perks(view.container)).toEqual(['Оптимизация профиля', 'Посты и комментарии', 'Контакты']);
     view.unmount();
   });
