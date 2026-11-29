@@ -7,7 +7,7 @@ import { apiErrorMessage } from '../../coach/apiClient';
 import { getResumeStudio, saveResumeStudioDraft } from '../../resume/resumeApi';
 import { forgetSharedRead } from '../../resume/sharedRead';
 import type { ResumeDraft, ResumeExperienceInput } from '../../resume/resumeTypes';
-import { FactCorrectionCard } from '../consultant/FactCorrectionCard';
+import { FactCorrectionList } from '../consultant/FactCorrectionList';
 import { Button, Icon, Link, StatusLine, useToast } from '../kit';
 import { buildNodePath, type B640Node } from '../routes';
 import { useScreenChrome, useShell } from '../shell/ShellContext';
@@ -226,9 +226,7 @@ function Editor(props: EditorProps) {
 function Similar({ proposals }: { readonly proposals: readonly FactCorrectionProposal[] }) {
   return (
     <>
-      {proposals.map((proposal) => (
-        <FactCorrectionCard key={proposal.before} proposal={proposal} />
-      ))}
+      <FactCorrectionList proposals={proposals} />
       <div className="actions">
         <Link className="btn" to={PROFILE_PATH}>
           <Icon name="back" />
