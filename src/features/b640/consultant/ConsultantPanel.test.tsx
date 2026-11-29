@@ -397,6 +397,41 @@ describe('панель консультанта: разговор (K1)', () => {
     expect(root.querySelector('.msg')).toBeNull();
   });
 
+  it('B786: вопрос сразу после «Новый разговор» уходит в новый разговор, ответ виден без перезагрузки', async () => {
+    const root = await open({ kind: 'dialog' });
+    let closed = () => undefined as void;
+    api.closeCurrentConversation.mockReturnValueOnce(
+      new Promise<void>((done) => {
+        closed = done;
+      }),
+    );
+    api.fetchCurrentConversation.mockResolvedValue(null);
+    const question = 'Поправь в резюме формулировку опыта';
+    api.sendCoachTurn.mockImplementationOnce(async () => {
+      // После хода сервер отдаёт новый разговор с вопросом и ответом.
+      api.fetchCurrentConversation.mockResolvedValue({
+        id: 'new',
+        stage: 'vacancies',
+        messages: [
+          { id: 'q', role: 'user', content: question },
+          { id: 'r', role: 'assistant', content: 'Правка готова ниже.' },
+        ],
+      });
+      return { message: 'Правка готова ниже.' };
+    });
+    click(root.querySelector('.ph-new'));
+    ask(root, 'Поправь в резюме формулировку опыта');
+    await settle();
+    expect(api.sendCoachTurn).not.toHaveBeenCalled();
+    closed();
+    await settle();
+    await settle();
+    expect(api.sendCoachTurn).toHaveBeenCalledTimes(1);
+    const shown = [...root.querySelectorAll('.msg')].map((item) => item.textContent ?? '');
+    expect(shown.some((text) => text.includes('Поправь в резюме формулировку опыта'))).toBe(true);
+    expect(shown.some((text) => text.includes('Правка готова ниже.'))).toBe(true);
+  });
+
   it('продолженный разговор другой темы: вопросы идут в его тему', async () => {
     api.fetchCurrentConversation.mockResolvedValue({ id: 'old', stage: 'profile', messages: feed });
     api.sendCoachTurn.mockResolvedValueOnce({ message: 'Да.' });

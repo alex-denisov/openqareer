@@ -116,30 +116,38 @@ function useEscape(onClose: () => void): void {
 interface FreshDialog {
   /** Ключ ленты: меняется, когда начат новый или продолжен прошлый разговор. */
   readonly key: number;
+  /** B786: закрытие прошлого разговора; новая лента читает и спрашивает только после него. */
+  readonly opening?: Promise<void>;
   readonly busy: boolean;
   readonly failed: boolean;
   readonly startNew: () => void;
   readonly reopen: () => void;
 }
 
-/** «Новый разговор» и переход к продолжённому: лента читается заново. */
+/**
+ * «Новый разговор» и переход к продолжённому: лента читается заново. Новая лента показывается
+ * сразу: вопрос, заданный до конца закрытия прошлого, ждёт его и уходит в новый разговор.
+ */
 function useFreshDialog(onDialog: () => void): FreshDialog {
   const [key, setKey] = useState(0);
+  const [opening, setOpening] = useState<Promise<void>>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const reopen = useCallback(() => {
+    setOpening(undefined);
     setKey((value) => value + 1);
     onDialog();
   }, [onDialog]);
   const startNew = useCallback(() => {
     setBusy(true);
     setFailed(false);
-    closeCurrentConversation()
-      .then(reopen)
-      .catch(() => setFailed(true))
-      .finally(() => setBusy(false));
-  }, [reopen]);
-  return { key, busy, failed, startNew, reopen };
+    const closing = closeCurrentConversation();
+    setOpening(closing);
+    setKey((value) => value + 1);
+    onDialog();
+    closing.catch(() => setFailed(true)).finally(() => setBusy(false));
+  }, [onDialog]);
+  return { key, opening, busy, failed, startNew, reopen };
 }
 
 /** «Новый разговор» в шапке: в разговоре и в непустом списке (K5); в K5b его нет. */
@@ -176,11 +184,10 @@ interface PanelBodyProps {
   readonly view: PanelView;
   readonly stage: CoachTurnStage;
   readonly subject?: CoachTurnSubject;
-  readonly freshKey: number;
+  /** Новый или продолженный разговор: ключ ленты, закрытие прошлого, действия. */
+  readonly fresh: FreshDialog;
   readonly pathOf: (view: PanelView) => string;
   readonly onView: (view: PanelView) => void;
-  readonly onContinued: () => void;
-  readonly onStartNew: () => void;
   readonly onHistoryEmpty: (empty: boolean) => void;
 }
 
@@ -188,30 +195,29 @@ function PanelBody({
   view,
   stage,
   subject,
-  freshKey,
+  fresh,
   pathOf,
   onView,
-  onContinued,
-  onStartNew,
   onHistoryEmpty,
 }: PanelBodyProps) {
   if (view.kind === 'review') return <ReviewView />;
   if (view.kind === 'conversation') {
-    return <ConversationView key={view.id} id={view.id} onContinued={onContinued} />;
+    return <ConversationView key={view.id} id={view.id} onContinued={fresh.reopen} />;
   }
   if (view.kind === 'history') {
     return (
       <HistoryView
         conversationPath={(id) => pathOf({ kind: 'conversation', id })}
         onOpen={(id) => onView({ kind: 'conversation', id })}
-        onStart={onStartNew}
+        onStart={fresh.startNew}
         onEmpty={onHistoryEmpty}
       />
     );
   }
   return (
     <DialogView
-      key={freshKey}
+      key={fresh.key}
+      opening={fresh.opening}
       stage={stage}
       subject={subject}
       resumeFactId={view.resumeFactId}
@@ -266,11 +272,9 @@ export function ConsultantPanel({
           view={view}
           stage={stage}
           subject={subject}
-          freshKey={fresh.key}
+          fresh={fresh}
           pathOf={pathOf}
           onView={onView}
-          onContinued={fresh.reopen}
-          onStartNew={fresh.startNew}
           onHistoryEmpty={setHistoryEmpty}
         />
       </aside>

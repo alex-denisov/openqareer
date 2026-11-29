@@ -54,6 +54,7 @@ interface FeedInternals extends Feed {
   readonly setMessages: Dispatch<SetStateAction<readonly ChatMessage[]>>;
   /** Тема, в которую идут вопросы: у продолжённого из истории разговора — своя. */
   readonly turnStage: CoachTurnStage;
+  readonly opening?: Promise<void>;
 }
 
 interface Turns {
@@ -104,7 +105,7 @@ function useAlive(): RefObject<boolean> {
 }
 
 /** Лента разговора и записи из него: первое чтение, повтор, решение по записи. */
-function useFeed(stage: CoachTurnStage): FeedInternals {
+function useFeed(stage: CoachTurnStage, opening?: Promise<void>): FeedInternals {
   const [messages, setMessages] = useState<readonly ChatMessage[]>([]);
   const [memory, setMemory] = useState<readonly CandidateMemory[]>([]);
   const [replies, setReplies] = useState<readonly ConsultantReplyExtras[]>([]);
@@ -117,6 +118,7 @@ function useFeed(stage: CoachTurnStage): FeedInternals {
   const asking = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (opening) await settled(opening);
     const [snapshot, current] = await Promise.all([
       getCandidateWithMessages(stage),
       fetchCurrentConversation(stage),
@@ -127,7 +129,7 @@ function useFeed(stage: CoachTurnStage): FeedInternals {
     setReplies(current?.replies ?? []);
     setAnalysisPending(current?.analysisPending ?? false);
     setMemory(snapshot.memory);
-  }, [stage]);
+  }, [stage, opening]);
 
   useAnalysisPoll(analysisPending, refresh);
 
@@ -153,7 +155,7 @@ function useFeed(stage: CoachTurnStage): FeedInternals {
 
   return {
     ...{ messages, memory, replies, loading, loadFailed, reload, decideFact },
-    ...{ alive, asking, refresh, setMessages, turnStage },
+    ...{ alive, asking, refresh, setMessages, turnStage, opening },
   };
 }
 
@@ -179,6 +181,11 @@ function chatMessage(message: ChatMessage & { readonly createdAt?: string }): Ch
   return createdAt ? { id, role, content, at: createdAt } : { id, role, content };
 }
 
+/** Ждёт закрытия прошлого разговора; сбой закрытия показывает панель, лента остаётся в текущем. */
+async function settled(opening: Promise<void> | undefined): Promise<void> {
+  await opening?.catch(() => undefined);
+}
+
 function newTurn(content: string): PendingTurn {
   return { idempotencyKey: crypto.randomUUID(), messageId: crypto.randomUUID(), content };
 }
@@ -195,6 +202,12 @@ async function sendAboutScreen(input: TurnInput) {
     if (!input.subject || !missing) throw error;
     return sendCoachTurn({ ...input, subject: undefined });
   }
+}
+
+/** B786: вопрос сразу после «Новый разговор» уходит, когда прошлый разговор закрыт. */
+async function sendAfter(opening: Promise<void> | undefined, input: TurnInput) {
+  if (opening) await settled(opening);
+  return sendAboutScreen(input);
 }
 
 function refusalIn(error: unknown): TurnRefusal | null {
@@ -220,7 +233,7 @@ function answerOf(turn: PendingTurn, content: string): ChatMessage {
  * После ответа снимок перечитывается: с ним приходят записи в профиль из этого хода.
  */
 function useTurns(feed: FeedInternals, subject: CoachTurnSubject | undefined): Turns {
-  const { alive, asking, refresh, setMessages, turnStage: stage } = feed;
+  const { alive, asking, refresh, setMessages, turnStage: stage, opening } = feed;
   const [reply, setReply] = useState<string | null>(null);
   const [sendFailed, setSendFailed] = useState(false);
   const [refused, setRefused] = useState<TurnRefusal | null>(null);
@@ -235,7 +248,7 @@ function useTurns(feed: FeedInternals, subject: CoachTurnSubject | undefined): T
       setReply('');
       try {
         const onMessageText = (text: string) => alive.current && setReply(text);
-        const result = await sendAboutScreen({ ...turn, stage, subject, onMessageText });
+        const result = await sendAfter(opening, { ...turn, stage, subject, onMessageText });
         if (!alive.current) return;
         pending.current = null;
         setMessages((current) => [...current, answerOf(turn, result.message)]);
@@ -252,7 +265,7 @@ function useTurns(feed: FeedInternals, subject: CoachTurnSubject | undefined): T
         if (alive.current) setReply(null);
       }
     },
-    [stage, subject, alive, asking, refresh, setMessages],
+    [stage, subject, alive, asking, refresh, setMessages, opening],
   );
 
   const send = useCallback(
@@ -273,8 +286,12 @@ function useTurns(feed: FeedInternals, subject: CoachTurnSubject | undefined): T
 }
 
 /** Текущий разговор по теме раздела: лента, отправка с ответом по мере записи, записи в профиль. */
-export function useDialog(stage: CoachTurnStage, subject?: CoachTurnSubject): DialogState {
-  const feed = useFeed(stage);
+export function useDialog(
+  stage: CoachTurnStage,
+  subject?: CoachTurnSubject,
+  opening?: Promise<void>,
+): DialogState {
+  const feed = useFeed(stage, opening);
   const turns = useTurns(feed, subject);
   const { messages, memory, replies, loading, loadFailed, reload, decideFact } = feed;
   return { messages, memory, replies, loading, loadFailed, reload, decideFact, ...turns };
