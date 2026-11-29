@@ -97,6 +97,18 @@ export class SqliteQuestionnaireRepository {
     return rows.map((row) => this.toStored(candidateId, row));
   }
 
+  /** B807: анкеты кандидата, чей ключ начинается с `prefix` (анкеты из чатов hh.ru). */
+  listByPrefix(candidateId: string, prefix: string): StoredQuestionnaire[] {
+    const rows = this.database
+      .prepare(
+        `SELECT vacancy_id, form_url, questions_json, answers_cipher, read_at, submitted_at
+         FROM application_questionnaires
+         WHERE candidate_id = ? AND substr(vacancy_id, 1, ?) = ? ORDER BY read_at DESC`,
+      )
+      .all(candidateId, prefix.length, prefix) as unknown as Row[];
+    return rows.map((row) => this.toStored(candidateId, row));
+  }
+
   get(candidateId: string, vacancyId: string): StoredQuestionnaire | null {
     const row = this.database
       .prepare(

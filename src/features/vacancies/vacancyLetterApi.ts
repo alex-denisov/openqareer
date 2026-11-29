@@ -36,6 +36,8 @@ export interface ConnectionCirclePath {
   readonly strength: ConnectionCircleStrength;
   readonly source: ConnectionCircleSource;
   readonly nextStep: ConnectionCircleNextStep;
+  /** B808: контакт кандидата, которому пишется сообщение (знакомый в компании или посредник). */
+  readonly contactId?: string;
 }
 
 export interface ConnectionCircleResult {
@@ -250,7 +252,8 @@ export async function attachLetterResume(
       body: JSON.stringify({ versionId }),
     },
   );
-  return (await readData<{ readonly resume: ApprovedVacancyLetterResult['resume'] }>(response)).resume;
+  return (await readData<{ readonly resume: ApprovedVacancyLetterResult['resume'] }>(response))
+    .resume;
 }
 
 export async function prepareVacancyLetterResume(vacancyId: string): Promise<PreparedLetterResume> {

@@ -70,7 +70,7 @@ function seed(): Map<string, OfferState> {
           probationSalary: 500_000,
           benefits: ['ДМС со стоматологией', 'оплата спорта'],
           risks: ['Премия не гарантирована'],
-          sourceNote: 'с ваших слов',
+          sourceNote: 'звонок рекрутера',
         },
         respondBy: '2026-11-14',
         taxPercent: 0,

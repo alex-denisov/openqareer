@@ -2,6 +2,7 @@ import {
   APPLY_CHANNEL_LABELS,
   type ApplyTarget as ApplyDestination,
 } from '../../../../../shared/applyTarget';
+import { referralLabel, referralPicks, referralValue, type ReferralPick } from './referralModel';
 import {
   isHhSource,
   preferredApplySource,
@@ -177,6 +178,8 @@ export interface RecipientOption {
   readonly label: string;
   readonly circle: ConnectionCircleNumber;
   readonly pathId: string | null;
+  /** B808: письмо знакомому с просьбой — его готовит сообщение B698, а не письмо работодателю. */
+  readonly referral?: ReferralPick;
 }
 
 export const COLD_RECIPIENT = 'cold';
@@ -195,18 +198,30 @@ export function recipientOptions(
   const paths = circles
     .filter((result) => result.circle !== 3)
     .flatMap((result) => result.paths)
-    .map((path): RecipientOption => {
+    .flatMap((path): readonly RecipientOption[] => {
+      const picks = referralPicks(path);
+      if (picks.length > 0) {
+        return picks.map((referral) => ({
+          value: referralValue(path.id, referral.kind),
+          label: referralLabel(referral),
+          circle: path.circle,
+          pathId: path.id,
+          referral,
+        }));
+      }
       // Сервер ставит первым самого кандидата: посредник — следующий в цепочке.
       const via = path.path.slice(1).find((person) => person.id !== path.recipient.id);
       const direct = !via;
-      return {
-        value: path.id,
-        label: direct
-          ? `${path.recipient.fullName} · знакомый`
-          : `${via.fullName} — попросить познакомить: ${path.recipient.fullName}`,
-        circle: path.circle,
-        pathId: path.id,
-      };
+      return [
+        {
+          value: path.id,
+          label: direct
+            ? `${path.recipient.fullName} · знакомый`
+            : `${via.fullName} — попросить познакомить: ${path.recipient.fullName}`,
+          circle: path.circle,
+          pathId: path.id,
+        },
+      ];
     });
   return [cold, ...paths];
 }

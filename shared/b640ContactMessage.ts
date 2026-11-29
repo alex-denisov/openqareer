@@ -24,6 +24,8 @@ export interface B640ContactMessage {
   readonly text: string;
   readonly recipient: B640ContactMessageRecipient;
   readonly createdAt: string;
+  /** B808: в списке по контакту — когда кандидат отметил «Отправил»; не отправлено — null. */
+  readonly sentAt?: string | null;
 }
 
 /** `POST .../:id/approve`: `data`. `openUrl` — только https linkedin.com, иначе null. */
