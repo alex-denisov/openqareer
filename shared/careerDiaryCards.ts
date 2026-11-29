@@ -137,6 +137,17 @@ export interface CareerDiaryAdaptationDetails {
   readonly firstMeeting: CareerDiaryFirstMeeting | null;
   /** Был ли переезд ради этой работы; `null` — кандидат не отвечал. */
   readonly relocated: boolean | null;
+  /** s03d: встречи, которые кандидат назначил себе в плане (d01c); у старых записей нет. */
+  readonly meetings?: readonly CareerDiaryMeeting[];
+  /** s03d: факты профиля, записанные со слов кандидата («В профиль: результат»). */
+  readonly resultLines?: readonly string[];
+}
+
+/** Встреча плана адаптации: что и когда — местное время кандидата «2026-12-15T11:00». */
+export interface CareerDiaryMeeting {
+  readonly id: string;
+  readonly what: string;
+  readonly at: string;
 }
 
 export interface CareerDiaryAdaptationTask extends CareerDiaryTaskDetails {
@@ -184,6 +195,7 @@ export interface CareerDiaryAdaptationView {
   readonly probation: CareerDiaryProbation;
   readonly firstMeeting: CareerDiaryFirstMeeting | null;
   readonly relocated: boolean | null;
+  readonly meetings: readonly CareerDiaryMeeting[];
 }
 
 export const EMPTY_ADAPTATION_DETAILS: CareerDiaryAdaptationDetails = {
@@ -192,6 +204,7 @@ export const EMPTY_ADAPTATION_DETAILS: CareerDiaryAdaptationDetails = {
   probation: { endsOn: null, reviewer: null },
   firstMeeting: null,
   relocated: null,
+  meetings: [],
 };
 
 export const DEFAULT_GOAL_DETAILS: CareerDiaryGoalDetails = {

@@ -10,6 +10,7 @@ import { useScreenChrome } from '../shell/ShellContext';
 import { dayLabel } from './adaptationModel';
 import { AdaptationGate, type AdaptationActions } from './AdaptationGate';
 import { Field } from './StartPlan';
+import { NextMeetings } from './NextMeetings';
 import { TaskChecks } from './TaskChecks';
 import type { AdaptationData } from './useAdaptation';
 
@@ -128,6 +129,7 @@ function MeetingBody({ data, actions }: { readonly data: AdaptationData; readonl
         ) : (
           <Facts meeting={meeting!} onEdit={() => setEditing(true)} />
         )}
+        <NextMeetings meetings={data.view.meetings ?? []} onSave={(meetings) => actions.patchDetails({ meetings })} />
       </section>
     </>
   );

@@ -16,6 +16,7 @@ import {
 import { candidateFlagLookup } from '../candidate/hhRaiseQueue';
 import { SqliteQuestionnaireRepository } from '../candidate/sqliteQuestionnaireRepository';
 import { knownAnswers, skillYearAnswers, standardQuestions } from '../domain/manualApplyQuestions';
+import { profileWorkplaces } from '../candidate/profileWorkplaces';
 import {
   letterFactSource,
   letterFreshness,
@@ -130,7 +131,7 @@ async function prepareQuestions(
     formUrl: manualApplyUrl(item.url),
     readAt: new Date().toISOString(),
   });
-  const places = deps.candidateStore.getSnapshot(candidateId).resume?.draft.experience ?? [];
+  const places = profileWorkplaces(deps.candidateStore.getSnapshot(candidateId));
   const previous = deps.forms.exportAll(candidateId).flatMap((form) => form.answers);
   const answers = knownAnswers(questions, previous, skillYearAnswers(skills, places, new Date()));
   if (answers.length > 0) deps.forms.saveAnswers(candidateId, vacancyId, answers);
