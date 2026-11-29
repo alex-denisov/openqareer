@@ -3,6 +3,7 @@ import type { ResumeDraft } from '../domain/resumeDraft';
 import {
   buildCandidateFootprintQueryPlan,
   extractUnidentifiedEmployers,
+  ownedProfileUrls,
   toPublicFootprintQueryPlan,
 } from './candidateFootprintQueryPlan';
 
@@ -244,5 +245,27 @@ describe('B668: квота YouTube', () => {
     const draft = { candidate: { fullName: 'A B', contact: { links } }, experience: [] } as unknown as ResumeDraft;
     const plan = buildCandidateFootprintQueryPlan(draft, { youtube: true });
     expect(plan.filter((item) => item.adapterId === 'youtube')).toHaveLength(3);
+  });
+});
+
+describe('B668: брендовый аккаунт площадки в контактах', () => {
+  const draft = (links: readonly string[]): ResumeDraft => ({
+    candidate: { fullName: 'Мария Соколова', contact: { links: [...links] } },
+    experience: [],
+  }) as unknown as ResumeDraft;
+
+  it('youtube.com/@YouTube не входит ни в архив, ни в канал, ни в ники', () => {
+    const plan = buildCandidateFootprintQueryPlan(
+      draft(['https://www.youtube.com/@YouTube', 'https://t.me/msokolova']),
+      { youtube: true },
+    );
+    expect(plan.some((item) => /youtube/iu.test(JSON.stringify(item.input)))).toBe(false);
+    expect(plan.some((item) => 'profileUrl' in item.input && item.input.profileUrl === 'https://t.me/msokolova')).toBe(true);
+  });
+
+  it('ссылки из профиля — без догаданных адресов LinkedIn', () => {
+    expect(ownedProfileUrls(draft(['https://t.me/msokolova', 'https://www.tiktok.com/@tiktok']))).toEqual([
+      'https://t.me/msokolova',
+    ]);
   });
 });

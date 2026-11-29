@@ -2,6 +2,7 @@ import type { CandidateFootprintFinding } from '../../shared/candidateFootprint'
 import type { FootprintQueryPlanItem } from './candidateFootprintQueryPlan';
 import type { FootprintFinding } from './adapters/footprintAdapter';
 import { youtubeChannelQueryText } from './adapters/youtubeAdapter';
+import { isPlatformServiceFinding } from './footprintOwnership';
 
 type Receipt = FootprintFinding['receipt'];
 
@@ -41,6 +42,8 @@ export function findingsStillSearched(
   const planned = plannedQueries(plan);
   const searched = ({ query }: Receipt) => !LINK_QUERY.test(query) || planned.has(query);
   return previous.filter((finding) => {
+    // B668: страница самой площадки (канал @YouTube) кандидату не принадлежит — даже отмеченная.
+    if (isPlatformServiceFinding(finding)) return false;
     const receipts = finding.receipts?.length ? finding.receipts : [finding.receipt];
     return handled(finding) || receipts.some(searched);
   });

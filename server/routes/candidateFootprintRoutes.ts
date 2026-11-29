@@ -22,9 +22,11 @@ import {
 import {
   buildCandidateFootprintQueryPlan,
   extractUnidentifiedEmployers,
+  ownedProfileUrls,
   profileLinksOf,
   toPublicFootprintQueryPlan,
 } from '../osint/candidateFootprintQueryPlan';
+import { cleanedLatestFootprintAudit } from '../osint/footprintOwnership';
 import { registerCandidateFootprintChecklistRoutes } from './candidateFootprintChecklistRoutes';
 import type { RouteDeps } from './deps';
 import { recordNotificationFromSource } from './notificationRepositoryAccess';
@@ -111,7 +113,7 @@ function latestFootprintAudit(
   candidateId: string,
 ) {
   const repo = deps.candidateReputationRepo;
-  let audit = repo?.getLatestFootprintAudit(candidateId) ?? null;
+  let audit = cleanedLatestFootprintAudit(repo, candidateId);
   if (audit?.state === 'pending' && !isFootprintRunActive(audit.id)) {
     audit = staleAudit(audit);
     repo?.saveFootprintAudit(audit);
@@ -289,6 +291,7 @@ async function launchFootprintRun(
       plan,
       selectedQueryIds,
       ownershipConfirmedAt,
+      ownedProfileUrls: ownedProfileUrls(draft),
       repo: deps.candidateReputationRepo!,
       adapters: createFootprintAdapterSet({ config: deps.config }),
       isAuthorized: () => isConsentCurrent(deps, userId, candidateId),

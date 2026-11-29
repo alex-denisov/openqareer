@@ -73,6 +73,17 @@ export interface FootprintRiskCategory {
 
 export type FootprintRiskState = 'not_checked' | 'checking' | 'ready' | 'failed';
 
+/** B668: найдено, не найдено или не проверено — по каждой из четырёх сетей. */
+export type FootprintNetworkState = 'found' | 'not_found' | 'not_checked';
+
+export interface FootprintNetworkStatus {
+  readonly network: 'instagram' | 'tiktok' | 'youtube' | 'reddit';
+  readonly label: string;
+  readonly state: FootprintNetworkState;
+  /** Страница, которую кандидат может открыть сам; `null` — ни ссылки, ни ника. */
+  readonly url: string | null;
+}
+
 export interface FootprintRiskSummary {
   readonly state: FootprintRiskState;
   readonly checkedAt: string | null;
@@ -84,6 +95,8 @@ export interface FootprintRiskSummary {
   readonly categories: readonly FootprintRiskCategory[];
   /** Рисковые → нейтральные → полезные. */
   readonly items: readonly FootprintRiskItem[];
+  /** B668: Instagram, TikTok, YouTube, Reddit; нет у старых ответов. */
+  readonly networks?: readonly FootprintNetworkStatus[];
 }
 
 export const FOOTPRINT_CATEGORY_TITLES: Record<FootprintRiskCategoryId, string> = {
