@@ -3,7 +3,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { hhSectionsRead, type HhResumeSections } from '../../../../../shared/hhCandidateSession';
 import { isPositionTerms } from '../../../../../shared/hhPositionTerms';
 import { isTauriEnvironment } from '../../../../services/desktop/desktopBridge';
-import { Button, SegControl, StatusLine } from '../../kit';
+import { Button, Link, SegControl, StatusLine } from '../../kit';
+import { buildNodePath } from '../../routes';
 import { HhResumeSelect } from '../HhResumeSelect';
 import { editsWord, HhEditsList } from './HhResumeEdits';
 import { HhResumeSheet } from './HhResumeSheet';
@@ -124,13 +125,25 @@ function CopyStatus({
 function EditsStatus({
   loading,
   failed,
+  closed,
   retry,
 }: {
   readonly loading: boolean;
   readonly failed: boolean;
+  readonly closed: boolean;
   readonly retry: () => void;
 }) {
   if (loading) return <StatusLine state="wait" text="Готовим правки" />;
+  if (closed) {
+    return (
+      <>
+        <StatusLine state="err" text="Вакансия закрыта на hh.ru" />
+        <Link className="btn" to={buildNodePath('s07')}>
+          К подборке
+        </Link>
+      </>
+    );
+  }
   if (!failed) return null;
   return (
     <StatusLine
@@ -164,7 +177,7 @@ interface ResumeBodyProps {
 
 function ResumeBody({
   resumes,
-  edits: { edits, loading, failed, retry },
+  edits: { edits, loading, failed, closed, retry },
   copy,
   missing,
   copyReady,
@@ -191,7 +204,9 @@ function ResumeBody({
       <ResumesStatus resumes={resumes} />
       <CopyStatus copy={copy} missing={missing} ready={copyReady} />
       {selected && !read && !resumes.loading ? <NotRead onRetry={resumes.reread} /> : null}
-      {running ? null : <EditsStatus loading={loading} failed={failed} retry={retry} />}
+      {running ? null : (
+        <EditsStatus loading={loading} failed={failed} closed={closed} retry={retry} />
+      )}
       {selected && edits.length > 0 ? (
         <HhEditsList
           key={selected.id}

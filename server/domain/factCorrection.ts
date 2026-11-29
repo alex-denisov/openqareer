@@ -26,6 +26,8 @@ interface NumberToken {
 const NUMBER = /\d+(?:[.,]\d+)*/gu;
 const PAIR_GAP = /^\s*%?\s*(?:до|to|→|➔|–|—|-|->)\s*(?:~\s*)?$/iu;
 const UNIT = /^\s*%/u;
+/** «99.5–100%»: знак стоит у второго числа диапазона, но относится к обоим. */
+const RANGE_UNIT = /^\s*(?:до|to|→|➔|–|—|-|->)\s*(?:~\s*)?\d+(?:[.,]\d+)*\s*%/iu;
 const STEM = 5;
 const WORD_MIN = 4;
 const WINDOW = 70;
@@ -127,7 +129,10 @@ function metricOf(text: string, token: NumberToken): readonly string[] {
   return stems(text.slice(start, stop));
 }
 
-const isPercent = (text: string, token: NumberToken): boolean => UNIT.test(text.slice(token.end));
+const isPercent = (text: string, token: NumberToken): boolean => {
+  const rest = text.slice(token.end);
+  return UNIT.test(rest) || RANGE_UNIT.test(rest);
+};
 
 function sameMetricWords(left: readonly string[], right: readonly string[]): boolean {
   const [short, long] = left.length <= right.length ? [left, right] : [right, left];

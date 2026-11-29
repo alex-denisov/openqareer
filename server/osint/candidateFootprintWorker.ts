@@ -14,6 +14,7 @@ import type { YoutubeAdapterInput } from './adapters/youtubeAdapter';
 import type { FootprintQueryPlanItem } from './candidateFootprintQueryPlan';
 import { findingsStillSearched } from './footprintSearchedData';
 import { mergeFootprintFindings } from './mergeFootprintFindings';
+import { withOwnership } from './footprintOwnership';
 import type { FootprintAdapterSet } from './adapters/createFootprintAdapters';
 
 type AdapterSet = FootprintAdapterSet;
@@ -31,6 +32,8 @@ export interface CandidateFootprintWorkerInput {
   readonly plan: readonly FootprintQueryPlanItem[];
   readonly selectedQueryIds: readonly string[];
   readonly ownershipConfirmedAt: string;
+  /** B668: ссылки из профиля кандидата; только по ним находка по ссылке или нику — «скорее вы». */
+  readonly ownedProfileUrls?: readonly string[];
   readonly repo: Pick<
     SqliteCandidateReputationRepository,
     'saveFootprintAudit' | 'getLatestFootprintAudit'
@@ -311,11 +314,11 @@ async function executeAudit(
   const plan = selectPlanItems(input);
   if (!isAuthorized(input)) throw new FootprintConsentRequiredError();
   const statuses = makeStatuses(plan);
-  const findings = [
+  const findings = withOwnership([
     ...await runPresence('sherlock', plan, input, statuses, signal, now),
     ...await runPresence('maigret', plan, input, statuses, signal, now),
     ...await runExternalAdapters(plan, input, statuses, signal, now),
-  ];
+  ], input.ownedProfileUrls ?? []);
   if (signal.aborted || !isAuthorized(input)) throw new FootprintConsentRequiredError();
   return {
     ...audit,

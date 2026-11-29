@@ -21,6 +21,9 @@ const desktop = vi.hoisted(() => ({
   hideHhCopy: vi.fn(),
 }));
 const bridge = vi.hoisted(() => ({ isTauriEnvironment: vi.fn() }));
+vi.mock('../../shell/ShellContext', () => ({
+  useShell: () => ({ path: '/', navigate: () => undefined }),
+}));
 vi.mock('./hhSessionApi', () => api);
 vi.mock('./hhDesktop', async (original) => ({ ...(await original<object>()), ...desktop }));
 vi.mock('../../../../services/desktop/desktopBridge', async (original) => ({
@@ -301,4 +304,20 @@ it('B787: пока список резюме не пришёл — «Читае�
 it('B787: список резюме не загрузился — сообщение, не пустая колонка', async () => {
   api.getHhResumes.mockRejectedValue(new Error('network'));
   expect(await render()).toContain('Резюме hh.ru не загрузились.');
+});
+
+it('B787: вакансия закрыта (vacancy_not_found) — «Вакансия закрыта на hh.ru», без «Повторить»', async () => {
+  const { CoachApiError } = await import('../../../coach/apiClient');
+  api.getHhResumeEdits.mockRejectedValue(
+    new CoachApiError('Вакансия не найдена.', 'vacancy_not_found', false),
+  );
+  const text = await render();
+  expect(text).toContain('Вакансия закрыта на hh.ru');
+  expect(text).not.toContain('не подготовились');
+  expect(button('Повторить')).toBeUndefined();
+  const back = [...document.querySelectorAll('a')].find(
+    (link) => link.textContent === 'К подборке',
+  );
+  expect(back?.getAttribute('href')).toBe('/app/vacancies');
+  expect(back?.className).toBe('btn');
 });
