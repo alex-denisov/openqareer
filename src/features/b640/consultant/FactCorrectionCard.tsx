@@ -81,8 +81,14 @@ function Ask({ proposal, busy, onApply, onDecline }: AskProps) {
   );
 }
 
+interface CardProps {
+  readonly proposal: FactCorrectionProposal;
+  /** Новые похожие записи показывает список: он же убирает те, что правка уже изменила. */
+  readonly onApplied?: (outcome: FactCorrectionOutcome) => void;
+}
+
 /** K6: правка факта, которую кандидат назвал в разговоре; «Применено» — только после записи. */
-export function FactCorrectionCard({ proposal }: { readonly proposal: FactCorrectionProposal }) {
+export function FactCorrectionCard({ proposal, onApplied }: CardProps) {
   const [state, setState] = useState<State>({ kind: 'ask' });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -102,11 +108,11 @@ export function FactCorrectionCard({ proposal }: { readonly proposal: FactCorrec
   }
   const { target, before, after } = proposal;
   const apply = () =>
-    void run(
-      async () => ({ kind: 'applied', outcome: await correctFact({ target, before, after }) }),
-      'Правка не применилась',
-    );
-  const similar = state.kind === 'applied' ? state.outcome.proposals : [];
+    void run(async () => {
+      const outcome = await correctFact({ target, before, after });
+      onApplied?.(outcome);
+      return { kind: 'applied', outcome };
+    }, 'Правка не применилась');
   const undo = (id: string) =>
     void run(async () => {
       await revertFactCorrection(id);
@@ -125,9 +131,6 @@ export function FactCorrectionCard({ proposal }: { readonly proposal: FactCorrec
           onDecline={() => setState({ kind: 'declined' })}
         />
       )}
-      {similar.map((item) => (
-        <FactCorrectionCard key={item.before} proposal={item} />
-      ))}
       {failed ? <ErrorRow text={failed} /> : null}
     </>
   );
