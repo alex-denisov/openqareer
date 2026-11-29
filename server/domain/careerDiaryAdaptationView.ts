@@ -138,5 +138,6 @@ export function buildAdaptationView(input: AdaptationViewInput): CareerDiaryAdap
     probation: details.probation,
     firstMeeting: details.firstMeeting,
     relocated: details.relocated,
+    meetings: details.meetings ?? [],
   };
 }

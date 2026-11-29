@@ -244,17 +244,3 @@ export function ProfessionFitModule({ title }: { readonly title: string }) {
     </section>
   );
 }
-
-const PLAN: ScreenAction = { label: 'Открыть план', icon: 'path', path: buildNodePath('d01') };
-
-/** «Работаю»: план первых 90 дней. */
-export function OnboardingPlanModule({ title }: { readonly title: string }) {
-  return (
-    <section className="lead" aria-labelledby="today-plan">
-      <h2 className="lead-title" id="today-plan">
-        {title}
-      </h2>
-      <LeadActions primary={PLAN} />
-    </section>
-  );
-}

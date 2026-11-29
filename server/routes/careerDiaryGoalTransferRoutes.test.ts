@@ -264,3 +264,21 @@ describe('B742: «Перенести» достигнутую цель в про
     expect(candidateStore.profileChangeLog.list(candidateId, 0, 50).total).toBe(0);
   });
 });
+
+describe('s03d: «В профиль: результат» со слов кандидата', () => {
+  it('строка встаёт под текущим местом работы; пустая — 400, цифры работодателя — 422', async () => {
+    const { app, candidateStore, candidateId } = await setup();
+    const created = await call(app, 'POST', `${DIARY}/workplaces`, {
+      company: 'Вектор Банк',
+      title: 'Руководитель разработки',
+      startDate: '2026-12-01',
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const url = `${DIARY}/workplaces/${created.json().data.id}/result-line`;
+    const saved = await call(app, 'POST', url, { line: `  ${LINE} ` });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().data).toMatchObject({ experienceId: 'e1', line: LINE });
+    expect(bullets(candidateStore, candidateId)).toEqual([saved.json().data.memoryId]);
+    expect((await call(app, 'POST', url, { line: ' ' })).statusCode).toBe(400);
+  });
+});

@@ -29,6 +29,7 @@ import { buildAdaptationView } from '../domain/careerDiaryAdaptationView';
 import { cardRisk } from '../domain/careerDiaryCardRisk';
 import { requireCabinetB640 } from './cabinetB640Flag';
 import { registerCareerDiaryGoalTransferRoutes } from './careerDiaryGoalTransferRoutes';
+import { registerCareerDiaryResultLineRoutes } from './careerDiaryResultLineRoutes';
 import { registerCareerDiaryKpiRoutes } from './careerDiaryKpiRoutes';
 import { registerCareerDiaryGoalHintRoutes } from './careerDiaryGoalHintRoutes';
 import { registerCareerDiaryTaskSuggestionRoutes } from './careerDiaryTaskSuggestionRoutes';
@@ -146,6 +147,17 @@ const adaptationPatchSchema = z
       .strict()
       .nullable(),
     relocated: z.boolean().nullable(),
+    meetings: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(40),
+            what: z.string().trim().min(1).max(200),
+            at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u),
+          })
+          .strict(),
+      )
+      .max(20),
   })
   .partial()
   .strict()
@@ -510,7 +522,24 @@ export function registerCareerDiaryCardRoutes(
       changeDetails(bound, candidate, goalId, (details) => ({ ...details, transfer })),
     rateLimit: write,
   });
+  registerResultLine(app, deps, bound, write);
   registerCareerDiaryGoalHintRoutes(app, deps);
+}
+
+/** s03d: «В профиль: результат» — маршрут рядом с переносом цели. */
+function registerResultLine(
+  app: FastifyInstance,
+  deps: CareerDiaryCardRouteDeps,
+  bound: BoundDeps,
+  write: object,
+): void {
+  registerCareerDiaryResultLineRoutes(app, {
+    candidateStore: deps.candidateStore,
+    candidateId: (request, reply) => candidateId(bound, request, reply),
+    workplaceId: (request, reply) => routeId(request, reply, 'workplaceId'),
+    workplaceOf: (candidate, id) => deps.candidateStore.careerDiaryRepo.getWorkplace(candidate, id),
+    rateLimit: write,
+  });
 }
 
 /** Задачи цели в плане основного места работы; `null` — основного места нет, задаче негде жить. */
