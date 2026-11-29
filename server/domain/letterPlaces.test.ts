@@ -39,12 +39,15 @@ describe('письмо называет только места кандидат
     'Буду рад обсудить задачи команды в Перми.',
     'Пишу в ваш офис в Москве.',
     'Запустил производство в Казани и Тюмени.',
-    'I am based in Dubai.',
     'Готов рассмотреть работу в Дубае.',
     'Перед вами опыт операционного директора на рынке России.',
     'Порт и склад работали круглосуточно.',
     'Готов обсудить, чем могу быть полезен.',
   ])('пропускает: %s', (body) => expect(flagged(body)).toBe(false));
+
+  it('город контактов профиля письмо называет местом жительства', () => {
+    expect(flagged('I am based in Dubai.', { residence: 'Дубай' })).toBe(false);
+  });
 
   it('город в названии компании — не место кандидата', () => {
     const names = { vacancyNames: ['Директор', 'Банк Москвы'] };
@@ -57,5 +60,52 @@ describe('письмо называет только места кандидат
     expect(flagged('Готов рассмотреть роль в Перми.', { conditions: ['Perm'] })).toBe(false);
     expect(flagged('Готов к переезду.', { conditions: ['Релокация'] })).toBe(false);
     expect(flagged('Готов к переезду.', { conditions: ['Не готов к переезду'] })).toBe(true);
+  });
+});
+
+describe('B641: где живёт кандидат и право на работу — только подтверждённое', () => {
+  const english: LetterGateSources = {
+    language: 'en',
+    candidate: [
+      'HEADLINE: VP of Technology | Dubai · Remote',
+      'ABOUT: Dubai-based | Available for Global Remote & Executive Relocation.',
+    ],
+    vacancy: ['IT Director', 'Medical Billing/RCM Jobs - Pakistan'],
+    vacancyNames: ['IT Director', 'Medical Billing/RCM Jobs - Pakistan'],
+  };
+  const flags = (body: string, extra: Partial<LetterGateSources> = {}) =>
+    reviewLetterBody(`${body}\n\nMy resume is attached.`, { ...english, ...extra }).some(
+      (item) => item.rule === 'place',
+    );
+
+  it('город из заголовка и «О себе» не подтверждает место жительства', () => {
+    expect(flags('I am a Dubai-based technology executive.', { residence: 'Москва, Россия' })).toBe(
+      true,
+    );
+    expect(flags('I am a Dubai-based technology executive.')).toBe(true);
+    expect(flags('I am based in Dubai and lead IT teams.', { residence: 'Москва, Россия' })).toBe(
+      true,
+    );
+  });
+
+  it('город из контактов профиля назвать можно', () => {
+    expect(
+      flags('I am a Moscow-based technology executive.', { residence: 'Москва, Россия' }),
+    ).toBe(false);
+    expect(flags('Я живу в Москве.', { residence: 'Москва, Россия', language: 'ru' })).toBe(false);
+  });
+
+  it('право на работу и визу письмо не утверждает', () => {
+    expect(flags('I am authorized to work in the UAE.', { residence: 'Москва, Россия' })).toBe(
+      true,
+    );
+    expect(flags('I hold a valid work permit and need no visa sponsorship.')).toBe(true);
+    expect(flags('Имею право на работу в ОАЭ.', { language: 'ru' })).toBe(true);
+  });
+
+  it('прошлая работа в городе — не утверждение о месте жительства', () => {
+    expect(
+      flags('I led a team of 250 across offices in Dubai.', { residence: 'Москва, Россия' }),
+    ).toBe(false);
   });
 });

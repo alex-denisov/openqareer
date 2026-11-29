@@ -9,6 +9,7 @@ import {
   type QuestionnaireQuestion,
   type QuestionnaireSuggestion,
 } from '../../shared/applicationQuestionnaire';
+import { experienceYearAnswers, type WorkplaceSkills } from './manualApplyQuestions';
 import { profileAnswers, type QuestionnaireProfileFacts } from './questionnaireProfileAnswers';
 import { salaryMarketAnswers, type SalaryMarketInput } from './salaryMarketAnswer';
 import { isSalaryExpectation } from './salaryQuestion';
@@ -197,6 +198,9 @@ export interface QuestionnaireInput {
   readonly salaryMarket?: SalaryMarketInput;
   readonly vacancyTitle?: string;
   readonly vacancyCompany?: string;
+  /** Места работы профиля: из них считаются годы опыта (B641). */
+  readonly experience?: readonly WorkplaceSkills[];
+  readonly now?: Date;
   readonly readAt: string | null;
   readonly submittedAt: string | null;
 }
@@ -269,6 +273,7 @@ export function buildQuestionnaire(input: QuestionnaireInput): ApplicationQuesti
   const fromProfile = [
     ...contacts,
     ...workRightAnswers(input.questions, input.workRights ?? [], input.vacancyCountry),
+    ...experienceYearAnswers(input.questions, input.experience ?? [], input.now ?? new Date()),
     ...expected.filter((item) => !taken.has(item.questionId)),
   ].filter((item) => !cleared.has(item.questionId));
   const answers = withProfileAnswers(input.questions, saved, fromProfile);
