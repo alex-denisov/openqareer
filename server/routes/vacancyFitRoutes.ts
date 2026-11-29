@@ -3,6 +3,7 @@ import type { RouteDeps } from './deps';
 import { retryOnSqliteBusy } from '../data/sqliteBusyRetry';
 import { authenticateCandidate, hasSafeMutationOrigin, csrfError, sendError } from './helpers';
 import { readVacancyFitTarget, vacancyFitContext } from './vacancyFitContext';
+import { vacancyFitCitedView } from './vacancyFitCitedView';
 
 export async function registerVacancyFitRoutes(app: FastifyInstance, deps: RouteDeps) {
   app.route({
@@ -23,7 +24,7 @@ export async function registerVacancyFitRoutes(app: FastifyInstance, deps: Route
         const queued = await retryOnSqliteBusy(() => runtime.enqueue(input));
         return reply.code(202).send({ data: { ...runtime.view(input), state: queued.status === 'failed' ? 'failed' : 'processing' } });
       }
-      return { data: runtime.view(input) };
+      return { data: await vacancyFitCitedView(deps, reply, candidate.id, runtime.view(input)) };
     },
   });
 }
