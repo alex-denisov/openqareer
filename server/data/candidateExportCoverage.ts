@@ -80,6 +80,7 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   manual_apply_queue: { export: 'tracker' },
   application_rejection_reasons: { export: 'tracker' },
   rejection_review_feedback: { export: 'tracker' },
+  rejection_review_step_marks: { export: 'tracker' },
   candidate_action_batches: { export: 'tracker' },
   candidate_action_receipts: { export: 'tracker' },
   application_interview_stage_promotions: { export: 'tracker' },

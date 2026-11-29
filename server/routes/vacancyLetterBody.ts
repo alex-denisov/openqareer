@@ -33,6 +33,8 @@ export interface LetterWritingRequest {
   readonly facts: readonly VacancyPitchInputFact[];
   /** Условия поиска: места и готовность к переезду, которые кандидат назвал сам. */
   readonly conditions?: readonly string[];
+  /** Город из контактов профиля: только им письмо говорит, где кандидат живёт (B641). */
+  readonly residence?: string;
   readonly language: PitchLanguage;
   /** Только когда кандидат выбрал язык сам. */
   readonly chosenLanguage?: PitchLanguage;
@@ -81,6 +83,7 @@ function letterGateSources(request: LetterWritingRequest): LetterGateSources {
     language,
     resumeAttached,
     conditions: request.conditions ?? [],
+    ...(request.residence ? { residence: request.residence } : {}),
     ...(vacancy.location ? { vacancyLocation: vacancy.location } : {}),
     vacancyNames: [vacancy.title, vacancy.company, vacancy.recipient?.name, vacancy.recipient?.role].flatMap(
       (part) => (part ? [part] : []),

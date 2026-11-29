@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { CandidateFootprintFinding } from '../../shared/candidateFootprint';
-import type { FootprintRemoval } from '../../shared/footprintRemoval';
+import { REFUSAL_TEXT_MAX, type FootprintRemoval } from '../../shared/footprintRemoval';
 import { recheckFinding } from '../osint/findingSourceRecheck';
 import { requireCabinetB640 } from './cabinetB640Flag';
 import type { RouteDeps } from './deps';
@@ -110,6 +110,27 @@ async function handleRecheck(
   });
 }
 
+const refusalSchema = z.object({ text: z.string().trim().min(1).max(REFUSAL_TEXT_MAX) });
+
+/** f03e «Сайт отказал»: ответ сайта и день ввода сохраняются у находки. */
+async function handleRefusal(
+  deps: RouteDeps,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<unknown> {
+  const context = loadFinding(deps, request, reply);
+  if (!context) return reply;
+  const body = refusalSchema.safeParse(request.body);
+  if (!body.success) {
+    return sendError(reply, request, 400, 'invalid_refusal', 'Впишите ответ сайта.', false);
+  }
+  return saveRemoval(deps, request, context, {
+    ...context.finding.removal,
+    refusedAt: new Date().toISOString(),
+    refusalText: body.data.text,
+  });
+}
+
 export function registerFootprintRemovalRoutes(app: FastifyInstance, deps: RouteDeps): void {
   app.post(
     '/api/v1/candidate/footprint/findings/:findingId/removal-request',
@@ -120,5 +141,10 @@ export function registerFootprintRemovalRoutes(app: FastifyInstance, deps: Route
     '/api/v1/candidate/footprint/findings/:findingId/recheck',
     { config: { rateLimit: { max: 20, timeWindow: '1 hour' } } },
     withDeps(deps, handleRecheck),
+  );
+  app.post(
+    '/api/v1/candidate/footprint/findings/:findingId/removal-refusal',
+    { config: { rateLimit: { max: 60, timeWindow: '1 hour' } } },
+    withDeps(deps, handleRefusal),
   );
 }

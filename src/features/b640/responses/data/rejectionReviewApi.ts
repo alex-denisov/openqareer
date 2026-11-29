@@ -2,6 +2,7 @@ import type {
   RejectionCandidateReason,
   RejectionReason,
   RejectionReview,
+  RejectionStepMark,
 } from '../../../../../shared/rejectionReview';
 import { apiFetch, readDataObject } from '../../../coach/apiClient';
 
@@ -32,4 +33,14 @@ export async function saveReviewFeedback(helped: boolean): Promise<void> {
     body: JSON.stringify({ helped }),
   });
   await readDataObject<{ helped: boolean }>(response);
+}
+
+/** o07: «Готово» или «Не подходит» по рекомендации; `null` возвращает её. */
+export async function saveStepMark(key: string, mark: RejectionStepMark | null): Promise<void> {
+  const response = await apiFetch(`${REVIEW}/steps`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ key, mark }),
+  });
+  await readDataObject<{ key: string }>(response);
 }
