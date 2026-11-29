@@ -211,3 +211,37 @@ describe('B656: даты и числа', () => {
     expect(pluralRu(21, forms)).toBe('отклик');
   });
 });
+
+describe('B807: анкета из чата hh.ru в строке отклика', () => {
+  const mark = {
+    applicationId: 'a1',
+    answered: 2,
+    total: 4,
+    receivedAt: '2026-11-12T09:30:00.000Z',
+    submittedAt: null,
+  };
+
+  it('отправленный отклик с анкетой в чате зовёт её заполнить', () => {
+    const view = buildResponseRow(application({ stage: 'applied' }), NOW, { chatForm: mark });
+    expect(view.tag).toEqual({ tone: 'part', label: 'нужна анкета' });
+    expect(view.next).toBe('2 вопроса без ответа');
+    expect(view.event).toBe('анкета в чате hh.ru 12.11');
+    expect(view.action).toEqual({
+      kind: 'letter',
+      label: 'Заполнить',
+      short: 'Заполнить',
+      icon: 'edit',
+      step: 'chat',
+    });
+    expect(view.yours).toBe(true);
+  });
+
+  it('отправленная анкета и закрытый отклик строку не меняют', () => {
+    const sent = buildResponseRow(application({ stage: 'applied' }), NOW, {
+      chatForm: { ...mark, submittedAt: '2026-11-13T10:00:00.000Z' },
+    });
+    expect(sent.tag.label).not.toBe('нужна анкета');
+    const closed = buildResponseRow(application({ stage: 'rejected' }), NOW, { chatForm: mark });
+    expect(closed.tag.label).not.toBe('нужна анкета');
+  });
+});

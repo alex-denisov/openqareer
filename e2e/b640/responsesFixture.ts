@@ -6,7 +6,7 @@ const iso = (daysAgo: number): string => new Date(Date.now() - daysAgo * DAY).to
 
 type Stub = Record<string, unknown> & { id: string; stage: string; version: number };
 
-function application(
+export function application(
   id: string,
   title: string,
   company: string,

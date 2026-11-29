@@ -8,6 +8,7 @@ import { useScreenChrome, useShell } from '../shell/ShellContext';
 import { AutomationBar, useAutomationLoad } from './AutomationBar';
 import { useResponseMarks } from './data/responseSummaryApi';
 import { useManualQueue } from './data/manualQueue';
+import { useChatForms } from './data/chatForms';
 import { useAsync, type AsyncState } from './data/useAsync';
 import {
   DEFAULT_SORT,
@@ -139,6 +140,7 @@ function useResponsesList(): ListState {
   const { state, reload, setData } = useAsync(loadResponses, 'Отклики не загрузились.');
   const marks = useResponseMarks();
   const manual = useManualQueue();
+  const chatForms = useChatForms();
   const all = useMemo<readonly ListedResponse[]>(() => {
     const now = new Date();
     const rows = (state.data ?? []).map((application) => ({
@@ -146,10 +148,11 @@ function useResponsesList(): ListState {
       row: buildResponseRow(application, now, {
         letterApproved: marks.approvedLetters.has(application.id),
         manual: manual.get(application.id),
+        chatForm: chatForms.get(application.id),
       }),
     }));
     return markAuto(rows, marks.auto);
-  }, [state.data, marks, manual]);
+  }, [state.data, marks, manual, chatForms]);
   const onChanged = useCallback(
     (next: ApplicationView) =>
       setData((items) => items.map((item) => (item.id === next.id ? next : item))),
