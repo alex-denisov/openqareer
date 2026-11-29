@@ -247,7 +247,7 @@ function LeadAction({ review, onMark }: LeadProps) {
   }
   return (
     <>
-      {marks ? <div className="actions">{marks}</div> : null}
+      {marks}
       <ActionDock kind="auto" primary={link} />
     </>
   );
