@@ -96,3 +96,13 @@ describe('B645 p02: «Проверки и запросы»', () => {
     });
   });
 });
+
+describe('f03e: отказ сайта', () => {
+  it('после отказа панель показывает отказ и следующий шаг', () => {
+    expect(
+      removalDock(
+        item({ removal: { requestedAt: REQUESTED, refusedAt: CHECKED, refusalText: 'Нет' } }),
+      ),
+    ).toBe('refused');
+  });
+});
