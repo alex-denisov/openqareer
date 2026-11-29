@@ -144,7 +144,12 @@ describe('b640 profile: шапка и списки', () => {
   it('образование, курсы, проекты и рекомендации — заголовок и подпись; пустые записи не показывает', () => {
     const rows = recordRows(draft);
     expect(rows.education).toEqual([
-      { id: 'ed1', title: 'МГТУ им. Баумана', sub: 'Информатика · 2009 — 2014' },
+      {
+        id: 'ed1',
+        title: 'МГТУ им. Баумана',
+        sub: 'Информатика · 2009 — 2014',
+        href: '/app/profile/education/ed1',
+      },
     ]);
     expect(rows.courses).toEqual([
       { id: 'c1', title: 'Go: продвинутый курс', sub: 'Онлайн-школа · 2019' },

@@ -153,6 +153,11 @@ function Records({ rows }: { readonly rows: readonly RecordRow[] }) {
             <b>{row.title}</b>
             {row.sub ? <small>{row.sub}</small> : null}
           </span>
+          {row.href ? (
+            <Link className="row-act" to={row.href} aria-label={`Править: ${row.title}`}>
+              <Icon name="edit" />
+            </Link>
+          ) : null}
         </li>
       ))}
     </ul>
