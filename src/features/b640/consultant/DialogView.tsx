@@ -32,6 +32,8 @@ export interface DialogViewProps {
   readonly reviewPath: string;
   readonly onReview: () => void;
   readonly tariffsPath: string;
+  /** B786: закрытие прошлого разговора, после которого лента читается и вопросы уходят. */
+  readonly opening?: Promise<void>;
 }
 
 interface PendingBannerProps {
@@ -203,8 +205,9 @@ export function DialogView({
   reviewPath,
   onReview,
   tariffsPath,
+  opening,
 }: DialogViewProps) {
-  const dialog = useDialog(stage, subject);
+  const dialog = useDialog(stage, subject, opening);
   const quotas = useTariffQuotas(dialog.turnCount);
   // Записи, по которым решение принято здесь: их итог остаётся в ленте.
   const [decided, setDecided] = useState<readonly string[]>([]);
