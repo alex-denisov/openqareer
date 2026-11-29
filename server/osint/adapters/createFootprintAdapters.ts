@@ -12,6 +12,7 @@ import { createWaybackAdapter } from './waybackAdapter';
 import type { UsernamePresenceInput } from './usernamePresenceAdapter';
 import type { WaybackAdapterInput } from './waybackAdapter';
 import { createYoutubeAdapter, type YoutubeAdapterInput } from './youtubeAdapter';
+import { createSocialNetworkAdapter } from './socialNetworkAdapter';
 
 export interface FootprintAdapterSet {
   readonly sherlock: readonly FootprintAdapter<UsernamePresenceInput>[];
@@ -20,6 +21,9 @@ export interface FootprintAdapterSet {
   readonly wayback: FootprintAdapter<WaybackAdapterInput>;
   readonly exa: FootprintAdapter<ExaAdapterInput>;
   readonly youtube: FootprintAdapter<YoutubeAdapterInput>;
+  readonly instagram: FootprintAdapter<UsernamePresenceInput>;
+  readonly tiktok: FootprintAdapter<UsernamePresenceInput>;
+  readonly reddit: FootprintAdapter<UsernamePresenceInput>;
 }
 
 export interface FootprintAdapterSetOptions {
@@ -60,5 +64,8 @@ export function createFootprintAdapterSet(options: FootprintAdapterSetOptions): 
       ...common,
       ...(options.config.youtubeApiKey ? { apiKey: options.config.youtubeApiKey } : {}),
     }),
+    instagram: createSocialNetworkAdapter('instagram', common),
+    tiktok: createSocialNetworkAdapter('tiktok', common),
+    reddit: createSocialNetworkAdapter('reddit', common),
   };
 }

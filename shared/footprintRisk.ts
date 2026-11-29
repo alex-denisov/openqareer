@@ -86,6 +86,8 @@ export interface FootprintNetworkStatus {
   readonly checkedAt: string | null;
   /** Почему не проверено — кандидат видит это на экране. */
   readonly reason: string | null;
+  /** B668: у «найдено» страница по нику — кандидат ещё не подтвердил, что она его. */
+  readonly unconfirmed?: true;
 }
 
 export interface FootprintRiskSummary {
