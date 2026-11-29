@@ -1,7 +1,8 @@
 /**
  * B786 (k06): кандидат просит поправить формулировку опыта, а новых фактов для места нет. Консультант
- * переписывает первую строку места: «Было» — строка из резюме, «Станет» — новая формулировка. Числа,
- * проценты и названия — только из этой строки и подтверждённых фактов беседы о месте; ничего сверх них.
+ * переписывает первую строку места: «Было» — строка из резюме, «Станет» — новая формулировка той же
+ * строки. Модель видит только её: другие факты о месте строку не подменяют (приёмка 29.11), а числа,
+ * проценты и названия берутся только из неё.
  */
 import type { VariantWish } from '../../shared/textVariants';
 import {
@@ -12,11 +13,7 @@ import {
 } from './experienceFactRewrite';
 import type { FactRewriteVariantRequest } from './factRewriteVariant';
 import type { ResumeDraft } from './resumeDraft';
-import { nameMatches } from './resumeEditRequest';
 import { wishInstruction } from './textVariants';
-
-const CONVERSATION_ORIGINS = new Set(['candidate', 'consultant']);
-const MAX_PLACE_FACTS = 12;
 
 export interface RewordTarget {
   readonly experienceId: string;
@@ -24,7 +21,7 @@ export interface RewordTarget {
   readonly memoryId: string;
   readonly current: string;
   readonly place: FactRewriteVariantRequest['place'];
-  /** Сама строка и подтверждённые факты беседы о месте: из них берутся числа и названия. */
+  /** Только сама строка: из неё берутся числа и названия. */
   readonly facts: readonly RewriteFact[];
 }
 
@@ -32,26 +29,7 @@ interface SensitiveMemory extends RewriteMemory {
   readonly sensitive?: boolean;
 }
 
-function placeFacts(
-  memory: readonly SensitiveMemory[],
-  employer: string,
-  except: string,
-): RewriteFact[] {
-  return memory
-    .filter(
-      (item) =>
-        item.id !== except &&
-        item.kind === 'fact' &&
-        item.sensitive !== true &&
-        (item.status === 'confirmed' || item.status === 'corrected') &&
-        CONVERSATION_ORIGINS.has(item.provenance?.kind ?? '') &&
-        nameMatches(employer, item.statement),
-    )
-    .slice(0, MAX_PLACE_FACTS)
-    .map(({ id, domain, statement }) => ({ id, domain, statement }));
-}
-
-/** Первая строка места и факты о нём; `null` — места или строк в нём нет. */
+/** Первая строка места; `null` — места или строк в нём нет. */
 export function rewordTarget(
   draft: ResumeDraft,
   memory: readonly SensitiveMemory[],
@@ -74,10 +52,7 @@ export function rewordTarget(
     memoryId: line.id,
     current: line.statement,
     place: { employer, title, period, language },
-    facts: [
-      { id: line.id, domain: line.domain, statement: line.statement },
-      ...placeFacts(memory, employer, line.id),
-    ],
+    facts: [{ id: line.id, domain: line.domain, statement: line.statement }],
   };
 }
 

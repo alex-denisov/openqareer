@@ -706,6 +706,11 @@
   /* B786, k06: «Было» блоком на 1440, свёрнутым «Показать, что было» на 390. */
   .b640 .ec .ec-was { display: none; }
   @media (max-width: 767px) { .b640 .ec .ec-diff .was { display: none; } .b640 .ec .ec-was { display: block; } }
+  /* B786, приёмка 29.11: на 390 «Отменить» и «Повторить» в панели консультанта — цель 44×44 самим элементом. */
+  @media (max-width: 767px) {
+    .b640 .panel-col .res-row:has(> .res-act) { max-block-size: none; }
+    .b640 .panel-col .res-act { min-block-size: var(--career-target-min); min-inline-size: var(--career-target-min); }
+  }
   .b640 .ec-diff .now { background: var(--career-accent-soft); }
   .b640 .ec-why { display: flex; gap: var(--career-space-2); margin: 0; color: var(--career-text-soft); font-size: var(--career-text-xs); }
   .b640 .ec-why .ico { flex: none; color: var(--career-text-dim); transform: translateY(2px); }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { VariantWish } from '../../../../shared/textVariants';
 import { CoachApiError } from '../../coach/apiClient';
 import type { CandidateMemory } from '../../coach/coachApi';
@@ -19,7 +19,7 @@ import { Link } from '../shell/Link';
 import { useScreenChrome } from '../shell/ShellContext';
 import type { ChatMessage } from './model';
 import { ErrorRow, Message, Reply } from './parts';
-import { ResumeEditVariantButton, ResumeEditWish } from './ResumeEditVariant';
+import { ResumeEditVariantButton, ResumeEditVariantStatus } from './ResumeEditVariant';
 import {
   declineResumeEdit,
   loadResumeEdit,
@@ -148,8 +148,6 @@ export function editReply(
   memory: readonly CandidateMemory[],
   messages: readonly ChatMessage[],
 ): string {
-  // B786: новая формулировка строки собрана из самой строки и записей о месте — перечень их не нужен.
-  if (edit.replaces) return `Новая формулировка первой строки: «${edit.place}».`;
   const facts = edit.sourceFactIds.flatMap((id) => {
     const fact = memory.find((item) => item.id === id && !item.sensitive);
     if (!fact) return [];
@@ -227,24 +225,24 @@ interface EditBodyProps {
   readonly edit: ResumeEdit;
   readonly text: string;
   readonly variants: VariantControlsState;
-  readonly popId: string;
   readonly reason?: string;
   readonly busy: boolean;
   readonly onApply: () => void;
   readonly onDecline: () => void;
 }
 
-function EditBody({ edit, text, variants, popId, reason, busy, onApply, onDecline }: EditBodyProps) {
+function EditBody({ edit, text, variants, reason, busy, onApply, onDecline }: EditBodyProps) {
   const locked = busy || variants.busy;
   return (
     <>
       <EditDiff edit={edit} text={text} reason={reason} />
+      <ResumeEditVariantStatus variants={variants} />
       <VariantSwitch variants={{ ...variants, locked }} label="Варианты правки" />
       <div className="msg-acts act-row ec-acts">
         <button className="btn is-sm is-primary" type="button" disabled={locked} onClick={onApply}>
           Применить
         </button>
-        <ResumeEditVariantButton variants={variants} popId={popId} disabled={locked} />
+        <ResumeEditVariantButton variants={variants} disabled={locked} />
         <button
           className="btn is-sm is-line ec-ib"
           type="button"
@@ -274,12 +272,9 @@ interface EditSectionProps {
 
 function EditSection({ edit, reason, busy, error, onApply, onDecline }: EditSectionProps) {
   const { text, variants } = useEditVariants(edit);
-  const popId = useId();
-  const card = useRef<HTMLElement>(null);
   return (
     <section
       className="ec"
-      ref={card}
       aria-label={`Правка резюме: ${edit.place}`}
       aria-busy={busy || variants.busy}
     >
@@ -287,13 +282,11 @@ function EditSection({ edit, reason, busy, error, onApply, onDecline }: EditSect
         edit={edit}
         text={text}
         variants={variants}
-        popId={popId}
         reason={reason}
         busy={busy}
         onApply={() => onApply(variants.variantId)}
         onDecline={onDecline}
       />
-      <ResumeEditWish variants={variants} popId={popId} card={card} />
       {error}
     </section>
   );
@@ -346,9 +339,12 @@ export function ResumeEditCard({ source, reason, memory, messages }: ResumeEditC
   }
   return (
     <>
-      <Message
-        message={{ id: edit.key, role: 'assistant', content: editReply(edit, memory, messages) }}
-      />
+      {/* Макет k06: у новой формулировки строки своей реплики нет — говорит ответ консультанта. */}
+      {edit.replaces ? null : (
+        <Message
+          message={{ id: edit.key, role: 'assistant', content: editReply(edit, memory, messages) }}
+        />
+      )}
       <EditSection
         key={`${edit.proposalId}:${edit.key}`}
         edit={edit}
