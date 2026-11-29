@@ -3,7 +3,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { hhSectionsRead, type HhResumeSections } from '../../../../../shared/hhCandidateSession';
 import { isPositionTerms } from '../../../../../shared/hhPositionTerms';
 import { isTauriEnvironment } from '../../../../services/desktop/desktopBridge';
-import { Button, SegControl, StatusLine } from '../../kit';
+import { Button, Link, SegControl, StatusLine } from '../../kit';
+import { buildNodePath } from '../../routes';
 import { HhResumeSelect } from '../HhResumeSelect';
 import { editsWord, HhEditsList } from './HhResumeEdits';
 import { HhResumeSheet } from './HhResumeSheet';
@@ -133,7 +134,16 @@ function EditsStatus({
   readonly retry: () => void;
 }) {
   if (loading) return <StatusLine state="wait" text="Готовим правки" />;
-  if (closed) return <StatusLine state="err" text="Вакансия закрыта на hh.ru" />;
+  if (closed) {
+    return (
+      <>
+        <StatusLine state="err" text="Вакансия закрыта на hh.ru" />
+        <Link className="btn" to={buildNodePath('s07')}>
+          К подборке
+        </Link>
+      </>
+    );
+  }
   if (!failed) return null;
   return (
     <StatusLine
