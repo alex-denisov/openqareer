@@ -1,12 +1,15 @@
 import { vacancyFitTier } from '../../../../shared/vacancyFitPercent';
 import { getMatchedVacancies } from '../../coach/matchedVacancyApi';
 import { getRoleHypotheses } from '../../coach/coachApi';
+import type { ProposedRole } from '../../../../shared/roleProposals';
 import { getRoleSkillDemand } from '../../skills/roleSkillDemandApi';
 import { Icon, InfoTip, Link } from '../kit';
 import { buildNodePath } from '../routes';
 import { ActionLink, BlockError, BlockSkeleton, LeadActions, type ScreenAction } from './parts';
 import { skillFit, vacancyRow, type VacancyRow } from './todayModel';
 import { useLoad } from './useLoad';
+import { closestRoleFork } from './closestRoleModel';
+import { pluralRu } from '../../../../shared/pluralRu';
 
 const VACANCIES: ScreenAction = {
   label: 'Смотреть вакансии',
@@ -113,13 +116,52 @@ export function RoleOptionsModule({ title }: { readonly title: string }) {
     return <BlockError text="Не удалось загрузить роли." onRetry={roles.retry} />;
   }
   const [closest] = roles.data;
+  if (!closest) {
+    return (
+      <section className="lead" aria-labelledby="today-role">
+        <h2 className="lead-title" id="today-role">
+          {title}
+        </h2>
+        <LeadActions primary={ROLES} />
+      </section>
+    );
+  }
+  return <ClosestRole role={closest} />;
+}
+
+function ClosestRole({ role }: { readonly role: ProposedRole }) {
+  const fork = closestRoleFork(role);
   return (
     <section className="lead" aria-labelledby="today-role">
-      <h2 className="lead-title" id="today-role">
-        {closest ? `Ближе всего — роль «${closest.titleRu || closest.title}»` : title}
-      </h2>
-      <LeadActions primary={closest ? SEARCH_ROLE : ROLES}>
-        {closest ? <ActionLink action={{ ...ROLES, label: 'Другие роли' }} /> : null}
+      <div className="lead-head">
+        <h2 className="lead-title" id="today-role">
+          {fork.title}
+        </h2>
+        {fork.tip ? <InfoTip label="Как посчитано" text={fork.tip} /> : null}
+      </div>
+      {fork.wage || fork.line ? (
+        <p className="lead-sub">
+          {fork.wage ? (
+            <>
+              Вилка <b className="num">{fork.wage}</b>
+            </>
+          ) : null}
+          {fork.wage && fork.line ? ' · ' : null}
+          {fork.line}
+        </p>
+      ) : null}
+      <LeadActions primary={SEARCH_ROLE}>
+        {fork.factsLeft > 0 ? (
+          <ActionLink
+            action={{
+              label: `Подтвердить ещё ${pluralRu(fork.factsLeft, ['факт', 'факта', 'фактов'])}`,
+              icon: 'checkc',
+              path: buildNodePath('c04'),
+            }}
+          />
+        ) : (
+          <ActionLink action={{ ...ROLES, label: 'Другие роли' }} />
+        )}
       </LeadActions>
     </section>
   );
@@ -199,20 +241,6 @@ export function ProfessionFitModule({ title }: { readonly title: string }) {
         ) : null}
       </div>
       <LeadActions primary={CHECK_SKILLS} />
-    </section>
-  );
-}
-
-const PLAN: ScreenAction = { label: 'Открыть план', icon: 'path', path: buildNodePath('d01') };
-
-/** «Работаю»: план первых 90 дней. */
-export function OnboardingPlanModule({ title }: { readonly title: string }) {
-  return (
-    <section className="lead" aria-labelledby="today-plan">
-      <h2 className="lead-title" id="today-plan">
-        {title}
-      </h2>
-      <LeadActions primary={PLAN} />
     </section>
   );
 }

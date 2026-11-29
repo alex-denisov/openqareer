@@ -44,7 +44,7 @@ function NotificationRow({ item, now, next, onOpen }: RowProps) {
 }
 
 /** Важные непрочитанные события сверху: одно действие у каждой строки. */
-function Pinned({ feed }: { readonly feed: Feed }) {
+export function Pinned({ feed }: { readonly feed: Feed }) {
   if (feed.status !== 'ready' || feed.pinned.length === 0) return null;
   return (
     <ul className="np-crit" aria-label="Важно: нужно ваше действие">

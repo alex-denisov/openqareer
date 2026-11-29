@@ -9,6 +9,10 @@ import {
   type B640NotificationPage,
   type NotificationFilter,
 } from './b640NotificationsApi';
+import { BELL_REFRESH } from '../shell/useBellCount';
+
+/** Колокольчик оболочки перечитывает счёт после отметки прочтения. */
+const refreshBell = () => window.dispatchEvent(new Event(BELL_REFRESH));
 
 const EMPTY: B640NotificationPage = { items: [], pinned: [], unreadCount: 0, nextCursor: null };
 const LOAD_ERROR = 'Не удалось загрузить уведомления.';
@@ -33,6 +37,7 @@ function useReadMarks(setPage: SetPage, setActionError: (text: string | null) =>
           items: current.items.map((row) => markItem(row, item.id, readAt)),
           pinned: current.pinned.filter((row) => row.id !== item.id),
         }));
+        refreshBell();
       } catch {
         setActionError('Не удалось отметить уведомление прочитанным.');
       }
@@ -43,6 +48,7 @@ function useReadMarks(setPage: SetPage, setActionError: (text: string | null) =>
   const markAllRead = useCallback(async () => {
     try {
       await markAllNotificationsRead();
+      refreshBell();
       const readAt = new Date().toISOString();
       setPage((current) => ({
         ...current,

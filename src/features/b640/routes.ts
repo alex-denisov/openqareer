@@ -1,5 +1,5 @@
 /**
- * B649: адреса 72 узлов карты экранов B640. Один узел — один адрес под `/app`.
+ * B649: адреса 73 узлов карты экранов B640. Один узел — один адрес под `/app`.
  * Файл заморожен после волны 1: раздел правит только свой каталог, новая строка
  * здесь — отдельным PR через оркестратора.
  */
@@ -84,6 +84,7 @@ const ROWS: readonly NodeRow[] = [
   ['p04', 'p04-otkuda-vzyat-opyt', 'profile', 'profile', '/app/profile/sources', 'Профиль', 'focus', { parent: 's01', crumb: 'Откуда взять опыт' }],
   ['p06', 'p06-proverte-zapisi', 'profile', 'profile', '/app/profile/review', 'Профиль', 'focus', { parent: 's01', crumb: 'Проверка записей' }],
   ['p07', 'p07-pravka-mesta-raboty', 'profile', 'profile', '/app/profile/experience/:entryId', 'Профиль', 'focus', { parent: 'p06', crumb: 'Место работы' }],
+  ['p07c', 'p07c-pravka-obrazovaniya', 'profile', 'profile', '/app/profile/education/:entryId', 'Профиль', 'focus', { parent: 'p06', crumb: 'Образование' }],
   ['p08', 'p08-foto', 'profile', 'profile', '/app/profile/photo', 'Профиль', 'focus', { parent: 's01', crumb: 'Фото' }],
   ['p09', 'p09-dobor-odnim-voprosom', 'profile', 'profile', '/app/profile/question', 'Профиль', 'focus', { parent: 's01', crumb: 'Уточнение профиля' }],
   ['p10', 'p10-istoriya-izmenenij', 'profile', 'profile', '/app/profile/history', 'Профиль', 'list', { tabs: 'profile', crumb: 'История изменений' }],

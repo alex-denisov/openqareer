@@ -19,7 +19,11 @@ function applyLink({ vacancyId, responseId }: ActBarProps, primary: boolean): Re
     return <AppliedLink responseId={responseId} className={primary ? 'btn is-primary' : 'btn'} />;
   }
   return (
-    <Link className={primary ? 'btn is-primary' : 'btn'} to={buildNodePath('o02', { responseId: vacancyId })} onClick={() => pressApply(vacancyId)}>
+    <Link
+      className={primary ? 'btn is-primary' : 'btn'}
+      to={buildNodePath('o02', { responseId: vacancyId })}
+      onClick={() => pressApply(vacancyId)}
+    >
       <Icon name="responses" />
       Откликнуться
     </Link>

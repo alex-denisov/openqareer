@@ -210,14 +210,9 @@ export function vacancyRow(item: MatchedVacancyItem): VacancyRow {
 }
 
 /**
- * Модули без данных на сервере не показываем: причина смены профессии,
- * ближайшая встреча и запись результата в профиль (отклонения B650).
+ * Модули без данных на сервере не показываем: причина смены профессии (отклонение B650).
  */
-const HIDDEN_MODULES: ReadonlySet<TodayStatusModuleKey> = new Set([
-  'profession_reason',
-  'next_meeting',
-  'record_result',
-]);
+const HIDDEN_MODULES: ReadonlySet<TodayStatusModuleKey> = new Set(['profession_reason']);
 
 export interface ModuleLayout {
   readonly main: readonly TodayStatusModule[];
@@ -226,6 +221,7 @@ export interface ModuleLayout {
 
 function isSideModule(status: CandidateStatusId, key: TodayStatusModuleKey): boolean {
   if (status === 'job_search') return key === 'profile_question';
+  if (status === 'working') return key === 'record_result';
   return key === 'applications_summary';
 }
 

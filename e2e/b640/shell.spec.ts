@@ -19,7 +19,7 @@ function samplePath(path: string): string {
 }
 
 test.describe('B649: оболочка нового кабинета', () => {
-  test('каждый из 72 узлов открывается по своему адресу и показывает свой раздел', async ({
+  test('каждый из 73 узлов открывается по своему адресу и показывает свой раздел', async ({
     page,
   }) => {
     await openCabinet(page, '/app');

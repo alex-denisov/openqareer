@@ -13,7 +13,12 @@ vi.mock('../../shell/ShellContext', () => ({
 }));
 const read = vi.mocked(getApplicationQuota);
 const quota = (patch: Partial<B640ApplicationQuota>): B640ApplicationQuota => ({
-  plan: 'free', limit: 10, used: 7, remaining: 3, renewsAt: null, ...patch,
+  plan: 'free',
+  limit: 10,
+  used: 7,
+  remaining: 3,
+  renewsAt: null,
+  ...patch,
 });
 
 describe('строка остатка откликов: модель', () => {

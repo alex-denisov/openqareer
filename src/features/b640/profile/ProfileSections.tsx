@@ -60,6 +60,9 @@ function JobFacts({ job, extra }: { readonly job: JobRow; readonly extra?: React
               {job.results.map((result) => (
                 <li className="rec" key={result}>
                   <span className="rec-text">{result}</span>
+                  {job.ownResults.includes(result) ? (
+                    <span className="tag">с ваших слов</span>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -150,6 +153,11 @@ function Records({ rows }: { readonly rows: readonly RecordRow[] }) {
             <b>{row.title}</b>
             {row.sub ? <small>{row.sub}</small> : null}
           </span>
+          {row.href ? (
+            <Link className="row-act" to={row.href} aria-label={`Править: ${row.title}`}>
+              <Icon name="edit" />
+            </Link>
+          ) : null}
         </li>
       ))}
     </ul>
