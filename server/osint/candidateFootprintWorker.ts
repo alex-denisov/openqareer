@@ -11,6 +11,7 @@ import type { HibpAdapterInput } from './adapters/hibpAdapter';
 import type { UsernamePresenceInput } from './adapters/usernamePresenceAdapter';
 import type { WaybackAdapterInput } from './adapters/waybackAdapter';
 import type { YoutubeAdapterInput } from './adapters/youtubeAdapter';
+import type { SocialNetwork } from './adapters/socialNetworkAdapter';
 import type { FootprintQueryPlanItem } from './candidateFootprintQueryPlan';
 import { findingsStillSearched } from './footprintSearchedData';
 import { mergeFootprintFindings } from './mergeFootprintFindings';
@@ -55,9 +56,13 @@ const activeRunsByAudit = new Map<string, ActiveRun>();
 const activeAuditByCandidate = new Map<string, string>();
 const ADAPTER_IDS: readonly FootprintAdapterId[] = ['sherlock', 'maigret', 'hibp', 'wayback', 'exa'];
 
-/** B668: YouTube есть в статусах только у запусков, где он в плане, — прежние проверки не меняются. */
+const SOCIAL_IDS: ReadonlySet<FootprintAdapterId> = new Set(['instagram', 'tiktok', 'reddit']);
+const NETWORK_IDS = ['youtube', 'instagram', 'tiktok', 'reddit'] as const;
+
+/** B668: сети есть в статусах только у запусков, где они в плане, — прежние проверки не меняются. */
 function adapterIdsFor(plan: readonly FootprintQueryPlanItem[]): readonly FootprintAdapterId[] {
-  return plan.some((item) => item.adapterId === 'youtube') ? [...ADAPTER_IDS, 'youtube'] : ADAPTER_IDS;
+  const planned = new Set(plan.map((item) => item.adapterId));
+  return [...ADAPTER_IDS, ...NETWORK_IDS.filter((id) => planned.has(id))];
 }
 
 export class FootprintConsentRequiredError extends Error {
@@ -234,8 +239,28 @@ async function runExternalAdapters(
       input.adapters.youtube, youtubeInput, 'youtube', input, statuses, signal, now,
     ));
   }
+  findings.push(...await runSocialNetworks(plan, input, statuses, signal, now));
   const exa = await runExa(plan, input, statuses, signal, now);
   findings.push(...exa);
+  return findings;
+}
+
+/** B668: Instagram, TikTok и Reddit — по одному запросу на ник, у каждой сети свой статус. */
+async function runSocialNetworks(
+  plan: readonly FootprintQueryPlanItem[],
+  input: CandidateFootprintWorkerInput,
+  statuses: Map<FootprintAdapterId, MutableStatus>,
+  signal: AbortSignal,
+  now: () => Date,
+): Promise<readonly import('./adapters/footprintAdapter').FootprintFinding[]> {
+  const findings: import('./adapters/footprintAdapter').FootprintFinding[] = [];
+  for (const item of plan.filter((entry) => SOCIAL_IDS.has(entry.adapterId))) {
+    if (!('username' in item.input)) continue;
+    const adapterId = item.adapterId as SocialNetwork;
+    findings.push(...await runSingleInputAdapter<UsernamePresenceInput>(
+      input.adapters[adapterId], { username: item.input.username }, adapterId, input, statuses, signal, now,
+    ));
+  }
   return findings;
 }
 

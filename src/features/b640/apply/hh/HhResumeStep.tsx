@@ -346,8 +346,9 @@ export function HhResumeStep({
   const copy = useHhHiddenCopy(vacancyId, vacancyTitle, snapshot, resumes.replace);
   const selectedId = snapshot?.selected?.id ?? null;
   const ownCopy = ownCopyOf(snapshot, selectedId);
-  // Править нечем — новое резюме повторило бы прежнее.
-  const choice = isTauriEnvironment() && !ownCopy && missing.length > 0 && edits.edits.length > 0;
+  // Править нечем — новое резюме повторило бы прежнее. Правки есть — по умолчанию в копию
+  // под вакансию: исходное резюме на hh.ru видят все работодатели, его не трогаем.
+  const choice = isTauriEnvironment() && !ownCopy && edits.edits.length > 0;
   // B787: кандидат выбирает — скрытая копия под вакансию или правки в текущее резюме.
   const [mode, setMode] = useState<HhEditMode>('copy');
   const offer = choice && mode === 'copy';
