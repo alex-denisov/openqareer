@@ -88,7 +88,8 @@ export function findRecipient(
     const meta = record && readConnectionMetadata(record);
     return record && meta
       ? { contactId: meta.contactId, recruiterId: null, name: record.fullName, company: record.companyName,
-          linkedinUrl: record.linkedinUrl, relationship: meta.relationship, role: record.roleTitle || null }
+          linkedinUrl: record.linkedinUrl, relationship: meta.relationship, role: record.roleTitle || null,
+          introducesTo: introducedPerson(repository, candidateId, body.vacancyId, meta.knowsRecruiterIds) }
       : notFoundRecipient(request, reply);
   }
   const record = body.vacancyId
@@ -98,6 +99,20 @@ export function findRecipient(
     ? { contactId: null, recruiterId: record.id, name: record.fullName, company: record.companyName,
         linkedinUrl: record.linkedinUrl, relationship: null, role: record.roleTitle || null }
     : notFoundRecipient(request, reply);
+}
+
+/** B808: рекрутёр вакансии, которого знает знакомый, — с ним просят познакомить. */
+function introducedPerson(
+  repository: NonNullable<ReturnType<typeof connectionRepository>>,
+  candidateId: string,
+  vacancyId: string | undefined,
+  knowsRecruiterIds: readonly string[] | undefined,
+): MessageRecipient['introducesTo'] {
+  if (!vacancyId || !knowsRecruiterIds?.length) return null;
+  const known = repository
+    .getContactsByVacancyId(candidateId, vacancyId)
+    .find((item) => knowsRecruiterIds.includes(item.id) && item.fullName.trim());
+  return known ? { name: known.fullName.trim(), role: known.roleTitle || null } : null;
 }
 
 function notFoundRecipient(request: FastifyRequest, reply: FastifyReply): null {
@@ -222,7 +237,7 @@ function listMessages(deps: RouteDeps, stores: Stores, request: FastifyRequest, 
   if (!query.success) return sendError(reply, request, 400, 'invalid_query', 'Нужен контакт.', false);
   const items = stores.messages
     .listForContact(candidate.id, query.data.contactId, B640_CONTACT_MESSAGE_LIST_MAX)
-    .map(shown);
+    .map((message) => ({ ...shown(message), sentAt: message.sentAt ?? null }));
   return { data: { items }, meta: { requestId: request.id } };
 }
 

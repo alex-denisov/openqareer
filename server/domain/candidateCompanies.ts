@@ -292,6 +292,8 @@ export interface ConnectionCirclePath {
   readonly strength: ConnectionCircleStrength;
   readonly source: 'manual' | 'linkedin_import' | 'work_history' | 'cold';
   readonly nextStep: 'write_known_contact' | 'ask_for_introduction' | 'cold_application';
+  /** B808: контакт кандидата, которому пишется сообщение (знакомый в компании или посредник). */
+  readonly contactId?: string;
 }
 
 export interface ConnectionCircleResult {
@@ -389,6 +391,7 @@ function directCandidateContactPath(
     strength: contact.strength,
     source: contact.source,
     nextStep: 'write_known_contact',
+    contactId: contact.id,
   };
 }
 
@@ -439,6 +442,7 @@ function directContactPath(
     strength: 'direct',
     source: contact.source,
     nextStep: 'write_known_contact',
+    contactId: contact.id,
   };
 }
 
@@ -473,6 +477,7 @@ function introductionPath(
     strength: contact.strength,
     source: contact.source,
     nextStep: 'ask_for_introduction',
+    contactId: contact.id,
   };
 }
 

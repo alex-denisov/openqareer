@@ -496,3 +496,51 @@ describe('B698: отправленные по вакансии — для «Чт
     expect(list.json().data.items.map((item: { id: string }) => item.id)).toEqual([id]);
   });
 });
+
+describe('B808: письмо через знакомого (o02g)', () => {
+  const recruiter = (h: { databasePath: string; candidateIds: Record<string, string> }) => {
+    const repo = new SqliteRecruiterContactsRepository({ databasePath: h.databasePath });
+    repo.saveContacts(h.candidateIds['flagged.test'], 'c1', [{
+      id: 'rec1', vacancyId: 'c1', companyName: 'Ромашка', fullName: 'Мария Ли', roleTitle: 'Рекрутёр',
+      email: null, emailStatus: 'unverified', phone: null, telegram: null, whatsapp: null,
+      linkedinUrl: null, githubUrl: null, twitterUrl: null,
+      sourceType: 'test', confidence: 0.9, createdAt: '2026-11-19T00:00:00.000Z', updatedAt: '2026-11-19T00:00:00.000Z',
+    }]);
+    repo.close();
+  };
+
+  it('знакомый знает рекрутёра вакансии: просьба познакомить называет её, адресат — знакомый', async () => {
+    const { h, send, seed, writer } = await setup(undefined);
+    recruiter(h);
+    await seed('igor', { fullName: 'Игорь Шаталов', companyName: 'Финтех Лаб', knowsRecruiterIds: ['rec1'] });
+    const res = await send('POST', BASE, 'flagged.test', { contactId: 'igor', vacancyId: 'c1', kind: 'ask_introduction' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().data.recipient.name).toBe('Игорь Шаталов');
+    expect(res.json().data.text).toMatch(/познакомить меня/u);
+    expect(res.json().data.text).toMatch(/Мария Ли/u);
+    expect(writer.calls[0]?.wish).toMatch(/познакомить тебя с Мария Ли/u);
+  });
+
+  it('просьба порекомендовать — свой черновик рядом с просьбой познакомить', async () => {
+    const { h, send, seed, writer } = await setup(undefined);
+    recruiter(h);
+    await seed('igor', { fullName: 'Игорь Шаталов', companyName: 'Финтех Лаб', knowsRecruiterIds: ['rec1'] });
+    const ask = await send('POST', BASE, 'flagged.test', { contactId: 'igor', vacancyId: 'c1', kind: 'ask_introduction' });
+    const recommend = await send('POST', BASE, 'flagged.test', { contactId: 'igor', vacancyId: 'c1', kind: 'known_contact' });
+    expect(recommend.json().data.id).not.toBe(ask.json().data.id);
+    expect(recommend.json().data.text).toMatch(/порекомендуете/u);
+    expect(writer.calls[1]?.wish).toMatch(/порекомендовать тебя Мария Ли/u);
+  });
+
+  it('без связи с рекрутёром имени цели в просьбе нет; история по контакту несёт отметку «Отправил»', async () => {
+    const { send, draft, writer } = await setup(undefined);
+    const id = (await draft({ contactId: 'anna', vacancyId: 'c1', kind: 'known_contact' })).json().data.id as string;
+    expect(writer.calls[0]?.wish).not.toMatch(/Мария Ли/u);
+    let items = (await send('GET', `${BASE}?contactId=anna`, 'flagged.test')).json().data.items;
+    expect(items[0].sentAt).toBeNull();
+    await send('POST', `${BASE}/${id}/approve`, 'flagged.test');
+    await send('POST', `${BASE}/${id}/sent`, 'flagged.test');
+    items = (await send('GET', `${BASE}?contactId=anna`, 'flagged.test')).json().data.items;
+    expect(items[0].sentAt).toEqual(expect.any(String));
+  });
+});
