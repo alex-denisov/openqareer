@@ -13,7 +13,7 @@ import { compareCheckTag, type RoleRow } from './rolesModel';
 
 const COLUMNS = 3;
 const TIP =
-  'Вилка и число вакансий — по вакансиям на hh.ru и сайтах компаний за 30 дней; вилка — по вакансиям с указанной зарплатой.';
+  'Вилка и число вакансий — по вакансиям за 30 дней; вилка — по вакансиям с указанной зарплатой.';
 
 const vacancyCount = (row: RoleRow): string =>
   row.vacancies === null

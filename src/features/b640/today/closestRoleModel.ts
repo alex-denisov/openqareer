@@ -1,14 +1,13 @@
 import type { ProposedRole } from '../../../../shared/roleProposals';
 import { formatVacancyCount } from '../../career-map/careerWageFork';
 import { mapProposedRoleToCareerRole } from '../../career-map/roleHypothesisAdapter';
-import { sourcesLine } from '../career/rolesModel';
 
 /** s03c: ближайшая роль — вилка по выборке и сколько её требований осталось подтвердить. */
 export interface ClosestRoleFork {
   readonly title: string;
   /** «380–520 тыс. ₽»; `null` — зарплат в выборке мало. */
   readonly wage: string | null;
-  /** «96 вакансий за 30 дней · на 10.11». */
+  /** «96 вакансий за 30 дней». */
   readonly line: string | null;
   /** Как посчитана вилка; `null` — вилки нет. */
   readonly tip: string | null;
@@ -36,15 +35,12 @@ export function closestRoleFork(role: ProposedRole): ClosestRoleFork {
   });
   const label = role.titleRu || role.title;
   const sample = wageSample(role);
-  const asOf = model.observedDate ? ` · на ${model.observedDate}` : '';
-  const sources = sourcesLine(model.sources);
   return {
     title: `Ближе всего — роль «${label}»`,
     wage: model.isWageCalculated ? model.wageDisplay : null,
-    line:
-      model.vacancyCount > 0 ? `${formatVacancyCount(model.vacancyCount)} за 30 дней${asOf}` : null,
+    line: model.vacancyCount > 0 ? `${formatVacancyCount(model.vacancyCount)} за 30 дней` : null,
     tip: model.isWageCalculated
-      ? `Вилка — по ${vacanciesWithWage(sample)} с указанной зарплатой${sources ? ` на ${sources}` : ''} за 30 дней${model.observedDate ? `, на ${model.observedDate}` : ''}. ${label}.`
+      ? `Вилка — по ${vacanciesWithWage(sample)} с указанной зарплатой за 30 дней. ${label}.`
       : null,
     factsLeft: model.missingItems.length,
   };

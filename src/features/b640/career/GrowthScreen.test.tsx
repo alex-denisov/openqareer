@@ -18,7 +18,14 @@ vi.mock('../today/useLoad', () => ({
       company: 'Вектор Банк',
       title: 'Руководитель разработки',
       goal: { kind: 'promotion', chosenAt: '2026-01-12T10:00:00.000Z' },
-      steps: [],
+      steps: [
+        {
+          title: 'План 90 дней закрыт',
+          sub: '1 марта',
+          state: 'done',
+          source: 'из плана 30-60-90',
+        },
+      ],
       arguments: [],
       wage: null,
     },
@@ -37,5 +44,12 @@ describe('S12 «Работаю»: действия цели по макету', 
     expect(buttons[0]?.className).toBe('btn is-primary');
     click(buttons[0] ?? null);
     expect(openConsultant).toHaveBeenCalledOnce();
+  });
+
+  it('у шага цели нет ни ⓘ, ни пометки источника', () => {
+    view = mount(<GrowthScreen node={nodeByCode('s12')!} />);
+    const steps = view.container.querySelector('ol.steps');
+    expect(steps?.querySelector('button')).toBeNull();
+    expect(steps?.textContent).not.toContain('30-60-90');
   });
 });

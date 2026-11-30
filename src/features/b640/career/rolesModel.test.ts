@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProposedRole } from '../../../../shared/roleProposals';
 import {
-  sourcesLine,
   buildRoleRows,
   compareCheckTag,
   searchStrip,
@@ -74,7 +73,7 @@ describe('buildRoleRows', () => {
   it('вилка с источником, числом вакансий с зарплатой и датой', () => {
     const [first] = buildRoleRows(ROLES, [], []);
     expect(first?.wage).toBe('380–520 тыс. ₽');
-    expect(first?.wageNote).toBe('hh.ru, 96 вакансий, 10.11');
+    expect(first?.wageNote).toBe('96 вакансий');
   });
 
   it('без зарплат вилку не показывает', () => {
@@ -237,15 +236,5 @@ describe('role label (B737)', () => {
       'Операционный директор (COO) и ещё 1',
     );
     expect(searchStrip([COO], null)?.title).toBe(COO);
-  });
-});
-
-describe('B645-2 s09: строка источников короткая', () => {
-  it('главный источник и «и ещё N»', () => {
-    expect(sourcesLine(['hh.ru'])).toBe('hh.ru');
-    expect(sourcesLine(['hh.ru', 'Indeed', 'сайты компаний', 'LinkedIn', 'RSS-лента'])).toBe(
-      'hh.ru и ещё 4',
-    );
-    expect(sourcesLine([])).toBe('');
   });
 });
