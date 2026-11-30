@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginAppDictation, finishAppDictation } from './appDictation';
+import { beginAppDictation, discardAppDictation, finishAppDictation } from './appDictation';
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn(), readDataObject: vi.fn() }));
 vi.mock('../../coach/apiClient', () => api);
@@ -24,6 +24,24 @@ describe('диктовка .app: текст после расшифровки, �
     await expect(beginAppDictation()).resolves.toEqual(created);
     expect(api.apiFetch).toHaveBeenCalledWith('/api/v1/candidate/dictations', { method: 'POST' });
     expect(bridge.launchRecording).toHaveBeenCalledWith(created, 'mic');
+  });
+
+  it('.app не начал запись — созданная на сервере удаляется, код отказа сохраняется', async () => {
+    views({ recordingId: 'd-9', uploadUrl: 'https://x/segments', headers: {} });
+    bridge.launchRecording.mockRejectedValueOnce('microphone_permission');
+    await expect(beginAppDictation()).rejects.toBe('microphone_permission');
+    expect(api.apiFetch).toHaveBeenLastCalledWith('/api/v1/candidate/recordings/d-9', {
+      method: 'DELETE',
+    });
+  });
+
+  it('брошенная диктовка: остановить и удалить, даже если остановка сорвалась', async () => {
+    bridge.stopRecording.mockRejectedValueOnce('not_recording');
+    await expect(discardAppDictation('d-8')).resolves.toBeUndefined();
+    expect(bridge.stopRecording).toHaveBeenCalledWith('d-8');
+    expect(api.apiFetch).toHaveBeenLastCalledWith('/api/v1/candidate/recordings/d-8', {
+      method: 'DELETE',
+    });
   });
 
   it('ждёт расшифровку и склеивает реплики', async () => {

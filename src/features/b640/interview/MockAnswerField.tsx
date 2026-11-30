@@ -1,3 +1,4 @@
+import { VOICE_FAILURE_TEXT } from '../voice/failureText';
 import type { VoiceInput } from '../voice/useVoiceInput';
 import { Icon } from '../kit';
 
@@ -60,10 +61,10 @@ export function MockAnswerField(props: MockAnswerFieldProps) {
         />
         {voice ? <MicButton text={props.text} dictation={dictation} /> : null}
       </div>
-      {voice && dictation.failure === 'speech' ? (
+      {voice && dictation.failure && dictation.failure !== 'mic' ? (
         <p className="li-copied c6-res mi-rec-err is-on" role="alert">
           <Icon name="warn" />
-          Не удалось распознать запись
+          {VOICE_FAILURE_TEXT[dictation.failure]}
           <button className="row-act" type="button" onClick={() => dictation.start(props.text)}>
             <Icon name="refresh" />
             Повторить
