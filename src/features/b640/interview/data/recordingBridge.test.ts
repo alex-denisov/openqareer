@@ -12,7 +12,7 @@ vi.mock('../../../../services/desktop/desktopBridge', () => ({
   isTauriEnvironment: () => true,
 }));
 
-import { startRecording } from './recordingBridge';
+import { launchRecording, requestRecordingPermissions, startRecording } from './recordingBridge';
 
 const created = { recordingId: 'rec-1', uploadUrl: 'https://x/rec-1', headers: {} };
 const json = (data: object) => new Response(JSON.stringify({ data }), { status: 200 });
@@ -43,5 +43,33 @@ describe('startRecording (i04b)', () => {
     invokeDesktopCommand.mockResolvedValueOnce({ recordingId: 'rec-1' });
     await expect(startRecording('app-1', 'iv-1')).resolves.toEqual(created);
     expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('форма вызовов .app (i04b)', () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    invokeDesktopCommand.mockReset();
+  });
+
+  it('recording_start получает поля внутри args, как ждёт команда Tauri', async () => {
+    invokeDesktopCommand.mockResolvedValueOnce({ recordingId: 'rec-1' });
+    await launchRecording(created, 'mic');
+    expect(invokeDesktopCommand).toHaveBeenCalledWith('recording_start', {
+      args: { resourceId: 'rec-1', uploadUrl: 'https://x/rec-1', headers: {}, mode: 'mic' },
+    });
+  });
+
+  it('строки доступа .app — да только для granted', async () => {
+    invokeDesktopCommand.mockResolvedValueOnce({
+      supported: true,
+      microphone: 'denied',
+      screen: 'granted',
+    });
+    await expect(requestRecordingPermissions()).resolves.toEqual({
+      supported: true,
+      microphone: false,
+      screen: true,
+    });
   });
 });
