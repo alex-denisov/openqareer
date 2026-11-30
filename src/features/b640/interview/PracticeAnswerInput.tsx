@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InterviewAnswerMode } from '../../interview/interviewSimulatorApi';
 import { Icon, StatusLine } from '../kit';
+import { VOICE_FAILURE_TEXT } from '../voice/failureText';
 import type { VoiceInput } from '../voice/useVoiceInput';
 
 export const ANSWER_MAX = 4000;
@@ -53,10 +54,7 @@ export function VoiceAnswer(props: InputProps & { readonly voice: VoiceInput }) 
     return (
       <>
         <TextInput {...props} />
-        {voice.failure === 'mic' ? <StatusLine state="err" text="Нет доступа к микрофону" /> : null}
-        {voice.failure === 'speech' ? (
-          <StatusLine state="err" text="Не удалось распознать запись" />
-        ) : null}
+        {voice.failure ? <StatusLine state="err" text={VOICE_FAILURE_TEXT[voice.failure]} /> : null}
       </>
     );
   }

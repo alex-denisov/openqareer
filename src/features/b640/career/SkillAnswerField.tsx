@@ -16,8 +16,9 @@ export function SkillAnswerField({ value, onChange, disabled }: SkillAnswerField
   const dictation = useVoiceInput(onChange);
   const toast = useToast();
   useEffect(() => {
-    if (dictation.denied) toast.show({ text: 'Нет доступа к микрофону' });
-  }, [dictation.denied, toast]);
+    const text = dictation.denied ? 'Нет доступа к микрофону' : dictation.notice;
+    if (text) toast.show({ text });
+  }, [dictation.denied, dictation.notice, toast]);
   const recording = dictation.recording || dictation.settling;
   return (
     <div className="field">

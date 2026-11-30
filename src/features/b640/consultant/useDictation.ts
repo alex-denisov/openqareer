@@ -4,7 +4,7 @@ import { VoiceInputController } from '../../coach/voiceInputController';
 import type { VoiceInputState } from '../../coach/voiceInputMachine';
 import type { ComposerDictation } from '../kit/Composer';
 
-const DENIED_TOAST_MS = 4000;
+export const DENIED_TOAST_MS = 4000;
 // Макет рисует один исход сбоя диктовки (K3b): строка о микрофоне и возврат к тексту.
 const FAILED: readonly VoiceInputState[] = ['denied', 'unsupported', 'error'];
 
@@ -13,8 +13,11 @@ export function speechSupported(): boolean {
   return typeof (window as SpeechRecognitionScope).SpeechRecognition?.available === 'function';
 }
 
-/** Чем кончилась диктовка (I2): нет микрофона — кнопка гаснет, не распознали — строка с повтором. */
-export type DictationFailure = 'mic' | 'speech' | null;
+/**
+ * Чем кончилась диктовка (I2): нет микрофона — кнопка гаснет, не распознали — строка с повтором;
+ * `record` — запись в .app не началась по другой причине.
+ */
+export type DictationFailure = 'mic' | 'record' | 'speech' | null;
 
 export interface FieldDictation extends ComposerDictation {
   readonly failure: DictationFailure;
@@ -27,7 +30,7 @@ function failureOf(state: VoiceInputState): DictationFailure {
 }
 
 /** Строка о микрофоне гаснет сама через четыре секунды. */
-function useExpiry(shown: boolean, setShown: (shown: boolean) => void): void {
+export function useExpiry(shown: boolean, setShown: (shown: boolean) => void): void {
   useEffect(() => {
     if (!shown) return undefined;
     const timer = setTimeout(() => setShown(false), DENIED_TOAST_MS);

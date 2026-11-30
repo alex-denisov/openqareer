@@ -12,6 +12,7 @@ const voice = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
   denied: false,
+  notice: null as string | null,
 }));
 vi.mock('./useVoiceInput', () => ({
   useVoiceInput: () => ({
@@ -19,6 +20,7 @@ vi.mock('./useVoiceInput', () => ({
     recording: false,
     settling: false,
     denied: voice.denied,
+    notice: voice.notice,
     failure: voice.denied ? 'mic' : null,
     start: voice.start,
     stop: voice.stop,
@@ -80,5 +82,13 @@ describe('B762: голосовой ввод в полях без браузер�
     const root = await render(<QuickEntry kind="note" onCreated={() => undefined} />);
     expect(micButton(root)).not.toBeNull();
     expect(root.textContent).toContain('Нет доступа к микрофону');
+  });
+
+  it('B758: запись не началась — строка называет это, а не микрофон', async () => {
+    voice.notice = 'Запись не началась';
+    const root = await render(<QuickEntry kind="note" onCreated={() => undefined} />);
+    expect(root.textContent).toContain('Запись не началась');
+    expect(root.textContent).not.toContain('Нет доступа к микрофону');
+    voice.notice = null;
   });
 });
