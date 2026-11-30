@@ -223,3 +223,36 @@ it('marks a wide estimate without naming the step', () => {
   expect(donor).not.toHaveProperty('step');
   expect(donor).not.toHaveProperty('donor');
 });
+
+describe('B800: число вакансий с зарплатой у оценки', () => {
+  const catalogOf = (key: string, sampleSize: number) => ({
+    get: (asked: string) =>
+      asked === key
+        ? ({ low: 2_000, high: 3_000, currency: 'EUR', period: 'month', sampleSize } as const)
+        : undefined,
+  });
+  const view = (patch: Partial<EstimateQuery>, extra: Partial<EstimateDeps>) =>
+    estimateView(openqareerEstimate(query(patch), deps(extra))!);
+
+  it('вилка по объявлениям каталога несёт их число', () => {
+    expect(view({}, { catalog: catalogOf('data|0|country|de', 30) }).vacancyCount).toBe(30);
+  });
+
+  it('смешанная оценка считает только вакансии со счётчиком, обзоры без него не прибавляют', () => {
+    const chief = { title: 'Chief Widget Officer', levelRank: 4 };
+    const result = openqareerEstimate(
+      query(chief),
+      deps({ catalog: catalogOf('data|4|country|de', 99) }),
+    )!;
+    // Сведены объявления каталога и годовые обзоры агентства: вилка выше одних объявлений.
+    expect(result.estimate.low).toBeGreaterThan(30_000);
+    const mixed = estimateView(result);
+    expect(mixed.vacancyCount).toBe(99);
+  });
+
+  it('число неизвестно или ноль — поля нет', () => {
+    expect(view({}, {})).not.toHaveProperty('vacancyCount');
+    const result = openqareerEstimate(query(), deps())!;
+    expect(estimateView({ ...result, vacancies: 0 })).not.toHaveProperty('vacancyCount');
+  });
+});

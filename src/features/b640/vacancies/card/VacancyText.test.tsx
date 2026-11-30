@@ -11,10 +11,19 @@ let view: Mounted | undefined;
 afterEach(() => view?.unmount());
 
 const source = { url: 'https://hh.ru/vacancy/1', label: 'Открыть на hh.ru' };
+const shapes: string[] = [];
 const show = (state: unknown): HTMLElement => {
   view?.unmount();
   detail.state = state;
-  view = mount(<VacancyText clusterId="c" fit={undefined} source={source} />);
+  shapes.length = 0;
+  view = mount(
+    <VacancyText
+      clusterId="c"
+      fit={undefined}
+      source={source}
+      onShape={(shape) => shapes.push(shape)}
+    />,
+  );
   return view.container;
 };
 const ready = (extra: object) => ({ status: 'ready', detail: { description: '', ...extra } });
@@ -58,5 +67,18 @@ describe('VacancyText (B800)', () => {
       action: { kind: 'external', label: 'Открыть', url: 'https://a.io' },
     } as const;
     expect(sourceLinkOf(input, [site])).toBeUndefined();
+  });
+
+  it('сообщает карточке вид текста: v04b прячет «Требования: N из M» только при разделах', () => {
+    show({ status: 'loading' });
+    expect(shapes.at(-1)).toBe('reading');
+    show(ready({ brief: { duties: ['Вести'], requirements: [], conditions: [], opening: '' } }));
+    expect(shapes.at(-1)).toBe('sections');
+    show(ready({ brief: { duties: [], requirements: [], conditions: [], opening: 'О.' } }));
+    expect(shapes.at(-1)).toBe('plain');
+    show(ready({ textHidden: true, brief: { duties: ['a'] } }));
+    expect(shapes.at(-1)).toBe('plain');
+    show({ status: 'failed' });
+    expect(shapes.at(-1)).toBe('plain');
   });
 });

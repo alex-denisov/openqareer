@@ -49,6 +49,8 @@ export interface MarketSalaryEstimateView {
   readonly wide?: boolean;
   /** ISO time of the computation: the date the screen shows. */
   readonly computedAt: string;
+  /** B800: вакансий с указанной зарплатой, на которых посчитана вилка; неизвестно или 0 — нет. */
+  readonly vacancyCount?: number;
 }
 
 export function salaryMidpoint(salary: {
@@ -146,6 +148,14 @@ const CURRENCY_SIGN: Readonly<Record<string, string>> = {
 function thousands(value: number): string {
   const maximumFractionDigits = value < DECIMAL_BELOW ? 1 : 0;
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits }).format(value / 1_000);
+}
+
+/** «500 тыс. ₽», «$6 тыс.»: одна сумма месяца без «≈». */
+export function formatSalaryAmount(amount: number, currency: string): string {
+  const code = currency.toUpperCase();
+  if (code === 'RUR' || code === 'RUB') return `${thousands(amount)} тыс. ₽`;
+  const sign = CURRENCY_SIGN[code];
+  return sign ? `${sign}${thousands(amount)} тыс.` : `${thousands(amount)} тыс. ${code}`;
 }
 
 /** «≈ 480–560 тыс. ₽», «≈ $150–190 тыс.» */

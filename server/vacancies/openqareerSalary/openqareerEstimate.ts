@@ -110,6 +110,7 @@ function catalogInput(
     payBase: 'unknown',
     year: now.getUTCFullYear(),
     confidence: 'full',
+    ...(estimate.sampleSize > 0 ? { vacancies: estimate.sampleSize } : {}),
   };
 }
 
