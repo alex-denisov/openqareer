@@ -472,3 +472,24 @@ fn reads_back_a_new_place_that_lost_its_end_date() {
         Some(json!({"code": "read", "added": true, "originalTicked": true, "endKept": false}))
     );
 }
+
+/// A press of «Добавить новый» on a page that was not ready yet does nothing.
+#[test]
+fn presses_add_again_when_no_form_opened_and_gives_up_after_three() {
+    let deaf_once = format!(
+        "document.addEventListener('click', (e) => {{ if (e.target.closest('[data-qa=\"list-add\"]') && !window.__deaf) {{ window.__deaf = 1; e.stopImmediatePropagation(); }} }}, true);{PAGE}"
+    );
+    let Some(out) = run(&list(""), PATH, &deaf_once, &polled(add_script(), 7)) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "form_open", "{:?}", codes(&out));
+    assert_eq!(count(&out, "list-add"), 2);
+    let deaf = format!(
+        "document.addEventListener('click', (e) => {{ if (e.target.closest('[data-qa=\"list-add\"]')) e.stopImmediatePropagation(); }}, true);{PAGE}"
+    );
+    let Some(out) = run(&list(""), PATH, &deaf, &polled(add_script(), 16)) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "add_no_form");
+    assert_eq!(count(&out, "list-add"), 3);
+}
