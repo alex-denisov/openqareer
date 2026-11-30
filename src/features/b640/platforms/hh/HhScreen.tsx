@@ -5,6 +5,8 @@ import { InfoTip, StatusLine } from '../../kit';
 import type { SectionProps } from '../../sections';
 import { useLoad } from '../../today/useLoad';
 import { PlatformRetry } from '../PlatformRetry';
+import { isTauriEnvironment } from '../../../../services/desktop/desktopBridge';
+import { AppWorks } from '../AppWorks';
 import { HhNotConnected } from './HhNotConnected';
 import { HhRaiseStatus } from './HhRaiseStatus';
 import { getHhRaise } from './hhRaiseApi';
@@ -46,10 +48,7 @@ function Stats({ stats }: { readonly stats: readonly HhStat[] }) {
         <h3 className="li-sec-t" id="hh-an">
           Аналитика
         </h3>
-        <InfoTip
-          label="Откуда данные"
-          text="Подключение hh.ru и журнал действий OpenQareer."
-        />
+        <InfoTip label="Откуда данные" text="Подключение hh.ru и журнал действий OpenQareer." />
       </div>
       <dl className="hh-stats" aria-labelledby="hh-an">
         {stats.map((stat) => (
@@ -65,8 +64,10 @@ function Stats({ stats }: { readonly stats: readonly HhStat[] }) {
 
 function Body({ load }: { readonly load: ReturnType<typeof useLoad<HhData>> }) {
   if (load.state === 'loading') return <StatusLine state="wait" text="Загружаем hh.ru…" />;
-  if (load.state === 'error') return <PlatformRetry text="Не удалось загрузить hh.ru" onRetry={load.retry} />;
-  if (load.data.view.kind === 'off') return <HhNotConnected />;
+  if (load.state === 'error')
+    return <PlatformRetry text="Не удалось загрузить hh.ru" onRetry={load.retry} />;
+  if (load.data.view.kind === 'off')
+    return isTauriEnvironment() ? <HhNotConnected /> : <AppWorks platform="hh" />;
   return (
     <section className="lead hh-tab" aria-labelledby="hh-t">
       <h2 className="lead-title" id="hh-t">
@@ -78,7 +79,7 @@ function Body({ load }: { readonly load: ReturnType<typeof useLoad<HhData>> }) {
   );
 }
 
-/** Узел a11 и его состояние a11b: резюме hh.ru или «hh.ru не подключён». */
+/** Узел a11 и его состояния: a11b «hh.ru не подключён» в приложении, a10b «Работает в приложении» на сайте. */
 export function HhScreen({ node }: SectionProps) {
   const load = useLoad(loadHh);
   return (

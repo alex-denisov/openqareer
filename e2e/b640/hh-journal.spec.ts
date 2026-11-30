@@ -164,13 +164,18 @@ test.describe('B664/B696: hh.ru и журнал LinkedIn нового кабин
     await expectGates(page);
   });
 
-  test('hh.ru не подключён: строка площадки с «Подключить»', async ({ page }) => {
+  test('a10b: hh.ru не подключён на сайте — «Работает в приложении»', async ({ page }) => {
     await mockHh(page, false);
     await page.goto(HH_PATH, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-b640-node="a11"]')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.src-title')).toContainText('hh.ru');
-    await page.getByRole('link', { name: 'Подключить hh.ru' }).click();
-    await expect(page).toHaveURL(/\/app\/account\/connections/);
+    await expect(page.locator('.app-works h2')).toHaveText('Работает в приложении');
+    await expect(page.locator('.app-works li')).toHaveText([
+      'Автоподнятие резюме',
+      'Автоотклики',
+      'Аналитика резюме',
+    ]);
+    await expect(page.getByRole('link', { name: 'Скачать для macOS' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Скачать для Windows' })).toBeVisible();
   });
 
   test('журнал LinkedIn: «Павел ответил», по 20, «Показать ещё», итоги месяца', async ({

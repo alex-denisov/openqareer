@@ -5,6 +5,8 @@ import { buildNodePath } from '../../routes';
 import { useScreenChrome } from '../../shell/ShellContext';
 import type { SectionProps } from '../../sections';
 import { useLoad } from '../../today/useLoad';
+import { isTauriEnvironment } from '../../../../services/desktop/desktopBridge';
+import { AppWorks } from '../AppWorks';
 import { PlatformRetry } from '../PlatformRetry';
 import { LinkedinNav } from './LinkedinNav';
 import { getLinkedinProfile } from './linkedinProfileApi';
@@ -59,7 +61,8 @@ function Body({ load }: { readonly load: ProfileLoad }) {
   if (load.state === 'loading') return <StatusLine state="wait" text="Загружаем LinkedIn…" />;
   if (load.state === 'error')
     return <PlatformRetry text="Не удалось загрузить LinkedIn" onRetry={load.retry} />;
-  if (load.data.kind === 'no_import') return <NoImport />;
+  if (load.data.kind === 'no_import')
+    return isTauriEnvironment() ? <NoImport /> : <AppWorks platform="linkedin" />;
   const { rewriting, sections } = load.data;
   return (
     <>
