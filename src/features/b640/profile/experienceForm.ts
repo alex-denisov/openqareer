@@ -126,11 +126,19 @@ function descriptionError(initial: ExperienceForm, form: ExperienceForm): string
   return length > MEMORY_TEXT_MAX ? `Не длиннее 1000 знаков, сейчас ${length}` : undefined;
 }
 
+function onlySkillsRemoved(initial: ExperienceForm, form: ExperienceForm): boolean {
+  if (form.skills.length >= initial.skills.length) return false;
+  if (!form.skills.every((skill) => initial.skills.includes(skill))) return false;
+  return JSON.stringify({ ...form, skills: [] }) === JSON.stringify({ ...initial, skills: [] });
+}
+
 export function validateForm(
   form: ExperienceForm,
   original: ResumeExperienceInput,
   initial: ExperienceForm = formOf(original),
 ): ExperienceFormErrors {
+  // B809: убрать навык можно и из записи, где импорт не дал компанию или начало.
+  if (onlySkillsRemoved(initial, form)) return {};
   const errors: ExperienceFormErrors = {
     employer: form.employer.trim() ? undefined : 'Укажите компанию',
     title: form.title.trim() ? undefined : 'Укажите должность',

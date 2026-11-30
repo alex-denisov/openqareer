@@ -27,6 +27,7 @@ import {
   extractEducation,
   extractLanguages,
   extractRecommendations,
+  extractHeadedSkills,
   extractSkills,
   extractTests,
 } from './resumeParserSections';
@@ -178,7 +179,9 @@ export function parseResumeContent(rawText: string): ParsedResume {
   ]
     .filter(Boolean)
     .join('\n');
-  const skills = extractSkills(skillsRaw || (sections.size <= 2 ? cleanText : ''));
+  // B809: без раздела навыков весь текст в навыки не идёт — только блок под своим заголовком.
+  const unsectioned = sections.size <= 2 ? extractHeadedSkills(cleanText) : [];
+  const skills = skillsRaw ? extractSkills(skillsRaw) : unsectioned;
 
   const eduRaw =
     sections.get('education') ||
