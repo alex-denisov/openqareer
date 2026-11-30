@@ -88,14 +88,14 @@ function CityEditor({ initial, onClose }: EditorProps) {
   );
 }
 
-/** s01g: «Город: Москва» и «Изменить» под должностью; без города — «Указать город». */
+/** s01g: «Город: Москва» и «Изменить» под должностью; без города — вопрос и «Указать город». */
 export function CityRow({ draft }: { readonly draft: ResumeDraft }) {
   const [editing, setEditing] = useState(false);
   const city = residenceCity(draft);
   if (editing) return <CityEditor initial={city ?? ''} onClose={() => setEditing(false)} />;
   return (
     <p className="phead-city">
-      {city ? <span>Город: {city}</span> : null}
+      <span>{city ? `Город: ${city}` : 'Где вы ищете работу?'}</span>
       <button
         type="button"
         className="row-act"

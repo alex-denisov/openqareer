@@ -389,7 +389,13 @@ test.describe('B651: «Профиль» (s01)', () => {
       'от 500 000 ₽ на руки',
       'Москва',
       'удалённо или гибрид',
+      // B811: должности из опыта вне поиска и переход к выбору роли.
+      'Руководитель продукта, Старший продуктовый менеджер, Продуктовый аналитик',
     ]);
+    await expect(terms.getByRole('link', { name: 'Выбрать или добавить роль' })).toHaveAttribute(
+      'href',
+      '/app/career/roles',
+    );
     await expect(screen.locator('#ln-t')).toHaveText('Связи · 512');
     await expect(screen.locator('#unk-title')).toHaveText('Чего мы не знаем');
     await expect(screen.getByRole('link', { name: 'Ответить на 3 вопроса' })).toBeVisible();
@@ -424,13 +430,14 @@ test.describe('B651: «Проверка записей» (p06)', () => {
     const screen = node(page, 'p06');
     await expect(screen.locator('.pw').first().locator('.pw-ok')).toHaveText('Подтверждено');
     if ((page.viewportSize()?.width ?? 0) >= 768) {
-      // Д13: «Дальше» видно на первом экране, полоса у низа окна.
+      // Д13: главное действие видно на первом экране, полоса у низа окна.
+      // B811: в опыте разные должности — дальше выбор роли.
       const dock = screen.locator('.act-dock');
       const box = await dock.boundingBox();
-      const next = await dock.getByRole('link', { name: 'Дальше' }).boundingBox();
+      const next = await dock.getByRole('link', { name: 'Выбрать роль' }).boundingBox();
       expect(next?.x).toBe(box?.x);
       expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(page.viewportSize()?.height);
-      await expect(dock.getByRole('link', { name: 'Дальше' })).toBeInViewport();
+      await expect(dock.getByRole('link', { name: 'Выбрать роль' })).toBeInViewport();
     }
     const card = screen.locator('.pw').nth(1);
     await expect(card.locator('.pg-t')).toHaveText('Старший продуктовый менеджер');

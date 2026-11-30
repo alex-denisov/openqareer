@@ -33,9 +33,9 @@ it('B641 s01g: «Город: …» и «Изменить» без пометки
   expect(view.container.querySelector('button')?.className).toBe('row-act');
 });
 
-it('B641 s01g: без города строки нет, вместо неё «Указать город»', () => {
+it('B811: без города — вопрос «Где вы ищете работу?» и «Указать город»', () => {
   view = mount(<CityRow draft={{ candidate: { contact: {} } } as ResumeDraft} />);
-  expect(view.container.textContent).toBe('Указать город');
+  expect(view.container.textContent).toBe('Где вы ищете работу?Указать город');
 });
 
 it('B641 s01h: поле «Город» без подсказок, «Отменить» закрывает, «Сохранить» пишет candidate_entered', async () => {

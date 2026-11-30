@@ -417,6 +417,7 @@ describe('candidate platform connections', () => {
 
     expect(response.statusCode).toBe(200);
     const titles = (response.json().data as Array<{ title: string }>).map((role) => role.title);
-    expect(titles).toEqual(['Xray Technician']);
+    // B811: модель назвала меньше двух ролей — добавляются должности из резюме, не работодатели.
+    expect([...titles].sort()).toEqual(['Account Executive', 'Consultant', 'Xray Technician']);
   });
 });

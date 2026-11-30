@@ -13,6 +13,7 @@ import {
 } from './profileAsideApi';
 import {
   answerLabel,
+  experienceRoles,
   moreVersionsLabel,
   termsSummary,
   versionDate,
@@ -36,9 +37,43 @@ function TermsList({ rows }: { readonly rows: readonly TermsRow[] }) {
   );
 }
 
+/** B811: должности из опыта вне поиска и переход к выбору или добавлению роли. */
+function OtherRoles({
+  draft,
+  chosen,
+}: {
+  readonly draft: ResumeDraft;
+  readonly chosen: readonly string[];
+}) {
+  const others = experienceRoles(draft.experience, chosen);
+  if (others.length === 0 && chosen.length === 0) return null;
+  return (
+    <>
+      {others.length > 0 ? (
+        <dl className="kv terms-kv">
+          <dt>Ещё по опыту</dt>
+          <dd>{others.join(', ')}</dd>
+        </dl>
+      ) : null}
+      <Link className="row-act" to={buildNodePath('s10')}>
+        Выбрать или добавить роль
+      </Link>
+    </>
+  );
+}
+
 /** Телефон: условия свёрнуты в одну строку под статусом. */
-export function TermsRowMobile({ terms }: { readonly terms: Load<ProfileTerms> }) {
-  if (terms.state !== 'ready' || terms.data.rows.length === 0) return null;
+export function TermsRowMobile({
+  terms,
+  draft,
+}: {
+  readonly terms: Load<ProfileTerms>;
+  readonly draft: ResumeDraft;
+}) {
+  if (terms.state !== 'ready') return null;
+  if (terms.data.rows.length === 0 && experienceRoles(draft.experience, []).length === 0) {
+    return null;
+  }
   return (
     <details className="terms-row only-mob col-wide">
       <summary>
@@ -47,6 +82,7 @@ export function TermsRowMobile({ terms }: { readonly terms: Load<ProfileTerms> }
         <Icon name="down" />
       </summary>
       <TermsList rows={terms.data.rows} />
+      <OtherRoles draft={draft} chosen={terms.data.roles} />
       <Link className="row-act" to={buildNodePath('s09')}>
         Изменить
       </Link>
@@ -54,7 +90,13 @@ export function TermsRowMobile({ terms }: { readonly terms: Load<ProfileTerms> }
   );
 }
 
-function TermsModule({ terms }: { readonly terms: Load<ProfileTerms> }) {
+function TermsModule({
+  terms,
+  draft,
+}: {
+  readonly terms: Load<ProfileTerms>;
+  readonly draft: ResumeDraft;
+}) {
   if (terms.state === 'loading') return null;
   return (
     <section className="mod terms only-desk" aria-labelledby="terms-t">
@@ -73,6 +115,7 @@ function TermsModule({ terms }: { readonly terms: Load<ProfileTerms> }) {
       ) : (
         <p className="mod-text">Условия не заданы</p>
       )}
+      {terms.state === 'ready' ? <OtherRoles draft={draft} chosen={terms.data.roles} /> : null}
     </section>
   );
 }
@@ -254,7 +297,7 @@ interface AsideProps {
 export function ProfileAside({ draft, terms }: AsideProps) {
   return (
     <div className="col">
-      <TermsModule terms={terms} />
+      <TermsModule terms={terms} draft={draft} />
       <LinksModule />
       <UnknownsModule draft={draft} />
       <ResumeModule draft={draft} terms={terms} />
