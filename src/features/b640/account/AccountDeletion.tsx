@@ -2,13 +2,17 @@ import { useState } from 'react';
 import { eraseAtsForms } from '../apply/ats/atsDesktop';
 import { Dialog } from '../kit/Dialog';
 import { Icon } from '../kit/Icon';
-import { requestAccountDeletion, restoreAccount, type AccountDeletion } from './accountDeletionApi';
+import { useShell } from '../shell/ShellContext';
+import { requestAccountDeletion, type AccountDeletion } from './accountDeletionApi';
 import { ErrorLine } from './parts';
 
 /** «19 декабря» — день, когда данные сотрутся. */
 function deadline(purgeAfter: string): string {
   return new Date(purgeAfter).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 }
+
+/** B810: после запроса вход закрыт, поэтому вернуть аккаунт можно только письмом. */
+const RESTORE_ADDRESS = 'privacy@openqareer.com';
 
 interface AskProps {
   readonly open: boolean;
@@ -18,14 +22,15 @@ interface AskProps {
   readonly onClose: () => void;
 }
 
-/** n05b: что будет после удаления и что его можно отменить. */
+/** n05b: что будет после удаления и как его отменить. */
 function DeleteDialog({ open, busy, failed, onDelete, onClose }: AskProps) {
   return (
     <Dialog open={open} title="Удалить аккаунт?" onClose={onClose}>
       <ul className="c5-list">
         <li>Профиль, отклики и дневник сотрутся через 30 дней.</li>
         <li>Автоотклики и публикации по расписанию остановятся сразу.</li>
-        <li>До конца этого срока аккаунт можно вернуть.</li>
+        <li>Вход закроется сразу, на всех устройствах.</li>
+        <li>Вернуть аккаунт до конца срока: {RESTORE_ADDRESS}.</li>
       </ul>
       {failed ? <ErrorLine text="Аккаунт не удалён" /> : null}
       <div className="actions">
@@ -47,7 +52,7 @@ function DeleteDialog({ open, busy, failed, onDelete, onClose }: AskProps) {
   );
 }
 
-/** Состояние удаления: запрос, возврат, ожидание и ошибка на месте. */
+/** Состояние удаления: запрос, ожидание и ошибка на месте. */
 function useAccountDeletion(initial: AccountDeletion | null) {
   const [deletion, setDeletion] = useState(initial);
   const [asking, setAsking] = useState(false);
@@ -84,20 +89,25 @@ function useAccountDeletion(initial: AccountDeletion | null) {
         await eraseAtsForms().catch(() => null);
         return requested;
       }),
-    restore: () =>
-      void act(async () => {
-        await restoreAccount();
-        return null;
-      }),
   };
+}
+
+/** Сессии уже закрыты сервером; кнопка возвращает на экран входа. */
+function SignedOutRow({ onExit }: { readonly onExit: () => void }) {
+  return (
+    <button className="btn is-sm" type="button" onClick={onExit}>
+      Выйти
+    </button>
+  );
 }
 
 /**
  * «Удаление аккаунта» (B689): удаление запрашивается после окна n05b, данные
- * стираются через 30 дней; до того в строке — срок и «Вернуть аккаунт».
+ * стираются через 30 дней. B810: вход закрывается сразу, в строке — срок и «Выйти».
  */
 export function AccountDeletionGroup({ initial }: { readonly initial: AccountDeletion | null }) {
   const state = useAccountDeletion(initial);
+  const { signOut } = useShell();
   const { deletion } = state;
   return (
     <section className="set-group" aria-label="Удаление аккаунта">
@@ -108,13 +118,13 @@ export function AccountDeletionGroup({ initial }: { readonly initial: AccountDel
             <span className="set-t">
               {deletion ? `Аккаунт удалится ${deadline(deletion.purgeAfter)}` : 'Удалить аккаунт'}
             </span>
+            {deletion ? <span className="set-v">Вход закрыт. Вернуть: {RESTORE_ADDRESS}</span> : null}
             {state.failed && !state.asking ? <ErrorLine text="Не получилось" /> : null}
           </div>
           <div className="set-r">
             {deletion ? (
-              <button className="btn is-sm" type="button" disabled={state.busy} onClick={state.restore}>
-                Вернуть аккаунт
-              </button>
+              // Выход при уже закрытой сессии может ответить ошибкой: тогда перечитываем страницу.
+              <SignedOutRow onExit={() => void signOut().catch(() => window.location.reload())} />
             ) : (
               <button className="btn is-sm is-danger" type="button" aria-label="Удалить аккаунт" onClick={state.ask}>
                 Удалить

@@ -33,6 +33,14 @@ export class AuthUserBlockedError extends Error {
   }
 }
 
+/** B810: после запроса на удаление данных вход закрыт; `purgeAfter` — когда данные сотрутся. */
+export class AuthAccountDeletionRequestedError extends Error {
+  constructor(readonly purgeAfter: string) {
+    super('account deletion requested');
+    this.name = 'AuthAccountDeletionRequestedError';
+  }
+}
+
 export class AuthDisposableEmailError extends Error {
   constructor(
     message = 'Временные и одноразовые почтовые ящики не поддерживаются. Пожалуйста, укажите постоянный рабочий или личный email.',

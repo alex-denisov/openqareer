@@ -20,6 +20,7 @@ vi.mock('../coach/passkeyLoginApi', () => ({
   loginWithPasskey: api.login,
 }));
 
+import { CoachApiError } from '../coach/apiClient';
 import type { AuthUser } from '../coach/coachApi';
 import { usePasskeyAutofill } from './usePasskeyAutofill';
 
@@ -32,11 +33,13 @@ let host: HTMLDivElement;
 function Probe({
   onSignedIn,
   enabled = true,
+  onRefused,
 }: {
   onSignedIn: (user: AuthUser) => void;
   enabled?: boolean;
+  onRefused?: (message: string) => void;
 }) {
-  usePasskeyAutofill(onSignedIn, enabled);
+  usePasskeyAutofill(onSignedIn, enabled, onRefused);
   return null;
 }
 
@@ -90,6 +93,17 @@ describe('B755: вход ключом в поле почты', () => {
     api.start.mockResolvedValue({ id: 'cred' });
     api.login.mockRejectedValue(new Error('401'));
     expect(await render()).not.toHaveBeenCalled();
+  });
+
+  it('B810: говорит, что вход закрыт запросом на удаление', async () => {
+    api.login.mockRejectedValue(
+      new CoachApiError('вход закрыт', 'account_deletion_requested', false),
+    );
+    const onRefused = vi.fn();
+    root = createRoot(host);
+    act(() => root?.render(<Probe onSignedIn={vi.fn()} onRefused={onRefused} />));
+    await settle();
+    expect(onRefused).toHaveBeenCalledWith('вход закрыт');
   });
 
   it('does nothing while the page is still inert', async () => {

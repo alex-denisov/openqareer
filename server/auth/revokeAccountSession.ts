@@ -28,3 +28,11 @@ export function revokeAccountSessionForUser(
   }
   return 'revoked';
 }
+
+/** B810: все сессии кандидата — браузер, приложение, вход от имени. */
+export function revokeSessionsOfCandidate(database: DatabaseSync, candidateId: string): number {
+  const deleted = database
+    .prepare('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE candidate_id = ?)')
+    .run(candidateId);
+  return Number(deleted.changes);
+}
