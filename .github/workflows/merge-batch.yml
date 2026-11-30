@@ -10,6 +10,11 @@ on:
   pull_request:
     branches: [main]
     types: [labeled]
+  # A finished light run is what makes a labelled PR ready; the cron alone
+  # fires every few hours (B804).
+  workflow_run:
+    workflows: [Verify and deploy]
+    types: [completed]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -19,21 +24,24 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # One batcher at a time; a waiting tick is replaced by the newest one.
-  group: merge-batch
-  cancel-in-progress: false
-
 jobs:
   batch:
     name: Merge batch
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.dry_run)
       || (vars.MERGE_BATCH_ENABLED == 'true'
-          && (github.event_name != 'pull_request' || github.event.label.name == 'merge-ready'))
+          && (github.event_name != 'pull_request' || github.event.label.name == 'merge-ready')
+          && (github.event_name != 'workflow_run'
+              || (github.event.workflow_run.event == 'pull_request'
+                  && github.event.workflow_run.conclusion == 'success')))
     runs-on: ubuntu-latest
-    # Two rounds of full runs (~10 min each) plus bisection fit in the hour.
-    timeout-minutes: 90
+    # No new batch starts after 30 min (merge-batch-lib.mjs); a bisection fits the rest.
+    timeout-minutes: 150
+    # One batcher at a time; a waiting tick is replaced by the newest one. On
+    # the job, so that a skipped wake-up never replaces a waiting real one.
+    concurrency:
+      group: merge-batch${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '-dry' || '' }}
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
@@ -49,8 +57,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-          TRIGGER: ${{ github.event_name == 'pull_request' && 'label' || github.event_name == 'workflow_dispatch' && 'dispatch' || 'schedule' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          node scripts/merge-batch.mjs --trigger "$TRIGGER" $([ "$DRY" = "true" ] && echo --dry-run)
+          node scripts/merge-batch.mjs $([ "$DRY" = "true" ] && echo --dry-run)
