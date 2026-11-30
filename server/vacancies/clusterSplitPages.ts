@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { UnifiedVacancy, VacancyCluster } from '../domain/unifiedVacancy';
 import { normalizeUrl, sourceMemberKey } from './vacancyDeduplicator';
+import { toCatalogEntry } from './vacancyCatalogPage';
 import { hasCrossSourceIdCollision, sameVacancyTitle } from './vacancyIdentity';
 
 /**
@@ -128,6 +129,22 @@ export function pageOwner(
 }
 
 export type PageOutcome = 'kept' | 'redirect' | 'gone' | 'unresolved';
+
+/**
+ * Итог, который шаг запишет для страницы, без записи (пробный прогон): те же
+ * владелец и условия, что у `writeFounder`.
+ */
+export function predictPageOutcome(
+  db: DatabaseSync,
+  page: PublishedPage,
+  pieces: readonly VacancyCluster[],
+  links: LinkOwners,
+): Exclude<PageOutcome, 'unresolved'> {
+  const owner = pageOwner(page, pieces, links);
+  if (owner === 0) return toCatalogEntry(pieces[0]!) ? 'kept' : 'gone';
+  if (owner !== undefined) return toCatalogEntry(pieces[owner]!) ? 'redirect' : 'gone';
+  return outsideOwner(db, page, new Set(pieces.map((piece) => piece.id))) ? 'redirect' : 'gone';
+}
 
 /**
  * Итог для страницы по записанному в базу: свой ключ и адрес, переадресация,

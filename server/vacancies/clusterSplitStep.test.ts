@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { vacancyKey } from '../../shared/vacancyCatalogRoutes';
 import type { UnifiedVacancy } from '../domain/unifiedVacancy';
+import { revertAllClusterSplit } from './clusterSplitRevert';
 import { revertClusterSplitStep, splitClustersStep } from './clusterSplitStep';
 import { SqliteVacancyPoolStore } from './sqliteVacancyPoolStore';
 import {
@@ -165,6 +166,23 @@ describe('cluster split step (B752)', () => {
       completed: 1,
       clusters_split: 1,
     });
+  });
+
+  it('reverts every journaled step, newest first, with a pause between them', async () => {
+    const { db } = seed();
+    const before = snapshot(db);
+    splitClustersStep(db, { now: 1_000 });
+    const pauses: number[] = [];
+
+    const report = await revertAllClusterSplit(db, {
+      pauseMs: 5,
+      sleep: async (ms) => void pauses.push(ms),
+    });
+
+    expect(report).toEqual({ steps: 1, restored: 1 });
+    expect(pauses).toEqual([5]);
+    expect(snapshot(db)).toEqual(before);
+    expect(await revertAllClusterSplit(db)).toEqual({ steps: 0, restored: 0 });
   });
 
   it('a reverted step restores every affected table row for row', () => {

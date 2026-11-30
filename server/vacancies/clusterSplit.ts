@@ -1,7 +1,7 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { UnifiedVacancy, VacancyCluster, VacancyProvenance } from '../domain/unifiedVacancy';
-import { vacancyKey } from '../../shared/vacancyCatalogRoutes';
 import { parseVacancy } from './sqliteVacancyPoolStore';
+import { linkOwnersOf, predictPageOutcome, type PublishedPage } from './clusterSplitPages';
 import { clusterKeys, clusterVacancies, sourceMemberKey } from './vacancyDeduplicator';
 import { hasCrossSourceIdCollision } from './vacancyIdentity';
 
@@ -136,14 +136,13 @@ export interface ClusterSplitCounts {
   /** Отброшенные чужие источники без записи в пуле. */
   sourcesDropped: number;
   keysRewritten: number;
-  catalogMoved: number;
+  /** Прежние страницы разбиваемых кластеров по итогу, который запишет шаг. */
+  pages: { kept: number; redirect: number; gone: number };
   skippedCandidateRef: number;
   /** Разбитые кластеры, у которых уже был кэш требований: верхняя граница задач (B752). */
   splitWithRequirements: number;
   /** Новые куски этих кластеров: у них нет строки требований, это верх числа задач. */
   piecesWithRequirements: number;
-  /** Переезды страниц, по которым шаг запишет переадресацию (ключ свободен, адрес с ключом). */
-  redirects: number;
   /** Примерный объём журнала: строка кластера, его ключи и строка каталога, байты. */
   journalBytesEstimate: number;
 }
@@ -223,41 +222,30 @@ interface DryRunContext {
   readonly counts: ClusterSplitCounts;
 }
 
-interface CatalogRowForCount {
-  entry_key: string;
-  path: string;
-  source_url: string;
-}
-
-/** Переезд страницы и объём журнала — по тем же правилам, что у шага разбиения. */
+/** Итог прежней страницы и объём журнала — по тем же правилам, что у шага разбиения. */
 function countCatalog(
   context: DryRunContext,
   cluster: VacancyCluster,
   pieces: readonly VacancyCluster[],
+  vacancies: ReadonlyMap<string, UnifiedVacancy>,
 ): void {
   const { db, counts } = context;
   const entry = db.prepare('SELECT * FROM catalog_entries WHERE cluster_id = ?').get(cluster.id) as
-    CatalogRowForCount | undefined;
+    PublishedPage | undefined;
   counts.journalBytesEstimate +=
     Buffer.byteLength(JSON.stringify(cluster)) * 2 +
     Buffer.byteLength(JSON.stringify(clusterKeys(cluster))) +
     (entry ? Buffer.byteLength(JSON.stringify(entry)) : 0);
   if (!entry) return;
-  const holder = pieces.findIndex((piece) =>
-    piece.sources.some((source) => source.sourceUrl === entry.source_url),
-  );
-  if (holder <= 0) return;
-  counts.catalogMoved += 1;
-  const newKey = vacancyKey(pieces[holder]!.id);
-  const taken = db.prepare('SELECT 1 FROM catalog_entries WHERE entry_key = ?').get(newKey);
-  if (!taken && entry.path.endsWith(`-${entry.entry_key}`)) counts.redirects += 1;
+  counts.pages[predictPageOutcome(db, entry, pieces, linkOwnersOf(pieces, vacancies))] += 1;
 }
 
 function countCluster(context: DryRunContext, cluster: VacancyCluster): void {
   const { db, counts } = context;
   if (!hasCrossSourceIdCollision(cluster)) return;
   counts.clustersCollided += 1;
-  const pieces = planClusterSplit(cluster, loadMemberVacancies(db, cluster));
+  const vacancies = loadMemberVacancies(db, cluster);
+  const pieces = planClusterSplit(cluster, vacancies);
   if (isUnchangedPlan(cluster, pieces)) {
     counts.keysRewritten += clusterKeys(cluster).length;
     return;
@@ -270,7 +258,7 @@ function countCluster(context: DryRunContext, cluster: VacancyCluster): void {
   counts.piecesCreated += pieces.length - 1;
   counts.sourcesDropped += droppedSources(cluster, pieces).length;
   for (const piece of pieces) counts.keysRewritten += clusterKeys(piece).length;
-  countCatalog(context, cluster, pieces);
+  countCatalog(context, cluster, pieces, vacancies);
   if (
     context.hasRequirements &&
     db
@@ -304,11 +292,10 @@ export function runClusterSplitDryRun(
       piecesCreated: 0,
       sourcesDropped: 0,
       keysRewritten: 0,
-      catalogMoved: 0,
+      pages: { kept: 0, redirect: 0, gone: 0 },
       skippedCandidateRef: 0,
       splitWithRequirements: 0,
       piecesWithRequirements: 0,
-      redirects: 0,
       journalBytesEstimate: 0,
     },
   };
