@@ -1535,6 +1535,12 @@ export class MultiSourceVacancyEngine {
     return this.pool.closedSelection?.() ?? new Set();
   }
 
+  /** B702: снятые для сборки списка — без синхронного чтения на веб-потоке. */
+  public closedSelectionAsync(): Promise<ReadonlySet<string>> {
+    if (this.pool.closedSelectionAsync) return this.pool.closedSelectionAsync();
+    return Promise.resolve(this.closedSelection());
+  }
+
   /**
    * B797: снята ли открытая карточка. Запись hh, которую сутки не сверяли, читается с площадки.
    * Склейка закрыта, только когда сняты все её записи. Список снимает запись индексом; кластер

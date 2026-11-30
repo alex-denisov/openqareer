@@ -110,8 +110,16 @@ const OWN_RU =
 const ACTION_NOUN =
   /\p{L}*(?:ни[еяю]|нием|ниями|ниях|ний|тел[ьяюи]\p{L}*|ци[яиюей]\p{L}*)(?!\p{L})/giu;
 
+/**
+ * Личное действие внутри строки «О себе»: «I build…», «I have led…», «Co-Founded & scaled…». Такая
+ * строка уже говорит о себе, её перевод действия не добавляет.
+ */
+const OWN_INSIDE_EN =
+  /(?:(?<!\p{L})(?:i|we)(?:\s+have|['’]ve)?\s+|(?<!\p{L})co-)(?:\p{L}{2,}ed|built|led|grew|ran|drove|made|took|wrote|oversaw|build|lead|scale|transform|run|drive|grow|turn)(?!\p{L})/iu;
+
 function addsAction(source: string, text: string): boolean {
   if (OWN_EN.test(source) || OWN_RU.test(source)) return false;
+  if (OWN_INSIDE_EN.test(source)) return false;
   return addsPersonalAction(source, text.replace(ACTION_NOUN, '…'));
 }
 
