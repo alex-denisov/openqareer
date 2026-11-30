@@ -2,7 +2,7 @@
 // Batch merge for main — our stand-in for GitHub merge queue (personal repo).
 // Run from .github/workflows/merge-batch.yml, or locally with --dry-run.
 //
-//   node scripts/merge-batch.mjs [--dry-run] [--trigger schedule|label|dispatch]
+//   node scripts/merge-batch.mjs [--dry-run]
 //
 // 1. Ready PRs (merge-ready, green light run) are merged one by one onto main
 //    in a local batch/<ts> branch; a conflicting PR is dropped with a comment.
@@ -13,6 +13,7 @@
 // 4. Red: halves are run (at most two at once) until red singles are found;
 //    culprits lose the label and get a comment, green groups merge or requeue.
 // 5. One deploy run on main (deploy_verified=true) ships the final tree.
+// 6. The queue is read again and the next batch starts while it keeps moving.
 // Rules live in merge-batch-lib.mjs. Actions done with GITHUB_TOKEN start no
 // workflows, so the batch's update-branch and squash pushes run nothing.
 import { execFileSync } from 'node:child_process';
@@ -29,6 +30,7 @@ import {
   inheritParentChecks,
   isOwnMainMerge,
   landedMembers,
+  nextBatch,
   retryMerge,
   shouldNoticeStuck,
   stuckMarker,
@@ -39,14 +41,12 @@ import {
   rejectReason,
   resolveRound,
   selectCandidates,
-  shouldStart,
   statusDescription,
   waves,
 } from './merge-batch-lib.mjs';
 
 const args = process.argv.slice(2);
 const DRY = args.includes('--dry-run');
-const trigger = args.includes('--trigger') ? args[args.indexOf('--trigger') + 1] : 'schedule';
 // Dry-run only: treat these PRs as labelled merge-ready to exercise the batch build.
 const assumeReady =
   DRY && args.includes('--assume-ready')
@@ -270,8 +270,12 @@ function conflictsWithMain(head, mainSide) {
   }
 }
 
-/** A conflict with main needs its author; one with a batch neighbour just waits a batch. */
+/**
+ * A conflict with main needs its author; one with a batch neighbour just waits a
+ * batch. Returns the numbers taken out of the queue.
+ */
 function reportDropped(dropped, base) {
+  const removed = [];
   for (const pr of dropped) {
     if (!conflictsWithMain(pr.headAtBatch, base)) {
       log(`#${pr.number} conflicts with a PR of this batch, waits for the next one`);
@@ -282,7 +286,9 @@ function reportDropped(dropped, base) {
       `Групповое слияние: PR конфликтует с main, исключён из группы. Метка ${READY_LABEL} снята; перебазируйте ветку на main и поставьте её снова.`,
     );
     setLabel(pr, READY_LABEL, false);
+    removed.push(pr.number);
   }
+  return removed;
 }
 
 /** All heads in one fetch; one by one only when a head is gone and the fetch fails. */
@@ -505,6 +511,7 @@ function mergeMember(pr, ctx) {
 /** Squash-merge members in order, each credited by tree equality. */
 async function mergeGroup(members, run) {
   const merged = [];
+  const removed = [];
   const tipTree = members.at(-1)?.tree ?? '';
   for (const [i, pr] of members.entries()) {
     if (DRY) {
@@ -534,17 +541,25 @@ async function mergeGroup(members, run) {
           `Групповое слияние: ветка не обновляется на main без конфликта (часто это PR поверх уже слитого squash). Перебазируйте на main (git rebase --onto origin/main <старая база>) и поставьте метку ${READY_LABEL} снова.`,
         );
         setLabel(pr, READY_LABEL, false);
+        removed.push(pr.number);
       }
       break;
     }
   }
-  return merged;
+  return { merged, removed };
 }
 
 async function main() {
   sh('git', ['worktree', 'add', '-q', '--detach', WT]);
+  const startedAt = Date.now();
   try {
-    await runBatch();
+    let handled = [];
+    for (let round = 1; ; round += 1) {
+      const removed = await runBatch(handled);
+      handled = [...handled, ...removed];
+      const state = { round, elapsedMs: Date.now() - startedAt, dryRun: DRY };
+      if (!nextBatch({ ...state, progressed: removed.length > 0 })) break;
+    }
   } finally {
     sh('git', ['worktree', 'remove', '--force', WT]);
     rmSync(WT, { recursive: true, force: true });
@@ -563,8 +578,10 @@ function rerunCancelled(pr) {
     });
 }
 
-async function runBatch() {
-  const prs = listPrs();
+/** One batch; returns the numbers of the PRs that left the queue. */
+async function runBatch(handled) {
+  // GitHub may still list a just merged PR as open and labelled.
+  const prs = listPrs().filter((pr) => !handled.includes(pr.number));
   for (const pr of prs) {
     const why = rejectReason(pr);
     if (why !== 'no merge-ready label') log(`#${pr.number} ${why ?? 'ready'} — ${pr.title}`);
@@ -579,30 +596,38 @@ async function runBatch() {
   fetchHeads(pool);
   const { take: candidates, deferred } = deferStacked(pool, isAncestor);
   for (const { pr, on } of deferred) log(`#${pr.number} waits: stacked on #${on}`);
-  if (!shouldStart(candidates, trigger))
-    return log(`nothing to do (${candidates.length} ready, trigger ${trigger})`);
+  if (candidates.length === 0) {
+    log('nothing to do: no PR is ready');
+    return [];
+  }
 
   const base = mainSha();
   const batch = buildBranch(`batch/${stamp}`, candidates, base, MAX_BATCH);
-  reportDropped(batch.dropped, base);
-  if (batch.members.length === 0) return log('every candidate conflicted');
+  const conflicted = reportDropped(batch.dropped, base);
+  if (batch.members.length === 0) {
+    log('every candidate conflicted');
+    return conflicted;
+  }
   log(
     `batch ${batch.name}: ${batch.members.map((p) => `#${p.number}`).join(' ')} → tree ${batch.members.at(-1).tree.slice(0, 12)}`,
   );
   ensureLabel(IN_BATCH_LABEL, 'In a merge batch (scripts/merge-batch.mjs)');
   for (const pr of batch.members) setLabel(pr, IN_BATCH_LABEL, true);
 
-  let verifiedTip = '';
+  let outcome = { verifiedTip: '', removed: [] };
+  let landed = [];
   try {
-    verifiedTip = await bisectAndMerge(batch.members, base);
+    outcome = await bisectAndMerge(batch.members, base);
   } finally {
-    finish(batch.members, { base, verifiedTip });
+    landed = finish(batch.members, { base, verifiedTip: outcome.verifiedTip });
   }
+  return [...conflicted, ...outcome.removed, ...landed];
 }
 
 /** Full runs round by round until every member is merged, blamed or requeued. */
 async function bisectAndMerge(members, base) {
   let verifiedTip = '';
+  let removed = [];
   let groups = [members];
   for (let round = 0; groups.length > 0; round += 1) {
     const results = await runGroups(groups, base, round);
@@ -617,7 +642,8 @@ async function bisectAndMerge(members, base) {
     );
     if (decision.merge.length > 0) {
       const run = results.find((r) => r.prs === decision.merge);
-      const merged = await mergeGroup(decision.merge, run);
+      const { merged, removed: rejected } = await mergeGroup(decision.merge, run);
+      removed = [...removed, ...rejected];
       // Only a fully merged group leaves main on the tree its run verified.
       verifiedTip = merged.length === decision.merge.length ? decision.merge.at(-1).tree : '';
     }
@@ -628,10 +654,11 @@ async function bisectAndMerge(members, base) {
         `Групповое слияние: полный прогон этого PR поверх main красный — ${run?.url}. Метка ${READY_LABEL} снята; после исправления поставьте её снова.`,
       );
       setLabel(pr, READY_LABEL, false);
+      removed = [...removed, pr.number];
     }
     groups = DRY ? [] : decision.retest;
   }
-  return verifiedTip;
+  return { verifiedTip, removed };
 }
 
 /** Labels off, one deploy for the whole batch, batch branches deleted. */
@@ -640,7 +667,8 @@ function finish(members, { base, verifiedTip }) {
   // error, or one before a crash of this script, still needs its deploy.
   const tip = mainSha();
   const subjects = git('log', '--format=%s', `${base}..${tip}`).split('\n');
-  const mergedAny = DRY || landedMembers(subjects, members).length > 0;
+  const landed = landedMembers(subjects, members).map((pr) => pr.number);
+  const mergedAny = DRY || landed.length > 0;
   for (const pr of members) setLabel(pr, IN_BATCH_LABEL, false);
   if (mergedAny) {
     const mainTree = DRY ? verifiedTip : git('rev-parse', `${mainSha()}^{tree}`);
@@ -652,9 +680,10 @@ function finish(members, { base, verifiedTip }) {
       gh('workflow', 'run', WORKFLOW, '--ref', 'main', ...inputs),
     );
   }
-  if (DRY) return;
+  if (DRY) return landed;
   const refs = git('ls-remote', '--heads', 'origin', `batch/${stamp}*`).split('\n').filter(Boolean);
   for (const line of refs) git('push', '-q', 'origin', `:${line.split('\t')[1]}`);
+  return landed;
 }
 
 main().catch((err) => {
