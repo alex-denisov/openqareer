@@ -114,7 +114,7 @@ const ROWS: readonly NodeRow[] = [
   ['a03p', 'a03p-linkedin-publikacii', 'platforms', 'profile', '/app/profile/linkedin/published', 'Профиль', 'list', { tabs: 'profile', crumb: 'Публикации', tabOf: 'a03' }],
   ['a05', 'a05-radar-lenty', 'platforms', 'profile', '/app/profile/linkedin/feed', 'Профиль', 'focus', { tabs: 'profile', crumb: 'Лента', tabOf: 'a03' }],
   ['a11', 'a11-hh-rezyume', 'platforms', 'profile', '/app/profile/hh', 'Профиль', 'desk', { tabs: 'profile', crumb: 'hh.ru' }],
-  ['a02', 'a02-rekrutery-i-kontakty', 'platforms', 'profile', '/app/profile/contacts', 'Профиль', 'list', { tabs: 'profile', crumb: 'Контакты' }],
+  ['a02', 'a02-rekrutery-i-kontakty', 'platforms', 'profile', '/app/profile/contacts', 'Профиль', 'list', { tabs: 'profile', crumb: 'Мои связи' }],
   ['a05c', 'a05c-linkedin-zhurnal', 'platforms', 'profile', '/app/profile/journal', 'Профиль', 'focus', { tabs: 'profile', crumb: 'Журнал' }],
   // Отклики
   ['o01', 'o01-otkliki', 'responses', 'responses', '/app/responses', 'Отклики', 'list', { tabs: 'responses' }],
@@ -135,8 +135,8 @@ const ROWS: readonly NodeRow[] = [
   ['i04b', 'i04b-zapis-v-prilozhenii', 'interview', 'responses', '/app/responses/:responseId/debrief/record', 'Запись интервью', 'focus', { parent: 'i04' }],
   ['i04c', 'i04c-zagruzka-i-golosa', 'interview', 'responses', '/app/responses/:responseId/debrief/upload', 'Загрузка записи', 'focus', { parent: 'i04' }],
   // Консультант
-  ['k01', 'k01-konsultant-dialog', 'consultant', null, '/app/consultant', 'Консультант', 'list'],
-  ['k05', 'k05-konsultant-istoriya', 'consultant', null, '/app/consultant/history', 'Консультант', 'list', { parent: 'k01', crumb: 'История разговоров' }],
+  ['k01', 'k01-konsultant-dialog', 'consultant', null, '/app/consultant', 'ИИ-консультант', 'list'],
+  ['k05', 'k05-konsultant-istoriya', 'consultant', null, '/app/consultant/history', 'ИИ-консультант', 'list', { parent: 'k01', crumb: 'История разговоров' }],
   // Аккаунт и тарифы
   ['n00', 'n00-akkaunt-razdely', 'account', 'settings', '/app/account', 'Аккаунт', 'list', { parent: 's03' }],
   ['n03', 'n03-akkaunt', 'account', 'settings', '/app/account/connections', 'Подключения', 'settings', { parent: 'n00', tabs: 'account' }],
@@ -201,11 +201,11 @@ export const B640_TAB_SETS: Readonly<Record<B640TabSetId, B640TabSet>> = {
   profile: {
     label: 'Разделы профиля',
     tabs: [
-      { label: 'Опыт', code: 's01' },
+      { label: 'Мой опыт', code: 's01' },
       { label: 'Цифровой след', code: 'p02' },
       { label: 'LinkedIn', code: 'a03' },
       { label: 'hh.ru', code: 'a11' },
-      { label: 'Контакты', code: 'a02' },
+      { label: 'Мои связи', code: 'a02' },
       { label: 'Журнал', code: 'a05c' },
       { label: 'История изменений', code: 'p10' },
     ],

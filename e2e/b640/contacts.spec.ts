@@ -258,7 +258,7 @@ test.describe('B697: «Контакты» нового кабинета (a02)', 
 
   test('ошибка загрузки с «Повторить»', async ({ page }) => {
     await open(page, 'flaky');
-    await expect(page.getByRole('alert')).toContainText('Контакты не загрузились');
+    await expect(page.getByRole('alert')).toContainText('Связи не загрузились');
     await page.getByRole('button', { name: 'Повторить' }).click();
     await expect(page.locator('li.ct-row')).toHaveCount(20);
   });

@@ -41,7 +41,7 @@ export function stageOfNav(nav: B640Nav | null): CoachTurnStage {
 
 /** «Консультант · Вакансии»; панель без раздела под ней — «Консультант». */
 export function panelTitle(stage: CoachTurnStage | null): string {
-  return stage ? `Консультант · ${STAGE_LABEL[stage]}` : 'Консультант';
+  return stage ? `ИИ-консультант · ${STAGE_LABEL[stage]}` : 'ИИ-консультант';
 }
 
 function plural(count: number, one: string, few: string, many: string): string {

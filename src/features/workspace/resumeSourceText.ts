@@ -11,6 +11,8 @@
  * state cannot appear here.
  */
 
+import { redactPdn } from '../../../shared/pdnRedaction';
+
 const HTML_ENTITIES: ReadonlyArray<readonly [RegExp, string]> = [
   [/&nbsp;/gu, ' '],
   [/&amp;/gu, '&'],
@@ -24,6 +26,7 @@ const HTML_ENTITIES: ReadonlyArray<readonly [RegExp, string]> = [
 export function normalizeResumeSourceText(raw: string): string {
   if (!raw) return '';
   const withoutMarkup = [
+    capBlankRuns,
     stripPageMarkers,
     decodeEntities,
     stripHtmlTags,
@@ -35,7 +38,13 @@ export function normalizeResumeSourceText(raw: string): string {
     spaceAfterLeadingDash,
     tightenTokenSpacing,
   ].reduce((text, step) => step(text), raw.replace(/\r\n?/gu, '\n'));
-  return collapseBlankLines(withoutMarkup);
+  // B809: паспорт и реквизиты не доходят ни до разбора, ни до модели.
+  return collapseBlankLines(redactPdn(withoutMarkup).text);
+}
+
+/** Сотни пробелов подряд делают регулярные выражения разбора квадратичными (B809). */
+function capBlankRuns(text: string): string {
+  return text.replace(/[^\S\n]{21,}/gu, ' '.repeat(20)).replace(/\n{21,}/gu, '\n'.repeat(20));
 }
 
 /** `<!-- Page 2 -->` and the printed `Page 2 of 4` footers carry no facts. */

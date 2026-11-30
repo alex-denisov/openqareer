@@ -71,7 +71,7 @@ describe('B645 a03: профиль LinkedIn из импорта', () => {
       offer: { key: 'headline', variants: ['Инженер данных · SQL, Python'], doneAt: null },
     });
     expect(sectionOf(body, 'skills').current).toBe('SQL · Python');
-    // B645: без переписчика факты не становятся предложением «О себе» и «Опыта» как есть.
+    // B645: без переписчика факты не становятся предложением «О себе» и опыта как есть.
     expect(sectionOf(body, 'about').offer).toBeNull();
     expect(sectionOf(body, 'experience').places).toEqual([{ id: 'e1', label: 'Лаб · Тимлид', current: 'Вёл команду из 9 человек', offer: null }]);
     expect(JSON.stringify(body.data)).not.toMatch(/facts|5 раз/u);

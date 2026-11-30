@@ -13,14 +13,26 @@ import type {
   ParsedResumeTest,
 } from './resumeParserTypes';
 
+/** Навыки из документа без разделов: только то, что стоит под заголовком навыков. */
+export function extractHeadedSkills(text: string): string[] {
+  const block = headedSkillsBlock(text);
+  return block ? skillItems(block) : [];
+}
+
 export function extractSkills(text: string): string[] {
+  return skillItems(headedSkillsBlock(text) ?? text.trim());
+}
+
+function headedSkillsBlock(text: string): string | undefined {
   const lookahead = sectionLookahead('Ключевые навыки');
   const regex = new RegExp(
     `(?:Ключевые навыки|Навыки|Top Skills|Skills|Технические навыки|Стек технологий)\\s*\\n+([\\s\\S]+?)${lookahead}`,
     'iu',
   );
-  const match = text.match(regex);
-  const raw = match?.[1] ? match[1].trim() : text.trim();
+  return text.match(regex)?.[1]?.trim() || undefined;
+}
+
+function skillItems(raw: string): string[] {
   const items = raw
     .split(/[\n,;•·]+/u)
     .map((s) => s.trim())

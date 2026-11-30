@@ -125,7 +125,7 @@ function resolveExecutionTarget(
       ok: false,
       status: 422,
       code: 'resume_revision_target_stale',
-      message: 'Раздел профиля изменился. Обновите предложение консультанта.',
+      message: 'Раздел профиля изменился. Обновите предложение ИИ-консультанта.',
     };
   }
   return {

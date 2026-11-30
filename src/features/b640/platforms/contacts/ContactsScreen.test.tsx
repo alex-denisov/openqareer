@@ -282,7 +282,7 @@ describe('a02: контакты', () => {
     list.mockRejectedValueOnce(new Error('net')).mockResolvedValue(page(many(2), 2, null));
     const view = screen();
     await flush();
-    expect(view.container.textContent).toContain('Контакты не загрузились');
+    expect(view.container.textContent).toContain('Связи не загрузились');
     click(byText(view.container, 'button', 'Повторить'));
     await flush();
     expect(view.container.querySelectorAll('li.ct-row')).toHaveLength(2);

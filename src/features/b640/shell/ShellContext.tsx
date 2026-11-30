@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -12,6 +13,7 @@ import type { AuthUser } from '../../coach/coachApi';
 import { panelPath, type PanelView } from '../consultant/panelRoute';
 import { B640_HOME_PATH, type B640Match } from '../routes';
 import type { Journey } from './journey';
+import { peekReopen, takeReopen } from './reopenConsultant';
 import type { B640ThemeState } from '../theme';
 
 /** Что экран раздела может поменять в оболочке вокруг себя. */
@@ -91,6 +93,11 @@ type PanelControls = Pick<
 
 const DIALOG: PanelView = { kind: 'dialog' };
 
+function reopenedPanel(): ShellPanel | null {
+  const view = peekReopen();
+  return view ? { kind: 'consultant', view } : null;
+}
+
 /**
  * Панель поверх раздела. Консультант переживает переход между разделами (тема идёт за
  * разделом), уведомления закрываются при переходе. На адресах консультанта панель ведёт адрес.
@@ -99,8 +106,10 @@ function usePanel(value: ShellBase): PanelControls {
   const { path, consultantRoute, navigate } = value;
   const [state, setState] = useState<{ path: string; panel: ShellPanel | null }>({
     path,
-    panel: null,
+    panel: reopenedPanel(),
   });
+  // B812: после перезагрузки из-за новой сборки консультант открывается снова, один раз.
+  useEffect(() => void takeReopen(), []);
   const kept = state.panel?.kind === 'notifications' && state.path !== path ? null : state.panel;
   const panel: ShellPanel | null = consultantRoute
     ? { kind: 'consultant', view: consultantRoute }

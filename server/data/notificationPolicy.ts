@@ -77,7 +77,7 @@ const EVENT_PRESENTATION: Record<NotificationEventKind, { title: string; action:
   interview_reminder: { title: 'Скоро интервью', action: 'Напомнить за день', view: 'responses' },
   new_vacancies_by_role: { title: 'Новые вакансии по вашей роли', action: 'Смотреть вакансии', view: 'opportunities' },
   employer_opened_letter: { title: 'Работодатель открыл письмо', action: 'Открыть отклик', view: 'responses' },
-  consultant_edits: { title: 'Консультант предложил правки', action: 'Посмотреть правки', view: 'profile' },
+  consultant_edits: { title: 'ИИ-консультант предложил правки', action: 'Посмотреть правки', view: 'profile' },
   footprint_findings: { title: 'Есть находки для проверки', action: 'Подтвердить находки', view: 'profile' },
   import_completed: { title: 'Импорт профиля завершён', action: 'Открыть профиль', view: 'profile' },
   employer_reply: { title: 'Есть ответ работодателя', action: 'Напомнить рекрутеру', view: 'responses' },

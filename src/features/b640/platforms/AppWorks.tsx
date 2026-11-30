@@ -2,7 +2,7 @@ import { DESKTOP_DOWNLOAD_PATH, WINDOWS_DOWNLOAD_PATH } from '../../site/Desktop
 import { Icon } from '../kit/Icon';
 
 const PERKS = {
-  linkedin: ['Оптимизация профиля', 'Посты и комментарии', 'Контакты'],
+  linkedin: ['Оптимизация профиля', 'Посты и комментарии', 'Мои связи'],
   hh: ['Автоподнятие резюме', 'Автоотклики', 'Аналитика резюме'],
 } as const;
 
