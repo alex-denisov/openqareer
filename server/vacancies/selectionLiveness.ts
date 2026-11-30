@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { readInWorker } from '../data/readInWorker';
 
 /**
  * B797 — сверка живости верха подборок. Прочитанный текст hh больше не запрашивался, поэтому
@@ -72,13 +73,17 @@ export function requestSelectionLiveness(
  * Сверенные и снятые с площадки: индекс уже без них, а снимок подборки — ещё нет. `CROSS JOIN`
  * закрепляет обход от короткой очереди: сам планировщик обходил весь пул (прод 25.11: 119 с против 11 мс).
  */
+const CLOSED_SELECTION_SQL = `SELECT q.vacancy_id AS id FROM selection_liveness q
+         CROSS JOIN vacancy_pool_index i ON i.id = q.vacancy_id AND i.expired = 1`;
+
 export function closedSelection(database: DatabaseSync): ReadonlySet<string> {
-  const rows = database
-    .prepare(
-      `SELECT q.vacancy_id AS id FROM selection_liveness q
-         CROSS JOIN vacancy_pool_index i ON i.id = q.vacancy_id AND i.expired = 1`,
-    )
-    .all() as Array<{ id: string }>;
+  const rows = database.prepare(CLOSED_SELECTION_SQL).all() as Array<{ id: string }>;
+  return new Set(rows.map((row) => row.id));
+}
+
+/** B702: то же чтение в своём потоке — на веб-потоке оно стоило до 2,7 с при холодном диске. */
+export async function closedSelectionOffLoop(database: DatabaseSync): Promise<ReadonlySet<string>> {
+  const rows = await readInWorker<{ id: string }>(database, CLOSED_SELECTION_SQL);
   return new Set(rows.map((row) => row.id));
 }
 

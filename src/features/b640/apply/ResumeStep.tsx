@@ -49,8 +49,25 @@ function ResumeFile({
   return (
     <>
       <ResumeBar resume={resume} template={template} onTemplate={setTemplate} lang={lang} />
-      <ResumePage resume={resume} template={template} />
+      {lang?.switching ? (
+        <SheetSkeleton label="Резюме переводится" />
+      ) : (
+        <ResumePage resume={resume} template={template} />
+      )}
     </>
+  );
+}
+
+/** Каркас листа макета o03 (`#cv-busy`): пока лист собирается или переводится. */
+function SheetSkeleton({ label }: { readonly label: string }) {
+  return (
+    <div className="cv-stage">
+      <div className="cv-skel" role="region" aria-busy="true" aria-label={label}>
+        {SKELETON.map((width, index) => (
+          <div className={`ls-bar ${width}`} key={`${width}-${index}`} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -77,13 +94,7 @@ function ResumePending({ error, onRetry }: PendingProps) {
         />
       ) : (
         <>
-          <div className="cv-stage">
-            <div className="cv-skel" role="region" aria-busy="true" aria-label="Резюме собирается">
-              {SKELETON.map((width, index) => (
-                <div className={`ls-bar ${width}`} key={`${width}-${index}`} />
-              ))}
-            </div>
-          </div>
+          <SheetSkeleton label="Резюме собирается" />
           <div className="actions">
             <Button variant="primary" icon="check" disabled>
               Одобрить резюме
@@ -138,20 +149,29 @@ function useLang(
 ): ResumeLangControl | null {
   const toast = useToast();
   const [wanted, setWanted] = useState<ResumeLang | null>(null);
+  // Решение принято, лист ещё перечитывается: каркас держится до нового листа.
+  const [decided, setDecided] = useState(false);
+  useEffect(() => {
+    if (decided && !reading) {
+      setWanted(null);
+      setDecided(false);
+    }
+  }, [decided, reading]);
   if (!value) return null;
   const onChange = async (lang: ResumeLang) => {
     setWanted(lang);
     try {
       await decide({ action: 'lang', lang });
+      setDecided(true);
     } catch (reason) {
       toast.show({ text: apiErrorMessage(reason, 'Перевод не собрался. Повторите.') });
-    } finally {
       setWanted(null);
     }
   };
   return {
     value: wanted ?? value,
     busy: wanted !== null || reading,
+    switching: wanted !== null,
     onChange: (lang) => void onChange(lang),
   };
 }

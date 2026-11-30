@@ -134,9 +134,11 @@ export function engineListReads(
   engine: RouteDeps['multiSourceEngine'],
 ): Pick<MatchedListInput, 'closed' | 'catalogTotals'> {
   return {
-    ...(typeof engine.closedSelection === 'function'
-      ? { closed: () => engine.closedSelection() }
-      : {}),
+    ...(typeof engine.closedSelectionAsync === 'function'
+      ? { closed: () => engine.closedSelectionAsync() }
+      : typeof engine.closedSelection === 'function'
+        ? { closed: () => engine.closedSelection() }
+        : {}),
     ...(typeof engine.getCatalogTotals === 'function'
       ? { catalogTotals: () => engine.getCatalogTotals() }
       : {}),
@@ -156,8 +158,8 @@ export interface MatchedListInput {
   readonly filters: MatchedVacancyFilters;
   readonly sourceRegistry: readonly MatchedVacancySourceDefinition[];
   readonly order: MatchedOrder;
-  /** B797: какие записи сняты с площадки. */
-  readonly closed?: ClosedReader;
+  /** B797: какие записи сняты с площадки; B702: читается до шагов сборки, вне веб-потока. */
+  readonly closed?: ClosedReader | (() => Promise<ReadonlySet<string>>);
   readonly catalogTotals?: () => CatalogTotals | undefined;
   /** B674: `false` — список читают, но запечатанную строку кандидата не пишут. По умолчанию пишут. */
   readonly seal?: boolean;
@@ -303,10 +305,13 @@ function* facetAndFilterSteps(
   return { facets, filtered };
 }
 
-export function* matchedListSteps(read: MatchedListInput, phase: PhaseTimer) {
+/** Вход шагов сборки: снятые уже прочитаны. */
+export type MatchedListStepsInput = Omit<MatchedListInput, 'closed'> & { readonly closed?: ClosedReader };
+
+export function* matchedListSteps(read: MatchedListStepsInput, phase: PhaseTimer) {
   // B797: снятые уходят до всех чисел, поэтому числа фильтров равны строкам при любом фильтре.
   const open = phase.run('closed', () =>
-    withoutClosedRows(read.snapshot, read.closed?.() ?? new Set<string>()),
+    withoutClosedRows(read.snapshot, read.closed?.() ?? NOTHING_CLOSED),
   );
   const input = open === read.snapshot ? read : { ...read, snapshot: open };
   const { campaign, candidateStore, candidateId, targetRoles, snapshot } = input;
@@ -352,6 +357,7 @@ export function* matchedListSteps(read: MatchedListInput, phase: PhaseTimer) {
 }
 
 const roundMs = (ms: number): number => Number(ms.toFixed(2));
+const NOTHING_CLOSED: ReadonlySet<string> = new Set();
 
 async function buildMatchedList(input: MatchedListInput): Promise<MatchedList> {
   await yieldToEventLoop();
@@ -359,13 +365,16 @@ async function buildMatchedList(input: MatchedListInput): Promise<MatchedList> {
   const prepareRows = await input.order.prepare(input.snapshot);
   const listStartedAt = performance.now();
   const phase = createPhaseTimer();
-  const list = await runStepsYielding(matchedListSteps(input, phase));
+  const closedAt = performance.now();
+  const closed = (await input.closed?.()) ?? NOTHING_CLOSED;
+  const closedReadWall = roundMs(performance.now() - closedAt);
+  const list = await runStepsYielding(matchedListSteps({ ...input, closed: () => closed }, phase));
   return {
     ...list,
     prepareMs: roundMs(listStartedAt - startedAt),
     prepareRows,
     listMs: roundMs(performance.now() - listStartedAt),
-    phasesMs: { ...input.order.preparePhases?.(), ...phase.read() },
+    phasesMs: { ...input.order.preparePhases?.(), closedReadWall, ...phase.read() },
   };
 }
 
