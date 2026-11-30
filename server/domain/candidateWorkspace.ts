@@ -9,7 +9,15 @@ import {
   normalizeCandidateRegions,
   regionsFromLegacyMarket,
 } from '../../src/features/workspace/candidateRegions';
+import { redactPdn } from '../../shared/pdnRedaction';
 import { ONTOLOGY_LEVELS } from '../../shared/roleOntology';
+
+/** B809: паспорт и реквизиты не оседают и в рабочем пространстве мастера. */
+const careerText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((value) => redactPdn(value).text);
 
 const campaignRoleProposalSchema = z
   .object({
@@ -36,7 +44,7 @@ export const candidateWorkspaceSchema = z
     todayDecisionSelection: todayDecisionSelectionSchema.optional(),
     todayActionDeferral: todayActionDeferralSchema.optional(),
     careerGoal: z.enum(['find-job', 'choose-role', 'positioning', 'market']).optional(),
-    resumeText: z.string().max(200_000),
+    resumeText: careerText(200_000),
     resumeSource: z.enum(['pdf', 'linkedin-pdf', 'hh-pdf', 'text']),
     resumeFileName: z.string().max(300).optional(),
     resumePageCount: z.number().int().min(0).max(1_000).optional(),
@@ -46,8 +54,8 @@ export const candidateWorkspaceSchema = z
      * and an empty list is honest — it means they have not said yet (B158).
      */
     regions: z.array(z.enum(CANDIDATE_REGIONS)).max(CANDIDATE_REGIONS.length),
-    currentSituation: z.string().max(20_000),
-    constraints: z.string().max(20_000),
+    currentSituation: careerText(20_000),
+    constraints: careerText(20_000),
     urgency: z.enum(['exploring', 'active', 'urgent']),
     linkedinUrl: z.string().max(500).optional(),
     hhUrl: z.string().max(500).optional(),

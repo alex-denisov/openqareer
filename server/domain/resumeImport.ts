@@ -1,6 +1,7 @@
 import type { ParsedResume } from '../../src/features/workspace/resumeParser';
 import { mergeLinkedInLanguageLevels } from '../../shared/linkedinProfileV2';
 import { isNotASkill } from '../../shared/notASkill';
+import { scrubPdnDeep } from '../../shared/pdnRedaction';
 import type { DOSSIER_DOMAINS } from './coach';
 import type { ResumeDraft } from './resumeDraft';
 
@@ -155,9 +156,11 @@ export function carriesProfileSubstance(parsed: ParsedResume): boolean {
 }
 
 export function planResumeImport(
-  parsed: ParsedResume,
+  source: ParsedResume,
   options: ResumeImportOptions,
 ): ResumeImportPlan {
+  // B809: что бы ни вернул читатель, паспорт и реквизиты в факты и черновик не идут.
+  const parsed = scrubPdnDeep(source);
   const prefix = safePrefix(options.idPrefix);
   const evidence: ResumeImportEvidence[] = [];
   const experience = planExperience(parsed, prefix, evidence);

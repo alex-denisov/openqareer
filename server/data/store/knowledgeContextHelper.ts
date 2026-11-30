@@ -1,3 +1,4 @@
+import { redactPdn } from '../../../shared/pdnRedaction';
 import type { CoachTurnInput } from '../../domain/coach';
 import { isImportedMemoryId } from '../../domain/resumeImport';
 import type { StoredMemory } from '../candidateStore';
@@ -19,7 +20,8 @@ export function buildDocumentKnowledgeContext(
     )
     .flatMap((document) => {
       const stored = documentRepository.get(candidateId, document.id);
-      const excerpt = stored?.extractedText?.trim();
+      // Документы, сохранённые до B809, тоже уходят модели без паспорта и реквизитов.
+      const excerpt = redactPdn(stored?.extractedText ?? '').text.trim();
       return excerpt
         ? [
             {

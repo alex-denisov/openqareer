@@ -371,7 +371,7 @@ test.describe('B651: «Откуда взять опыт» (p04)', () => {
     await page.screenshot({ path: `.s13-shots/p04b-${test.info().project.name}.png` });
   });
 
-  test('файл не PDF: причина на месте, в профиль ничего не ушло', async ({ page }) => {
+  test('файл не PDF и не DOCX: причина на месте, в профиль ничего не ушло', async ({ page }) => {
     const calls = await openCabinet(page, '/app/profile/sources');
     const screen = node(page, 'p04');
     await screen.locator('input[type="file"]').setInputFiles({
@@ -379,7 +379,7 @@ test.describe('B651: «Откуда взять опыт» (p04)', () => {
       mimeType: 'text/plain',
       buffer: Buffer.from('не резюме'),
     });
-    await expect(screen.getByRole('alert')).toContainText('Выберите PDF-файл.');
+    await expect(screen.getByRole('alert')).toContainText('Выберите файл PDF или DOCX.');
     expect(calls.imports).toHaveLength(0);
     await expect(screen.getByRole('button', { name: 'Выбрать файл' })).toBeEnabled();
   });
