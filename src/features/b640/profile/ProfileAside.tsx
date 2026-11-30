@@ -168,14 +168,14 @@ function BaseResume({ draft, role }: BaseProps) {
           <Link
             className="btn cons-btn"
             to={buildNodePath('k01')}
-            aria-label="Улучшить с консультантом"
+            aria-label="Улучшить с ИИ-консультантом"
           >
             <Icon name="chat" />
             <span className="cons-l" aria-hidden="true">
-              Улучшить с консультантом
+              Улучшить с ИИ-консультантом
             </span>
             <span className="cons-s" aria-hidden="true">
-              Консультант
+              ИИ-консультант
             </span>
           </Link>
           <RoleResumeActions title={title} />

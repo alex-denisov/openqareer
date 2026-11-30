@@ -79,7 +79,7 @@ describe('a10, a10b: «Работает в приложении» на сайт�
     const view = mount(<Section node={node('a03')} params={{}} />);
     await flush();
     expect(downloads(view.container)).toEqual(['Скачать для macOS', 'Скачать для Windows']);
-    expect(perks(view.container)).toEqual(['Оптимизация профиля', 'Посты и комментарии', 'Контакты']);
+    expect(perks(view.container)).toEqual(['Оптимизация профиля', 'Посты и комментарии', 'Мои связи']);
     view.unmount();
   });
   it('в приложении без импорта LinkedIn — прежнее «Подключить»', async () => {

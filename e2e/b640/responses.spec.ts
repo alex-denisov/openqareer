@@ -336,7 +336,7 @@ test.describe('B656: «Отклики» нового кабинета', () => {
     // Решение владельца 26.11: правка стоит над «Резюме» отклика, как в макете k06.
     await expect(page).toHaveURL(/\/app\/responses\/a-rejected\/letter\?step=resume$/u);
     await expect(page.locator('[data-apply-step="resume"]')).toBeAttached();
-    const panel = page.getByRole('dialog', { name: 'Консультант · Резюме' });
+    const panel = page.getByRole('dialog', { name: 'ИИ-консультант · Резюме' });
     const card = panel.locator('.ec');
     await expect(card.locator('.now dd')).toHaveText(RESUME_BULLET);
     await expect(panel.locator('.msg.bot')).toContainText('из беседы 11.11');
@@ -376,7 +376,7 @@ test.describe('B656: «Отклики» нового кабинета', () => {
     await expect(page.getByRole('button', { name: 'Поправить резюме' })).toHaveCount(0);
     const opener =
       info.project.name === 'mobile-390'
-        ? page.getByRole('link', { name: /Консультант: открыть/u })
+        ? page.getByRole('link', { name: /ИИ-консультант: открыть/u })
         : page.locator('.b640 .top-actions .btn-panel');
     await opener.click({ timeout: 15_000 });
     const panel = page.locator('.b640 .app.has-panel > aside.panel-col');
@@ -410,7 +410,7 @@ test.describe('B656: «Отклики» нового кабинета', () => {
     });
     const mobile = info.project.name === 'mobile-390';
     const opener = mobile
-      ? page.getByRole('link', { name: /Консультант: открыть/u })
+      ? page.getByRole('link', { name: /ИИ-консультант: открыть/u })
       : page.locator('.b640 .top-actions .btn-panel');
     await opener.click({ timeout: 15_000 });
     const panel = page.locator('.b640 .app.has-panel > aside.panel-col');

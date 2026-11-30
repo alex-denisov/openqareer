@@ -54,7 +54,7 @@ function locate(
 function stale(request: FastifyRequest, reply: FastifyReply) {
   return sendError(
     reply, request, 409, 'rewrite_stale',
-    'Факты или места работы изменились. Обновите профиль, и консультант предложит заново.', true,
+    'Факты или места работы изменились. Обновите профиль, и ИИ-консультант предложит заново.', true,
   );
 }
 

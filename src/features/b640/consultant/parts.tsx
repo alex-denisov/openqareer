@@ -57,7 +57,7 @@ export function Reply({ text }: { readonly text: string }) {
           <i />
           <i />
         </span>
-        Консультант печатает
+        ИИ-консультант печатает
       </p>
     );
   }

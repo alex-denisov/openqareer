@@ -36,7 +36,7 @@ function quotas(over: Partial<TariffQuotaSummary> = {}, remaining = 0): TariffQu
     quotas: [
       {
         key: 'coach_turns',
-        label: 'Сообщения консультанту',
+        label: 'Сообщения ИИ-консультанту',
         limit: 30,
         used: 30 - remaining,
         remaining,
@@ -50,9 +50,9 @@ function quotas(over: Partial<TariffQuotaSummary> = {}, remaining = 0): TariffQu
 
 describe('модель «Консультанта»', () => {
   it('заголовок панели называет раздел, без раздела — просто «Консультант»', () => {
-    expect(panelTitle('vacancies')).toBe('Консультант · Вакансии');
-    expect(panelTitle('today')).toBe('Консультант · Сегодня');
-    expect(panelTitle(null)).toBe('Консультант');
+    expect(panelTitle('vacancies')).toBe('ИИ-консультант · Вакансии');
+    expect(panelTitle('today')).toBe('ИИ-консультант · Сегодня');
+    expect(panelTitle(null)).toBe('ИИ-консультант');
   });
 
   it('раздел кабинета переводится в тему разговора', () => {

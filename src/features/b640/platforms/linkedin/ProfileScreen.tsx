@@ -66,7 +66,7 @@ function Body({ load }: { readonly load: ProfileLoad }) {
   const { rewriting, sections } = load.data;
   return (
     <>
-      {rewriting ? <StatusLine state="wait" text="Готовим тексты для «О себе» и «Опыта»…" /> : null}
+      {rewriting ? <StatusLine state="wait" text="Готовим тексты для «О себе» и опыта…" /> : null}
       {/* Готовый пересказ приходит новым чтением: разделы собираются заново с ним. */}
       <ProfileSections key={rewriting ? 'rewriting' : 'ready'} initial={sections} />
     </>

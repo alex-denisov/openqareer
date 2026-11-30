@@ -56,7 +56,7 @@ function LineRow({ id, card, row, busy, onChange }: LineRowProps) {
         <label htmlFor={`${id}-c`}>{card.title}</label>
       </div>
       <textarea
-        aria-label={`Строка в «Опыте»: ${card.title}`}
+        aria-label={`Строка в «Моём опыте»: ${card.title}`}
         maxLength={GOAL_TRANSFER_LINE_MAX}
         value={row.line}
         disabled={busy}

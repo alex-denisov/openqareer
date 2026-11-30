@@ -94,7 +94,7 @@ async function openConsultant(page: Page, path: string, mocks: ConsultantMocks =
 /** Открыть панель кнопкой над экраном: на 390 — ссылкой в шапке, на 1440 — кнопкой панели. */
 async function openPanelOver(page: Page, mobile: boolean) {
   const open = mobile
-    ? page.getByRole('link', { name: /Консультант: открыть/u })
+    ? page.getByRole('link', { name: /ИИ-консультант: открыть/u })
     : page.locator('.b640 .top-actions .btn-panel');
   await open.click({ timeout: 15_000 });
   const panel = page.locator('.b640 .app.has-panel > aside.panel-col');
@@ -148,7 +148,7 @@ async function mockConsultant(page: Page, mocks: ConsultantMocks = {}) {
           quotas: [
             {
               key: 'coach_turns',
-              label: 'Сообщения консультанту',
+              label: 'Сообщения ИИ-консультанту',
               limit: 30,
               used: 18,
               remaining: 12,
@@ -319,7 +319,7 @@ test.describe('B660: «Консультант» нового кабинета', 
   test('вопрос и ответ на месте; ввод закреплён внизу панели', async ({ page }) => {
     const { sent } = await openConsultant(page, '/app/consultant', { memory: [] });
     const panel = page.locator('.b640 aside.panel-col');
-    const field = panel.getByLabel('Ваш вопрос консультанту');
+    const field = panel.getByLabel('Ваш вопрос ИИ-консультанту');
     await field.fill('А что с Гринкодом?');
     await field.press('Enter');
     await expect(panel.locator('.msg.me').last()).toHaveText('А что с Гринкодом?');
@@ -334,7 +334,7 @@ test.describe('B660: «Консультант» нового кабинета', 
   test('ответ не пришёл: «Повторить» шлёт тот же вопрос тем же ключом', async ({ page }) => {
     const { sent } = await openConsultant(page, '/app/consultant', { turn: 'fail', memory: [] });
     const panel = page.locator('.b640 aside.panel-col');
-    const field = panel.getByLabel('Ваш вопрос консультанту');
+    const field = panel.getByLabel('Ваш вопрос ИИ-консультанту');
     await field.fill('Как это сформулировать?');
     await field.press('Enter');
     const error = panel.locator('.chat > .res-row.is-err');
@@ -350,7 +350,7 @@ test.describe('B660: «Консультант» нового кабинета', 
   test('предел сообщений: ввод закрыт, строка ведёт к тарифам', async ({ page }) => {
     await openConsultant(page, '/app/consultant', { turn: 'limit', memory: [] });
     const panel = page.locator('.b640 aside.panel-col');
-    const field = panel.getByLabel('Ваш вопрос консультанту');
+    const field = panel.getByLabel('Ваш вопрос ИИ-консультанту');
     await field.fill('Как это сформулировать?');
     await field.press('Enter');
     const line = panel.locator('form.compose.is-off .cmp-line');
@@ -459,7 +459,7 @@ test.describe('B660: «Консультант» нового кабинета', 
     await panel.getByRole('button', { name: 'Новый разговор' }).click();
     await expect(panel.locator('.msg')).toHaveCount(0);
     expect(consultant.closed).toBe(1);
-    await expect(panel.getByLabel('Ваш вопрос консультанту')).toBeVisible();
+    await expect(panel.getByLabel('Ваш вопрос ИИ-консультанту')).toBeVisible();
     await panel.getByRole('link', { name: 'Все разговоры' }).click();
     await panel.locator('ul.hist.hist2 > li').first().locator('a').click();
     await expect(page).toHaveURL(/\/app\/consultant\?conversation=c0$/u);
@@ -468,7 +468,7 @@ test.describe('B660: «Консультант» нового кабинета', 
     await panel.getByRole('button', { name: 'Продолжить разговор' }).click();
     await expect(page).toHaveURL(/\/app\/consultant$/u);
     await expect(panel.locator('.msg.me').first()).toHaveText(FEED[0].content);
-    await expect(panel.getByLabel('Ваш вопрос консультанту')).toBeVisible();
+    await expect(panel.getByLabel('Ваш вопрос ИИ-консультанту')).toBeVisible();
     expect(consultant.resumed).toEqual(['c0']);
   });
 
@@ -481,7 +481,7 @@ test.describe('B660: «Консультант» нового кабинета', 
     await expectGates(page, { only: GATES_BESIDE_SECTION });
     await panel.getByRole('button', { name: 'Начать' }).click();
     await expect(page).toHaveURL(/\/app\/consultant$/u);
-    await expect(panel.getByLabel('Ваш вопрос консультанту')).toBeVisible();
+    await expect(panel.getByLabel('Ваш вопрос ИИ-консультанту')).toBeVisible();
   });
 
   test('B700: панель открывается над «Вакансиями» и закрывается без ухода с раздела', async ({
@@ -493,7 +493,7 @@ test.describe('B660: «Консультант» нового кабинета', 
     await expect(page.locator('[data-b640-node="s07"]')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.b640 aside.panel-col')).toHaveCount(0);
     const open = mobile
-      ? page.getByRole('link', { name: /Консультант: открыть/u })
+      ? page.getByRole('link', { name: /ИИ-консультант: открыть/u })
       : page.locator('.b640 .top-actions .btn-panel');
     await open.click();
     const panel = page.locator('.b640 .app.has-panel > aside.panel-col');
@@ -501,7 +501,7 @@ test.describe('B660: «Консультант» нового кабинета', 
     await expect(page).toHaveURL(/\/app\/vacancies$/u);
     await expect(page.getByTestId('cabinet-b640')).toHaveAttribute('data-dialog', '1');
     await expect(page.getByTestId('cabinet-b640')).toHaveAttribute('data-active', 'vacancies');
-    await expect(panel.locator('.ph-conv')).toHaveText('Консультант · Вакансии');
+    await expect(panel.locator('.ph-conv')).toHaveText('ИИ-консультант · Вакансии');
     await expect(page.locator('.b640 .top-actions .btn-panel')).toHaveCount(0);
     await expect(panel.locator('.msg.me').first()).toHaveText(FEED[0].content);
     await expectGates(page);
@@ -522,8 +522,8 @@ test.describe('B660: «Консультант» нового кабинета', 
     const calls = await mockConsultant(page);
     await page.goto('/app/responses/app-intouch/interview', { waitUntil: 'domcontentloaded' });
     const panel = await openPanelOver(page, testInfo.project.name === 'mobile-390');
-    await panel.getByLabel('Ваш вопрос консультанту').fill('Что меня спросят на этом интервью?');
-    await panel.getByLabel('Ваш вопрос консультанту').press('Enter');
+    await panel.getByLabel('Ваш вопрос ИИ-консультанту').fill('Что меня спросят на этом интервью?');
+    await panel.getByLabel('Ваш вопрос ИИ-консультанту').press('Enter');
     await expect(panel.locator('.msg.me').last()).toHaveText('Что меня спросят на этом интервью?');
     await expect.poll(() => calls.sent.length).toBe(1);
     expect(calls.sent[0]?.subject).toEqual({ kind: 'application', id: 'app-intouch' });
@@ -535,8 +535,8 @@ test.describe('B660: «Консультант» нового кабинета', 
     const calls = await mockConsultant(page);
     await page.goto('/app/vacancies/companies/intouchgroup', { waitUntil: 'domcontentloaded' });
     const panel = await openPanelOver(page, testInfo.project.name === 'mobile-390');
-    await panel.getByLabel('Ваш вопрос консультанту').fill('Стоит ли сюда откликаться?');
-    await panel.getByLabel('Ваш вопрос консультанту').press('Enter');
+    await panel.getByLabel('Ваш вопрос ИИ-консультанту').fill('Стоит ли сюда откликаться?');
+    await panel.getByLabel('Ваш вопрос ИИ-консультанту').press('Enter');
     await expect.poll(() => calls.sent.length).toBe(1);
     expect(calls.sent[0]?.subject).toEqual({ kind: 'company', id: 'intouchgroup' });
   });
@@ -547,8 +547,8 @@ test.describe('B660: «Консультант» нового кабинета', 
     const calls = await mockConsultant(page, { subjectMissing: true });
     await page.goto('/app/responses/app-gone/interview', { waitUntil: 'domcontentloaded' });
     const panel = await openPanelOver(page, testInfo.project.name === 'mobile-390');
-    await panel.getByLabel('Ваш вопрос консультанту').fill('Что меня спросят?');
-    await panel.getByLabel('Ваш вопрос консультанту').press('Enter');
+    await panel.getByLabel('Ваш вопрос ИИ-консультанту').fill('Что меня спросят?');
+    await panel.getByLabel('Ваш вопрос ИИ-консультанту').press('Enter');
     await expect(panel.locator('.msg').last()).toContainText('Гринкод');
     expect(calls.sent.map((turn) => turn.subject)).toEqual([
       { kind: 'application', id: 'app-gone' },
@@ -564,7 +564,7 @@ test.describe('B660: «Консультант» нового кабинета', 
     await expect(page.locator('[data-b640-node="s03"]')).toContainText('Ищу работу');
     await expect(page.locator('.b640 .bell:visible .dot')).toHaveText('2');
     await expect(page.locator('.b640 aside.panel-col .ph-conv')).toHaveText(
-      'Консультант · Сегодня',
+      'ИИ-консультант · Сегодня',
     );
     await expectGates(page);
   });

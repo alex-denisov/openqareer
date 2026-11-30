@@ -58,7 +58,7 @@ const LADOGA: readonly Row[] = [
   { id: 'g', text: 'Найм руководителей', status: 'unmatched' },
 ];
 
-describe('coachVerdict: «Вывод консультанта» по требованиям (a02d)', () => {
+describe('coachVerdict: «Вывод ИИ-консультанта» по требованиям (a02d)', () => {
   it('verdict, the strongest match, and the question to prepare for, as in the mockup', () => {
     expect(coachVerdict(view(LADOGA, 86))).toBe(
       'Стоит откликаться: 6 из 7 требований есть в профиле, самое сильное — «Платёжные системы». ' +

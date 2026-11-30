@@ -78,7 +78,7 @@ describe('a03: холодный вход (B645)', () => {
       });
       const root = mounted.container;
       expect(root.querySelectorAll('.li-sec-t')).toHaveLength(7);
-      expect(root.textContent).toContain('Готовим тексты для «О себе» и «Опыта»');
+      expect(root.textContent).toContain('Готовим тексты для «О себе» и опыта');
       expect(byText(root, '.li-new', 'Руковожу разработкой платёжной платформы.')).toBeNull();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(4_000);

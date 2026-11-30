@@ -157,7 +157,7 @@ function newAllowed(view: PanelView, historyEmpty: boolean): boolean {
 
 function headTitle(view: PanelView, stage: CoachTurnStage | null): string | null {
   if (view.kind === 'history') return null;
-  if (view.kind === 'dialog' && view.resumeFactId) return 'Консультант · Резюме';
+  if (view.kind === 'dialog' && view.resumeFactId) return 'ИИ-консультант · Резюме';
   return view.kind === 'review' ? 'Записи на проверку' : panelTitle(stage);
 }
 

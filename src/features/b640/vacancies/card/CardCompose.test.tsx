@@ -189,12 +189,12 @@ describe('карточка вакансии: «Написать» открыва
     expect(root.querySelector('.lk-inline')?.textContent).toContain('Черновик');
   });
 
-  it('«Вывод консультанта» — свёрнутый блок сразу под черновиком (макет a02d, #v4-coach)', () => {
+  it('«Вывод ИИ-консультанта» — свёрнутый блок сразу под черновиком (макет a02d, #v4-coach)', () => {
     fitView = readyFit;
     const root = open({ kind: 'known_contact', target: { contactId: 'c-p1' } });
     click(byText(root, 'button', 'Написать Роману'));
     const summary = root.querySelector('summary#v4-coach');
-    expect(summary?.textContent).toBe('Вывод консультанта');
+    expect(summary?.textContent).toBe('Вывод ИИ-консультанта');
     const fold = summary?.closest('details');
     expect(fold?.open).toBe(false);
     expect(fold?.previousElementSibling?.matches('section.lead')).toBe(true);
@@ -202,7 +202,7 @@ describe('карточка вакансии: «Написать» открыва
     expect(fold?.textContent).toContain('Спросят про «Найм руководителей» — в профиле этого нет');
   });
 
-  it('без процента совпадения блока «Вывод консультанта» нет', () => {
+  it('без процента совпадения блока «Вывод ИИ-консультанта» нет', () => {
     const root = open({ kind: 'known_contact', target: { contactId: 'c-p1' } });
     click(byText(root, 'button', 'Написать Роману'));
     expect(root.querySelector('#v4-coach')).toBeNull();

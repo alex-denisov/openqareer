@@ -51,11 +51,11 @@ export function confirmRewrittenPlaces(
   });
 }
 
-/** «Пункты консультанта: «…»; «…». Место подтверждено вами» — what the accept wrote. */
+/** «Пункты ИИ-консультанта: «…»; «…». Место подтверждено вами» — what the accept wrote. */
 export function describeAcceptedBullets(bulletTexts: readonly string[]): string {
   const bullets = bulletTexts.map((text) => `«${text}»`).join('; ');
   return bullets
-    ? `Пункты консультанта: ${bullets}. Место подтверждено вами`
+    ? `Пункты ИИ-консультанта: ${bullets}. Место подтверждено вами`
     : 'Место подтверждено вами';
 }
 
@@ -64,7 +64,7 @@ export interface RewriteHistoryText {
   readonly details: readonly string[];
 }
 
-const ACCEPTED_BULLETS = /^Пункты консультанта: «(.*)»\. Место подтверждено вами$/s;
+const ACCEPTED_BULLETS = /^Пункты (?:ИИ-)?консультанта: «(.*)»\. Место подтверждено вами$/s;
 
 /** Bullet texts back out of a logged `describeAcceptedBullets` value. */
 export function acceptedBulletsOf(applied: string): string[] {

@@ -308,7 +308,7 @@ function RestSources({ days, hasRead }: RestSourcesProps) {
         ))}
       <LinkSource
         icon="chat"
-        title="Рассказать консультанту"
+        title="Рассказать ИИ-консультанту"
         action="Начать разговор"
         path={CONSULTANT_PATH}
       />

@@ -83,11 +83,11 @@ describe('адреса узлов нового кабинета (B649)', () => {
       for (const tab of tabSet.tabs) expect(nodeByCode(tab.code), `${id}: ${tab.label}`).toBeDefined();
     }
     expect(B640_TAB_SETS.profile.tabs.map((tab) => tab.label)).toEqual([
-      'Опыт',
+      'Мой опыт',
       'Цифровой след',
       'LinkedIn',
       'hh.ru',
-      'Контакты',
+      'Мои связи',
       'Журнал',
       'История изменений',
     ]);

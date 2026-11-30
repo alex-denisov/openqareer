@@ -29,7 +29,7 @@ describe('Composer', () => {
   it('разметка макета', () => {
     view = mount(
       <Composer
-        label="Ваш вопрос консультанту"
+        label="Ваш вопрос ИИ-консультанту"
         placeholder="Спросите своими словами"
         onSubmit={() => undefined}
       />,

@@ -134,7 +134,7 @@ const REFUSALS = {
   notCheckable: {
     status: 422,
     code: 'skill_quiz_not_checkable',
-    message: 'Этот навык тестом не проверить. Разберите его в беседе с консультантом.',
+    message: 'Этот навык тестом не проверить. Разберите его в беседе с ИИ-консультантом.',
     retryable: false,
   },
   busy: {

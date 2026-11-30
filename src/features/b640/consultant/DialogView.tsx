@@ -184,7 +184,7 @@ function Ask({ onSubmit, busy, limit, tariffsPath }: AskProps) {
   const dictation = useVoiceInput(setText);
   return (
     <Composer
-      label="Ваш вопрос консультанту"
+      label="Ваш вопрос ИИ-консультанту"
       placeholder="Спросите своими словами"
       onSubmit={onSubmit}
       busy={busy}

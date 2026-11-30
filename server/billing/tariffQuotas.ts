@@ -53,7 +53,7 @@ export const TARIFF_QUOTAS: Readonly<Record<QuotaPlanId, Readonly<Record<QuotaKe
 export const QUOTA_LABELS: Readonly<Record<QuotaKey, string>> = {
   applications: 'Отклики с резюме и письмом',
   auto_applications: 'Автоотклики',
-  coach_turns: 'Ходы консультанта',
+  coach_turns: 'Ходы ИИ-консультанта',
   interview_trainings: 'Тренировки интервью',
   linkedin_drafts: 'Черновики LinkedIn',
 };

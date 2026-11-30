@@ -143,7 +143,7 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect(thirtyFirst.statusCode).toBe(402);
     const error = thirtyFirst.json().error;
     expect(error.code).toBe('quota_exhausted');
-    expect(error.message).toContain('Ходы консультанта');
+    expect(error.message).toContain('Ходы ИИ-консультанта');
     expect(error.message).toContain('Basic');
     expect(error.details).toMatchObject({
       quota: 'coach_turns',
