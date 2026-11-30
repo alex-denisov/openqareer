@@ -18,7 +18,7 @@ interface Source {
   readonly place?: string;
   /** Должность или квалификация на языке профиля: идёт в строку только по-русски. */
   readonly title?: string;
-  /** Цитата факта не о месте, а о кандидате (стаж, досье): идёт в строку, если она русская и короткая. */
+  /** Цитата факта не о месте, а о кандидате (стаж, записи о себе): идёт в строку, если она русская и короткая. */
   readonly ownQuote: boolean;
 }
 
@@ -72,7 +72,7 @@ function profileSource(
   return { ownQuote: true };
 }
 
-/** Где в профиле записан факт: раздел резюме или строка досье, привязанная к месту работы. */
+/** Где в профиле записан факт: раздел резюме или запись о себе, привязанная к месту работы. */
 function sourceOf(draft: ResumeDraft, factId: string, quote: string): Source | null {
   if (factId.startsWith(PROFILE)) {
     const [section = '', ...rest] = factId.slice(PROFILE.length).split(':');

@@ -72,7 +72,7 @@ describe('vacancyFitCitations: «Место · коротко» по-русск�
     expect(lines).toEqual({ a: 'Россети Цифра · Вице-президент по технологиям' });
   });
 
-  it('настоящее название компании вместо маски; факт досье — по месту, где он записан', () => {
+  it('настоящее название компании вместо маски; факт из записей о себе — по месту, где он записан', () => {
     const lines = cite([
       assess('a', 'matched', ['m-desc', 'Built entire technology infrastructure from scratch']),
       assess('b', 'partial', ['m-bullet', 'Мы внедряли IoT и ERP.']),
