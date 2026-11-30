@@ -12,7 +12,7 @@ function RetryLine({ onRetry }: { readonly onRetry: () => void }) {
   return (
     <StatusLine
       state="err"
-      text="Контакты не загрузились"
+      text="Связи не загрузились"
       action={
         <button className="btn is-sm" type="button" onClick={onRetry}>
           Повторить
@@ -27,7 +27,7 @@ function Empty() {
   return (
     <section className="lead col-wide" aria-labelledby="ct-empty">
       <h2 className="lead-title" id="ct-empty">
-        Контакты
+        Мои связи
       </h2>
       <div className="vl-empty" role="status">
         <p className="vl-empty-t">Связей пока нет</p>

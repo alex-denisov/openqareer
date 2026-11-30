@@ -73,7 +73,7 @@ export interface SkillQuizSubmitResult {
 
 const ERROR_TEXTS: Readonly<Record<string, string>> = {
   skill_quiz_not_checkable:
-    'Этот навык тестом не проверить. Разберите его в беседе с консультантом.',
+    'Этот навык тестом не проверить. Разберите его в беседе с ИИ-консультантом.',
   skill_quiz_busy: 'Тест уже собирается. Подождите несколько секунд.',
   skill_quiz_unavailable: 'Не удалось собрать вопросы. Попробуйте ещё раз через минуту.',
   skill_not_in_profile: 'Этого навыка нет в профиле. Обновите страницу.',

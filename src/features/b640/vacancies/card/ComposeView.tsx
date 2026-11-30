@@ -111,7 +111,7 @@ function CoachFold({ vacancyId }: { readonly vacancyId: string }) {
   const verdict = coachVerdict(useVacancyFit(vacancyId).view);
   if (verdict === null) return null;
   return (
-    <Fold title="Вывод консультанта" summaryId="v4-coach">
+    <Fold title="Вывод ИИ-консультанта" summaryId="v4-coach">
       <p className="mod-text">{verdict}</p>
     </Fold>
   );

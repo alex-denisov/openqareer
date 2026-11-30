@@ -56,7 +56,7 @@ function TierCard({ tier, summary, state }: TierProps) {
       ) : null}
       <ul>
         <Quota label="Отклики" value={tier.applications} />
-        <Quota label="Сообщения консультанту" value={tier.coachTurns} />
+        <Quota label="Сообщения ИИ-консультанту" value={tier.coachTurns} />
         <Quota label="Пробные интервью" value={tier.interviews} />
         <Quota label="Посты LinkedIn" value={tier.posts} />
         {tier.id === 'free'

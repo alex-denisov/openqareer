@@ -74,8 +74,8 @@ function Bell({ className, active, count, critical, opensPanel = false }: BellPr
 }
 
 function coachLabel(open: boolean, dot: boolean): string {
-  if (open) return 'Консультант: свернуть';
-  return dot ? 'Консультант: открыть. Есть предложение' : 'Консультант: открыть';
+  if (open) return 'ИИ-консультант: свернуть';
+  return dot ? 'ИИ-консультант: открыть. Есть предложение' : 'ИИ-консультант: открыть';
 }
 
 /** Кнопка консультанта: адрес остаётся у ссылки (новая вкладка), нажатие открывает панель. */
@@ -93,7 +93,7 @@ function useCoachToggle() {
 
 type BellState = Pick<BellProps, 'active' | 'count' | 'critical'>;
 
-/** Правая часть полосы 1440 и 1176; при открытой панели кнопки «Консультант» нет (макет K1). */
+/** Правая часть полосы 1440 и 1176; при открытой панели кнопки «ИИ-консультант» нет (макет K1). */
 function TopActions({ bell, tariffs }: { readonly bell: BellState; readonly tariffs: boolean }) {
   const coach = useCoachToggle();
   return (
@@ -102,7 +102,7 @@ function TopActions({ bell, tariffs }: { readonly bell: BellState; readonly tari
       {coach.open ? null : (
         <Link className="btn is-quiet btn-panel" to={CONSULTANT_PATH} onClick={coach.toggle}>
           <Icon name="chat" />
-          Консультант
+          ИИ-консультант
         </Link>
       )}
       <Link

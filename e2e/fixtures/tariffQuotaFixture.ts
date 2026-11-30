@@ -11,7 +11,7 @@ const LIMITS: Record<FixtureQuotaPlan, readonly [number, number, number, number,
 const KEYS = [
   ['applications', 'Отклики с резюме и письмом'],
   ['auto_applications', 'Автоотклики'],
-  ['coach_turns', 'Ходы консультанта'],
+  ['coach_turns', 'Ходы ИИ-консультанта'],
   ['interview_trainings', 'Тренировки интервью'],
   ['linkedin_drafts', 'Черновики LinkedIn'],
 ] as const;

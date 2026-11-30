@@ -160,7 +160,7 @@ function proposeHandler(running: RunningRewrites): Handler {
         request,
         503,
         'rewrite_unavailable',
-        'Консультант сейчас недоступен.',
+        'ИИ-консультант сейчас недоступен.',
         true,
       );
     }
@@ -174,7 +174,7 @@ function proposeHandler(running: RunningRewrites): Handler {
         request,
         502,
         'rewrite_failed',
-        'Консультант не успел подготовить формулировки. Попробуйте ещё раз.',
+        'ИИ-консультант не успел подготовить формулировки. Попробуйте ещё раз.',
         true,
       );
     }
@@ -206,7 +206,7 @@ function staleError(request: FastifyRequest, reply: FastifyReply) {
     request,
     409,
     'rewrite_stale',
-    'Факты или места работы изменились. Обновите профиль, и консультант предложит заново.',
+    'Факты или места работы изменились. Обновите профиль, и ИИ-консультант предложит заново.',
     true,
   );
 }

@@ -103,7 +103,7 @@ function Experience({ view, draft, income }: ExperienceProps) {
   return (
     <ProfileSection
       id="sec-exp"
-      title="Опыт"
+      title="Мой опыт"
       open
       count={experienceSummary(draft.experience, new Date())}
     >

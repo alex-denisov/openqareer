@@ -220,7 +220,7 @@ test.describe('B645 a03: профиль LinkedIn по макету', () => {
     await mock(page, { view: { kind: 'no_import' } });
     await page.goto(PROFILE, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.app-works li')).toHaveText(
-      ['Оптимизация профиля', 'Посты и комментарии', 'Контакты'],
+      ['Оптимизация профиля', 'Посты и комментарии', 'Мои связи'],
       { timeout: 15_000 },
     );
     await expect(page.locator('.li-sec')).toHaveCount(0);

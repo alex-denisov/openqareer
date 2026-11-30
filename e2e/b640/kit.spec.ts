@@ -95,7 +95,7 @@ test.describe('B649: витрина общих компонентов', () => {
 
   test('панель ввода: Enter отправляет', async ({ page }) => {
     await openKit(page, '?view=composer');
-    const field = section(page, 'composer').getByLabel('Ваш вопрос консультанту');
+    const field = section(page, 'composer').getByLabel('Ваш вопрос ИИ-консультанту');
     await field.fill('Как сменить роль?');
     await field.press('Enter');
     await expect(section(page, 'composer').locator('.msg.me').last()).toHaveText(

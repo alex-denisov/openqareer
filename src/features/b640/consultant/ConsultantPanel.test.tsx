@@ -253,10 +253,10 @@ describe('панель консультанта: разговор (K1)', () => {
     // Панель — окно с подписью: экранный чтец называет её по заголовку.
     expect(panel.getAttribute('role')).toBe('dialog');
     expect(document.getElementById(panel.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
-      'Консультант · Вакансии',
+      'ИИ-консультант · Вакансии',
     );
     expect(panel.querySelector('.panel-head.ph2 .ph-title.ph-conv')?.textContent).toBe(
-      'Консультант · Вакансии',
+      'ИИ-консультант · Вакансии',
     );
     const back = panel.querySelector('a.ph-back') as HTMLAnchorElement;
     expect(back.getAttribute('aria-label')).toBe('Все разговоры');
@@ -324,7 +324,7 @@ describe('панель консультанта: разговор (K1)', () => {
     const area = ask(root, 'А что с Гринкодом?');
     expect(area.value).toBe('');
     expect([...root.querySelectorAll('.msg.me')].at(-1)?.textContent).toBe('А что с Гринкодом?');
-    expect(root.querySelector('.typing')?.textContent).toBe('Консультант печатает');
+    expect(root.querySelector('.typing')?.textContent).toBe('ИИ-консультант печатает');
     expect(api.sendCoachTurn.mock.calls[0][0]).toMatchObject({
       content: 'А что с Гринкодом?',
       stage: 'vacancies',

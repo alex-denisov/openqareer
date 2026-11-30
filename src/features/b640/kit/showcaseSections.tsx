@@ -156,7 +156,7 @@ export type ComposerShowcaseState = 'ask' | 'closed' | 'recording';
 
 function KitComposer({ state, onAsk }: { state: ComposerShowcaseState; onAsk: (t: string) => void }) {
   const [dictated, setDictated] = useState('Из 9 наняла 6, остальные перешли из другой команды.');
-  const common = { label: 'Ваш вопрос консультанту', placeholder: 'Спросите своими словами' };
+  const common = { label: 'Ваш вопрос ИИ-консультанту', placeholder: 'Спросите своими словами' };
   if (state === 'closed') {
     const dictation = { ...KIT_DICTATION, recording: false };
     return <Composer {...common} onSubmit={onAsk} dictation={dictation} closed={<KitLimitLine />} />;

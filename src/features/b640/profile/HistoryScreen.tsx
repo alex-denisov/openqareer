@@ -11,7 +11,7 @@ import { useHistoryFeed, type FeedState } from './useHistoryFeed';
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const HISTORY_TIP =
-  'С 2 ноября. Каждая правка профиля записывается с датой. Правки консультанта попадают в профиль только после вашего «Верно». «Отменить» возвращает прежнее значение и тоже попадает в историю.';
+  'С 2 ноября. Каждая правка профиля записывается с датой. Правки ИИ-консультанта попадают в профиль только после вашего «Верно». «Отменить» возвращает прежнее значение и тоже попадает в историю.';
 
 function loadFirstPage(signal: AbortSignal) {
   return getProfileHistory(0, signal);
