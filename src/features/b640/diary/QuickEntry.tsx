@@ -113,6 +113,7 @@ export function QuickEntry(props: QuickEntryProps) {
         />
       ) : null}
       {dictation.denied ? <StatusLine state="err" text="Нет доступа к микрофону" /> : null}
+      {dictation.notice ? <StatusLine state="err" text={dictation.notice} /> : null}
     </>
   );
 }

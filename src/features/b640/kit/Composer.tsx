@@ -14,6 +14,8 @@ export interface ComposerDictation {
   readonly settling: boolean;
   /** Показать «Нет доступа к микрофону». */
   readonly denied: boolean;
+  /** Другой отказ голосового ввода: запись не началась или не распознана (.app). */
+  readonly notice?: string | null;
   /** Начать запись: сказанное дописывается к тексту поля (нужен управляемый `text`). */
   readonly start: (currentText: string) => void;
   readonly stop: () => void;
@@ -80,13 +82,20 @@ function ModeOff() {
   );
 }
 
-function MicDenied({ shown }: { readonly shown: boolean }) {
+function VoiceToast({
+  denied,
+  notice,
+}: {
+  readonly denied: boolean;
+  readonly notice?: string | null;
+}) {
+  const text = denied ? 'Нет доступа к микрофону' : notice;
   return (
     <div className="cmp-toast-wrap" role="status">
-      {shown ? (
+      {text ? (
         <p className="cmp-toast">
-          <Icon name="micoff" />
-          Нет доступа к микрофону
+          <Icon name={denied ? 'micoff' : 'warn'} />
+          {text}
         </p>
       ) : null}
     </div>
@@ -127,7 +136,9 @@ function useComposerMode(onVoice: ComposerProps['onVoice'], dictation?: Composer
 }
 
 function formClass(hasText: boolean, off: boolean): string {
-  return ['compose', 'cmp', hasText ? 'has-text' : '', off ? 'is-off' : ''].filter(Boolean).join(' ');
+  return ['compose', 'cmp', hasText ? 'has-text' : '', off ? 'is-off' : '']
+    .filter(Boolean)
+    .join(' ');
 }
 
 /**
@@ -182,7 +193,7 @@ export function Composer(props: ComposerProps) {
         ) : null}
         {hasMenu && off ? <ModeOff /> : null}
       </div>
-      <MicDenied shown={denied} />
+      <VoiceToast denied={denied} notice={dictation?.notice} />
     </form>
   );
 }
