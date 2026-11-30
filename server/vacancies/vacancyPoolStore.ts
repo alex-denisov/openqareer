@@ -293,6 +293,8 @@ export interface VacancyPoolStore {
   /** B797: верх подборки в сверку живости и чтение очереди воркером обслуживания. */
   requestSelectionLiveness?(vacancyIds: readonly string[], nowMs?: number): void;
   closedSelection?(): ReadonlySet<string>;
+  /** B702: то же вне веб-потока, ответ живёт минуту. */
+  closedSelectionAsync?(): Promise<ReadonlySet<string>>;
   selectionRecentlyChecked?(id: string, nowMs?: number): boolean;
   dueSelectionLiveness?(limit: number, nowMs?: number): string[];
   markSelectionLivenessTried?(vacancyId: string, nowMs?: number): void;
