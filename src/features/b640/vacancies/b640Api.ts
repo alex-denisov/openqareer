@@ -9,6 +9,7 @@ import {
 } from '../../coach/matchedVacancyApi';
 import type { VacanciesScreenState } from '../../vacancies/VacanciesScreenFilters';
 import { DEFAULT_LIST_SORT, type SortKey, type SortState } from './list/sortModel';
+import { untilListBuilt } from './listBuilding';
 
 const BASE = '/api/v1/candidate/b640';
 export const B640_PAGE_SIZE = 20;
@@ -105,10 +106,8 @@ export async function getSortedMatchedPage(
   days: number | null = null,
   money: ServerMoney | null = null,
 ): Promise<PageResult<MatchedVacancyItem>> {
-  const response = await apiFetch(`${BASE}/matched-vacancies?${matchedPageQuery(sort, roles, offset, days, money)}`, {
-    signal,
-  });
-  return readPage<MatchedVacancyItem>(response);
+  const url = `${BASE}/matched-vacancies?${matchedPageQuery(sort, roles, offset, days, money)}`;
+  return readPage<MatchedVacancyItem>(await untilListBuilt(() => apiFetch(url, { signal }), signal));
 }
 
 /**
@@ -122,7 +121,8 @@ export async function getFirstListPage(
   const query = new URLSearchParams(matchedPageQuery(DEFAULT_LIST_SORT, filters?.roles ?? [], 0));
   query.set('tz', candidateTimeZone());
   if (!filters) query.set('roles', 'campaign');
-  return readMatchedPage(await apiFetch(`${BASE}/matched-vacancies?${query}`, { signal }));
+  const url = `${BASE}/matched-vacancies?${query}`;
+  return readMatchedPage(await untilListBuilt(() => apiFetch(url, { signal }), signal));
 }
 
 export async function getApplicationQuota(signal?: AbortSignal): Promise<B640ApplicationQuota> {

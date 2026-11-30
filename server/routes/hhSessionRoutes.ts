@@ -26,7 +26,15 @@ import { draftHhResumeEdits, hhResumeLanguage } from '../domain/hhResumeEdits';
 import { localizeHhResumeEditsDetailed, type LocalizedHhEdits } from '../domain/hhResumeEditTranslation';
 import { hasVariants, hhResumeVariantSubject } from '../domain/hhResumeVariant';
 import { reviewHhResumes } from '../domain/hhResumeReview';
-import { chooseHhResume, mergedContents, resumesForVacancy, saveHhCopy, titleRank, withoutOtherCopies } from './hhVacancyResume';
+import {
+  chooseHhResume,
+  mergedContents,
+  resumesForVacancy,
+  reusableCopy,
+  saveHhCopy,
+  titleRank,
+  withoutOtherCopies,
+} from './hhVacancyResume';
 import { withHhEmployerNames } from '../domain/hhAboutCleanup';
 import { cachedEdits, editsCacheKey, hhEditsInput, rememberEdits, readWithSections, selectedWithSections, type SelectedWithSections } from './hhResumeEditsInput';
 import type { VacancyCluster } from '../domain/unifiedVacancy';
@@ -176,15 +184,39 @@ const getResumes: Handler = async (deps, request, reply) => {
   const snapshot = deps.hh.getSnapshot(candidateId);
   const query = reviewQuerySchema.safeParse(request.query ?? {});
   const vacancyId = query.success ? query.data.vacancyId : undefined;
-  return { data: snapshot ? visibleResumes(deps, snapshot, vacancyId) : null, meta: { requestId: request.id } };
+  return { data: snapshot ? visibleResumes(deps, candidateId, snapshot, vacancyId) : null, meta: { requestId: request.id } };
 };
 
 /** B678: тексты остальных резюме нужны только сверке на сервере, в интерфейс они не уходят. */
-function visibleResumes(deps: RouteDeps, snapshot: HhResumeSnapshot, vacancyId: string | undefined) {
+function visibleResumes(
+  deps: BoundDeps,
+  candidateId: string,
+  snapshot: HhResumeSnapshot,
+  vacancyId: string | undefined,
+) {
   const shown = vacancyId ? resumesForVacancy(deps, snapshot, vacancyId) : snapshot;
   const { contents: _contents, choices: _choices, copies, ...visible } = shown;
-  const copy = vacancyId ? copies?.[vacancyId] : undefined;
+  const copy = vacancyId
+    ? (copies?.[vacancyId] ?? reusableCopy(shown, vacancyId, sentCopyIds(deps, candidateId, copies)))
+    : undefined;
   return copy ? { ...visible, copy } : visible;
+}
+
+/** B787: копии, с которыми отклик по их вакансии уже ушёл. */
+function sentCopyIds(
+  deps: BoundDeps,
+  candidateId: string,
+  copies: HhResumeSnapshot['copies'],
+): ReadonlySet<string> {
+  const sent = Object.entries(copies ?? {}).flatMap(([vacancyId, copy]) =>
+    copy.copyId &&
+    deps.hh
+      .attemptsFor(candidateId, vacancyId)
+      .some((attempt) => attempt.outcome === 'sent' && attempt.resumeId === copy.copyId)
+      ? [copy.copyId]
+      : [],
+  );
+  return new Set(sent);
 }
 
 /** Выбор резюме для одной вакансии: другие вакансии и общий выбор не меняются. */
@@ -201,7 +233,7 @@ const putChoice: Handler = async (deps, request, reply) => {
   }
   const next = chooseHhResume(snapshot, vacancyId, chosen);
   deps.hh.saveSnapshot(candidateId, next);
-  return { data: visibleResumes(deps, next, vacancyId), meta: { requestId: request.id } };
+  return { data: visibleResumes(deps, candidateId, next, vacancyId), meta: { requestId: request.id } };
 };
 
 /** B787: что известно о копии под вакансию; `null` — копии больше нет. */
@@ -218,7 +250,7 @@ const putCopy: Handler = async (deps, request, reply) => {
   const { vacancyId, copy } = parsed.data;
   const next = saveHhCopy(snapshot, vacancyId, copy);
   deps.hh.saveSnapshot(candidateId, next);
-  return { data: visibleResumes(deps, next, vacancyId), meta: { requestId: request.id } };
+  return { data: visibleResumes(deps, candidateId, next, vacancyId), meta: { requestId: request.id } };
 };
 
 /** Общий выбор: прежний, если резюме ещё в списке; прочитанное заново обновляет его текст. */
@@ -254,7 +286,7 @@ const putResumes: Handler = async (deps, request, reply) => {
   deps.hh.saveSnapshot(candidateId, snapshot);
   // B690: резюме прочитаны в окне hh.ru — вход жив, уведомление «вход истёк» больше не нужно.
   resolveHhLoginNotice(deps, request, candidateId);
-  return { data: visibleResumes(deps, snapshot, vacancyId), meta: { requestId: request.id } };
+  return { data: visibleResumes(deps, candidateId, snapshot, vacancyId), meta: { requestId: request.id } };
 };
 
 /** B678: какое из прочитанных резюме hh.ru подходит вакансии платформы и чего в каждом не хватает. */
