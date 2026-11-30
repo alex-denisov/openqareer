@@ -11,7 +11,6 @@ import { buildNodePath } from '../../routes';
 import { BarPart } from '../Bar';
 import { BriefBlock } from './BriefBlock';
 import { AppliedLink } from '../card/AppliedLink';
-import { companyFacts } from '../card/CompanyBlock';
 import {
   detailMoneyNote,
   detailMoneyText,
@@ -193,7 +192,6 @@ export function DetailRow({ item, env, responseId }: DetailRowProps) {
   const friend = useFriend(cluster.id);
   const company = cluster.canonicalCompany ?? '';
   const card = useDetailCompany(company)?.company;
-  const { sourceTip } = companyFacts({ item, sources: card?.sources });
   const industry = card?.industry || cluster.companyFeatures?.industry;
   return (
     <tr className="vt-detail-row">
@@ -219,7 +217,6 @@ export function DetailRow({ item, env, responseId }: DetailRowProps) {
                 </>
               ) : null}
             </span>
-            {sourceTip ? <SourceTip label="Откуда эти сведения" text={sourceTip} /> : null}
           </p>
           {friend ? (
             <p className="vs-fr">
