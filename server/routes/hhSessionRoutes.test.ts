@@ -360,9 +360,35 @@ describe('B787: копия резюме hh.ru под вакансию', () => {
     await call(app, 'PUT', RESUMES, flagged, SNAPSHOT);
     const read = async (query: string) => (await call(app, 'GET', `${RESUMES}${query}`, flagged)).json().data;
     expect((await read('?vacancyId=v-1')).copy).toEqual(COPY);
-    expect((await read('?vacancyId=v-2')).copy).toBeUndefined();
+    // Неотправленная копия того же исходного предлагается другой вакансии (перепривязка).
+    expect((await read('?vacancyId=v-2')).copy).toEqual(COPY);
     expect((await read('')).copies).toBeUndefined();
     expect((await put(app, null)).json().data.copy).toBeUndefined();
+  });
+
+  it('копия перепривязывается к новой вакансии и у прежней больше не числится', async () => {
+    const { app } = await setup();
+    await call(app, 'PUT', RESUMES, flagged, SNAPSHOT);
+    await put(app, COPY);
+    const moved = await call(app, 'PUT', `${RESUMES}/copy`, flagged, { vacancyId: 'v-2', copy: COPY });
+    expect(moved.json().data.copy).toEqual(COPY);
+    const v1 = (await call(app, 'GET', `${RESUMES}?vacancyId=v-1`, flagged)).json().data;
+    // У v-1 своей копии нет — ей та же предлагается снова, пока отклик не ушёл; записи у v-1 нет.
+    expect(v1.copy).toEqual(COPY);
+  });
+
+  it('копия, с которой отклик ушёл, другой вакансии не предлагается', async () => {
+    const { app } = await setup();
+    const resumes = [...SNAPSHOT.resumes, { id: 'copy1', title: 'Копия' }];
+    await call(app, 'PUT', RESUMES, flagged, { ...SNAPSHOT, resumes });
+    await call(app, 'PUT', `${RESUMES}/copy`, flagged, {
+      vacancyId: '123456',
+      copy: { ...COPY, stage: 'ready' },
+    });
+    const started = (await call(app, 'POST', APPLY, flagged, attempt({ resumeId: 'copy1' }))).json().data;
+    await call(app, 'POST', `${APPLY}/${started.attemptId}/result`, flagged, { outcome: 'sent' });
+    const other = (await call(app, 'GET', `${RESUMES}?vacancyId=v-2`, flagged)).json().data;
+    expect(other.copy).toBeUndefined();
   });
 
   it.each([
