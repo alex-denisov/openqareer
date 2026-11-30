@@ -315,4 +315,10 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     expect(await create(started)).toEqual({ ok: false, code: 'copy_needs_publish' });
     expect(log.filter((line) => line.startsWith('edit'))).toEqual(['edit title new']);
   });
+  it('copyId из оригиналов владельца (knownIds) — ни одной правки, остановка', async () => {
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'other' };
+    expect(await create(started)).toEqual({ ok: false, code: 'not_a_copy' });
+    expect(deps.edit).not.toHaveBeenCalled();
+    expect(deps.hide).not.toHaveBeenCalled();
+  });
 });

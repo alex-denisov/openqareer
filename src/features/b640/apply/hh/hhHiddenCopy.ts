@@ -269,6 +269,8 @@ async function run(
   onStep({ kind: 'copying' });
   const made = await ownCopy(deps, input);
   const copyId = made.copyId ?? stop('copy_unconfirmed');
+  // Правки и скрытие — только копии: оригиналы владельца (knownIds) не трогаются никогда.
+  if (made.knownIds.includes(copyId) || copyId === made.sourceId) stop('not_a_copy');
   const copy: Owned = { ...made, copyId };
   onStep({ kind: 'hiding' });
   // Запись не удалась — копию всё равно скрываем: видимой она не остаётся.
