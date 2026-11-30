@@ -262,7 +262,7 @@ export class MatchedPoolSnapshots {
       : held
         ? this.staleWaitMs
         : (options.waitMs ?? this.waitMs);
-    return this.awaitCompute(key, compute, held, waitMs);
+    return this.awaitCompute(key, compute, held, waitMs, scopeKey);
   }
 
   /**
@@ -328,13 +328,14 @@ export class MatchedPoolSnapshots {
     compute: () => Promise<MatchedVacancyItem[]>,
     stored: Snapshot | undefined,
     waitMs: number | undefined,
+    scopeKey?: string,
   ): Promise<MatchedVacancyItem[]> {
     try {
       const running = this.pending.get(key);
       if (!running && this.pending.size >= this.maxEntries) {
         throw new VacancyMatchUnavailable('vacancy_match_queue_full', 0, this.pending.size);
       }
-      const computation = running ?? this.computeInto(key, compute);
+      const computation = running ?? this.computeInto(key, compute, scopeKey);
       const items = await this.within(computation, waitMs);
       if (items !== WAIT_EXPIRED) return items;
       // The build goes on behind the answer; it is not a failure to log.
@@ -367,9 +368,14 @@ export class MatchedPoolSnapshots {
     return Promise.race([computation, expired]).finally(() => clearTimeout(timer));
   }
 
+  /**
+   * B702 (prod 30.11 10:21Z): a list built from nothing never became the stand-in of its roles, so
+   * the next edited fact waited 12 s and got 503. A finished build is the last list of its scope.
+   */
   private computeInto(
     key: string,
     compute: () => Promise<MatchedVacancyItem[]>,
+    scopeKey?: string,
   ): Promise<MatchedVacancyItem[]> {
     const poolWrites = this.poolWrites;
     const computation: Promise<MatchedVacancyItem[]> = Promise.resolve()
@@ -378,6 +384,7 @@ export class MatchedPoolSnapshots {
         if (this.pending.get(key) === computation) {
           const now = this.clock();
           this.entries.set(key, { items, storedAt: now, poolWrites });
+          if (scopeKey !== undefined) this.lastOfScope.set(scopeKey, key);
           this.evict(now);
           this.persist(key, { items, storedAt: now });
         }
