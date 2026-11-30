@@ -53,6 +53,21 @@ function listOf(draft: ResumeDraft, section: ListSection): readonly ListItem[] {
   return ((draft as unknown as Record<string, unknown>)[section] ?? []) as readonly ListItem[];
 }
 
+/**
+ * Служебные ссылки места (хронология, логотип, группа работодателя): кандидат их не видит,
+ * поэтому их смена — не правка профиля. `bulletMemoryIds` сюда не входит: это строки результата.
+ */
+export function isInternalField(key: string): boolean {
+  return /(MemoryId|MediaId)$/u.test(key) || key === 'employerGroupKey';
+}
+
+function visible(item: ListItem | undefined): string {
+  if (!item) return '';
+  return canonical(
+    Object.fromEntries(Object.entries(item).filter(([key]) => !isInternalField(key))) as ListItem,
+  );
+}
+
 function canonical(item: ListItem | undefined): string {
   if (!item) return '';
   const sorted = Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)));
@@ -91,8 +106,8 @@ export function diffProfileDrafts(
     const newItems = new Map(listOf(next, section).map((item) => [item.id, item]));
     const ids = [...new Set([...oldItems.keys(), ...newItems.keys()])];
     return ids.flatMap((id) => {
+      if (visible(oldItems.get(id)) === visible(newItems.get(id))) return [];
       const [was, now] = [canonical(oldItems.get(id)), canonical(newItems.get(id))];
-      if (was === now) return [];
       const label = itemLabel((newItems.get(id) ?? oldItems.get(id)) as ListItem);
       return [{ section, itemId: id, label, previous: was, applied: now }];
     });
@@ -189,7 +204,11 @@ function changedFields(previous: string, applied: string): [string, string] | nu
   const after = parsedItem(applied);
   if (!before || !after) return null;
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
-    (key) => key !== 'id' && JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+    (key) =>
+      key !== 'id' &&
+      key !== 'bulletMemoryIds' &&
+      !isInternalField(key) &&
+      JSON.stringify(before[key]) !== JSON.stringify(after[key]),
   );
   if (keys.length === 0) return null;
   const side = (item: Record<string, unknown>) =>

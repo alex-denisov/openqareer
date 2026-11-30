@@ -21,6 +21,7 @@ import { EMPTY_RESUME_DRAFT } from '../domain/resumeDraft';
 import { buildResumeStudioProjection } from '../domain/resumeStudio';
 import { LEGACY_REWRITE_PREFIX, legacyRewriteItems } from './profileHistoryRewrites';
 import { experienceFactIds } from './careerCommandDispatcher';
+import { experienceEntryView } from './profileHistoryBullets';
 
 export const PROFILE_HISTORY_PAGE_SIZE = 20;
 const CANDIDATE_CONFIRMED = 'candidate-confirmed';
@@ -85,20 +86,29 @@ export function listProfileHistory(
   ];
   // Правки до журнала сделаны консультантом.
   const legacy = source === 'candidate' ? [] : allLegacy;
+  const snapshot = store.getSnapshot(candidateId);
+  const statements = new Map(snapshot.memory.map((memory) => [memory.id, memory.statement]));
+  const shown = (actor?: ProfileHistorySource) =>
+    store.profileChangeLog
+      .list(candidateId, 0, Math.max(1, store.profileChangeLog.count(candidateId, actor)), actor)
+      .entries.map((entry) => toHistoryItem(entry, (id) => statements.get(id) ?? null))
+      .filter((item): item is ProfileHistoryItem => item !== null);
+  const visible = shown(source);
+  const all = source ? shown().length : visible.length;
   const window = (page + 1) * PROFILE_HISTORY_PAGE_SIZE;
-  const { entries, total } = store.profileChangeLog.list(candidateId, 0, window, source);
-  const merged = [...entries.map(toHistoryItem), ...legacy]
+  const merged = [...visible, ...legacy]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(page * PROFILE_HISTORY_PAGE_SIZE, window);
   return {
     entries: merged,
-    total: total + legacy.length,
+    total: visible.length + legacy.length,
     page,
     pageSize: PROFILE_HISTORY_PAGE_SIZE,
     sources: {
-      all: store.profileChangeLog.count(candidateId) + allLegacy.length,
-      candidate: store.profileChangeLog.count(candidateId, 'candidate'),
-      consultant: store.profileChangeLog.count(candidateId, 'consultant') + allLegacy.length,
+      all: all + allLegacy.length,
+      candidate: source === 'candidate' ? visible.length : shown('candidate').length,
+      consultant:
+        (source === 'consultant' ? visible.length : shown('consultant').length) + allLegacy.length,
     },
   };
 }
@@ -113,8 +123,14 @@ function describeEntry(entry: ProfileChangeEntry) {
   return describeSectionChange(entry.section, entry.previous, entry.applied);
 }
 
-function toHistoryItem(entry: ProfileChangeEntry): ProfileHistoryItem {
-  return {
+/** Строка истории; `null` — правка без видимых изменений (только служебные ссылки места). */
+function toHistoryItem(
+  entry: ProfileChangeEntry,
+  statementOf: (memoryId: string) => string | null,
+): ProfileHistoryItem | null {
+  const view = experienceEntryView(entry, statementOf);
+  if (view.kind === 'hidden') return null;
+  const item = {
     id: entry.id,
     actor: entry.actor,
     section: entry.section,
@@ -128,6 +144,9 @@ function toHistoryItem(entry: ProfileChangeEntry): ProfileHistoryItem {
     createdAt: entry.createdAt,
     revertedAt: entry.revertedAt,
   };
+  return view.kind === 'resultLine'
+    ? { ...item, label: view.label, previousText: view.previousText, appliedText: view.appliedText }
+    : item;
 }
 
 /**
