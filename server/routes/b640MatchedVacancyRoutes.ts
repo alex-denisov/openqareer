@@ -17,6 +17,7 @@ import {
 import { trim } from '../vacancies/matchedVacancyPage';
 import { readMatchedSnapshot } from '../vacancies/matchedPoolContext';
 import type { MatchedVacancyItem } from '../vacancies/multiSourceVacancyEngine';
+import { VacancyMatchUnavailable } from '../vacancies/vacancyMatchReader';
 import { addStoredVacancyLevels } from '../vacancies/storedVacancyLevels';
 import {
   campaignMeta,
@@ -117,6 +118,7 @@ async function readList(
   candidateId: string,
   context: B640ListContext,
   query: Query,
+  snapshotWaitMs?: number,
 ) {
   const startedAt = performance.now();
   const order = savedOrder(deps, candidateId);
@@ -130,6 +132,7 @@ async function readList(
     context.targetRoles,
     context.targetLevel,
     context.geography,
+    snapshotWaitMs === undefined ? {} : { waitMs: snapshotWaitMs },
   );
   const { registry: sourceRegistry } = cachedMatchedSourceRegistry(deps.multiSourceEngine);
   const listAt = performance.now();
@@ -303,6 +306,50 @@ function withinDays(rows: Rows, query: Query): Rows {
   return withinLastDays(rows, days, new Date(), careerTimeZone(query));
 }
 
+/**
+ * B702 (prod 30.11 10:21Z): with no list of these roles to stand in, the reader waited 12 s for a
+ * build of 20-90 s and got 503. The screen keeps «Загружаем подборку…» and asks again; the build
+ * goes on behind the answer.
+ */
+const LIST_SNAPSHOT_WAIT_MS = 2_500;
+const LIST_BUILDING_RETRY_MS = 3_000;
+
+const isMatchTimeout = (error: unknown): boolean =>
+  error instanceof VacancyMatchUnavailable && error.message === 'vacancy_match_timeout';
+
+async function readListOrBuilding(
+  deps: RouteDeps,
+  request: FastifyRequest,
+  candidateId: string,
+  context: B640ListContext,
+  query: Query,
+): Promise<Awaited<ReturnType<typeof readList>> | undefined> {
+  try {
+    return await readList(deps, request, candidateId, context, query, LIST_SNAPSHOT_WAIT_MS);
+  } catch (error) {
+    if (!isMatchTimeout(error)) throw error;
+    request.log.info({ waitedMs: LIST_SNAPSHOT_WAIT_MS }, 'b640-matched-building');
+    return undefined;
+  }
+}
+
+function buildingResponse(request: FastifyRequest, query: Query, roles: ListQuery['roles']) {
+  return {
+    data: [],
+    meta: {
+      requestId: request.id,
+      building: true,
+      retryAfterMs: LIST_BUILDING_RETRY_MS,
+      sort: { by: query.sort, direction: query.direction },
+      total: 0,
+      offset: query.offset,
+      limit: query.limit,
+      nextOffset: null,
+      ...roles,
+    },
+  };
+}
+
 interface ListQuery {
   readonly query: Query;
   /** Роли, которые подставил сервер; их не выбирали — пусто. */
@@ -337,12 +384,12 @@ const getMatchedVacancies = async (
     ? undefined
     : await sealedAnswer(deps, backgroundDeps, request, candidate.id, context, query);
   if (sealed) return { ...sealed, meta: { ...sealed.meta, ...roles } };
-  const read = await readList(deps, request, candidate.id, context, query);
+  const read = await readListOrBuilding(deps, request, candidate.id, context, query);
+  if (!read) return buildingResponse(request, query, roles);
   const { list, fitLimit, targetLevel } = read;
   const orderStartedAt = performance.now();
   const ordered = await orderRows(deps, request, candidate.id, context, read, query);
   logListTiming(request, query, read.timing, performance.now() - orderStartedAt);
-  const { byFit } = ordered;
   const { offset: _offset, limit: _limit, ...view } = query;
   const pagesKey = `${candidate.id}|${JSON.stringify(view)}`;
   const rows = inPageOrder(pagesKey, withinMoney(withinDays(ordered.rows, query), query), query.offset);
@@ -351,7 +398,7 @@ const getMatchedVacancies = async (
   const live = await withShownPageFitViews(deps, candidate.id, levels);
   const data = withMarketSalary(deps, withOrderedPercents(live, rows.slice(query.offset)));
   // Подсчёт процентов идёт по порядку совпадения, а не по выбранному столбцу.
-  const work = fitWorkIds(byFit, query.offset, fitLimit);
+  const work = fitWorkIds(ordered.byFit, query.offset, fitLimit);
   startFitWork(backgroundDeps, candidate.id, { ...work, data: live }, { offset: query.offset, fitLimit }, request);
   return {
     data,

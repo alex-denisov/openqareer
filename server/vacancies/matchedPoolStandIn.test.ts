@@ -90,3 +90,19 @@ describe('roles rebuilt by the machine keep the snapshots (B702, prod 24.11 16:2
     expect(await read()).not.toBe(before);
   });
 });
+
+describe('a list built from nothing stands in too (B702, prod 30.11 10:21Z)', () => {
+  it('the background pass built it once; the next edited fact reads it, not a 503', async () => {
+    const pool = new MatchedPoolSnapshots({ waitMs: 20, staleWaitMs: 10 });
+    await pool.readAsync('one', 'facts-1', build('built'), { scope: 'cto', awaitRebuild: true });
+    const read = await pool.readAsync('one', 'facts-2', never, { scope: 'cto' });
+    expect(read[0]?.cluster.id).toBe('built');
+  });
+
+  it('a reader that built it stands it in as well', async () => {
+    const pool = new MatchedPoolSnapshots({ waitMs: 20, staleWaitMs: 10 });
+    await pool.readAsync('one', 'facts-1', build('built'), { scope: 'cto' });
+    const read = await pool.readAsync('one', 'facts-2', never, { scope: 'cto' });
+    expect(read[0]?.cluster.id).toBe('built');
+  });
+});
