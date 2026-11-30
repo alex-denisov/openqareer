@@ -52,6 +52,18 @@ function evidenceText(
 }
 
 /**
+ * B800 (29.11): строка у требования — «Место · коротко» по-русски из `view.cited`; сырая цитата
+ * резюме идёт, только пока сервер не прислал `cited` (старый ответ). Нет строки — нет цитаты.
+ */
+function quoteOf(
+  view: VacancyFitView | undefined,
+  id: string,
+  evidence: readonly { readonly quote: string }[],
+): string | undefined {
+  return view?.cited ? view.cited[id] : evidence[0]?.quote;
+}
+
+/**
  * Требования, по которым посчитан процент, с тем же вердиктом, что у предложения над списком
  * (навык, следующий из опыта, — «есть»); условия и обязанности в список не идут.
  */
@@ -62,7 +74,7 @@ export function fitRows(view: VacancyFitView | undefined): readonly FitRow[] {
       id: requirement.id,
       text: requirement.label?.trim() || requirement.text,
       status,
-      evidence: evidenceText(status, evidence[0]?.quote, impliedRole),
+      evidence: evidenceText(status, quoteOf(view, requirement.id, evidence), impliedRole),
       canCheck: status === 'partial' || status === 'unknown',
     };
   });
@@ -77,36 +89,26 @@ export function listedRows(view: VacancyFitView | undefined): readonly FitRow[] 
       id: requirement.id,
       text: requirement.label?.trim() || requirement.text,
       status: partial ? status : ('unknown' as const),
-      evidence: partial ? evidenceText(status, evidence[0]?.quote, undefined) : 'желательно',
+      evidence: partial
+        ? evidenceText(status, quoteOf(view, requirement.id, evidence), undefined)
+        : 'желательно',
       canCheck: false,
     };
   });
   return [...fitRows(view), ...wishes];
 }
 
-/** «Требования: 6 из 7 есть в профиле»; без процента — «Требования из текста вакансии · 7». */
+/** «Требования: 6 из 7 есть в профиле»; без процента — «Требования · 7» (v04h). */
 export function requirementsLabel(view: VacancyFitView | undefined): string {
   const coverage = view?.result?.coverage;
   if (vacancyFitPercent(view) === null || !coverage) {
-    return `Требования из текста вакансии · ${fitRows(view).length}`;
+    return `Требования · ${fitRows(view).length}`;
   }
   return `Требования: ${coverage.matched} из ${coverage.total} есть в профиле`;
 }
 
-function shortDate(iso: string | undefined): string {
-  const date = iso ? new Date(iso) : undefined;
-  if (!date || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    timeZone: 'Europe/Moscow',
-  }).format(date);
-}
-
-/** «Требования — из текста вакансии, hh.ru, 11.11 · 7 требований». */
-export function sourceLine(view: VacancyFitView | undefined, sourceName: string): string {
+/** «7 требований» под списком: только число из данных, без площадки и даты (решение владельца 30.11). */
+export function countLine(view: VacancyFitView | undefined): string {
   const count = fitRows(view).length;
-  const date = shortDate(view?.result?.calculatedAt);
-  const head = ['из текста вакансии', sourceName, date].filter(Boolean).join(', ');
-  return `Требования — ${head} · ${count} ${pluralRu(count, 'требование', 'требования', 'требований')}`;
+  return `${count} ${pluralRu(count, 'требование', 'требования', 'требований')}`;
 }

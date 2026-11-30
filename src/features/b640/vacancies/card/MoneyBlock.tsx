@@ -5,7 +5,7 @@ import type { MatchedVacancyItem } from '../../../coach/cabinetTypes';
 import type { CampaignMetaView } from '../../../coach/matchedVacancyApi';
 import { BarPart } from '../Bar';
 import { usePreferredMoneyCurrency } from '../../account/usePreferredMoneyCurrency';
-import { moneyLines, targetMoneyCurrency } from './moneyLines';
+import { moneyLines, scaleLabel, targetMoneyCurrency } from './moneyLines';
 import { moneyScale, type Expectation, type MoneyScale } from './moneyScale';
 import { SrcTip } from './SrcTip';
 
@@ -33,14 +33,10 @@ function verdictText(scale: MoneyScale): string {
   return `Ваши ожидания ${VERDICTS[scale.verdict ?? 'inside']} ${against}`;
 }
 
-function Scale({ scale }: { readonly scale: MoneyScale }) {
+function Scale({ scale, label }: { readonly scale: MoneyScale; readonly label: string }) {
   return (
     <>
-      <div
-        className="vg-scale"
-        role="img"
-        aria-label="Шкала: рынок, вилка вакансии и ваши ожидания"
-      >
+      <div className="vg-scale" role="img" aria-label={label}>
         {scale.market ? (
           <BarPart className="vg-mk" start={scale.market.start} size={scale.market.size} />
         ) : null}
@@ -76,7 +72,7 @@ function Scale({ scale }: { readonly scale: MoneyScale }) {
 /** «Деньги»: сумма, при пересчёте — исходная и курс; шкала рынка и вилки, если есть оценка рынка. */
 export function MoneyBlock({ item, rates, campaign, expectation }: MoneyBlockProps) {
   const titleId = useId();
-  const lines = moneyLines(item, rates, useTargetCurrency(campaign));
+  const lines = moneyLines(item, rates, useTargetCurrency(campaign), expectation);
   if (!lines) return null;
   const market = item.explanation.marketSalary;
   const scale = moneyScale(market, monthlySalary(item.cluster.salary, rates), rates, expectation);
@@ -97,7 +93,16 @@ export function MoneyBlock({ item, rates, campaign, expectation }: MoneyBlockPro
             <b>{verdictText(scale)}</b>
           </p>
         ) : null}
-        {scale ? <Scale scale={scale} /> : null}
+        {scale ? (
+          <Scale
+            scale={scale}
+            label={scaleLabel(
+              item,
+              { fork: Boolean(scale.fork), me: scale.me !== undefined },
+              expectation,
+            )}
+          />
+        ) : null}
       </div>
     </section>
   );

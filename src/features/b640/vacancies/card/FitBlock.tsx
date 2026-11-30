@@ -8,7 +8,6 @@ import { FitWhy } from './FitWhy';
 export interface FitBlockProps {
   readonly state: FitBlockState;
   readonly view: VacancyFitView | undefined;
-  readonly sourceName: string;
   readonly onRetry: () => void;
   /** v04f: риск страны для окна «Почему». */
   readonly risk?: string;
@@ -56,15 +55,7 @@ function NoPercent({ hidden }: { readonly hidden: boolean }) {
   );
 }
 
-function Counted({
-  view,
-  sourceName,
-  risk,
-}: {
-  readonly view: VacancyFitView;
-  readonly sourceName: string;
-  readonly risk?: string;
-}) {
+function Counted({ view, risk }: { readonly view: VacancyFitView; readonly risk?: string }) {
   const percent = vacancyFitPercent(view) ?? 0;
   const tone = `is-${vacancyFitTier(percent)}`;
   return (
@@ -75,16 +66,16 @@ function Counted({
       <span className="v4-fit-bar" role="img" aria-label={`Совпадение ${percent} %`}>
         <BarPart className={tone} size={percent} />
       </span>
-      <FitWhy percent={percent} view={view} sourceName={sourceName} risk={risk} />
+      <FitWhy percent={percent} view={view} risk={risk} />
     </div>
   );
 }
 
 /** Совпадение с профилем во всех состояниях: считаем, не вышло, нет профиля, мало требований, число. */
-export function FitBlock({ state, view, sourceName, onRetry, risk }: FitBlockProps) {
+export function FitBlock({ state, view, onRetry, risk }: FitBlockProps) {
   if (state === 'busy') return <Counting />;
   if (state === 'err') return <Failed onRetry={onRetry} />;
   if (state === 'none') return <NoProfile />;
   if (state === 'few' || !view) return <NoPercent hidden={Boolean(view?.textHidden)} />;
-  return <Counted view={view} sourceName={sourceName} risk={risk} />;
+  return <Counted view={view} risk={risk} />;
 }

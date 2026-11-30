@@ -108,16 +108,23 @@ export function estimateResult(
 const isWide = ({ step, precision, donor }: EstimateResult): boolean =>
   step !== 'direct' || donor === true || precision.endsWith('-region');
 
-/** Наружу — только диапазон в месяц, валюта, налог, дата и признак широкой оценки. */
+/** Наружу — диапазон в месяц, валюта, налог, дата, признак широкой оценки и число вакансий под ней. */
 export function estimateView(result: EstimateResult): MarketSalaryEstimateView {
   const { low, high, currency, period, tax, computedAt } = result.estimate;
+  const count = result.vacancies ?? 0;
   const month = monthlyMarketEstimate({
     low,
     high,
     currency,
     period: period === 'year' ? 'year' : 'month',
   });
-  return { ...month, tax, computedAt, ...(isWide(result) ? { wide: true } : {}) };
+  return {
+    ...month,
+    tax,
+    computedAt,
+    ...(isWide(result) ? { wide: true } : {}),
+    ...(count > 0 ? { vacancyCount: count } : {}),
+  };
 }
 
 export type SalaryEstimator = (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VacancyFitView } from '../../../../../shared/vacancyFit';
 import { vacancyFitSentence } from '../../../vacancies/vacancyFitModel';
-import { fitBlockState, fitRows, listedRows, requirementsLabel, sourceLine } from './fitRows';
+import { countLine, fitBlockState, fitRows, listedRows, requirementsLabel } from './fitRows';
 
 function req(id: string, text: string, skill = true) {
   return {
@@ -128,7 +128,7 @@ describe('fitRows', () => {
     expect(fitRows(wish).map((row) => row.id)).toEqual(['a', 'b', 'c']);
     expect(listedRows(wish).map((row) => row.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(listedRows(wish)[3]).toMatchObject({ evidence: 'желательно', canCheck: false });
-    expect(sourceLine(wish, 'hh.ru')).toContain('· 3 требования');
+    expect(countLine(wish)).toBe('3 требования');
     const duty = view({ result: { ...base.result!, duties: ['d'] } });
     expect(listedRows(duty)).toHaveLength(3);
   });
@@ -143,7 +143,7 @@ describe('requirementsLabel', () => {
   it('«N из M есть в профиле» по покрытию', () => {
     expect(requirementsLabel(view())).toBe('Требования: 2 из 4 есть в профиле');
   });
-  it('без процента — «Требования из текста вакансии · N»', () => {
+  it('без процента — «Требования · N» (v04h)', () => {
     const none = view({
       result: {
         ...view().result!,
@@ -152,15 +152,13 @@ describe('requirementsLabel', () => {
         coveragePercent: null,
       },
     });
-    expect(requirementsLabel(none)).toBe('Требования из текста вакансии · 4');
+    expect(requirementsLabel(none)).toBe('Требования · 4');
   });
 });
 
-describe('sourceLine', () => {
-  it('строка источника с числом и датой', () => {
-    expect(sourceLine(view(), 'hh.ru')).toBe(
-      'Требования — из текста вакансии, hh.ru, 11.11 · 4 требования',
-    );
+describe('countLine', () => {
+  it('под списком только число требований, без площадки и даты', () => {
+    expect(countLine(view())).toBe('4 требования');
   });
 });
 
@@ -188,5 +186,37 @@ describe('fitBlockState', () => {
   });
   it('мало требований — few', () => {
     expect(fitBlockState(view({ state: 'no_requirements', result: undefined }), false)).toBe('few');
+  });
+});
+
+describe('B800 29.11: строка «Место · коротко» с сервера вместо цитаты', () => {
+  it('есть cited — строка из него, частично с пометкой, без строки — пусто, а не цитата', () => {
+    const cited = view({ cited: { b: 'Россети Цифра · Вице-президент по технологиям' } });
+    const rows = fitRows(cited);
+    expect(rows[0]).toMatchObject({ id: 'a', evidence: '' });
+    expect(rows[1]).toMatchObject({
+      id: 'b',
+      evidence: 'частично · Россети Цифра · Вице-президент по технологиям',
+    });
+    expect(rows[2]).toMatchObject({ evidence: 'неизвестно' });
+  });
+  it('частичное пожелание тоже берёт строку из cited', () => {
+    const wish = view({
+      requirements: [...view().requirements, { ...req('e', 'Kafka'), importance: 'low' as const }],
+      cited: { e: 'Финтех Лаб · ИТ-директор' },
+      result: {
+        ...view().result!,
+        assessments: [
+          ...view().result!.assessments,
+          {
+            requirementId: 'e',
+            status: 'partial',
+            evidence: [{ factId: 'f', quote: 'Kafka streams' }],
+          },
+        ],
+      },
+    });
+    const row = listedRows(wish).find((item) => item.id === 'e');
+    expect(row?.evidence).toBe('частично · Финтех Лаб · ИТ-директор');
   });
 });

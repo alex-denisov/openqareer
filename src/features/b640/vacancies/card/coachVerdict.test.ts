@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VacancyFitView } from '../../../../../shared/vacancyFit';
-import { coachVerdict } from './coachVerdict';
+import { coachVerdict, fitSheetVerdict } from './coachVerdict';
 
 type Status = 'matched' | 'partial' | 'unmatched' | 'unknown';
 
@@ -103,5 +103,21 @@ describe('coachVerdict: «Вывод консультанта» по требо�
   it('no percent: no verdict', () => {
     expect(coachVerdict(undefined)).toBeNull();
     expect(coachVerdict({ ...view(LADOGA, 86), state: 'processing' })).toBeNull();
+  });
+});
+
+describe('fitSheetVerdict: вывод в окне «Почему N %» (v04o)', () => {
+  it('решение, счёт и самое сильное совпадение одной фразой, без вопроса и списка навыков', () => {
+    expect(fitSheetVerdict(view(LADOGA, 86))).toBe(
+      'Стоит откликаться: 6 из 7 требований есть в профиле, включая «Платёжные системы».',
+    );
+  });
+
+  it('совпадений нет — без «включая»; процента нет — вывода нет', () => {
+    const none = LADOGA.map((row) => ({ ...row, status: 'unmatched' as const }));
+    expect(fitSheetVerdict(view(none, 0))).toBe(
+      'Скорее не стоит: 0 из 7 требований есть в профиле.',
+    );
+    expect(fitSheetVerdict(undefined)).toBeNull();
   });
 });

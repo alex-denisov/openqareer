@@ -137,7 +137,7 @@ function MoneyScale({ item, env }: { item: MatchedVacancyItem; env: RowEnv }) {
         </span>
       ) : null}
       {compare ? <span className="vs-k vs-cmp">{compare}</span> : null}
-      <SourceTip label="Откуда это число" text={detailMoneyNote(item)} />
+      <SourceTip label="Откуда это число" text={detailMoneyNote(item, expectation)} />
     </div>
   );
 }

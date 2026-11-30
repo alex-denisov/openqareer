@@ -55,8 +55,8 @@ let mounted: Mounted | undefined;
 afterEach(() => mounted?.unmount());
 
 describe('ReqsBox раскрытие', () => {
-  it('раскрывается списком с пометкой у каждого требования и строкой источника', () => {
-    mounted = mount(<ReqsBox view={view} sourceName="hh.ru" />);
+  it('раскрывается списком с пометкой у каждого требования и числом требований', () => {
+    mounted = mount(<ReqsBox view={view} />);
     const row = mounted.container.querySelector('button.v4-req-row')!;
     expect(row.textContent).toBe('Требования: 1 из 3 есть в профиле');
     click(row);
@@ -65,7 +65,7 @@ describe('ReqsBox раскрытие', () => {
     expect(items.map((li) => li.className)).toEqual(['is-met', 'is-part', 'is-no']);
     expect(items.every((li) => li.querySelector('svg'))).toBe(true);
     expect(mounted.container.querySelector('.v4-reqs-open .v4-fd-src')?.textContent).toBe(
-      'Требования — из текста вакансии, hh.ru, 11.11 · 3 требования',
+      '3 требования',
     );
   });
 });
