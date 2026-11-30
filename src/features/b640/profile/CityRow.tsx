@@ -94,7 +94,7 @@ export function CityRow({ draft }: { readonly draft: ResumeDraft }) {
   const city = residenceCity(draft);
   if (editing) return <CityEditor initial={city ?? ''} onClose={() => setEditing(false)} />;
   return (
-    <p className="phead-city">
+    <p className={city ? 'phead-city' : 'phead-city is-ask'}>
       <span>{city ? `Город: ${city}` : 'Где вы ищете работу?'}</span>
       <button
         type="button"

@@ -29,6 +29,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* B811: вопрос о городе читается целиком — переносится, а не обрезается. */
+  .b640 .phead-city.is-ask > span {
+    white-space: normal;
+  }
+  /* B811: ссылки раскрытых «Условий» на телефоне стоят каждая своей строкой. */
+  .b640 .terms-row > a.row-act {
+    display: flex;
+    inline-size: fit-content;
+  }
   .b640 .phead-cedit {
     display: grid;
     gap: var(--career-space-2);
