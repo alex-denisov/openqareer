@@ -40,7 +40,20 @@ function List({ title, children }: { readonly title: string; readonly children: 
   );
 }
 
-function Sections({ duties, requirements, conditions }: VacancySections) {
+const requirementItems = (lines: VacancySections['requirements']) =>
+  lines.map(({ text, mark }, index) => (
+    <li key={index}>
+      {text}
+      {mark ? (
+        <>
+          {' · '}
+          <span className="miss">{mark}</span>
+        </>
+      ) : null}
+    </li>
+  ));
+
+function Sections({ duties, requirements, conditions, wishes = [] }: VacancySections) {
   return (
     <Section>
       <List title="Задачи">
@@ -48,19 +61,8 @@ function Sections({ duties, requirements, conditions }: VacancySections) {
           <li key={index}>{text}</li>
         ))}
       </List>
-      <List title="Требования">
-        {requirements.map(({ text, mark }, index) => (
-          <li key={index}>
-            {text}
-            {mark ? (
-              <>
-                {' · '}
-                <span className="miss">{mark}</span>
-              </>
-            ) : null}
-          </li>
-        ))}
-      </List>
+      <List title="Требования">{requirementItems(requirements)}</List>
+      <List title="Будет плюсом">{requirementItems(wishes)}</List>
       <List title="Условия">
         {conditions.map((text, index) => (
           <li key={index}>{text}</li>

@@ -69,3 +69,22 @@ describe('ReqsBox раскрытие', () => {
     );
   });
 });
+
+describe('пожелания в «Требованиях» (B794)', () => {
+  it('идут отдельным списком под «Будет плюсом», вне «N из M» и числа требований', async () => {
+    const withWish = {
+      ...view,
+      requirements: [...view.requirements, requirement('w', 'Опыт в HealthTech')],
+      result: { ...view.result!, duties: ['w'], wishes: ['w'] },
+    } as unknown as VacancyFitView;
+    mounted = await mount(<ReqsBox view={withWish} />);
+    await click(mounted.container.querySelector('button')!);
+    const lists = mounted.container.querySelectorAll('ul');
+    expect(lists).toHaveLength(2);
+    expect(lists[0]!.textContent).not.toContain('HealthTech');
+    expect(lists[1]!.textContent).toContain('HealthTech');
+    expect(mounted.container.textContent).toContain('Будет плюсом');
+    expect(mounted.container.textContent).toContain('1 из 3');
+    expect(mounted.container.textContent).toContain('3 требования');
+  });
+});

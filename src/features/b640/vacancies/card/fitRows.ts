@@ -80,9 +80,9 @@ export function fitRows(view: VacancyFitView | undefined): readonly FitRow[] {
   });
 }
 
-/** Строки карточки: посчитанные, за ними пожелания, которых профиль не показывает, — вне счёта. */
-export function listedRows(view: VacancyFitView | undefined): readonly FitRow[] {
-  const wishes = wishRequirements(view).map((requirement) => {
+/** Пожелания, которых профиль не показывает: в «Требованиях» отдельно и вне счёта. */
+export function wishRows(view: VacancyFitView | undefined): readonly FitRow[] {
+  return wishRequirements(view).map((requirement) => {
     const { status, evidence } = requirementVerdict(view, requirement.id);
     const partial = status === 'partial';
     return {
@@ -95,7 +95,11 @@ export function listedRows(view: VacancyFitView | undefined): readonly FitRow[] 
       canCheck: false,
     };
   });
-  return [...fitRows(view), ...wishes];
+}
+
+/** Строки карточки: посчитанные, за ними пожелания. */
+export function listedRows(view: VacancyFitView | undefined): readonly FitRow[] {
+  return [...fitRows(view), ...wishRows(view)];
 }
 
 /** «Требования: 6 из 7 есть в профиле»; без процента — «Требования · 7» (v04h). */

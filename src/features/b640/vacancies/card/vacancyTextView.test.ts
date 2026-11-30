@@ -47,6 +47,12 @@ const brief = {
 };
 
 describe('vacancySections (B800)', () => {
+  it('пожелания — отдельным списком, не среди требований (B794)', () => {
+    const sections = vacancySections({ ...brief, wishes: ['Опыт в антифроде.'] }, fit);
+    expect(sections?.wishes).toEqual([{ text: 'Опыт в антифроде.', mark: 'нет в профиле' }]);
+    expect(sections?.requirements.map(({ text }) => text)).not.toContain('Опыт в антифроде.');
+  });
+
   it('все требования текста; пометки только из готового расчёта, слово целиком', () => {
     expect(vacancySections(brief, fit)).toEqual({
       duties: ['Вести команду'],
