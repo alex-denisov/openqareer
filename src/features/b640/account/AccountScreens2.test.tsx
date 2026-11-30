@@ -32,7 +32,6 @@ const api = vi.hoisted(() => ({
   createPlanRequest: vi.fn(),
   getDeletion: vi.fn(),
   requestDeletion: vi.fn(),
-  restoreAccount: vi.fn(),
   getAppPreferences: vi.fn(),
   saveAppPreferences: vi.fn(),
   getSearchConsent: vi.fn(),
@@ -69,7 +68,6 @@ vi.mock('./appPreferencesApi', () => ({
 vi.mock('./accountDeletionApi', () => ({
   getAccountDeletion: api.getDeletion,
   requestAccountDeletion: api.requestDeletion,
-  restoreAccount: api.restoreAccount,
 }));
 vi.mock('../../resume/resumeExport', () => ({ triggerFileDownload: api.download }));
 vi.mock('../../shell/candidateBillingApi', () => ({
@@ -293,7 +291,8 @@ describe('n05 «Согласия и данные»', () => {
     expect([...dialog()!.querySelectorAll('.c5-list li')].map((item) => item.textContent)).toEqual([
       'Профиль, отклики и дневник сотрутся через 30 дней.',
       'Автоотклики и публикации по расписанию остановятся сразу.',
-      'До конца этого срока аккаунт можно вернуть.',
+      'Вход закроется сразу, на всех устройствах.',
+      'Вернуть аккаунт до конца срока: privacy@openqareer.com.',
     ]);
     click(button(dialog()!, 'Оставить'));
     await settle();
@@ -305,23 +304,21 @@ describe('n05 «Согласия и данные»', () => {
     await settle();
     expect(api.requestDeletion).toHaveBeenCalledTimes(1);
     expect(dialog()).toBeNull();
-    const row = button(root, 'Вернуть аккаунт')!.closest('.set-row')!;
+    const row = button(root, 'Выйти')!.closest('.set-row')!;
     expect(n(row.querySelector('.set-t')?.textContent)).toBe('Аккаунт удалится 19 декабря');
     expect(root.querySelector('button[aria-label="Удалить аккаунт"]')).toBeNull();
   });
 
-  it('запрошенное удаление видно сразу, «Вернуть аккаунт» его снимает', async () => {
+  it('B810: после запроса вход закрыт: способ вернуть и «Выйти» вместо возврата', async () => {
     api.getDeletion.mockResolvedValue({
       requestedAt: '2026-11-19T10:00:00.000Z',
       purgeAfter: '2026-12-19T10:00:00.000Z',
     });
-    api.restoreAccount.mockResolvedValue(undefined);
     const root = await open(<DataScreen node={node('n05')} />);
-    click(button(root, 'Вернуть аккаунт'));
-    await settle();
-    expect(api.restoreAccount).toHaveBeenCalledTimes(1);
+    expect(root.textContent).toContain('Вход закрыт. Вернуть: privacy@openqareer.com');
     expect(button(root, 'Вернуть аккаунт')).toBeNull();
-    expect(root.querySelector('button[aria-label="Удалить аккаунт"]')).not.toBeNull();
+    expect(button(root, 'Выйти')).not.toBeNull();
+    expect(root.querySelector('button[aria-label="Удалить аккаунт"]')).toBeNull();
   });
 
   it('ошибка удаления остаётся в окне, аккаунт не помечен', async () => {
@@ -332,7 +329,7 @@ describe('n05 «Согласия и данные»', () => {
     click(button(dialog, 'Удалить аккаунт'));
     await settle();
     expect(dialog.querySelector('[role=alert]')?.textContent).toBe('Аккаунт не удалён');
-    expect(button(root, 'Вернуть аккаунт')).toBeNull();
+    expect(button(root, 'Выйти')).toBeNull();
   });
 
   it('без ответа об удалении группа не показывается', async () => {

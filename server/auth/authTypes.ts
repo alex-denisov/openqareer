@@ -216,6 +216,10 @@ export interface SessionAuth {
   isUsernameTaken(username: string): boolean;
   authenticate(sessionToken: string): AuthPrincipal | null;
   logout(sessionToken: string): void;
+  /** B810: запрет входа после запроса на удаление данных. */
+  setDeletionGate?(gate: (candidateId: string) => string | null): void;
+  /** B810: закрыть все сессии кандидата. */
+  revokeCandidateSessions?(candidateId: string): number;
   /** B401: сессия после второго фактора. */
   issueSessionForUser?(userId: string, clientDeviceId?: string): { principal: AuthPrincipal; sessionToken: string } | null;
   /** B401: пароль вместо кода при отключении защиты и выдаче новых кодов. */

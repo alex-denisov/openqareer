@@ -17,7 +17,7 @@ import {
   stampContractEnd,
 } from './legalConsentStore';
 import type { LegalConsentRecord, RetentionSweepResult } from './legalConsentStore';
-import { revokeAccountSessionForUser } from './revokeAccountSession';
+import { revokeAccountSessionForUser, revokeSessionsOfCandidate } from './revokeAccountSession';
 import type {
   UserRole,
   AuthPrincipal,
@@ -39,6 +39,7 @@ import {
   AuthInvalidPasswordError,
   AuthInvalidResetTokenError,
   AuthUserBlockedError,
+  AuthAccountDeletionRequestedError,
   AuthEmailDomainUnreachableError,
 } from './authErrors';
 import { canonicalizeEmail } from './emailNormalization';
@@ -109,6 +110,7 @@ export {
 import { SQLITE_HTTP_BUSY_TIMEOUT_MS, applySqliteBusyTimeout } from '../data/sqliteBusyTimeout';
 
 export class AuthServiceCore implements SessionAuth {
+  private deletionGate?: (candidateId: string) => string | null;
   declare readonly getAdminPermissionSnapshot: NonNullable<
     SessionAuth['getAdminPermissionSnapshot']
   >;
@@ -309,8 +311,23 @@ export class AuthServiceCore implements SessionAuth {
     return this.issueSession(user, clientDeviceId);
   }
 
+  /** B810: когда сотрутся данные кандидата, если он запросил удаление; иначе `null`. */
+  setDeletionGate(gate: (candidateId: string) => string | null): void {
+    this.deletionGate = gate;
+  }
+
+  private deletionDue = (candidateId: string | null): string | null =>
+    candidateId ? (this.deletionGate?.(candidateId) ?? null) : null;
+
+  /** B810: закрывает все сессии кандидата, включая вход приложения и вход от имени. */
+  revokeCandidateSessions(candidateId: string): number {
+    return revokeSessionsOfCandidate(this.database, candidateId);
+  }
+
   /** Новая скользящая сессия пользователя; B401: её же выдаёт вход после кода второго фактора. */
   protected issueSession(user: UserRow, clientDeviceId?: string): { principal: AuthPrincipal; sessionToken: string } {
+    const purgeAfter = this.deletionDue(user.candidate_id);
+    if (purgeAfter) throw new AuthAccountDeletionRequestedError(purgeAfter);
     const sessionToken = `oqs_${randomBytes(32).toString('base64url')}`;
     const now = new Date();
     const expiresAt = new Date(now.getTime() + SESSION_IDLE_MS);
@@ -335,7 +352,7 @@ export class AuthServiceCore implements SessionAuth {
       )
       .get(hashToken(sessionToken), now) as UserRow | undefined;
     const impersonatedBy = row ? this.sessionImpersonator(sessionToken) : null;
-    if (!row) {
+    if (!row || this.deletionDue(row.candidate_id)) {
       return null;
     }
     const slidTo = new Date(Date.now() + SESSION_IDLE_MS).toISOString();
@@ -415,6 +432,8 @@ export class AuthServiceCore implements SessionAuth {
 
     const userRow = this.findUserById(targetUserId);
     if (!userRow) throw new Error('Пользователь не найден.');
+    // B810: иначе cookie администратора заменилась бы сразу мёртвой сессией.
+    if (this.deletionDue(userRow.candidate_id)) throw new Error('Пользователь запросил удаление.');
 
     const sessionToken = `oqs_${randomBytes(32).toString('base64url')}`;
     const now = new Date();

@@ -1,3 +1,4 @@
+import { AuthAccountDeletionRequestedError } from '../auth/authErrors';
 import { registerMarketReportRoutes } from './marketReportRoutes';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { errorDiagnostics } from '../observability/errorDiagnostics';
@@ -254,6 +255,27 @@ const mappedErrors: MappedError[] = [
   },
 ];
 
+/** B810: что видит вошедший формой или по ссылке после запроса на удаление. */
+function respondDeletionRequested(
+  error: unknown,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): FastifyReply | null {
+  if (!(error instanceof AuthAccountDeletionRequestedError)) return null;
+  const day = new Date(error.purgeAfter).toLocaleDateString('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+  });
+  return sendError(
+    reply,
+    request,
+    403,
+    'account_deletion_requested',
+    `Вы запросили удаление данных: вход закрыт, ${day} они сотрутся. Чтобы вернуть аккаунт, напишите на privacy@openqareer.com.`,
+    false,
+  );
+}
+
 function respondKnownError(
   error: unknown,
   request: FastifyRequest,
@@ -359,7 +381,8 @@ function handleRouteError(
   request: FastifyRequest,
   reply: FastifyReply,
 ): FastifyReply {
-  const known = respondKnownError(error, request, reply);
+  const known =
+    respondDeletionRequested(error, request, reply) ?? respondKnownError(error, request, reply);
   if (known) return known;
 
   if (getErrorStatusCode(error) === 429) {

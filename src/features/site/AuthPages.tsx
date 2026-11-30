@@ -61,7 +61,7 @@ function useLoginForm({
   const [busy, setBusy] = useState(bootstrapPending);
   const [error, setError] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  usePasskeyAutofill(onSignedIn, !bootstrapPending);
+  usePasskeyAutofill(onSignedIn, !bootstrapPending, setError);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

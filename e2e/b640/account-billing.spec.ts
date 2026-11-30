@@ -11,7 +11,6 @@ interface Calls {
   planRequests: number;
   checkouts: number;
   deletions: number;
-  restores: number;
 }
 
 const DELETION = {
@@ -20,7 +19,7 @@ const DELETION = {
 };
 
 async function openAccount(page: Page, path: string, plan: Plan = 'free'): Promise<Calls> {
-  const calls: Calls = { planRequests: 0, checkouts: 0, deletions: 0, restores: 0 };
+  const calls: Calls = { planRequests: 0, checkouts: 0, deletions: 0 };
   await mockSignedInCabinet(page, { cabinetB640: true, billing: { initialPlan: plan } });
   let deletion: typeof DELETION | null = null;
   await page.route('**/api/v1/candidate/account/deletion', (route) => {
@@ -28,11 +27,6 @@ async function openAccount(page: Page, path: string, plan: Plan = 'free'): Promi
     if (method === 'POST') {
       calls.deletions += 1;
       deletion = DELETION;
-    }
-    if (method === 'DELETE') {
-      calls.restores += 1;
-      deletion = null;
-      return route.fulfill({ status: 204 });
     }
     return route.fulfill({ json: { data: deletion } });
   });
@@ -83,12 +77,12 @@ test.describe('B661: «Аккаунт» и «Тарифы» нового каб�
     await expect(screen.locator('.res-row')).toHaveText('Файл сохранён');
   });
 
-  test('n05b: удаление с отсрочкой после окна и возврат аккаунта', async ({ page }) => {
+  test('n05b: удаление с отсрочкой после окна и вход закрыт', async ({ page }) => {
     const calls = await openAccount(page, '/app/account/data');
     const screen = page.locator('[data-b640-node="n05"]');
     await screen.getByRole('button', { name: 'Удалить аккаунт' }).click();
     const dialog = page.getByRole('dialog', { name: 'Удалить аккаунт?' });
-    await expect(dialog.locator('.c5-list li')).toHaveCount(3);
+    await expect(dialog.locator('.c5-list li')).toHaveCount(4);
     await expectGates(page);
     await dialog.getByRole('button', { name: 'Оставить' }).click();
     await expect(dialog).toHaveCount(0);
@@ -100,10 +94,9 @@ test.describe('B661: «Аккаунт» и «Тарифы» нового каб�
       'Аккаунт удалится 19 декабря',
     );
     expect(calls.deletions).toBe(1);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await screen.getByRole('button', { name: 'Вернуть аккаунт' }).click();
-    await expect(screen.getByRole('button', { name: 'Удалить аккаунт' })).toBeVisible();
-    expect(calls.restores).toBe(1);
+    await expect(screen).toContainText('Вход закрыт. Вернуть: privacy@openqareer.com');
+    await expect(screen.getByRole('button', { name: 'Выйти' })).toBeVisible();
+    await expectGates(page);
   });
 
   test('n05: «Вы в поиске» даётся после текста согласия и отзывается переключателем', async ({
