@@ -9,9 +9,6 @@ const ANSWERS: ReadonlyArray<readonly [LowerIncomeAnswer, string]> = [
   ['depends', 'Зависит'],
 ];
 
-const dateLabel = (iso: string): string =>
-  new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
-
 function LowerIncomeAsk(props: {
   readonly range: string;
   readonly initial: LowerIncomeAnswer | null;
@@ -82,7 +79,7 @@ export function ProfessionMoney(props: {
   const { wage } = props;
   const tip =
     wage.state === 'ready'
-      ? `Вилка — по ${wage.sampleSize} вакансиям с указанной зарплатой за 30 дней, на ${dateLabel(wage.observedAt)}.`
+      ? `Вилка — по ${wage.sampleSize} вакансиям с указанной зарплатой за 30 дней.`
       : 'Вилку показываем, когда вакансий с указанной зарплатой хватает для расчёта.';
   return (
     <section className="mod" aria-labelledby="money-title">

@@ -24,7 +24,7 @@ export interface RoleRow {
   readonly label: string;
   /** «380–520 тыс. ₽»; `null` — зарплат в выборке мало или нет. */
   readonly wage: string | null;
-  /** «hh.ru, 96 вакансий, 10.11» или «нет данных о зарплатах». */
+  /** «96 вакансий» или «нет данных о зарплатах». */
   readonly wageNote: string;
   /** Вакансий роли в подборке; `null` — не найдено. */
   readonly vacancies: number | null;
@@ -64,13 +64,6 @@ function listOf(items: readonly { readonly text: string }[]): string | null {
         .join(', ');
 }
 
-/** B645-2 (s09, макет «hh.ru, 96 вакансий»): главный источник и «и ещё N», а не все площадки. */
-export function sourcesLine(sources: readonly string[]): string {
-  const [first, ...rest] = sources;
-  if (!first) return '';
-  return rest.length > 0 ? `${first} и ещё ${rest.length}` : first;
-}
-
 function originOf(role: ProposedRole, search: ReadonlySet<string>): RoleOrigin {
   if (namesOf(role).some((name) => search.has(name))) return 'search';
   return role.origin === 'candidate' ? 'own' : 'experience';
@@ -92,11 +85,7 @@ function rowOf(
   });
   const sample = wageSample(role);
   const label = role.titleRu || roleLabel(role.title, titlesRu);
-  const wageNote = model.isWageCalculated
-    ? [sourcesLine(model.sources), formatVacancyCount(sample), model.observedDate]
-        .filter(Boolean)
-        .join(', ')
-    : NO_WAGE;
+  const wageNote = model.isWageCalculated ? formatVacancyCount(sample) : NO_WAGE;
   return {
     id: role.id,
     title: role.title,
@@ -193,9 +182,7 @@ export function searchStrip(
   return {
     title: more > 0 ? `${first} и ещё ${more}` : first,
     count:
-      total !== null && total > 0
-        ? `${formatVacancyCount(total)} · по подборке за 30 дней`
-        : null,
+      total !== null && total > 0 ? `${formatVacancyCount(total)} · по подборке за 30 дней` : null,
   };
 }
 

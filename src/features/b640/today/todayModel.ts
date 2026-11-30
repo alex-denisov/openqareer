@@ -124,15 +124,9 @@ export interface SkillFit {
   readonly role: string;
   readonly have: readonly string[];
   readonly lack: readonly string[];
-  /** Текст ⓘ: откуда взяты требования. */
+  /** Текст ⓘ: как посчитаны требования. */
   readonly source: string;
 }
-
-const DAY_MONTH = new Intl.DateTimeFormat('ru-RU', {
-  day: '2-digit',
-  month: '2-digit',
-  timeZone: 'UTC',
-});
 
 /** Частые требования роли: что уже есть в профиле и чего не хватает. */
 export function skillFit(demand: RoleSkillDemand | undefined): SkillFit | null {
@@ -140,15 +134,13 @@ export function skillFit(demand: RoleSkillDemand | undefined): SkillFit | null {
   const have = demand.skills.filter((skill) => skill.inProfile).map((skill) => skill.name);
   const lack = demand.skills.filter((skill) => !skill.inProfile).map((skill) => skill.name);
   const total = demand.skills.length;
-  const observed = new Date(demand.observedAt);
-  const date = Number.isNaN(observed.getTime()) ? '' : `, на ${DAY_MONTH.format(observed)}`;
   const sample = pluralRu(demand.sampleSize, ['вакансии', 'вакансий', 'вакансий']);
   return {
     title: `${have.length} из ${pluralRu(total, ['частого требования', 'частых требований', 'частых требований'])} у вас уже есть`,
     role: demand.roleTitle,
     have,
     lack,
-    source: `Частые требования — из ${sample} по роли «${demand.roleTitle}»${date}.`,
+    source: `Частые требования — из ${sample} по роли «${demand.roleTitle}».`,
   };
 }
 

@@ -12,9 +12,6 @@ import { skillCheckPath } from './skillCheckModel';
 type Ready = Extract<ProfessionPath, { state: 'ready' }>;
 
 const choosePath = `${buildNodePath('s02')}?status=changing_profession`;
-const dateLabel = (iso: string): string =>
-  new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
-
 function Step(props: {
   readonly cls: string;
   readonly title: React.ReactNode;
@@ -104,7 +101,7 @@ function PathLead({ path, data }: { readonly path: Ready; readonly data: Profess
         </h2>
         <InfoTip
           label="Как посчитано"
-          text={`Частые требования — из ${path.sampleSize} вакансий профессии за 30 дней, на ${dateLabel(path.observedAt)}.`}
+          text={`Частые требования — из ${path.sampleSize} вакансий профессии за 30 дней.`}
         />
       </div>
       {bridge ? <p className="lead-text">Через промежуточную роль: {bridge.label}</p> : null}

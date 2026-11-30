@@ -22,10 +22,9 @@ const dateLabel = (iso: string): string =>
   new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
 
 function payTip(place: RelocationPlace, pay: ReadyPay): string {
-  const sources = pay.sources.length > 0 ? `, ${pay.sources.join(', ')}` : '';
   const rate = pay.rateDate ? ` Курс ЦБ на ${dateLabel(pay.rateDate)}.` : '';
   const where = place.kind === 'city' ? 'города' : 'страны';
-  return `Доход до налогов — середина вилок ${pay.sampleSize} вакансий ${where}${sources}, на ${dateLabel(pay.observedAt)}.${rate}`;
+  return `Доход до налогов — середина вилок ${pay.sampleSize} вакансий ${where}.${rate}`;
 }
 
 function Taxes({ place, pay }: { readonly place: RelocationPlace; readonly pay: ReadyPay }) {
@@ -39,7 +38,7 @@ function Taxes({ place, pay }: { readonly place: RelocationPlace; readonly pay: 
           <div className={line.minus ? 'rl-line is-minus' : 'rl-line'} key={line.label}>
             <dt>
               {line.label}
-              {line.minus ? null : <InfoTip label="Источник" text={payTip(place, pay)} />}
+              {line.minus ? null : <InfoTip label="Как посчитано" text={payTip(place, pay)} />}
             </dt>
             <dd className="rl-amt num">
               {line.minus ? '−' : ''}

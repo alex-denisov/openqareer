@@ -16,8 +16,7 @@ const VACANCIES: ScreenAction = {
   icon: 'search',
   path: buildNodePath('s07'),
 };
-const FIT_SOURCE =
-  'Совпадение требований вакансии с подтверждённым опытом профиля. Вакансии с hh.ru и сайтов компаний.';
+const FIT_SOURCE = 'Совпадение требований вакансии с подтверждённым опытом профиля.';
 const ROWS_SHOWN = 3;
 
 async function loadVacancyRows(signal: AbortSignal): Promise<readonly VacancyRow[]> {
