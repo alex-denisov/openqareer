@@ -708,4 +708,9 @@
   .b640 .hh-choose > legend { padding: 0; margin-block-end: var(--career-space-2); }
   .b640 .hh-choose .hh2-sub { display: block; }
   .b640 .hh-choose-acts { display: flex; align-items: center; gap: var(--career-space-3); }
+  /* a10, a10b: «Работает в приложении» на сайте */
+  .b640 .app-works .actions { margin-block-end: var(--career-space-5); }
+  .b640 .app-works-list { margin: var(--career-space-3) 0 0; padding: 0; list-style: none; }
+  .b640 .app-works-list > li { padding-block: var(--career-space-4); font-weight: 600; border-block-end: var(--career-border-width) solid var(--career-line); }
+  .b640 .app-works-list > li:last-child { border-block-end: 0; }
 }
