@@ -8,9 +8,18 @@ const CARD = '<section class="top-card-layout"><h2>Head of IT</h2></section>';
 const CLOSED = `${CARD}<figcaption class="closed-job__flavor--closed">No longer accepting applications</figcaption>`;
 
 function probeOf(status: number, body: string) {
-  const fetcher = vi.fn(async () => new Response(body, { status }));
+  // `Response` не создаётся со статусом 999, которым отвечает LinkedIn.
+  const fetcher = vi.fn(async () => ({
+    status,
+    ok: status >= 200 && status < 300,
+    text: async () => body,
+  }));
   const budget = createLinkedinGuestBudget({ baseGapMs: 0 });
-  return { probe: createLinkedinLivenessProbe(budget, fetcher as typeof fetch), fetcher, budget };
+  return {
+    probe: createLinkedinLivenessProbe(budget, fetcher as unknown as typeof fetch),
+    fetcher,
+    budget,
+  };
 }
 
 describe('B797: гостевая проверка вакансии LinkedIn', () => {
@@ -19,7 +28,7 @@ describe('B797: гостевая проверка вакансии LinkedIn', ()
     ['объявление удалено', 404, '', 'gone'],
     ['карточка открыта', 200, CARD, 'open'],
     ['стена входа без карточки', 200, '<html>Sign in</html>', 'unknown'],
-    ['отказ площадки', 999, '', 'unknown'],
+    ['отказ площадки', 999, '', 'blocked'],
   ] as const)('%s', async (_name, status, body, verdict) => {
     await expect(probeOf(status, body).probe(URL_)).resolves.toBe(verdict);
   });
@@ -40,9 +49,9 @@ describe('B797: гостевая проверка вакансии LinkedIn', ()
 
   it('429 ставит паузу общему бюджету, следующий запрос не уходит', async () => {
     const { probe, fetcher, budget } = probeOf(429, '');
-    await expect(probe(URL_)).resolves.toBe('unknown');
+    await expect(probe(URL_)).resolves.toBe('blocked');
     expect(budget.isPaused()).toBe(true);
-    await expect(probe(URL_)).resolves.toBe('unknown');
+    await expect(probe(URL_)).resolves.toBe('blocked');
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
