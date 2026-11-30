@@ -53,7 +53,7 @@ fn list(extra: &str) -> String {
 const PAGE: &str = r#"
 const F = 'resume-profile-experience-specific-';
 const E = 'resume-editor-experience-';
-const sel = (side, m) => `<div data-qa="${E}${side}-month-input"><button data-qa="magritte-select-activator">${m || 'Месяц'}</button></div>`;
+const sel = (side, m) => `<div data-qa="${E}${side}-month-input"><div role="combobox" data-qa="magritte-select-activator"><div>Месяц</div>${m || ''}</div></div>`;
 const form = (v, ticks) => `<div id="place">
 <input data-qa="${F}company-input-0 ${F}company-input" value="${v.company}">
 <input data-qa="${F}position-input-0 ${F}position-input" value="${v.position}">
@@ -87,7 +87,7 @@ document.addEventListener('click', (e) => {
       `<div data-qa="magritte-select-option-${String(i + 1).padStart(2, '0')}">${m}</div>`).join('');
   }
   if (qa && qa.startsWith('magritte-select-option-')) {
-    window.__open.querySelector('button').textContent = el.textContent;
+    window.__open.querySelector('[data-qa="magritte-select-activator"]').innerHTML = '<div>Месяц</div>' + el.textContent;
     document.getElementById('options').innerHTML = '';
   }
   if (qa === 'resume-profile-experience-checkable-item-checkbox') window.__untickedByClick = 1;
@@ -102,7 +102,8 @@ document.addEventListener('click', (e) => {
     } else if (window.__untickedByClick) {
       document.querySelector('#c0 input').checked = false;
     }
-    history.pushState({}, '', '/resume/abc123');
+    if (area && window.__stayOnList) formBox().innerHTML = '';
+    else history.pushState({}, '', '/resume/abc123');
   }
 }, true);
 "#;
@@ -492,4 +493,38 @@ fn presses_add_again_when_no_form_opened_and_gives_up_after_three() {
     };
     assert_eq!(last_code(&out), "add_no_form");
     assert_eq!(count(&out, "list-add"), 3);
+}
+
+/// hh.ru's month list sometimes ignores the first press of its activator.
+#[test]
+fn opens_a_month_list_again_when_the_first_press_did_nothing() {
+    let deaf_once = format!(
+        "document.addEventListener('click', (e) => {{ if (e.target.closest('[data-qa=\"magritte-select-activator\"]') && !window.__deafMonth) {{ window.__deafMonth = 1; e.stopImmediatePropagation(); }} }}, true);{PAGE}"
+    );
+    let mut scripts = polled(add_script(), 2);
+    scripts.extend(polled(fill_script(&fields(), NOW, HASH), 16));
+    let Some(out) = run(&list(""), PATH, &deaf_once, &scripts) else {
+        return;
+    };
+    assert!(
+        codes(&out).contains(&"filled".to_string()),
+        "{:?}",
+        codes(&out)
+    );
+    assert_eq!(count(&out, "magritte-select-option-03"), 1);
+    assert_eq!(count(&out, "magritte-select-option-05"), 1);
+}
+
+/// hh.ru may close the place form and stay on the list instead of opening the resume.
+#[test]
+fn counts_the_place_as_saved_when_hh_returns_to_the_list() {
+    let setup = format!("{PAGE}window.__stayOnList = 1;");
+    let mut scripts = polled(add_script(), 2);
+    scripts.extend(polled(fill_script(&fields(), NOW, HASH), 12));
+    scripts.extend(polled(item_save_script(HASH), 3));
+    let Some(out) = run(&list(""), PATH, &setup, &scripts) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "item_saved", "{:?}", codes(&out));
+    assert_eq!(count(&out, "profile-layout-save-button"), 1);
 }

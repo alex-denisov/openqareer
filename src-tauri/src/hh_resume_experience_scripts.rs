@@ -92,7 +92,7 @@ var locked=function(e){{return !!(e&&(e.disabled||e.getAttribute('aria-disabled'
 var D={date};var month=function(side){{return q('[data-qa=\"'+D+side+'-month-input\"]');}};\
 var year=function(side){{return q('[data-qa=\"'+D+side+'-year-input\"]');}};\
 var monthText=function(side){{var m=month(side);var a=m&&m.querySelector('[data-qa=\"magritte-select-activator\"]');\
-var t=a?String(a.textContent).trim():'';return norm(t)==='месяц'?'':t;}};\
+var t=a?String(a.textContent).trim():'';return t.replace(/^месяц\\s*/i,'');}};\
 var MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];\
 var KEY={key};",
         list = literal(HH_EXP_LIST_PATH),
@@ -204,13 +204,14 @@ var pick=function(side,v){{if(!v)return true;if(norm(monthText(side))===norm(v))
 var n=MONTHS.indexOf(norm(v));if(n<0)return false;st.month=st.month||{{}};var s=st.month[side]=st.month[side]||{{}};\
 var o=q('[data-qa=\"magritte-select-option-'+(n<9?'0':'')+(n+1)+'\"]');\
 if(o&&s.open&&!s.picked){{s.picked=1;o.click();return false;}}\
-if(!s.open){{var m=month(side);var a=m&&m.querySelector('[data-qa=\"magritte-select-activator\"]');if(!a)return false;s.open=1;a.click();}}\
+if(s.open&&!o&&!s.picked&&++s.idle>=3&&s.open<3)s.open=-s.open;\
+if(!(s.open>0)){{var m=month(side);var a=m&&m.querySelector('[data-qa=\"magritte-select-activator\"]');if(!a)return false;s.open=Math.abs(s.open||0)+1;s.idle=0;a.click();}}\
 return false;}};\
-var ok=setv(c,'company',V.company)&&setv(q({position}),'position',V.position)&&setv(year('start'),'sy',V.startYear);\
-ok=ok&&pick('start',V.startMonth);var now=q({present});\
+var ok=[setv(c,'company',V.company),setv(q({position}),'position',V.position),setv(year('start'),'sy',V.startYear)].every(Boolean);\
+var started=pick('start',V.startMonth);ok=ok&&started;var now=q({present});\
 if(V.now){{if(!now)return {{code:'waiting'}};if(!now.checked&&!st.now){{st.now=1;now.click();}}ok=ok&&now.checked;}}\
 else{{if(now&&now.checked){{if(!st.notNow){{st.notNow=1;now.click();}}return {{code:'waiting'}};}}\
-ok=ok&&setv(year('end'),'ey',V.endYear)&&pick('end',V.endMonth);}}\
+var ey=setv(year('end'),'ey',V.endYear);var ended=started&&pick('end',V.endMonth);ok=ok&&ey&&ended;}}\
 ok=setv(q({area}),'text',T)&&ok;\
 var tc=tickCode();if(tc==='waiting'){{st.ticksOk=0;return {{code:'waiting'}};}}if(tc)return {{code:tc}};\
 st.ticksOk=(st.ticksOk||0)+1;\
@@ -231,7 +232,7 @@ if(!ok||st.ticksOk<2||q('[aria-invalid=\"true\"]'))return {{code:'waiting'}};ret
 pub fn item_save_script(resume_id: &str) -> String {
     wrap(&format!(
         "{helpers}{ticks}if(location.pathname.replace(/\\/$/,'')==='/resume/'+H)return {{code:'item_saved'}};\
-if(!onList()||!q({company}))return {{code:st.itemSaved?'waiting':'form_missing'}};\
+if(st.itemSaved&&onList()&&!q({company})&&cards().length>0)return {{code:'item_saved'}};if(!onList()||!q({company}))return {{code:st.itemSaved?'waiting':'form_missing'}};\
 if(!st.added)return {{code:'form_missing'}};if(q('[aria-invalid=\"true\"]'))return {{code:'field_invalid'}};\
 if(!st.itemSaved){{var tc=tickCode();if(tc)return {{code:tc}};var b=q({save});if(!b||locked(b))return {{code:'waiting'}};\
 st.itemSaved=1;b.click();}}return {{code:'waiting'}};",
