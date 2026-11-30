@@ -67,9 +67,36 @@ export function withoutOtherCopies(snapshot: HhResumeSnapshot, vacancyId: string
   return others.size > 0 ? { ...snapshot, resumes: snapshot.resumes.filter((item) => !others.has(item.id)) } : snapshot;
 }
 
+/**
+ * B787: незавершённая копия того же исходного резюме с другой вакансии (закрылась, ушла) —
+ * её берём вместо нового дубля на hh.ru. Копию, с которой уже ушёл отклик, не берём.
+ */
+export function reusableCopy(
+  snapshot: HhResumeSnapshot,
+  vacancyId: string,
+  sentResumeIds: ReadonlySet<string>,
+): HhResumeCopy | null {
+  const sourceId = snapshot.selected?.id;
+  if (!sourceId || snapshot.copies?.[vacancyId]) return null;
+  const found = Object.entries(snapshot.copies ?? {}).find(
+    ([id, copy]) =>
+      id !== vacancyId &&
+      copy.sourceId === sourceId &&
+      copy.copyId !== undefined &&
+      !sentResumeIds.has(copy.copyId),
+  );
+  return found?.[1] ?? null;
+}
+
+/** Сохранённая под вакансией копия у прежней вакансии больше не числится (перепривязка). */
 export function saveHhCopy(snapshot: HhResumeSnapshot, vacancyId: string, copy: HhResumeCopy | null): HhResumeSnapshot {
   const { [vacancyId]: _previous, ...others } = snapshot.copies ?? {};
-  const kept = Object.fromEntries(Object.entries(others).slice(-(CHOICES_MAX - 1)));
+  const moved = copy?.copyId;
+  const kept = Object.fromEntries(
+    Object.entries(others)
+      .filter(([, other]) => !moved || other.copyId !== moved)
+      .slice(-(CHOICES_MAX - 1)),
+  );
   return { ...snapshot, copies: copy ? { ...kept, [vacancyId]: copy } : kept };
 }
 
