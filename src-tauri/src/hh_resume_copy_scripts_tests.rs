@@ -319,3 +319,15 @@ fn the_full_list_page_copies_the_source_card() {
     };
     assert_eq!(codes(&out), ["waiting", "menu_open", "duplicate_clicked"]);
 }
+
+#[test]
+fn the_landing_page_is_logged_as_a_code_without_ids() {
+    assert_eq!(
+        landing_code(&format!(
+            "/profile/resume?resume={COPY}&hhtmFrom=my_resumes"
+        )),
+        "profile_resume"
+    );
+    assert_eq!(landing_code(&format!("/resume/{COPY}")), "resume_id");
+    assert_eq!(landing_code(""), "root");
+}

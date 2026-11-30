@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { hhSectionsRead, type HhResumeContent, type HhResumeSnapshot } from '../../../../../shared/hhCandidateSession';
 import { isTauriEnvironment } from '../../../../services/desktop/desktopBridge';
 import { apiErrorMessage } from '../../../coach/apiClient';
-import type { HhResumeItem } from '../../../connections/hhSessionPoll';
+import { publishedResumes, type HhResumeItem } from '../../../connections/hhSessionPoll';
 import { useAsync } from '../../responses/data/useAsync';
 import { HH_CAPTCHA, openHhSignIn, readHhResumeContent, readHhResumes, summaryOf } from './hhDesktop';
 import { forReview, readResumesForReview, type ReadPace } from './hhResumeReading';
@@ -142,9 +142,10 @@ function listFailure(reason: unknown): HhPicker {
 /** Список для листа: прочитан в окне hh.ru и сверен с вакансией. */
 async function pickerList(previous: HhResumeSnapshot | null, vacancyId: string, pace: ReadPace | undefined) {
   const list = await readHhResumes();
-  if (list.kind !== 'ready') return { kind: list.kind === 'empty' ? ('empty' as const) : ('signin' as const) };
-  const outcome = await reviewList(list.resumes, previous, vacancyId, pace);
-  return { kind: 'choose' as const, resumes: list.resumes, ...outcome };
+  const resumes = list.kind === 'ready' ? publishedResumes(list.resumes) : [];
+  if (resumes.length === 0) return { kind: list.kind === 'signed_out' ? ('signin' as const) : ('empty' as const) };
+  const outcome = await reviewList(resumes, previous, vacancyId, pace);
+  return { kind: 'choose' as const, resumes, ...outcome };
 }
 
 const signInHh = () => void openHhSignIn();

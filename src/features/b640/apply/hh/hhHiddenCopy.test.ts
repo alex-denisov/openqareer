@@ -15,7 +15,7 @@ const SOURCE = { id: 'src', title: 'CTO' };
 const KNOWN = ['src', 'other'];
 
 let log: string[];
-let listed: ReturnType<typeof item>[];
+let listed: (ReturnType<typeof item> & { draft?: true })[];
 let saved: (HhResumeCopy | null)[];
 let deps: { -readonly [K in keyof HiddenCopyDeps]: ReturnType<typeof vi.fn> };
 
@@ -240,5 +240,12 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     expect(log).toContain('edit skills new');
     const [list] = deps.choose.mock.calls[0] as [ReturnType<typeof item>[]];
     expect(list.map((entry) => entry.id)).toEqual(['src', 'other', 'new']);
+  });
+  it('копия — неопубликованный черновик hh.ru: так и сказано, ничего не правится', async () => {
+    listed = [...listed, { ...item('new', 'Должность не указана'), draft: true }];
+    deps.readContent.mockRejectedValue(new Error('hh_resume_not_read'));
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: false, code: 'copy_is_draft' });
+    expect(deps.edit).not.toHaveBeenCalled();
   });
 });
