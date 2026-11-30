@@ -55,6 +55,19 @@ describe('moneyLines', () => {
     expect(lines.tip).toBe('Рынок по роли 380–520 тыс. ₽.');
   });
 
+  it('число вакансий с зарплатой — в подсказке и шкале; неизвестно — без числа', () => {
+    const counted = item(undefined, { ...MARKET, vacancyCount: 96 });
+    expect(moneyLines(counted, undefined, 'RUB', { amount: 500_000, currency: 'RUB' })!.tip).toBe(
+      'Рынок по роли 380–520 тыс. ₽, 96 вакансий с зарплатой. Ваши ожидания — 500 тыс. ₽.',
+    );
+    expect(moneyLines(item(undefined, { ...MARKET, vacancyCount: 1 }), undefined, 'RUB')!.tip).toBe(
+      'Рынок по роли 380–520 тыс. ₽, 1 вакансия с зарплатой.',
+    );
+    expect(scaleLabel(counted, { fork: false, me: false })).toBe(
+      'Шкала: рынок 380–520 тыс. ₽, 96 вакансий',
+    );
+  });
+
   it('подсказка без источников и дат: рынок и ожидания кандидата (решение владельца 30.11)', () => {
     const fork = item({ from: 480_000, to: 580_000, currency: 'RUB' }, MARKET);
     const expectation = { amount: 500_000, currency: 'RUB' };

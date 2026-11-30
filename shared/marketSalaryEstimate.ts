@@ -49,6 +49,8 @@ export interface MarketSalaryEstimateView {
   readonly wide?: boolean;
   /** ISO time of the computation: the date the screen shows. */
   readonly computedAt: string;
+  /** B800: вакансий с указанной зарплатой, на которых посчитана вилка; неизвестно или 0 — нет. */
+  readonly vacancyCount?: number;
 }
 
 export function salaryMidpoint(salary: {

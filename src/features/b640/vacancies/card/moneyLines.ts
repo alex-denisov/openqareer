@@ -5,7 +5,7 @@ import {
 import type { CurrencyRates } from '../../../../../shared/currencyRates';
 import type { MatchedVacancyItem } from '../../../coach/cabinetTypes';
 import { formatStatedCompensation } from '../../../vacancies/vacancyCompensation';
-import { moneyView, type MoneyCurrency } from '../format';
+import { moneyView, pluralRu, type MoneyCurrency } from '../format';
 import type { Expectation } from './moneyScale';
 
 const TARGETS: readonly MoneyCurrency[] = ['RUB', 'USD', 'EUR', 'AED', 'ORIG'];
@@ -39,11 +39,25 @@ const NO_MARKET = 'Рынка по этой роли нет: мало вакан
 /** Точка в конце фразы; сумма в валюте уже кончается на «тыс.». */
 const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
 
-/** «Рынок по роли 380–520 тыс. ₽. Ваши ожидания — 500 тыс. ₽.»; рынка нет — так и сказано. */
+type MarketView = NonNullable<MatchedVacancyItem['explanation']['marketSalary']>;
+
+/** «380–520 тыс. ₽, 96 вакансий»: число — только если сервер его знает (B800). */
+function marketText(market: MarketView, tail: (count: number) => string): string {
+  const range = formatMarketSalaryRange(market).replace(/^≈ /u, '');
+  const count = market.vacancyCount ?? 0;
+  return count > 0 ? `${range}, ${tail(count)}` : range;
+}
+
+const withSalary = (count: number): string =>
+  `${count} ${pluralRu(count, 'вакансия', 'вакансии', 'вакансий')} с зарплатой`;
+const vacanciesOnly = (count: number): string =>
+  `${count} ${pluralRu(count, 'вакансия', 'вакансии', 'вакансий')}`;
+
+/** «Рынок по роли 380–520 тыс. ₽, 96 вакансий с зарплатой. Ваши ожидания — 500 тыс. ₽.» */
 export function moneyTip(item: MatchedVacancyItem, expectation?: Expectation): string {
   const market = item.explanation.marketSalary;
   if (!market) return NO_MARKET;
-  const range = formatMarketSalaryRange(market).replace(/^≈ /u, '');
+  const range = marketText(market, withSalary);
   const mine = expectation
     ? ` Ваши ожидания — ${sentence(formatSalaryAmount(expectation.amount, expectation.currency))}`
     : '';
@@ -84,16 +98,14 @@ export function moneyLines(
   };
 }
 
-/** aria-label шкалы: «Шкала: рынок 380–520 тыс. ₽; вилка вакансии и ваши ожидания 500 тыс. ₽ отмечены». */
+/** aria-label шкалы: «Шкала: рынок 380–520 тыс. ₽, 96 вакансий; вилка вакансии и ваши ожидания 500 тыс. ₽ отмечены». */
 export function scaleLabel(
   item: MatchedVacancyItem,
   parts: { readonly fork: boolean; readonly me: boolean },
   expectation?: Expectation,
 ): string {
   const market = item.explanation.marketSalary;
-  const head = market
-    ? `рынок ${formatMarketSalaryRange(market).replace(/^≈ /u, '')}`
-    : 'рынка по роли нет';
+  const head = market ? `рынок ${marketText(market, vacanciesOnly)}` : 'рынка по роли нет';
   const mine =
     parts.me && expectation
       ? `ваши ожидания ${formatSalaryAmount(expectation.amount, expectation.currency)}`
