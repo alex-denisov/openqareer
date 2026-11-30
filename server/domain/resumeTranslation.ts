@@ -31,10 +31,11 @@ const PARALLEL = 30;
 const MAX_SOURCE_SHARE = 1 / 3;
 
 export const translationKey = (lang: ResumeLang, text: string) => `${lang}:${text}`;
-/** Должность оставлена как есть после вопроса: «Scrum Master» больше не спрашивается. */
+/**
+ * Строка оставлена как есть после вопроса: «Scrum Master» больше не спрашивается. Строка,
+ * сохранённая как есть без этой отметки (отказ прежней проверки), спрашивается ещё один раз.
+ */
 const askedKey = (lang: ResumeLang, text: string) => `asked:${translationKey(lang, text)}`;
-
-const reasked = ({ kind }: Line) => kind === 'title' || kind === 'term';
 
 type Map1 = (text: string, kind: Kind) => string;
 type Claim = { readonly value: string };
@@ -212,11 +213,8 @@ function reader(document: ResumeDocument, lang: ResumeLang, translations: Resume
   const companies = companiesOf(document);
   return (line: Line): Answered => {
     const text = translations[translationKey(lang, line.text)];
-    // Должность, сохранённая как есть до отметки, спрашивается ещё один раз.
     if (text === line.text)
-      return reasked(line) && !(askedKey(lang, line.text) in translations)
-        ? 'missing'
-        : 'rejected';
+      return askedKey(lang, line.text) in translations ? 'rejected' : 'missing';
     // Перевод, сохранённый до проверки чисел, спрашивается заново.
     return text && isFaithful(line, text, lang, companies) ? 'translated' : 'missing';
   };
@@ -340,7 +338,7 @@ export async function translateDocument(
         const text = await askLine(translate, line, lang, companies);
         if (text === undefined) continue;
         arrived.set(translationKey(lang, line.text), text);
-        if (reasked(line) && text === line.text) asked.set(askedKey(lang, text), text);
+        if (text === line.text) asked.set(askedKey(lang, text), text);
       }
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
