@@ -37,5 +37,7 @@ export function readInWorker<T>(
       void worker.terminate();
     });
     worker.once('error', reject);
+    // B702: поток, вышедший без ответа, не оставляет ждущего навсегда (после ответа reject ничего не делает).
+    worker.once('exit', (code) => reject(new Error(`read worker exited with code ${code} before answering`)));
   });
 }

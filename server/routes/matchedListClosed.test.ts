@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MatchedVacancyItem } from '../vacancies/multiSourceVacancyEngine';
 import { runSteps } from '../vacancies/yieldingSteps';
 import { createPhaseTimer } from './matchedListPhases';
-import { matchedListSteps, type MatchedListInput } from './matchedVacancyList';
+import {
+  forgetMatchedListsForTests,
+  matchedListSteps,
+  warmMatchedListCache,
+  type MatchedListInput,
+} from './matchedVacancyList';
 
 const PLACES = ['Москва', 'Berlin, Germany', 'Алматы'];
 const id = (n: number) => `src-hh-search:${n}`;
@@ -32,9 +37,9 @@ const rows = Array.from({ length: 300 }, (_, n) => ({
 })) as unknown as MatchedVacancyItem[];
 
 const OTHER = -1;
-function build(closed: readonly number[], filters: Record<string, unknown> = {}) {
+function input(closed: readonly number[], filters: Record<string, unknown> = {}) {
   const empty = { region: [], level: [], source: [], role: [], place: [], offset: 0 };
-  const input = {
+  return {
     snapshot: rows,
     targetRoles: ['Инженер'],
     confirmedSkills: [],
@@ -52,7 +57,11 @@ function build(closed: readonly number[], filters: Record<string, unknown> = {})
     order: (items: readonly MatchedVacancyItem[]) => [...items],
     closed: () => new Set(closed.map((n) => (n === OTHER ? 'src-other:0' : id(n)))),
   } as unknown as MatchedListInput;
-  return runSteps(matchedListSteps(input, createPhaseTimer()));
+}
+
+function build(closed: readonly number[], filters: Record<string, unknown> = {}) {
+  const read = input(closed, filters) as MatchedListInput & { closed: () => ReadonlySet<string> };
+  return runSteps(matchedListSteps(read, createPhaseTimer()));
 }
 
 describe('B797: снятые уходят из списка и из всех чисел', () => {
@@ -85,5 +94,21 @@ describe('B797: снятые уходят из списка и из всех ч�
     for (const { role, count } of facets.roles) {
       expect(build(closed, { role: [role] }).filtered, role).toHaveLength(count);
     }
+  });
+});
+
+describe('B702: снятые читаются до сборки, не на веб-потоке', () => {
+  it('сборка списка ждёт асинхронное чтение снятых и пишет его время', async () => {
+    forgetMatchedListsForTests();
+    const sync = input([0, 1, 2]);
+    const order = Object.assign((items: readonly MatchedVacancyItem[]) => [...items], {
+      prepare: async () => 0,
+    });
+    const read = vi.fn(async () => sync.closed?.() as ReadonlySet<string>);
+    const built = { ...sync, order, seal: false, closed: read } as unknown as MatchedListInput;
+    const list = await warmMatchedListCache(built);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(list?.filtered).toHaveLength(298);
+    expect(list?.phasesMs.closedReadWall).toBeTypeOf('number');
   });
 });
