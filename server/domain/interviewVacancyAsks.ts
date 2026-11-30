@@ -1,5 +1,5 @@
 import { INTERVIEW_ASK_MAX_CHARS, type InterviewAsk } from '../../shared/interviewAsks';
-import { vacancyDutyIds } from './vacancyRequirementDuty';
+import { vacancyDutyIds, vacancySections } from './vacancyRequirementDuty';
 import { isCompensationLine } from './vacancyRequirementKind';
 import {
   extractVacancyRequirements,
@@ -8,7 +8,8 @@ import {
   type VacancyRequirement,
 } from './vacancyRequirements';
 
-export const MAX_INTERVIEW_ASKS = 6;
+/** Десять вопросов и десять «Спросите сами» — из описания, пока в нём хватает строк. */
+export const MAX_INTERVIEW_ASKS = 10;
 
 /** Условие (офис, виза, диплом) — не повод для вопроса об опыте. */
 const ASKABLE: ReadonlySet<RequirementKind> = new Set<RequirementKind>(['experience', 'other']);
@@ -100,6 +101,39 @@ function sentenceAsks(lines: readonly string[]): readonly InterviewAsk[] {
     .map((line): InterviewAsk => ({ kind: 'text', text: tidy(line) }));
 }
 
+/** Диплом, язык, формат и место работы — условие, а не опыт: примера для него нет. */
+const NOT_EXPERIENCE =
+  /(?<!\p{L})(?:degree|bachelor|master(?:'|’)?s|diploma|phd|english|german|french|on[- ]?site|remote|hybrid|office|relocat\p{L}*|visa|citizenship|образовани\p{L}*|диплом\p{L}*|английск\p{L}*|немецк\p{L}*|офис\p{L}*|удал[её]нн\p{L}*|гибрид\p{L}*|переезд\p{L}*|гражданств\p{L}*)(?!\p{L})/iu;
+
+/**
+ * Пункты списков под заголовками задач и требований, как их размечает процент (B794):
+ * «In this role, you will:» и «We would love to hear from you if you have:» — без модели.
+ */
+function sectionAsks(description: string): {
+  readonly duties: readonly InterviewAsk[];
+  readonly reqs: readonly InterviewAsk[];
+} {
+  const items = vacancySections(description).filter(
+    ({ line }) =>
+      BULLET.test(line) && line.replace(BULLET, '').trim().length >= MIN_SENTENCE_CHARS / 2,
+  );
+  const usable = (line: string) => {
+    const text = line.replace(BULLET, '').trim();
+    return (
+      text.length <= MAX_SENTENCE_CHARS &&
+      !BOILERPLATE.test(text) &&
+      !CONDITION.test(text) &&
+      !NOT_EXPERIENCE.test(text) &&
+      !isCompensationLine(text)
+    );
+  };
+  const of = (section: 'duty' | 'requirement', kind: 'duty' | 'req') =>
+    items
+      .filter((item) => item.section === section && usable(item.line))
+      .map((item): InterviewAsk => ({ kind, text: tidy(item.line) }));
+  return { duties: of('duty', 'duty'), reqs: of('requirement', 'req') };
+}
+
 /** Задачи и требования вперемежку: вопросы не об одном списке. */
 function interleave(
   first: readonly InterviewAsk[],
@@ -149,6 +183,10 @@ export function interviewVacancyAsks(
     requirements
       .filter((item) => isDuty(item) === (kind === 'duty'))
       .map((item): InterviewAsk => ({ kind, text: tidy(item.text) }));
-  const named = interleave(ofKind('duty'), ofKind('req'));
+  const listed = sectionAsks(description);
+  const named = interleave(
+    [...ofKind('duty'), ...listed.duties],
+    [...ofKind('req'), ...listed.reqs],
+  );
   return distinct([...named, ...sentenceAsks(lines)]).slice(0, MAX_INTERVIEW_ASKS);
 }

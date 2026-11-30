@@ -31,7 +31,7 @@ export interface VacancyApplicationSnapshot {
    */
   readonly companyHidden?: boolean;
   /**
-   * B635: описание вакансии на момент отклика (до 1500 знаков). По нему
+   * B635: описание вакансии на момент отклика (до 6000 знаков, у старых — до 1500). По нему
    * строятся вопросы подготовки к интервью. Нет у старых откликов.
    */
   readonly description?: string;
