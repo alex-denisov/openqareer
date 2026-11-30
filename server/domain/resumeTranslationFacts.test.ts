@@ -168,3 +168,33 @@ describe('B785: личное действие в переводе', () => {
     ).not.toBeNull();
   });
 });
+
+describe('B785: строка, отклонённая прежней проверкой', () => {
+  const stale = { [`ru:${english.about}`]: english.about! };
+
+  it('сохранённая как есть строка «О себе» спрашивается ещё раз и переводится', async () => {
+    const rewriter = translator();
+    const result = await translateDocument(english, 'ru', stale, rewriter, 5_000);
+    const russian = translatedDocument(english, 'ru', result.translations);
+    expect(russian.about).toMatch(/^Я выстраиваю/u);
+  });
+
+  it('после повторного отказа строка больше не спрашивается', async () => {
+    const silent = {
+      translate: vi.fn(async (_request: BulletTranslationRequest) => ({
+        bullets: [] as { key: string; text: string }[],
+      })),
+    };
+    const refusing = {
+      translate: vi.fn(async ({ bullets }: BulletTranslationRequest) => ({
+        bullets: bullets.map(({ key, text }) => ({ key, text })),
+      })),
+    };
+    const first = await translateDocument(english, 'ru', stale, refusing, 5_000);
+    await translateDocument(english, 'ru', first.translations, silent, 5_000);
+    const asked = silent.translate.mock.calls.flatMap(([request]) =>
+      request.bullets.map(({ text }) => text),
+    );
+    expect(asked.filter((text) => ABOUT.includes(text))).toHaveLength(0);
+  });
+});

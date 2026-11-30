@@ -35,24 +35,36 @@ export function canRecordInApp(): boolean {
   return isTauriEnvironment() && typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+const NO_PERMISSIONS: RecordingPermissions = { supported: false, microphone: false, screen: false };
+
+/** .app отдаёт доступы строками granted|denied|undetermined; «да» — только granted (i04b). */
+interface AppPermissions {
+  readonly supported: boolean;
+  readonly microphone: string;
+  readonly screen: string;
+}
+
+function readPermissions(app: AppPermissions | null | undefined): RecordingPermissions {
+  if (!app) return NO_PERMISSIONS;
+  return {
+    supported: app.supported === true,
+    microphone: app.microphone === 'granted',
+    screen: app.screen === 'granted',
+  };
+}
+
 export async function recordingPermissions(): Promise<RecordingPermissions> {
-  if (!canRecordInApp()) return { supported: false, microphone: false, screen: false };
-  return (
-    (await invokeDesktopCommand<RecordingPermissions>('recording_permissions')) ?? {
-      supported: false,
-      microphone: false,
-      screen: false,
-    }
-  );
+  if (!canRecordInApp()) return NO_PERMISSIONS;
+  return readPermissions(await invokeDesktopCommand<AppPermissions>('recording_permissions'));
 }
 
 /** `mic` (B758, #942): только микрофон, без окна «Запись экрана»; без режима — для встречи. */
 export async function requestRecordingPermissions(mode?: 'mic'): Promise<RecordingPermissions> {
-  const granted = await invokeDesktopCommand<RecordingPermissions>(
+  const granted = await invokeDesktopCommand<AppPermissions>(
     'recording_request_permissions',
     mode ? { mode } : undefined,
   );
-  return granted ?? { supported: false, microphone: false, screen: false };
+  return readPermissions(granted);
 }
 
 async function createRecording(
@@ -77,12 +89,30 @@ export async function launchRecording(
   mode?: 'mic',
 ): Promise<void> {
   // `mic` (B758, #930): только микрофон, без доступа к экрану; без режима — встреча, две дорожки.
+  // Команда Tauri принимает одну структуру `args: StartArgs` (i04b): плоские поля она отвергает.
   await invokeDesktopCommand('recording_start', {
-    resourceId: created.recordingId,
-    uploadUrl: created.uploadUrl,
-    headers: created.headers,
-    ...(mode ? { mode } : {}),
+    args: {
+      resourceId: created.recordingId,
+      uploadUrl: created.uploadUrl,
+      headers: created.headers,
+      ...(mode ? { mode } : {}),
+    },
   });
+}
+
+/**
+ * i04b: если .app не начал запись, созданная на сервере остаётся «идёт запись» навсегда —
+ * удалить её; сбой удаления не подменяет код старта.
+ */
+async function launchOrDiscard(created: CreatedRecording): Promise<void> {
+  try {
+    await launchRecording(created);
+  } catch (error) {
+    await apiFetch(`/api/v1/candidate/recordings/${encodeURIComponent(created.recordingId)}`, {
+      method: 'DELETE',
+    }).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Создать запись на сервере и начать её в .app. */
@@ -91,7 +121,7 @@ export async function startRecording(
   interviewId: string,
 ): Promise<CreatedRecording> {
   const created = await createRecording(applicationId, interviewId);
-  await launchRecording(created);
+  await launchOrDiscard(created);
   return created;
 }
 
@@ -109,7 +139,7 @@ export async function resumeRecording(
     finishPart(previous.recordingId, { segments: 0, failed: 0 }),
   );
   const created = await createRecording(applicationId, interviewId, previous.recordingId);
-  await launchRecording(created);
+  await launchOrDiscard(created);
   return created;
 }
 
