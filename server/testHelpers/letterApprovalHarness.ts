@@ -69,7 +69,9 @@ export interface SetupOptions {
 }
 
 export async function setup(role?: string, options: SetupOptions = {}) {
-  const { app, candidates, databasePath } = await createApp([{ ...cluster, ...options.vacancy }], {
+  // Вакансию тест может поменять после засева: движок держит этот же объект.
+  const vacancy: VacancyCluster = { ...cluster, ...options.vacancy };
+  const { app, candidates, databasePath } = await createApp([vacancy], {
     ...(options.billingEnforcement ? { billingEnforcement: true } : {}),
     ...(options.experienceFactRewriter ? { experienceFactRewriter: options.experienceFactRewriter } : {}),
     ...(options.coverLetterWriter ? { coverLetterWriter: options.coverLetterWriter } : {}),
@@ -115,6 +117,6 @@ export async function setup(role?: string, options: SetupOptions = {}) {
   const call = (method: 'GET' | 'PUT' | 'PATCH', url: string, payload?: object) => app.inject({
     method, url, headers: { cookie, origin: 'http://localhost:3000' }, ...(payload ? { payload } : {}),
   });
-  return { call, candidates, candidateId, approve, readApproval, prepareResume, pitch, resumeDocuments, versions, linkedResume };
+  return { call, vacancy, candidates, candidateId, approve, readApproval, prepareResume, pitch, resumeDocuments, versions, linkedResume };
 }
 

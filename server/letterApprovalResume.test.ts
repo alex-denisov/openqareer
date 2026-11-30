@@ -270,6 +270,38 @@ describe('B785: правки резюме под вакансию', () => {
   });
 });
 
+describe('B785: RU и EN листы собраны из одного отбора пунктов', () => {
+  const PATH = '/api/v1/candidate/vacancies/cluster-99/resume-edits';
+  const translate = async ({ bullets }: { bullets: ReadonlyArray<{ key: string; text: string }> }) => ({
+    bullets: bullets.map(({ key, text }) => ({
+      key,
+      text: `Support moved to ${/Kafka|Kubernetes/u.exec(text)?.[0] ?? 'the platform'} in region ${/\d+/u.exec(text)?.[0] ?? ''}`.trim(),
+    })),
+  });
+
+  it('требования вакансии поменялись: прежняя версия не остаётся у одного из языков', async () => {
+    const { call, vacancy, candidates, candidateId, prepareResume } = await setup(undefined, {
+      experienceFactRewriter: { translate, rewrite: async () => null } as never,
+    });
+    const bullets = Array.from({ length: 60 }, (_, index) =>
+      `Поддержка перешла на ${index % 2 === 0 ? 'Kubernetes' : 'Kafka'} в регионе ${index + 100}, команда приняла сервис`,
+    );
+    seedResume(candidates, candidateId, 'Head of Platform', bullets);
+    const regions = async () => {
+      const id = (await prepareResume()).json().data.versionId;
+      const shown = candidates.getResumeVersion(candidateId, id)?.snapshot.document.experience[0]?.bullets ?? [];
+      return shown.map(({ value }) => /\d+/u.exec(value)?.[0]).join(',');
+    };
+    vacancy.skills = ['Kubernetes'];
+    await regions();
+    vacancy.skills = ['Kafka'];
+    const russian = await regions();
+    expect((await call('PUT', PATH, { action: 'lang', lang: 'en' })).statusCode).toBe(200);
+    const english = await regions();
+    expect(english).toBe(russian);
+  });
+});
+
 describe('отклик на hh.ru: уходит резюме hh.ru', () => {
   const vacancy = { primaryUrl: 'https://hh.ru/vacancy/135330911' };
 

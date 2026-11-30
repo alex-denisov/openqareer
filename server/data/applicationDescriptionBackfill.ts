@@ -22,7 +22,8 @@ type EnrichSnapshot = (
 ) => VacancyApplicationSnapshot | undefined;
 
 /**
- * B635: догон описания вакансии у откликов, созданных без него, пока вакансия ещё в пуле.
+ * B635: догон описания вакансии у откликов, созданных без него или с обрезанным, пока вакансия
+ * ещё в пуле.
  * По одному отклику с паузой, чтобы не держать цикл событий. Меняется только снимок: версия
  * и время отклика прежние. Повтор безопасен — заполненные снимки пропускаются.
  */
@@ -70,9 +71,10 @@ function fillOne(
   const snapshot = JSON.parse(
     input.sealedText.open(row.vacancy_cipher, associatedData),
   ) as VacancyApplicationSnapshot;
-  if (snapshot.description?.trim()) return false;
+  // Решает enrich: пустой снимок заполняется, обрезанный прежним пределом — дописывается (B635).
   const enriched = input.enrich(row.cluster_id, snapshot);
-  if (!enriched?.description?.trim()) return false;
+  const description = enriched?.description?.trim();
+  if (!description || description === snapshot.description?.trim()) return false;
   // Второй слот мог записать снимок между чтением и записью: тогда строка уже не та.
   const result = input.database
     .prepare('UPDATE applications SET vacancy_cipher = ? WHERE id = ? AND vacancy_cipher = ?')
