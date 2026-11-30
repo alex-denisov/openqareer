@@ -26,6 +26,8 @@ export interface HiddenCopyDeps {
   readonly readContent: (item: HhResumeItem) => Promise<HhResumeContent>;
   readonly copy: (sourceId: string, knownIds: readonly string[]) => Promise<HhCopyReport>;
   readonly hide: (copyId: string, knownIds: readonly string[]) => Promise<HhCopyReport>;
+  /** Публикует скрытый черновик копии в окне hh.ru; видимость сверяется до и после. */
+  readonly publish: (copyId: string, knownIds: readonly string[]) => Promise<HhCopyReport>;
   readonly remove: (copyId: string, knownIds: readonly string[]) => Promise<HhCopyReport>;
   readonly edit: (input: HhResumeEditInput) => Promise<HhResumeEditReport>;
   readonly saveCopy: (copy: HhResumeCopy | null) => Promise<unknown>;
@@ -210,10 +212,17 @@ async function isDraft(deps: HiddenCopyDeps, copyId: string): Promise<boolean> {
   );
 }
 
+/** Черновик копии публикуется в окне hh.ru только скрытым; иначе — остановка с кодом окна. */
+async function publishDraft(deps: HiddenCopyDeps, copy: Owned): Promise<void> {
+  const published = await report(() => deps.publish(copy.copyId, copy.knownIds));
+  if (published.outcome !== 'published') stop(published.failureCode ?? 'publish_failed');
+  await hidden(deps, copy);
+}
+
 /**
  * B787: «Дублировать» на hh.ru даёт неопубликованный черновик без должности. Должность — из правки
  * подтверждённого профиля или название вакансии; после неё видимость сверяется заново. Остался
- * черновиком — остановка: публикацию механика не нажимает.
+ * черновиком — окно hh.ru публикует его скрытым (мастер профессии); не вышло — остановка.
  */
 async function finishDraft(
   deps: HiddenCopyDeps,
@@ -234,6 +243,7 @@ async function finishDraft(
   const result = await deps.edit(title);
   if (result.outcome !== 'applied') stop(result.failureCode ?? 'edit_failed');
   await hidden(deps, copy);
+  if (await isDraft(deps, copy.copyId)) await publishDraft(deps, copy);
   if (await isDraft(deps, copy.copyId)) stop('copy_needs_publish');
   return true;
 }

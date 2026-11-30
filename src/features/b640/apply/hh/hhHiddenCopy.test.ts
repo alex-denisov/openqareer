@@ -42,6 +42,7 @@ beforeEach(() => {
       return { outcome: 'copied', copyId: 'new' };
     }),
     hide: act('hide', { outcome: 'hidden' }),
+    publish: act('publish', { outcome: 'published' }),
     remove: vi.fn(async (id: string) => {
       log.push(`remove ${id}`);
       listed = listed.filter((entry) => entry.id !== id);
@@ -320,5 +321,33 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     expect(await create(started)).toEqual({ ok: false, code: 'not_a_copy' });
     expect(deps.edit).not.toHaveBeenCalled();
     expect(deps.hide).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+  });
+
+  it('черновик после должности публикуется скрытым в окне hh.ru, видимость сверена, затем правки', async () => {
+    listed = [...listed, { ...item('new', 'Должность не указана'), draft: true }];
+    deps.publish.mockImplementation(async (id: string, known: readonly string[]) => {
+      log.push(`publish ${id} ${known.join(',')}`);
+      listed = [...listed.filter((e) => e.id !== 'new'), item('new', 'Head of Platform')];
+      return { outcome: 'published', copyId: id };
+    });
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: true, copyId: 'new' });
+    const at = log.indexOf('publish new src,other');
+    expect(log.slice(at - 2, at + 3)).toEqual([
+      'edit title new',
+      'hide new',
+      'publish new src,other',
+      'hide new',
+      'edit skills new',
+    ]);
+  });
+
+  it('публикация отказала (видимость не «скрыто») — остановка с её кодом, правок дальше нет', async () => {
+    listed = [...listed, { ...item('new', 'Должность не указана'), draft: true }];
+    deps.publish.mockResolvedValue({ outcome: 'failed', failureCode: 'visibility_not_hidden' });
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: false, code: 'visibility_not_hidden' });
+    expect(log.filter((line) => line.startsWith('edit'))).toEqual(['edit title new']);
   });
 });

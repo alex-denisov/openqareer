@@ -30,6 +30,17 @@ pub const HH_ACCESS_NO_ONE: &str = "no_one";
 pub const HH_SETKA_SWITCH: &str = r#"[data-qa="resume-visibility-setka-access-switch"]"#;
 pub const HH_DELETE: &str = r#"[data-qa="resume-delete"], [data-qa="resume-delete-button"]"#;
 pub const HH_DELETE_CONFIRM: &str = r#"[data-qa="resume-delete-confirm"]"#;
+/// B787, живой проход 30.11.2026 на скрытой копии: мастер черновика hh.ru
+/// `/profile/resume/professional_role?resume=<id>`. Экран 1 — «Укажу профессию»;
+/// экран 2 — поле профессии (заполнено должностью копии) и популярные профессии радиокнопками;
+/// необязательное окно «Что вам важно в работе?». Любое «Сохранить и продолжить» здесь может
+/// опубликовать резюме: после публикации hh.ru открывает `suitable_vacancies?…&published=true`.
+pub const HH_WIZARD_SELECT_JOB: &str = r#"[data-qa="resume-profile-card-select-job"]"#;
+pub const HH_WIZARD_POSITION: &str = r#"[data-qa="resume-profile-position-input"]"#;
+pub const HH_WIZARD_PROFESSION: &str = r#"[data-qa="resume-profile-position-chip-popular"]"#;
+pub const HH_WIZARD_NEXT: &str = r#"[data-qa="resume-profile-next-screen"]"#;
+pub const HH_WIZARD_IMPORTANT_SUBMIT: &str = r#"[data-qa="resume-profile-work-important-submit"]"#;
+pub const HH_WIZARD_PATH: &str = "/profile/resume/professional_role";
 
 /// Waits out a page that is being reloaded and one without a sign-in.
 const GUARD: &str =
@@ -195,6 +206,33 @@ return {{code:'waiting'}};",
         copy = literal(copy_id),
         confirm = literal(HH_DELETE_CONFIRM),
         delete = literal(HH_DELETE),
+    ))
+}
+
+/// Polled through the draft wizard of exactly this copy. The profession is the popular one
+/// whose name equals the prefilled position (the copy's own title), so the title stays;
+/// none — `profession_missing`, nothing pressed. Each press happens once.
+pub fn publish_script(copy_id: &str) -> String {
+    wrap(&format!(
+        "{GUARD}var C={copy};var R=new URLSearchParams(location.search).get('resume');\
+if(/^\\/applicant\\/resumes\\/suitable_vacancies/.test(location.pathname))\
+return {{code:R===C&&/(^|&)published=true(&|$)/.test(location.search.slice(1))?'published':'publish_unexpected'}};\
+if(location.pathname!=={wizard}||R!==C)return {{code:st.next||st.important?'waiting':'editor_missing'}};\
+var imp=all({important});if(imp.length>0){{if(!st.important){{st.important=1;imp[0].click();}}return {{code:'waiting'}};}}\
+var pos=all({position});if(pos.length===0){{var pick=all({select});\
+if(pick.length>0&&!st.pick){{st.pick=1;pick[0].click();}}return {{code:'waiting'}};}}\
+if(st.next)return {{code:'waiting'}};var want=(pos[0].value||'').trim();if(!want)return {{code:'profession_missing'}};\
+var match=Array.prototype.slice.call(document.querySelectorAll({profession})).filter(function(i){{\
+return (i.value||'').trim()===want;}});if(match.length===0)return {{code:'profession_missing'}};\
+if(!match[0].checked){{if(!st.chip){{st.chip=1;match[0].click();}}return {{code:'waiting'}};}}\
+var next=all({next});if(next.length!==1)return {{code:'waiting'}};st.next=1;next[0].click();return {{code:'waiting'}};",
+        copy = literal(copy_id),
+        wizard = literal(HH_WIZARD_PATH),
+        important = literal(HH_WIZARD_IMPORTANT_SUBMIT),
+        position = literal(HH_WIZARD_POSITION),
+        select = literal(HH_WIZARD_SELECT_JOB),
+        profession = literal(HH_WIZARD_PROFESSION),
+        next = literal(HH_WIZARD_NEXT),
     ))
 }
 
