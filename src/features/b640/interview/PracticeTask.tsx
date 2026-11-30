@@ -5,15 +5,13 @@ import { Button, Icon, InfoTip } from '../kit';
 import type { PracticeTask as Task } from './data/practiceApi';
 import { shownPoints } from './model/practiceModel';
 
-const SOURCE_TIP: Readonly<Record<Task['basis'], string>> = {
-  vacancy: 'Из описания вакансии, сохранённого при отклике.',
-  role: 'По должности: в сохранённом описании вакансии нет деталей о системе.',
-};
-
-const sourceTip = (task: Task): string =>
-  (task.caseKind ?? 'system') === 'system' || task.basis === 'vacancy'
-    ? SOURCE_TIP[task.basis]
+/** Пояснение нужно только там, где задача собрана по должности. */
+function basisTip(task: Task): string | null {
+  if (task.basis === 'vacancy') return null;
+  return (task.caseKind ?? 'system') === 'system'
+    ? 'По должности: в сохранённом описании вакансии нет деталей о системе.'
     : 'По должности из отклика.';
+}
 
 function HowToAnswer(props: {
   readonly mode: InterviewAnswerMode;
@@ -49,11 +47,12 @@ function HowToAnswer(props: {
 }
 
 function Requirements({ task }: { readonly task: Task }) {
+  const tip = basisTip(task);
   return (
     <section className="sd-task" aria-labelledby="sa-task">
       <h3 className="mod-title" id="sa-task">
         Что важно в задаче
-        <InfoTip label="Источник" text={sourceTip(task)} />
+        {tip ? <InfoTip label="Пояснение" text={tip} /> : null}
       </h3>
       <ul className="sd-reqs">
         {shownPoints(task).map((point) => (
