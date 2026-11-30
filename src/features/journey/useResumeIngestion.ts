@@ -1,3 +1,4 @@
+import { CoachApiError } from '../coach/apiClient';
 import { extractTextDocument } from '../workspace/documentText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -158,6 +159,8 @@ export function useResumeIngestion(hasAccount: boolean): ResumeIngestionState {
         if (imported.refinement === 'pending') void followRefinement(stored);
         return stored;
       } catch (reason) {
+        // B809: отказ «это не резюме» окончателен — локальный разбор не показываем и позже не сохраняем.
+        if (isRejectedDocument(reason)) throw reason;
         // The candidate keeps the local reading and the wizard keeps moving;
         // the sentence says plainly that the profile was not stored yet.
         const local = {
@@ -238,6 +241,12 @@ export function useResumeIngestion(hasAccount: boolean): ResumeIngestionState {
     }, []),
     setError,
   };
+}
+
+const REJECTED_DOCUMENT_CODES = new Set(['resume_not_recognized', 'resume_without_facts']);
+
+function isRejectedDocument(reason: unknown): boolean {
+  return reason instanceof CoachApiError && REJECTED_DOCUMENT_CODES.has(reason.code);
 }
 
 function message(reason: unknown): string {

@@ -643,6 +643,67 @@ describe('POST /api/v1/candidate/resume/import', () => {
     expect(response.json().error.code).toBe('resume_without_facts');
   });
 
+  // B809: образцы синтетические.
+  const PDN_LINES = [
+    'Паспорт: 45 12 345678',
+    'Кем выдан: ОВД Тестового района',
+    'СНИЛС 112-233-445 95',
+    'р/с 40817810000000000001',
+    'БИК 044525225',
+    'Адрес регистрации: г. Тестовск, ул. Примерная, д. 1, кв. 2',
+  ];
+
+  it('refuses a passport and bank details document and writes nothing', async () => {
+    const { app, authorization } = await createApp({ structure: async () => null });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/candidate/resume/import',
+      headers: { authorization },
+      payload: importBody(['Иванов Тест Тестович', ...PDN_LINES].join('\n')),
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json().error.code).toBe('resume_not_recognized');
+    const stored = await app.inject({
+      method: 'GET',
+      url: '/api/v1/candidate/me/memory',
+      headers: { authorization },
+    });
+    expect(stored.body).not.toMatch(/345678|40817810|044525225|Примерная/u);
+  });
+
+  it('imports a resume without its passport, bank and address lines', async () => {
+    const { app, authorization } = await createApp();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/candidate/resume/import',
+      headers: { authorization },
+      payload: importBody(
+        [
+          'Опыт работы',
+          'ООО Пример',
+          'Менеджер продукта',
+          'Январь 2019 — Март 2022',
+          'Навыки',
+          'SQL',
+          'Jira',
+          ...PDN_LINES,
+        ].join('\n'),
+      ),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('Jira');
+    const stored = await app.inject({
+      method: 'GET',
+      url: '/api/v1/candidate/me/memory',
+      headers: { authorization },
+    });
+    for (const body of [response.body, stored.body]) {
+      expect(body).not.toMatch(/345678|112-233-445|40817810|044525225|Примерная/u);
+    }
+  });
+
   it('refuses an anonymous import', async () => {
     const { app } = await createApp();
 

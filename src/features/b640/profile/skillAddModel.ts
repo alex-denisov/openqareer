@@ -12,3 +12,19 @@ export function withSkill(draft: ResumeDraft, rawName: string, id: string): Resu
   if (!name || skills.some((skill) => fold(skill.name) === fold(name))) return draft;
   return { ...draft, skills: [...skills, { id, name }] };
 }
+
+export interface SkillRemoval {
+  readonly draft: ResumeDraft;
+  /** Факты досье, на которых держались убранные записи. */
+  readonly memoryIds: readonly string[];
+}
+
+/** Профиль без навыка (все записи с этим названием). */
+export function withoutSkill(draft: ResumeDraft, name: string): SkillRemoval {
+  const skills = draft.skills ?? [];
+  const removed = skills.filter((skill) => fold(skill.name) === fold(name));
+  return {
+    draft: { ...draft, skills: skills.filter((skill) => !removed.includes(skill)) },
+    memoryIds: removed.flatMap((skill) => (skill.evidenceMemoryId ? [skill.evidenceMemoryId] : [])),
+  };
+}

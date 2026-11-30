@@ -43,6 +43,8 @@ import { registerCandidateResumeVersionRoutes } from './candidateResumeVersionRo
 import { rebuildCampaignRoles } from '../vacancies/rebuildCampaignRoles';
 import { resumeStructurerForCandidate, resumeStructurerForRequest } from './resumeLlmAccess';
 import { parseResumeContent } from '../../src/features/workspace/resumeParser';
+import { containsPdn, redactPdn } from '../../shared/pdnRedaction';
+import { looksLikeResume, NOT_A_RESUME_MESSAGE } from '../../shared/resumeLikeness';
 import { normalizeResumeSourceText } from '../../src/features/workspace/resumeSourceText';
 import type { CandidateStore, CommittedResumeImport, ResumeReaderProvenance } from '../data/candidateStore';
 import { modelReaderProvenance, rulesReaderProvenance } from '../domain/resumeReaderProvenance';
@@ -444,6 +446,29 @@ const handleParseResume: Handler = async (deps, request) => {
  * together, or Resume Studio opens empty on a draft whose sources do not
  * exist (B148).
  */
+/**
+ * B809: паспорт, реквизиты или квитанция не становятся профилем, даже если из них что-то
+ * «прочиталось». Пустой посторонний файл без ПДн получает прежний ответ «ни одного факта».
+ */
+function importRefusal(
+  body: z.infer<typeof resumeImportSchema>,
+  factCount: number,
+  resume: ReturnType<typeof parseResumeContent>,
+) {
+  const pdn = containsPdn(body.text);
+  // Чек площадки присылает клиент: с паспортом или реквизитами он проверку не снимает.
+  const foreign = (!body.sourceReceipt || pdn) && !looksLikeResume(body.text);
+  if (foreign && (factCount > 0 || pdn)) {
+    return { code: 'resume_not_recognized', message: NOT_A_RESUME_MESSAGE };
+  }
+  if (factCount > 0 && carriesProfileSubstance(resume)) return undefined;
+  return {
+    code: 'resume_without_facts',
+    message:
+      'В документе не нашлось ни одного факта для профиля. Проверьте файл или добавьте опыт вручную.',
+  };
+}
+
 async function importResumeIntoDossier(
   deps: RouteDeps,
   request: FastifyRequest,
@@ -460,16 +485,8 @@ async function importResumeIntoDossier(
   if (early) return { data: early.data, meta: { requestId: request.id, ...early.meta } };
   const { read, refineWith } = await readForImport(deps, body);
   const plan = planResumeImport(read.resume, { idPrefix: newImportMemoryIdPrefix(randomUUID()) });
-  if (plan.evidence.length === 0 || !carriesProfileSubstance(read.resume)) {
-    return sendError(
-      reply,
-      request,
-      422,
-      'resume_without_facts',
-      'В документе не нашлось ни одного факта для профиля. Проверьте файл или добавьте опыт вручную.',
-      false,
-    );
-  }
+  const refusal = importRefusal(body, plan.evidence.length, read.resume);
+  if (refusal) return sendError(reply, request, 422, refusal.code, refusal.message, false);
   const commit = resumeImportCommit(candidate.id, body, plan, read.reader);
   const committed =
     mode === 'replace_profile' && commit.sourceReceipt
@@ -570,7 +587,8 @@ function resumeImportCommit(
 ) {
   return {
     evidence: {
-      sourceLabel: resumeImportLabel(body.source, body.fileName),
+      // B809: имя файла вроде «Паспорт 4512….pdf» в подпись факта не идёт.
+      sourceLabel: resumeImportLabel(body.source, redactPdn(body.fileName ?? '').text || undefined),
       platform:
         body.source === 'linkedin' || body.source === 'hh' ? body.source : ('file' as const),
       sourceDigest: resumeDocumentDigest(candidateId, body.source, body.text),

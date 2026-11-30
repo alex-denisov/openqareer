@@ -12,11 +12,18 @@ export async function extractTextDocument(file: File): Promise<string> {
   throw new Error('Для этого формата нет текстового извлечения.');
 }
 
+const MAX_DOCX_XML_BYTES = 5 * 1024 * 1024;
+
 function extractDocxText(bytes: Uint8Array): string {
   let files: ReturnType<typeof unzipSync>;
   try {
     files = unzipSync(bytes, {
-      filter: (entry) => entry.name === 'word/document.xml',
+      filter: (entry) => {
+        if (entry.name !== 'word/document.xml') return false;
+        // Маленький архив может распаковаться в сотни мегабайт.
+        if (entry.originalSize > MAX_DOCX_XML_BYTES) throw new Error('oversized');
+        return true;
+      },
     });
   } catch {
     throw new Error('DOCX повреждён или не является документом Word.');
@@ -29,7 +36,7 @@ function extractDocxText(bytes: Uint8Array): string {
       .replace(/<w:tab\b[^>]*\/?\s*>/giu, '\t')
       .replace(/<w:br\b[^>]*\/?\s*>/giu, '\n')
       .replace(/<\/w:p\s*>/giu, '\n')
-      .replace(/<[^>]+>/gu, ''),
+      .replace(/<[^<>]*>/gu, ''),
   )
     .replace(/[ \t]+\n/gu, '\n')
     .replace(/\n{3,}/gu, '\n\n')

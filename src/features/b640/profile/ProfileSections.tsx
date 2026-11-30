@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Icon, Link } from '../kit';
 import { pluralRu } from '../../../../shared/pluralRu';
 import { SkillAdd } from './SkillAdd';
+import { SkillItem } from './SkillItem';
 import {
   LANGUAGE_SCALE_STEPS,
   splitVisible,
@@ -184,9 +185,7 @@ export function SkillChips({ names }: { readonly names: readonly string[] }) {
   return (
     <ul className="skill-chips">
       {names.map((name) => (
-        <li key={name}>
-          <span className="skill-chip">{name}</span>
-        </li>
+        <SkillItem key={name} name={name} />
       ))}
       <li>
         <SkillAdd />

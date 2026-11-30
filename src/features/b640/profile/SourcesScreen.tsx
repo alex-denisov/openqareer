@@ -2,7 +2,12 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { CoachApiError } from '../../coach/apiClient';
 import { importCandidateResume } from '../../resume/resumeApi';
 import { forgetSharedRead } from '../../resume/sharedRead';
-import { extractPdfResume, PdfResumeImportError } from '../../workspace/pdfResume';
+import { PdfResumeImportError } from '../../workspace/pdfResume';
+import {
+  readResumeFile,
+  resumeFileRefusal,
+  RESUME_FILE_ACCEPT,
+} from '../../workspace/readResumeFile';
 import { getConnections, type CandidateConnection } from '../../coach/coachApi';
 import { BlockSkeleton } from '../today/parts';
 import { useLoad } from '../today/useLoad';
@@ -37,20 +42,14 @@ function failureText(reason: unknown): string {
   if (reason instanceof CoachApiError || reason instanceof PdfResumeImportError) {
     return reason.message;
   }
-  return reason instanceof Error && reason.message === NOT_PDF
-    ? NOT_PDF
+  // Ошибки чтения DOCX тоже написаны для кандидата.
+  return reason instanceof Error && reason.message.includes('DOCX')
+    ? reason.message
     : 'Не удалось прочитать резюме.';
 }
 
-const NOT_PDF = 'Выберите PDF-файл.';
-
-async function importPdf(file: File): Promise<void> {
-  const extracted = await extractPdfResume(file);
-  await importCandidateResume({
-    text: extracted.text,
-    source: 'pdf',
-    fileName: extracted.fileName,
-  });
+async function importFile(file: File): Promise<void> {
+  await importCandidateResume(await readResumeFile(file));
   forgetSharedRead('resume');
 }
 
@@ -103,7 +102,7 @@ function useUpload() {
   async function run(file: File) {
     setState({ step: 'reading' });
     try {
-      await importPdf(file);
+      await importFile(file);
       setState({ step: 'done' });
     } catch (reason) {
       setState({ step: 'error', message: failureText(reason) });
@@ -111,8 +110,9 @@ function useUpload() {
   }
 
   async function choose(file: File) {
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setState({ step: 'error', message: NOT_PDF });
+    const refusal = resumeFileRefusal(file);
+    if (refusal) {
+      setState({ step: 'error', message: refusal });
       return;
     }
     setState({ step: 'checking' });
@@ -152,7 +152,7 @@ function ReplaceDialog({ open, onCancel, onReplace }: ReplaceDialogProps) {
   );
 }
 
-/** «Загрузить резюме»: PDF читается в браузере, в профиль уходит его текст. */
+/** «Загрузить резюме»: PDF и DOCX читаются в браузере, в профиль уходит их текст. */
 function UploadSource({ primary }: { readonly primary: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const { state, choose, run, cancel } = useUpload();
@@ -177,7 +177,7 @@ function UploadSource({ primary }: { readonly primary: boolean }) {
         ref={input}
         className="vh"
         type="file"
-        accept="application/pdf,.pdf"
+        accept={RESUME_FILE_ACCEPT}
         aria-hidden="true"
         tabIndex={-1}
         onChange={onFile}

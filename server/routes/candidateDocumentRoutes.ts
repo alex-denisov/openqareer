@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CandidateDocumentRetentionError } from '../data/sqliteCandidateStore';
+import { redactPdn } from '../../shared/pdnRedaction';
 import { buildDocumentTextPage } from '../data/documentTextPage';
 import {
   CandidateDocumentValidationError,
@@ -23,6 +24,16 @@ import {
 } from './schemas';
 
 type Handler = (deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
+
+/**
+ * B809: извлечённый текст идёт в профиль и модели — паспорт и реквизиты в нём не храним.
+ * Сам файл кандидата хранится как есть.
+ */
+function scrubDocumentText<Body extends { readonly extractedText?: string }>(body: Body): Body {
+  return body.extractedText
+    ? { ...body, extractedText: redactPdn(body.extractedText).text }
+    : body;
+}
 
 const handleDocumentPart: Handler = async (deps, request, reply) => {
   const { authService, candidateStore, config, uploadStaging } = deps;
@@ -65,7 +76,7 @@ const handleSaveDocument: Handler = async (deps, request, reply) => {
     );
   }
   try {
-    const stored = candidateStore.saveDocument(candidate.id, { ...body, contentBase64 });
+    const stored = candidateStore.saveDocument(candidate.id, scrubDocumentText({ ...body, contentBase64 }));
     return reply.code(stored.created ? 201 : 200).send({
       data: stored,
       meta: { requestId: request.id },
