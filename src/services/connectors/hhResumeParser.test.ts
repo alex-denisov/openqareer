@@ -345,6 +345,25 @@ describe('the resume card label the candidate picks from', () => {
     ]);
   });
 
+  it('B704: подсказка hh.ru о ручном поднятии в той же ссылке в название не попадает (.app, 30.11.2026)', () => {
+    const html =
+      '<a href="/resume/6369c686ff11"><h3>Операционный директор (COO)</h3>' +
+      '<div>Поднять вручную можно сегодня в&nbsp;12:28</div>' +
+      '<div data-qa="title-description">Обновлено <span>19&nbsp;ноября&nbsp;в&nbsp;10:02</span></div></a>' +
+      '<a href="/resume/8031e902ff07"><h3>IT Директор / CIO / CTO</h3>' +
+      '<div>Можно поднять в&nbsp;14:05</div></a>';
+
+    expect(parseHhResumesList(html, new Date('2026-11-30T12:00:00+03:00'))).toEqual([
+      {
+        id: '6369c686ff11',
+        title: 'Операционный директор (COO)',
+        url: 'https://hh.ru/resume/6369c686ff11',
+        updatedLabel: 'обновлено 19 ноября',
+      },
+      { id: '8031e902ff07', title: 'IT Директор / CIO / CTO', url: 'https://hh.ru/resume/8031e902ff07' },
+    ]);
+  });
+
   it('takes the resume title cell, not the employment type and visibility around it (23.10.2026)', () => {
     const html =
       '<a data-qa="resume-card-link-ab12" href="/resume/ab12cd34">' +
