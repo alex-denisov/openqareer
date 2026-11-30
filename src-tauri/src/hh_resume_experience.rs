@@ -7,19 +7,23 @@
 //! never changed. Any step that does not find what it expects stops the run
 //! before a save, and only what hh.ru shows on a fresh page counts as applied.
 
-use crate::connector_session::{eval_json, is_transient_eval_error};
+use crate::connector_session::{
+    append_connector_diagnostic, eval_json, is_transient_eval_error, session_window_label,
+    write_markup_sketch, HH_EXP_MARKUP_FILE,
+};
 use crate::hh_apply::{on_hh, RunningGuard};
 use crate::hh_resume_edit::{
     field_text, open_editor, pause_ms, plain_line, wait_before_next_edit, HhResumeEditReport,
 };
 use crate::hh_resume_experience_scripts::{
-    add_script, cancel_script, fill_script, item_save_script, locate_script, page_save_script,
-    read_back_script, read_original_script, reload_script, untick_script, PlaceFields, PlaceKey,
+    add_script, fill_script, item_save_script, locate_script, new_place_ticks_script,
+    page_save_script, read_back_script, read_original_script, reload_script, untick_script,
+    PlaceFields, PlaceKey,
 };
 use serde::Deserialize;
 use serde_json::Value;
 use std::time::Duration;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 const NAME_MAX_CHARS: usize = 200;
 const WAS_MAX_CHARS: usize = 10_000;
@@ -28,6 +32,39 @@ const STEP_POLL: Duration = Duration::from_millis(500);
 const STEP_WAIT: Duration = Duration::from_secs(10);
 const FILL_WAIT: Duration = Duration::from_secs(30);
 const SAVE_WAIT: Duration = Duration::from_secs(20);
+const SCOPE: &str = "hh-exp";
+/// Masked sketch of the page a step stopped on (B787).
+const PAGE_SKETCH_SCRIPT: &str = include_str!("hh_page_sketch.js");
+
+/// One code-only line per step; ids and page text never reach the log.
+fn note(app: &AppHandle, event: &str, code: &str) {
+    let _ = append_connector_diagnostic(app, SCOPE, event, Some(code));
+}
+
+/// A failed step leaves the masked page next to the log, overwritten each time.
+async fn dump_page(app: &AppHandle) {
+    let Some(window) = session_window_label("hh").and_then(|label| app.get_webview(label)) else {
+        return;
+    };
+    if let Ok(raw) = eval_json(&window, PAGE_SKETCH_SCRIPT).await {
+        let sketch: String = serde_json::from_str(&raw).unwrap_or(raw);
+        if write_markup_sketch(app, HH_EXP_MARKUP_FILE, &sketch).is_err() {
+            note(app, "dump", "invalid");
+        }
+    }
+}
+
+/// Logs the outcome of a step; a failure also leaves the page sketch.
+async fn traced<T>(app: &AppHandle, event: &str, result: Result<T, String>) -> Result<T, String> {
+    match &result {
+        Ok(_) => note(app, event, "ok"),
+        Err(code) => {
+            note(app, event, code);
+            dump_page(app).await;
+        }
+    }
+    result
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,8 +100,9 @@ pub fn validate_request(request: &HhExperienceEditRequest) -> Result<(), String>
     }
 }
 
-pub fn editor_url(resume_id: &str) -> String {
-    format!("https://hh.ru/resume/edit/{resume_id}/experience")
+/// This resume's list of places: each card ticked or not for this resume only.
+pub fn list_url(resume_id: &str) -> String {
+    format!("https://hh.ru/profile/edit/experience?resumeFrom={resume_id}")
 }
 
 fn place_of(request: &HhExperienceEditRequest) -> PlaceKey {
@@ -141,6 +179,9 @@ pub fn read_back_report(read: Result<Value, String>) -> HhResumeEditReport {
     match read {
         Ok(value) if value["code"] == "read" => {
             match (value["added"] == true, value["originalTicked"] == true) {
+                (true, false) if value["endKept"] == false => {
+                    HhResumeEditReport::failed("end_date_lost")
+                }
                 (true, false) => HhResumeEditReport::applied(),
                 (true, true) => HhResumeEditReport::failed(NEW_PLACE_LEFT),
                 _ => HhResumeEditReport::failed("not_kept"),
@@ -156,11 +197,12 @@ async fn read_back(
     url: &str,
     place: &PlaceKey,
     text: &str,
+    end_year: Option<&str>,
 ) -> Result<Value, String> {
     let window = open_clean(app, url)
         .await?
         .ok_or("target_redirect_rejected")?;
-    poll(&window, &read_back_script(place, text), SAVE_WAIT).await
+    poll(&window, &read_back_script(place, text, end_year), SAVE_WAIT).await
 }
 
 /// Opens the experience list freshly loaded from hh.ru, whatever the window showed.
@@ -180,10 +222,12 @@ pub(crate) async fn open_clean(
 /// Up to and including the save of the new place: nothing reaches hh.ru before
 /// the new place is filled and ticked for this resume only.
 async fn add_place(
+    app: &AppHandle,
     window: &tauri::Webview,
+    url: &str,
     request: &HhExperienceEditRequest,
     place: &PlaceKey,
-) -> Result<(), String> {
+) -> Result<PlaceFields, String> {
     let found = step(
         window,
         &locate_script(place),
@@ -191,9 +235,10 @@ async fn add_place(
         "located",
         "editor_missing",
     )
-    .await?;
+    .await;
+    let found = traced(app, "locate", found).await?;
     if let Some(code) = located_failure(&found) {
-        return Err(code.into());
+        return traced(app, "locate_state", Err(code.to_string())).await;
     }
     let read = step(
         window,
@@ -202,37 +247,39 @@ async fn add_place(
         "read",
         "form_missing",
     )
-    .await?;
-    let fields: PlaceFields =
-        serde_json::from_value(read["fields"].clone()).map_err(|_| "form_missing".to_string())?;
-    step(
-        window,
-        &cancel_script(),
-        STEP_WAIT,
-        "closed",
-        "cancel_failed",
-    )
-    .await?;
-    step(
-        window,
+    .await;
+    let read = traced(app, "read_original", read).await?;
+    let fields: Result<PlaceFields, String> =
+        serde_json::from_value(read["fields"].clone()).map_err(|_| "form_missing".to_string());
+    let fields = traced(app, "fields", fields).await?;
+    // The original's form is left unsaved: the list is loaded afresh.
+    let back = open_clean(app, url)
+        .await
+        .and_then(|w| w.ok_or_else(|| "target_redirect_rejected".to_string()));
+    let window = traced(app, "reopen", back).await?;
+    let added = step(
+        &window,
         &add_script(),
         STEP_WAIT,
         "form_open",
         "add_unavailable",
     )
-    .await?;
+    .await;
+    traced(app, "add", added).await?;
     let text = field_text(&request.text);
     let fill = fill_script(&fields, &text, &request.resume_id);
-    step(window, &fill, FILL_WAIT, "filled", "fill_incomplete").await?;
-    step(
-        window,
+    let filled = step(&window, &fill, FILL_WAIT, "filled", "fill_incomplete").await;
+    traced(app, "fill", filled).await?;
+    let saved = step(
+        &window,
         &item_save_script(&request.resume_id),
         SAVE_WAIT,
         "item_saved",
         "no_confirmation",
     )
-    .await?;
-    Ok(())
+    .await;
+    traced(app, "item_save", saved).await?;
+    Ok(fields)
 }
 
 pub async fn run_hh_experience_edit(
@@ -244,39 +291,84 @@ pub async fn run_hh_experience_edit(
         return Ok(HhResumeEditReport::failed("hh_busy"));
     };
     tokio::time::sleep(wait_before_next_edit()).await;
-    let url = editor_url(&request.resume_id);
+    let url = list_url(&request.resume_id);
     let place = place_of(&request);
+    note(app, "start", "ok");
     let Some(window) = open_clean(app, &url).await? else {
+        note(app, "open", "target_redirect_rejected");
         return Ok(HhResumeEditReport::failed("target_redirect_rejected"));
     };
-    if let Err(code) = add_place(&window, &request, &place).await {
+    let fields = match add_place(app, &window, &url, &request, &place).await {
+        Ok(fields) => fields,
+        Err(code) => return Ok(HhResumeEditReport::failed(&code)),
+    };
+    let text = field_text(&request.text);
+    // hh.ru must have ticked the new place for this resume only, or nothing more is done.
+    if let Err(code) = new_place_only_here(app, &url, &place, &text, &request.resume_id).await {
         return Ok(HhResumeEditReport::failed(&code));
     }
-    // The new place may already be on hh.ru: a failure from here says so, not the step's code.
-    if finish(&window, &place).await.is_err() {
+    // The new place is on hh.ru: a failure from here says so, not the step's code.
+    if finish(app, &url, &place).await.is_err() {
         return Ok(HhResumeEditReport::failed(NEW_PLACE_LEFT));
     }
-    let text = field_text(&request.text);
-    Ok(read_back_report(read_back(app, &url, &place, &text).await))
+    let end_year = (!fields.now).then_some(fields.end_year.as_str());
+    let report = read_back_report(read_back(app, &url, &place, &text, end_year).await);
+    let code = report.failure_code.clone().unwrap_or_else(|| "ok".into());
+    note(app, "read_back", &code);
+    if report.failure_code.is_some() {
+        dump_page(app).await;
+    }
+    Ok(report)
 }
 
 /// After the new place: this resume's tick of the original goes, then the page is saved.
 /// A missing page save or no confirmation is left to the read back.
-async fn finish(window: &tauri::Webview, place: &PlaceKey) -> Result<(), String> {
-    step(
-        window,
+/// Opens the saved new place's own form (nothing is saved there) and checks its ticks.
+async fn new_place_only_here(
+    app: &AppHandle,
+    url: &str,
+    place: &PlaceKey,
+    text: &str,
+    resume_id: &str,
+) -> Result<(), String> {
+    let opened = open_clean(app, url)
+        .await
+        .and_then(|w| w.ok_or_else(|| "target_redirect_rejected".to_string()));
+    let window = traced(app, "reopen_new", opened).await?;
+    let script = new_place_ticks_script(place, text, resume_id);
+    let checked = step(
+        &window,
+        &script,
+        STEP_WAIT,
+        "only_here",
+        "new_place_ticks_unknown",
+    )
+    .await
+    .map(|_| ());
+    traced(app, "new_place_ticks", checked).await
+}
+
+async fn finish(app: &AppHandle, url: &str, place: &PlaceKey) -> Result<(), String> {
+    let opened = open_clean(app, url)
+        .await
+        .and_then(|w| w.ok_or_else(|| "target_redirect_rejected".to_string()));
+    let window = traced(app, "reopen_list", opened).await?;
+    let unticked = step(
+        &window,
         &untick_script(place),
         STEP_WAIT,
         "unticked",
         "original_still_ticked",
     )
-    .await?;
-    match poll(window, &page_save_script(), SAVE_WAIT).await {
+    .await;
+    traced(app, "untick", unticked).await?;
+    let saved = match poll(&window, &page_save_script(), SAVE_WAIT).await {
         Ok(value) if value["code"] == "saved" || value["code"] == "no_page_save" => Ok(()),
         Err(code) if code == "timeout" => Ok(()),
         Ok(value) => Err(value["code"].as_str().unwrap_or("script_error").to_string()),
         Err(code) => Err(code),
-    }
+    };
+    traced(app, "page_save", saved).await
 }
 
 #[cfg(test)]
@@ -317,8 +409,11 @@ mod tests {
 
     #[test]
     fn opens_only_the_hh_experience_editor() {
-        let url = editor_url("abc123");
-        assert_eq!(url, "https://hh.ru/resume/edit/abc123/experience");
+        let url = list_url("abc123");
+        assert_eq!(
+            url,
+            "https://hh.ru/profile/edit/experience?resumeFrom=abc123"
+        );
         assert!(is_allowed_session_url("hh", &url));
     }
 
@@ -346,6 +441,12 @@ mod tests {
         assert_eq!(
             read_back_report(read(true, false)),
             HhResumeEditReport::applied()
+        );
+        assert_eq!(
+            read_back_report(Ok(
+                json!({"code": "read", "added": true, "originalTicked": false, "endKept": false})
+            )),
+            HhResumeEditReport::failed("end_date_lost")
         );
         assert_eq!(
             read_back_report(read(true, true)),
