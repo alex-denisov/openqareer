@@ -45,6 +45,8 @@ const FAILURE_TEXT: Readonly<Record<string, string>> = {
   menu_timeout: 'hh.ru не открыл меню резюме. Нажмите «Повторить».',
   copy_not_listed: 'Резюме под вакансию не нашлось в списке hh.ru.',
   copy_not_read: 'Резюме под вакансию не прочиталось на hh.ru.',
+  copy_needs_publish:
+    'Резюме под вакансию на hh.ru не опубликовано. Нужна публикация скрытого резюме.',
   copy_is_draft: 'Резюме под вакансию на hh.ru — неопубликованный черновик без должности.',
   copy_unconfirmed: 'hh.ru не ответил, создано ли резюме.',
   field_locked: 'hh.ru не даёт менять резюме под вакансию.',

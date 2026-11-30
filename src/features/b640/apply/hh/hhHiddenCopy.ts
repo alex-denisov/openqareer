@@ -196,14 +196,46 @@ function inputsFor(
   ];
 }
 
+/**
+ * B787: «Дублировать» на hh.ru даёт неопубликованный черновик без должности. Должность — из правки
+ * подтверждённого профиля или название вакансии; после неё видимость сверяется заново. Остался
+ * черновиком — остановка: публикацию механика не нажимает.
+ */
+async function finishDraft(
+  deps: HiddenCopyDeps,
+  copy: Owned,
+  input: HiddenCopyInput,
+): Promise<boolean> {
+  const list = await listOf(deps);
+  if (!list.find((entry) => entry.id === copy.copyId)?.draft) return false;
+  const proposed = (await deps.edits())
+    .filter(canApply)
+    .flatMap((edit) => editInput(copy.copyId, edit) ?? []);
+  const vacancy = input.vacancyTitle.trim().slice(0, TITLE_MAX);
+  const title =
+    proposed.find((edit) => edit.section === 'title') ??
+    (vacancy
+      ? { resumeId: copy.copyId, section: 'title' as const, text: vacancy, skills: [] }
+      : null);
+  if (!title) return stop('copy_is_draft');
+  const result = await deps.edit(title);
+  if (result.outcome !== 'applied') stop(result.failureCode ?? 'edit_failed');
+  await hidden(deps, copy);
+  const after = await listOf(deps);
+  if (after.find((entry) => entry.id === copy.copyId)?.draft) stop('copy_needs_publish');
+  return true;
+}
+
 async function fill(
   deps: HiddenCopyDeps,
   copy: Owned,
   input: HiddenCopyInput,
   onStep: (step: HiddenCopyStep) => void,
 ): Promise<void> {
+  const titled = await finishDraft(deps, copy, input);
   const content = await readCopy(deps, copy.copyId);
-  const queue = inputsFor(copy.copyId, await deps.edits(), content, input);
+  const all = inputsFor(copy.copyId, await deps.edits(), content, input);
+  const queue = titled ? all.filter((edit) => edit.section !== 'title') : all;
   for (const [index, edit] of queue.entries()) {
     onStep({ kind: 'filling', done: index, total: queue.length });
     if (index > 0) await deps.pause();

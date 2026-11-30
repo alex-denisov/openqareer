@@ -241,11 +241,44 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     const [list] = deps.choose.mock.calls[0] as [ReturnType<typeof item>[]];
     expect(list.map((entry) => entry.id)).toEqual(['src', 'other', 'new']);
   });
-  it('копия — неопубликованный черновик hh.ru: так и сказано, ничего не правится', async () => {
+  it('копия — черновик, после должности так и не опубликован: кроме должности ничего не правится', async () => {
     listed = [...listed, { ...item('new', 'Должность не указана'), draft: true }];
     deps.readContent.mockRejectedValue(new Error('hh_resume_not_read'));
     const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
-    expect(await create(started)).toEqual({ ok: false, code: 'copy_is_draft' });
-    expect(deps.edit).not.toHaveBeenCalled();
+    expect(await create(started)).toEqual({ ok: false, code: 'copy_needs_publish' });
+    expect(deps.edit).toHaveBeenCalledOnce();
+  });
+  it('копия-черновик: сначала должность вакансии, видимость сверена, затем остальные правки', async () => {
+    listed = [...listed, { ...item('new', 'Должность не указана'), draft: true }];
+    deps.edit.mockImplementation(
+      async (input: { section: string; resumeId: string; text: string }) => {
+        log.push(`edit ${input.section} ${input.resumeId}`);
+        if (input.section === 'title')
+          listed = [...listed.filter((e) => e.id !== 'new'), item('new', input.text)];
+        return { outcome: 'applied' };
+      },
+    );
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: true, copyId: 'new' });
+    expect(deps.edit.mock.calls[0][0]).toMatchObject({
+      section: 'title',
+      resumeId: 'new',
+      text: 'Head of Platform',
+    });
+    expect(log.slice(0, 6)).toEqual([
+      'save hidden',
+      'hide new',
+      'save hidden',
+      'edit title new',
+      'hide new',
+      'edit skills new',
+    ]);
+  });
+
+  it('черновик после должности не опубликован — остановка до публикации', async () => {
+    listed = [...listed, { ...item('new', 'Должность не указана'), draft: true }];
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: false, code: 'copy_needs_publish' });
+    expect(log.filter((line) => line.startsWith('edit'))).toEqual(['edit title new']);
   });
 });
