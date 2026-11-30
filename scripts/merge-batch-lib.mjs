@@ -15,6 +15,10 @@ export const MAX_PARALLEL_RUNS = 2;
 // GitHub lists at most this many files of a PR.
 export const MAX_LISTED_FILES = 3000;
 export const MERGE_ATTEMPTS = 4;
+// One batcher job takes batches in a row while the queue moves (B804).
+export const MAX_ROUNDS = 4;
+// No new batch after this: a bisection must still fit the job timeout.
+export const NEW_BATCH_DEADLINE_MS = 30 * 60 * 1000;
 
 const GREEN = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
 
@@ -121,13 +125,12 @@ export function selectCandidates(prs, max = MAX_BATCH) {
 }
 
 /**
- * A batch starts with two or more ready PRs. A single PR starts at once only
- * when its own label event woke the batcher, which keeps today's single route
- * "label → full run → merge"; a scheduled tick waits for company.
+ * Whether the same job takes another batch: `round` batches are done, and the
+ * last one took at least one PR out of the queue (merged or unlabelled), so it
+ * cannot repeat itself forever.
  */
-export function shouldStart(candidates, trigger) {
-  if (candidates.length >= 2) return true;
-  return candidates.length === 1 && (trigger === 'label' || trigger === 'dispatch');
+export function nextBatch({ round, elapsedMs, progressed, dryRun }) {
+  return !dryRun && progressed && round < MAX_ROUNDS && elapsedMs < NEW_BATCH_DEADLINE_MS;
 }
 
 /** Two halves; the first gets the extra PR. Order is preserved. */
