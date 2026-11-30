@@ -308,12 +308,15 @@ function resumeIdFromHref(href: string): string | undefined {
 const RESUME_TITLE_CELL =
   /data-qa=["']resume-title["'][^>]*>[\s\S]*?data-qa=["']cell-text-content["'][^>]*>([\s\S]*?)<\/span>/u;
 
+// B704: в той же ссылке hh.ru пишет и служебные строки карточки — когда обновлено, когда можно поднять.
+const CARD_SERVICE_NOTE = /\s+(?:Обновлено|Поднять вручную|Можно поднять)\s+/u;
+
 function resumeCardTitle(linkHtml: string): string {
   const cell = RESUME_TITLE_CELL.exec(linkHtml)?.[1];
   const cellText = cell ? plainText(cell).trim() : '';
   if (cellText) return cellText;
   const text = plainText(linkHtml);
-  const name = text.split(/\s+Обновлено\s+/u)[0].trim();
+  const name = text.split(CARD_SERVICE_NOTE)[0].trim();
   return name || text;
 }
 
