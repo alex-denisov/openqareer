@@ -37,7 +37,6 @@ interface HistoryRow {
   readonly key: string;
   readonly at: string;
   readonly value: CareerDiaryMeasurement['value'];
-  readonly source: string;
   readonly note: string;
 }
 
@@ -50,7 +49,6 @@ function historyRows(
     key: row.id,
     at: row.measuredAt,
     value: row.value,
-    source: 'вы',
     note: row.note ?? '',
   }));
   if (goal.baselineValue === null) return measured;
@@ -58,7 +56,6 @@ function historyRows(
     key: 'start',
     at: goal.startDate,
     value: goal.baselineValue,
-    source: 'старт',
     note: '',
   };
   return [start, ...measured];
@@ -93,7 +90,6 @@ export function GoalHistory({
           <tr>
             <th scope="col">Дата</th>
             <th scope="col">Значение</th>
-            <th scope="col">Источник</th>
             <th scope="col">Комментарий</th>
           </tr>
         </thead>
@@ -106,7 +102,6 @@ export function GoalHistory({
               <td data-l="Значение" className="num">
                 {ofTarget(goal, row.value)}
               </td>
-              <td data-l="Источник">{row.source}</td>
               <td data-l="Комментарий">{row.note}</td>
             </tr>
           ))}

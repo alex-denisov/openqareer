@@ -24,7 +24,7 @@ describe('companyFacts', () => {
       { label: 'Чем занята', value: 'Логистика, Москва' },
       { label: 'Кто ведёт', value: 'Сергей Минин, технический директор' },
     ]);
-    expect(facts.source).toBe('Из карточки компании на платформе: hh.ru, Хабр Карьера, 8 ноября.');
+    expect(Object.keys(facts)).toEqual(['rows']);
   });
 
   it('never names a recruiter of another vacancy as the one who hires', () => {
@@ -38,7 +38,6 @@ describe('companyFacts', () => {
       clusterId: 'cl-1',
     });
     expect(facts.rows).toEqual([]);
-    expect(facts.source).toBeNull();
   });
 
   it('B749: вне подборки берёт вакансию, сохранённую в отклике', () => {
@@ -57,7 +56,6 @@ describe('companyFacts', () => {
         { label: 'Компания', value: 'Арка' },
         { label: 'В вакансии', value: 'Арка строит платформу для логистики.' },
       ],
-      source: 'Из вакансии, сохранённой в отклике 4 ноября.',
     });
     const hidden = { ...vacancy, companyHidden: true };
     expect(

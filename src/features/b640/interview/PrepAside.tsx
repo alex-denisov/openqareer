@@ -1,9 +1,9 @@
 import { Fragment, useState } from 'react';
-import { Button, Dialog, Icon, InfoTip, useToast } from '../kit';
+import { Button, Dialog, Icon, useToast } from '../kit';
 import type { CompanyFacts } from './model/companyFacts';
 import { memoText, type Memo } from './model/memoModel';
 
-/** «Что известно о компании»: только данные платформы с источником; новостей до B391 нет. */
+/** «Что известно о компании»: только данные платформы; новостей до B391 нет. */
 export function CompanyAbout({ facts }: { readonly facts: CompanyFacts }) {
   return (
     <section className="mod" aria-labelledby="co-title">
@@ -11,7 +11,6 @@ export function CompanyAbout({ facts }: { readonly facts: CompanyFacts }) {
         <h3 className="mod-title" id="co-title">
           Что известно о компании
         </h3>
-        {facts.source ? <InfoTip label="Откуда данные" text={facts.source} /> : null}
       </div>
       {facts.rows.length > 0 ? (
         <dl className="kv">

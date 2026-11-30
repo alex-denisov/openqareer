@@ -5,7 +5,6 @@ import { pluralWordRu } from '../../../../../shared/pluralRu';
 import { Icon, Link } from '../../kit';
 import { buildNodePath } from '../../routes';
 import { Fold } from './Fold';
-import { SrcTip } from './SrcTip';
 
 export interface CompanyBlockProps {
   readonly item: MatchedVacancyItem;
@@ -20,7 +19,6 @@ export interface CompanyBlockProps {
   readonly vacancyCount?: number | undefined;
   /** Знакомых в компании (круги 1 и 2). */
   /** Откуда сведения о компании (hh.ru, дата). */
-  readonly sources?: readonly { readonly name: string; readonly observedAt: string }[] | undefined;
   readonly acquaintCount: number;
 }
 
@@ -28,13 +26,6 @@ export interface CompanyFacts {
   /** Первая строка: отрасль; вторая: город (и сайт, когда он известен). */
   readonly lines: readonly string[];
   readonly moreVacancies: number;
-  /** «Источник: hh.ru, 10.11» — откуда сведения о компании. */
-  readonly sourceTip: string | undefined;
-}
-
-function shortDate(iso: string): string {
-  const [, month, day] = iso.slice(0, 10).split('-');
-  return day && month ? `${day}.${month}` : '';
 }
 
 /**
@@ -42,18 +33,14 @@ function shortDate(iso: string): string {
  * (B677 их не отдаёт) — этих частей строки нет, место блока то же.
  */
 export function companyFacts(
-  props: Pick<CompanyBlockProps, 'item' | 'industry' | 'location' | 'vacancyCount' | 'sources'>,
+  props: Pick<CompanyBlockProps, 'item' | 'industry' | 'location' | 'vacancyCount'>,
 ): CompanyFacts {
   const features = props.item.cluster.companyFeatures;
   const industry = props.industry || features?.industry;
   const city = props.location || features?.city;
-  const names = (props.sources ?? []).map((source) =>
-    [source.name, shortDate(source.observedAt)].filter(Boolean).join(' '),
-  );
   return {
     lines: [industry, city].filter((value): value is string => Boolean(value)),
     moreVacancies: Math.max((props.vacancyCount ?? 1) - 1, 0),
-    sourceTip: names.length > 0 ? `Источник: ${names.join(', ')}` : undefined,
   };
 }
 
@@ -101,13 +88,8 @@ export function CompanyBlock(props: CompanyBlockProps) {
     <Fold title="О компании" className="v4-about-co" openOnDesktop>
       {facts.lines.length > 0 ? (
         <ul className="v4-co">
-          {facts.lines.map((line, index) => (
-            <li key={line}>
-              {line}
-              {index === facts.lines.length - 1 && facts.sourceTip ? (
-                <SrcTip label="Откуда это число" text={facts.sourceTip} />
-              ) : null}
-            </li>
+          {facts.lines.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ul>
       ) : null}

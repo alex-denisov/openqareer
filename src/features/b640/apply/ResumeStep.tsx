@@ -29,9 +29,7 @@ const TITLES: Readonly<Record<LetterResumePreview['kind'], string>> = {
   general: 'Ваше общее резюме',
   none: 'Резюме пока не из чего собрать',
 };
-const SOURCES: Readonly<Record<LetterResumePreview['kind'], string>> = {
-  targeted: 'Собрано из вашего профиля под требования этой вакансии.',
-  master: 'Собрано из вашего профиля, без правок под вакансию.',
+const KIND_TIPS: Readonly<Partial<Record<LetterResumePreview['kind'], string>>> = {
   general: 'Файл резюме, который вы загрузили.',
   none: 'В профиле нет мест работы.',
 };
@@ -239,7 +237,9 @@ export function ResumeStep(props: ResumeStepProps) {
         <h2 className="lead-title is-long" id="rs-title">
           {titleOf(preview, edits)}
         </h2>
-        <InfoTip label="Источник" text={SOURCES[preview.kind]} />
+        {KIND_TIPS[preview.kind] ? (
+          <InfoTip label="Пояснение" text={KIND_TIPS[preview.kind] ?? ''} />
+        ) : null}
       </div>
       {edits.length > 0 ? (
         <ResumeEdits edits={edits} readOnly={Boolean(approved)} onDecide={decide} />

@@ -4,7 +4,7 @@ import {
   vacancySummaryText,
   type VacancyDetailState,
 } from '../../vacancies/vacancyDetailApi';
-import { InfoTip, StatusLine } from '../kit';
+import { StatusLine } from '../kit';
 import { paragraphs, type ApplyHead } from './model/applyModel';
 
 /** Текст вакансии читается один раз на весь экран: шаги и ожидание его не перечитывают (B798). */
@@ -26,7 +26,8 @@ export function vacancyTextView(
   waiting = false,
 ): VacancyTextView {
   const full = detail.status === 'ready' ? detail.detail.description.trim() : '';
-  if (full) return { kind: 'text', text: detail.status === 'ready' ? detail.detail.description : full };
+  if (full)
+    return { kind: 'text', text: detail.status === 'ready' ? detail.detail.description : full };
   const summary = vacancySummaryText('', detail);
   if (summary.loading) return LOADING;
   const known = [summary.text, ...fallbacks].find((text) => text?.trim());
@@ -53,9 +54,6 @@ export function VacancyColumn({ head, fallbacks = [], waiting, children }: Vacan
           <h3 className="mod-title" id="vp-title">
             {head.title}
           </h3>
-          {head.source ? (
-            <InfoTip label="Источник" text={`Текст вакансии: ${head.source}.`} />
-          ) : null}
         </div>
         {view.kind === 'loading' ? (
           <p className="ls-state" role="status">

@@ -20,18 +20,29 @@ interface ViewProps {
   readonly reload: () => void;
 }
 
-function LeadHead({ title, checkedAt }: { readonly title: string; readonly checkedAt: string | null }) {
+function LeadHead({
+  title,
+  checkedAt,
+}: {
+  readonly title: string;
+  readonly checkedAt: string | null;
+}) {
   const checked = dayMonth(checkedAt);
   return (
     <div className="lead-head">
-      <h2 className="lead-title is-long" id="pf-t">{title}</h2>
-      {checked ? <InfoTip label="Источник" text={`Проверено ${checked}.`} /> : null}
+      <h2 className="lead-title is-long" id="pf-t">
+        {title}
+      </h2>
+      {checked ? <InfoTip label="Пояснение" text={`Проверено ${checked}.`} /> : null}
     </div>
   );
 }
 
 function Category({
-  category, items, open, reload,
+  category,
+  items,
+  open,
+  reload,
 }: {
   readonly category: FootprintRiskCategory;
   readonly items: readonly FootprintRiskItem[];
@@ -54,7 +65,11 @@ function Category({
 }
 
 /** F3: сводка по категориям; главная кнопка ведёт к первой рисковой находке. */
-function Review({ data, reload, first }: ViewProps & { readonly first: FootprintRiskItem | undefined }) {
+function Review({
+  data,
+  reload,
+  first,
+}: ViewProps & { readonly first: FootprintRiskItem | undefined }) {
   const { summary } = data;
   const categories = summary.categories.filter((category) => category.count > 0);
   return (
@@ -68,25 +83,36 @@ function Review({ data, reload, first }: ViewProps & { readonly first: Footprint
           </Link>
         </div>
       ) : null}
-      <h3 className="pf-sub" id="fp-acc-t">Что увидит работодатель</h3>
+      <h3 className="pf-sub" id="fp-acc-t">
+        Что увидит работодатель
+      </h3>
       <div className="fp-accs" role="group" aria-labelledby="fp-acc-t">
         {categories.map((category, index) => (
-          <Category key={category.id} category={category} open={index === 0} reload={reload}
-            items={summary.items.filter((item) => item.category === category.id)} />
+          <Category
+            key={category.id}
+            category={category}
+            open={index === 0}
+            reload={reload}
+            items={summary.items.filter((item) => item.category === category.id)}
+          />
         ))}
       </div>
     </section>
   );
 }
 
-
 /** F4: рискового нет — честная строка, полезное и «Искать со ссылками». */
 function NothingRisky({ data, reload }: ViewProps) {
   const useful = usefulItems(data.summary);
-  const checked = data.summary.categories.filter((category) => category.id !== 'useful_evidence').length;
+  const checked = data.summary.categories.filter(
+    (category) => category.id !== 'useful_evidence',
+  ).length;
   return (
     <section className="lead" aria-labelledby="pf-t">
-      <LeadHead title="В проверенных источниках ничего не нашли" checkedAt={data.summary.checkedAt} />
+      <LeadHead
+        title="В проверенных источниках ничего не нашли"
+        checkedAt={data.summary.checkedAt}
+      />
       <div className="actions">
         <Link className="btn is-primary" to={buildNodePath('f01')}>
           <Icon name="search" />
@@ -95,7 +121,8 @@ function NothingRisky({ data, reload }: ViewProps) {
       </div>
       <p className="pf-done fp-zero" role="status">
         <Icon name="checkc" />
-        Рискового не нашли: {checked} {checked === 1 ? 'категория' : checked < 5 ? 'категории' : 'категорий'}
+        Рискового не нашли: {checked}{' '}
+        {checked === 1 ? 'категория' : checked < 5 ? 'категории' : 'категорий'}
       </p>
       {useful.length > 0 ? (
         <>
@@ -118,8 +145,11 @@ export function FindingsScreen({ node }: { readonly node: B640Node }) {
         return (
           <div className="page pf" {...pageAttrs(node, risks.length > 0 ? undefined : 'f04')}>
             <div className="col">
-              {risks.length > 0 ? <Review data={data} reload={reload} first={first} />
-                : <NothingRisky data={data} reload={reload} />}
+              {risks.length > 0 ? (
+                <Review data={data} reload={reload} first={first} />
+              ) : (
+                <NothingRisky data={data} reload={reload} />
+              )}
             </div>
           </div>
         );

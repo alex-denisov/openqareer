@@ -9,7 +9,6 @@ import { Fold } from './Fold';
 import { HireBlock } from './HireBlock';
 import { MoneyBlock, useTargetCurrency } from './MoneyBlock';
 import { moneyLines } from './moneyLines';
-import { SrcTip } from './SrcTip';
 import type { CardData } from './useCardData';
 import { useVacancyFit } from './useVacancyFit';
 import type { ComposeAction } from './waysModel';
@@ -148,15 +147,11 @@ function AboutCompany(props: Pick<ComposeViewProps, 'data' | 'item'>) {
     industry: props.data.company?.company.industry,
     location: props.data.company?.company.location,
     vacancyCount: props.data.company?.company.vacancyCount,
-    sources: props.data.company?.company.sources,
   });
   if (facts.lines.length === 0) return null;
   return (
     <section className="mod v4-about-co" aria-label="О компании">
-      <h3 className="mod-title">
-        О компании
-        {facts.sourceTip ? <SrcTip label="Откуда это число" text={facts.sourceTip} /> : null}
-      </h3>
+      <h3 className="mod-title">О компании</h3>
       <ul className="v4-co">
         {facts.lines.map((line) => (
           <li key={line}>{line}</li>

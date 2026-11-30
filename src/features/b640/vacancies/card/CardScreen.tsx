@@ -81,7 +81,6 @@ function RightColumn({ vacancyId, item, data, ways, companyPath }: RightColumnPr
         industry={data.company?.company.industry}
         location={data.company?.company.location}
         vacancyCount={data.company?.company.vacancyCount}
-        sources={data.company?.company.sources}
         acquaintCount={acquaintances.length}
       />
       <AcquaintBlock people={acquaintances} />

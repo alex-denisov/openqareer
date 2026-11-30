@@ -11,17 +11,8 @@ import { connectionGroups, connectionsHeading } from './connectionsModel';
 import { CONNECTIONS_STEP, useConnections } from './useConnections';
 import './profile.css';
 
-const DATE = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' });
 const CIRCLES_TIP =
   'Круг 1 — вы знакомы, круг 2 — вас может представить общий контакт, круг 3 — холодный отклик.';
-
-function sourceTip(list: B640ConnectionList): string | null {
-  const { state, importedAt, importedCount } = list.linkedinImport;
-  if (state !== 'imported') return null;
-  const date = importedAt ? new Date(importedAt) : null;
-  const when = date && !Number.isNaN(date.getTime()) ? `, обновлено ${DATE.format(date)}` : '';
-  return `Связи из LinkedIn: ${importedCount ?? list.connections}${when}.`;
-}
 
 interface ToolsProps {
   readonly query: string;
@@ -120,7 +111,7 @@ function Head({ id, list }: { readonly id: string; readonly list: B640Connection
   const heading = list
     ? connectionsHeading(list.connections, list.selectionCompanies)
     : { full: 'Связи', short: 'Связи' };
-  const tip = list ? sourceTip(list) : null;
+  const imported = list?.linkedinImport.state === 'imported';
   return (
     <div className="lead-head">
       <h2 className="lead-title is-long" id={id}>
@@ -132,13 +123,12 @@ function Head({ id, list }: { readonly id: string; readonly list: B640Connection
             <span className="ln-h-m">{heading.short}</span>
           </>
         )}
-        {tip ? (
+        {imported ? (
           <span className="ln-tip-m">
-            <InfoTip label="Источник и круги" text={`${tip} ${CIRCLES_TIP}`} />
+            <InfoTip label="Круги" text={CIRCLES_TIP} />
           </span>
         ) : null}
       </h2>
-      {tip ? <InfoTip label="Источник" text={tip} /> : null}
     </div>
   );
 }
