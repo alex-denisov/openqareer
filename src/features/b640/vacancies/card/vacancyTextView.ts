@@ -4,6 +4,7 @@ import { vacancyFitPercent } from '../../../../../shared/vacancyFitPercent';
 import {
   countedSkillRequirements,
   requirementVerdict,
+  wishRequirements,
 } from '../../../vacancies/vacancyRequirementChips';
 
 export type RequirementMark = 'частично' | 'нет в профиле';
@@ -88,7 +89,11 @@ export function vacancySections(
   if (brief.duties.length === 0 && brief.requirements.length === 0) return null;
   const wishKeys = new Set((brief.wishes ?? []).map(words));
   const lines = requirementLines(brief, fit);
-  const wishes = lines.filter(({ text }) => wishKeys.has(words(text)));
+  // Раздел требований не распознан: строки взяты из расчёта, пожелания — оттуда же.
+  const wishes =
+    brief.requirements.length > 0
+      ? lines.filter(({ text }) => wishKeys.has(words(text)))
+      : wishRequirements(fit).map(({ text }) => ({ text: text.trim() }));
   return {
     duties: unique(brief.duties),
     requirements: lines.filter((line) => !wishes.includes(line)),
