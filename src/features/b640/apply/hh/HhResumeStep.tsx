@@ -324,11 +324,13 @@ function EditModeChoice({
   );
 }
 
-/** B787: копия начата, а её id ещё не подтверждён — она «за» исходным резюме: продолжить, а не начать заново. */
+/** B787: незавершённая копия (id не подтверждён или ещё не готова, в т.ч. перепривязанная
+ * с другой вакансии) — «за» исходным резюме: продолжить, а не начать заново. */
 function ownCopyOf(snapshot: HhResumesState['snapshot'], selectedId: string | null) {
   const copy = snapshot?.copy;
   if (!copy) return null;
-  return copy.copyId === selectedId || (!copy.copyId && copy.sourceId === selectedId) ? copy : null;
+  const unfinished = !copy.copyId || copy.stage !== 'ready';
+  return copy.copyId === selectedId || (unfinished && copy.sourceId === selectedId) ? copy : null;
 }
 
 /** Шаг «Резюме» отклика на hh.ru: отклик уходит резюме hh.ru, своё резюме не готовится. */
