@@ -1,40 +1,49 @@
-//! B678 slice 4: the fixed page scripts that put a reworded place of work into
-//! one hh.ru resume.
+//! B678 slice 4 / B787: the fixed page scripts that put a reworded place of work
+//! into one hh.ru resume.
 //!
 //! A place of work on hh.ru belongs to the profile and is ticked per resume, so
-//! editing it in place would change every resume that shows it. hh.ru's rule
-//! is a new place ticked only for this resume, with the original unticked
-//! here and left untouched. The scripts do exactly that.
+//! editing it in place would change every resume that shows it. The scripts add
+//! a new place ticked only for this resume and untick this resume's original;
+//! the original's text is never changed and nothing is ever deleted.
 //!
-//! Selectors come from hh.ru's `resume-profile-front` bundles on 19.11.2026
-//! (chunks 1058, 2715, 2137, 8868); they were not checked on a live page (the
-//! orchestrator chose a hard stop instead):
-//! - the list with this resume's ticks: `resume-profile-experience-checkable-item`
-//!   (`-checkbox`, `-edit`), card texts `company-name-title`, `position-title`,
-//!   `position-description`; «+ Добавить» is `list-add`;
-//! - the place form: `resume-profile-experience-specific-<field>-input-<i>`,
-//!   «по настоящее время» `...-now-checkbox-<i>`, save / cancel
-//!   `modal-edit-list-item-save` / `modal-edit-list-item-cancel`;
-//! - «Резюме с этим местом работы»: heading `profile-education-resume-label`,
-//!   one checkbox per resume with `name="<resume hash>"`;
-//! - the page save: `profile-layout-save-button`.
+//! Selectors from a live walk on 30.11.2026 (copy of adenisov.test's resume):
+//! - this resume's list `/profile/edit/experience?resumeFrom=<id>`: cards
+//!   `resume-profile-experience-checkable-item` with a readonly
+//!   `…-checkbox` (its `checked` is the server state on a fresh page; a click
+//!   toggles what is drawn) and `…-edit`; card texts `position-title`,
+//!   `position-description`; the company is the group header
+//!   `company-name-title` above its cards; `list-add` «Добавить новый»;
+//!   `profile-layout-save-button` «Сохранить и продолжить»;
+//! - a place's own form `/profile/edit/experience/<place id>` and the new place
+//!   form (same list address): `resume-profile-experience-specific-company-input…`,
+//!   `…-position-input…`, month selects `resume-editor-experience-{start,end}-month-input`
+//!   (activator `magritte-select-activator`, options `magritte-select-option-01…12`),
+//!   years `resume-editor-experience-{start,end}-year-input`,
+//!   `resume-editor-experience-present-checkbox` (on by default for a new place),
+//!   `resume-editor-experience-description-input`; «Резюме с этим местом работы»
+//!   `profile-resumes-list-checkbox-<resume id>`, folded behind
+//!   `profile-resumes-list-expand-button`; saving with `profile-layout-save-button`
+//!   leaves for `/resume/<id>`. A new place comes ticked only for `resumeFrom`.
 //!
-//! Every script stops (a code other than `waiting`) when the page is not what
-//! it expects. Nothing is saved unless the new place is ticked for exactly this
-//! resume. The scripts never press delete and never tick or untick another
-//! resume; the only box they untick is this resume's tick of the original.
+//! Every script stops (a code other than `waiting`) when the page is not what it
+//! expects. The new place is saved only while it is ticked for exactly this
+//! resume; the only box ever unticked is this resume's tick of the original.
 
 use crate::hh_apply_scripts::{literal, wrap};
 use serde::{Deserialize, Serialize};
 
 pub const HH_EXP_CARD: &str = "resume-profile-experience-checkable-item";
-pub const HH_EXP_FIELD: &str = "resume-profile-experience-specific-";
+pub const HH_EXP_LIST_PATH: &str = "/profile/edit/experience";
 pub const HH_EXP_ADD: &str = r#"[data-qa="list-add"]"#;
-pub const HH_EXP_ADD_NEW_TEXT: &str = "добавить новый";
-pub const HH_EXP_ITEM_SAVE: &str = r#"[data-qa="modal-edit-list-item-save"]"#;
-pub const HH_EXP_ITEM_CANCEL: &str = r#"[data-qa="modal-edit-list-item-cancel"]"#;
-pub const HH_EXP_RESUMES_LABEL: &str = r#"[data-qa="profile-education-resume-label"]"#;
-pub const HH_EXP_PAGE_SAVE: &str = r#"[data-qa="profile-layout-save-button"]"#;
+pub const HH_EXP_SAVE: &str = r#"[data-qa="profile-layout-save-button"]"#;
+pub const HH_EXP_COMPANY: &str = r#"[data-qa^="resume-profile-experience-specific-company-input"]"#;
+pub const HH_EXP_POSITION: &str =
+    r#"[data-qa^="resume-profile-experience-specific-position-input"]"#;
+pub const HH_EXP_DATE: &str = "resume-editor-experience-";
+pub const HH_EXP_PRESENT: &str = r#"[data-qa="resume-editor-experience-present-checkbox"]"#;
+pub const HH_EXP_TEXT: &str = r#"[data-qa="resume-editor-experience-description-input"]"#;
+pub const HH_EXP_TICK: &str = "profile-resumes-list-checkbox-";
+pub const HH_EXP_EXPAND: &str = r#"[data-qa="profile-resumes-list-expand-button"]"#;
 /// How much of a description identifies a place (cards may shorten it).
 const DESCRIPTION_KEY_CHARS: usize = 40;
 
@@ -46,7 +55,7 @@ pub struct PlaceKey {
     pub was: String,
 }
 
-/// The original place's form, copied into the new place.
+/// The original place's form, copied into the new place. Months are as shown («Апрель»).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaceFields {
@@ -66,53 +75,55 @@ fn object(value: &impl Serialize) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "{}".to_string())
 }
 
-/// Shared helpers: normalised text, the cards, the open form and its fields.
+/// Shared helpers: normalised text, the cards, their company, the form fields.
 fn helpers() -> String {
     format!(
         "if(window.__oqStale)return {{code:'waiting'}};if(!signedIn())return {{code:'not_signed_in'}};\
 var norm=function(s){{return String(s||'').replace(/\\s+/g,' ').trim().toLowerCase();}};\
-var st=window.__oqExp=window.__oqExp||{{}};\
+var st=window.__oqExp=window.__oqExp||{{}};var LIST={list};\
+var onList=function(){{return location.pathname.replace(/\\/$/,'')===LIST;}};\
 var inCard=function(c,qa){{var e=c.querySelector('[data-qa=\"'+qa+'\"]');return e?norm(e.textContent):'';}};\
-var box=function(el){{if(!el)return null;return el.tagName==='INPUT'?el:el.querySelector('input');}};\
-var cardBox=function(c){{return box(c.querySelector('[data-qa=\"'+{card}+'-checkbox\"]'));}};\
 var cards=function(){{return Array.prototype.slice.call(document.querySelectorAll('[data-qa=\"'+{card}+'\"]'));}};\
-var F={field};\
-var form=function(){{var e=q('[data-qa^=\"'+F+'company-input-\"]');if(!e)return null;\
-return e.getAttribute('data-qa').slice((F+'company-input-').length);}};\
-var fld=function(name,i){{var e=q('[data-qa=\"'+F+name+'-'+i+'\"]');if(!e)return null;\
-return (e.tagName==='INPUT'||e.tagName==='TEXTAREA')?e:(e.querySelector('input,textarea')||e);}};\
-var wrapText=function(name,i){{var e=q('[data-qa=\"'+F+name+'-'+i+'\"]');return e?String(e.textContent).trim():'';}};\
-var locked=function(b){{return !!(b&&(b.disabled||b.getAttribute('aria-disabled')==='true'));}};\
+var cardBox=function(c){{return c.querySelector('[data-qa=\"'+{card}+'-checkbox\"]');}};\
+var companyOf=function(c){{var a=c.parentElement;while(a){{var hs=Array.prototype.filter.call(\
+a.querySelectorAll('[data-qa=\"company-name-title\"]'),function(h){{return !h.closest('[data-qa=\"'+{card}+'\"]');}});\
+if(hs.length===1)return norm(hs[0].textContent);if(hs.length>1)return '';a=a.parentElement;}}return '';}};\
+var locked=function(e){{return !!(e&&(e.disabled||e.getAttribute('aria-disabled')==='true'));}};\
+var D={date};var month=function(side){{return q('[data-qa=\"'+D+side+'-month-input\"]');}};\
+var year=function(side){{return q('[data-qa=\"'+D+side+'-year-input\"]');}};\
+var monthText=function(side){{var m=month(side);var a=m&&m.querySelector('[data-qa=\"magritte-select-activator\"]');\
+var t=a?String(a.textContent).trim():'';return norm(t)==='месяц'?'':t;}};\
+var MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];\
 var KEY={key};",
+        list = literal(HH_EXP_LIST_PATH),
         card = literal(HH_EXP_CARD),
-        field = literal(HH_EXP_FIELD),
+        date = literal(HH_EXP_DATE),
         key = DESCRIPTION_KEY_CHARS,
     )
 }
 
-/// The resume ticks of the open place form: every checked box in the form
-/// (the whole modal, not one block of it) except «по настоящее время» must be
-/// this resume. Answers `null` when only this resume is ticked.
+/// The resume ticks of the open form: this resume ticked and no other. The folded
+/// list is unfolded once first. Answers `null` when only this resume is ticked.
 fn ticks_check(resume_id: &str) -> String {
     format!(
-        "var H={hash};var tickCode=function(){{var c=fld('company-input',form());if(!c||!q({label}))return 'waiting';\
-var area=c;while(area&&!area.querySelector({save}))area=area.parentElement;if(!area)return 'waiting';\
-var ticks=area.querySelectorAll('input[type=\"checkbox\"]'),mine=false;\
-for(var t=0;t<ticks.length;t++){{var qa=ticks[t].getAttribute('data-qa')||'';\
-if(!ticks[t].checked||qa.indexOf('now-checkbox')>=0)continue;if(ticks[t].name===H)mine=true;\
-else return 'other_resumes_ticked';}}return mine?null:'resume_not_ticked';}};",
+        "var H={hash};var tickCode=function(){{var x=q({expand});\
+if(x&&/ещё|еще/i.test(x.textContent)){{if(!st.expanded){{st.expanded=1;x.click();}}return 'waiting';}}\
+var ts=document.querySelectorAll('[data-qa^=\"'+{tick}+'\"]');if(ts.length===0)return 'waiting';var mine=false;\
+for(var t=0;t<ts.length;t++){{if(!ts[t].checked)continue;\
+if(ts[t].getAttribute('data-qa')==={tick}+H)mine=true;else return 'other_resumes_ticked';}}\
+return mine?null:'resume_not_ticked';}};",
         hash = literal(resume_id),
-        label = literal(HH_EXP_RESUMES_LABEL),
-        save = literal(HH_EXP_ITEM_SAVE),
+        expand = literal(HH_EXP_EXPAND),
+        tick = literal(HH_EXP_TICK),
     )
 }
 
-/// The cards that are this place: same employer and position, and — when the
+/// The cards that are this place: same company and position, and — when the
 /// resume had text — a description that starts like it.
 fn matcher(place: &PlaceKey) -> String {
     format!(
         "var P={place};var emp=norm(P.employer),pos=norm(P.position),was=norm(P.was).slice(0,KEY);\
-var same=function(c,text){{var e=inCard(c,'company-name-title'),p=inCard(c,'position-title');\
+var same=function(c,text){{var e=companyOf(c),p=inCard(c,'position-title');\
 if(!e||!(e.indexOf(emp)>=0||emp.indexOf(e)>=0))return false;if(p!==pos)return false;\
 if(!text)return true;var d=inCard(c,'position-description');\
 return !!d&&(d.indexOf(text)>=0||text.indexOf(d.slice(0,KEY))>=0);}};\
@@ -121,92 +132,78 @@ var matches=function(text){{return cards().filter(function(c){{return same(c,tex
     )
 }
 
-/// Polled: finds the original place in this resume's list.
+/// Polled on this resume's freshly loaded list: finds the original place.
 pub fn locate_script(place: &PlaceKey) -> String {
     wrap(&format!(
-        "{helpers}{matcher}if(cards().length===0)return {{code:'waiting'}};\
+        "{helpers}{matcher}if(!onList())return {{code:'editor_missing'}};if(cards().length===0)return {{code:'waiting'}};\
 var m=matches(was);if(m.length===0)return {{code:'place_not_found'}};\
 if(m.length>1)return {{code:'place_ambiguous'}};var b=cardBox(m[0]);\
 if(!b)return {{code:'place_not_found'}};\
-return {{code:'located',checked:!!b.checked,locked:locked(b)}};",
+return {{code:'located',checked:!!b.checked,locked:locked(m[0])||locked(b)}};",
         helpers = helpers(),
         matcher = matcher(place),
     ))
 }
 
-/// Polled: opens the original's form once and reads what it holds.
+/// Polled: opens the original's own form once (hh.ru goes to its page) and reads it.
+/// Nothing on that page is ever saved.
 pub fn read_original_script(place: &PlaceKey) -> String {
     wrap(&format!(
-        "{helpers}{matcher}var i=form();\
-if(i===null){{if(st.opened)return {{code:'waiting'}};var m=matches(was);\
+        "{helpers}{matcher}if(onList()){{if(st.opened)return {{code:'waiting'}};var m=matches(was);\
 if(m.length!==1)return {{code:'place_not_found'}};\
 var pen=m[0].querySelector('[data-qa=\"'+{card}+'-edit\"]');if(!pen)return {{code:'place_not_found'}};\
 st.opened=1;pen.click();return {{code:'waiting'}};}}\
-var c=fld('company-input',i);if(!c||!c.value)return {{code:'waiting'}};\
-var now=fld('now-checkbox',i);\
-return {{code:'read',fields:{{company:c.value,position:(fld('position-input',i)||{{}}).value||'',\
-startMonth:wrapText('datestart-month-input',i),startYear:(fld('datestart-year-input',i)||{{}}).value||'',\
-endMonth:wrapText('dateend-month-input',i),endYear:(fld('dateend-year-input',i)||{{}}).value||'',\
-now:!!(now&&now.checked)}}}};",
+if(!/^\\/profile\\/edit\\/experience\\/\\d+\\/?$/.test(location.pathname))return {{code:'form_missing'}};\
+var c=q({company});if(!c||!c.value)return {{code:'waiting'}};var now=q({present});\
+var sm=monthText('start');if(!sm)return {{code:'waiting'}};\
+return {{code:'read',fields:{{company:c.value,position:(q({position})||{{}}).value||'',\
+startMonth:sm,startYear:(year('start')||{{}}).value||'',\
+endMonth:monthText('end'),endYear:(year('end')||{{}}).value||'',now:!!(now&&now.checked)}}}};",
         helpers = helpers(),
         matcher = matcher(place),
         card = literal(HH_EXP_CARD),
+        company = literal(HH_EXP_COMPANY),
+        position = literal(HH_EXP_POSITION),
+        present = literal(HH_EXP_PRESENT),
     ))
 }
 
-/// Polled: closes the original's form with «Отмена», changing nothing.
-pub fn cancel_script() -> String {
-    wrap(&format!(
-        "{helpers}if(form()===null)return {{code:'closed'}};\
-if(!st.cancelled){{var b=q({cancel});if(!b)return {{code:'cancel_missing'}};st.cancelled=1;b.click();}}\
-return {{code:'waiting'}};",
-        helpers = helpers(),
-        cancel = literal(HH_EXP_ITEM_CANCEL),
-    ))
-}
-
-/// Polled: «+ Добавить», then «Добавить новый» if hh.ru asks which place to add;
-/// done when an empty place form is open.
+/// Polled on this resume's list: «Добавить новый»; done when an empty place form is open.
 pub fn add_script() -> String {
     wrap(&format!(
-        "{helpers}var i=form();\
-if(i!==null){{if(!st.added)return {{code:'form_unexpected'}};var c=fld('company-input',i);\
-return {{code:c&&!c.value?'form_open':'form_not_empty'}};}}\
+        "{helpers}if(!onList())return {{code:'editor_missing'}};var c=q({company});\
+if(c){{if(!st.added)return {{code:'form_unexpected'}};return {{code:c.value?'form_not_empty':'form_open'}};}}\
 if(!st.added){{var a=q({add});if(!a)return {{code:'waiting'}};if(locked(a))return {{code:'add_locked'}};\
-st.added=1;a.click();return {{code:'waiting'}};}}\
-if(!st.addNew){{var bs=document.querySelectorAll('button,[role=\"button\"]');\
-for(var k=0;k<bs.length;k++){{if(norm(bs[k].textContent)==={add_new}&&bs[k].getClientRects().length){{\
-st.addNew=1;bs[k].click();break;}}}}}}return {{code:'waiting'}};",
+st.added=1;a.click();}}return {{code:'waiting'}};",
         helpers = helpers(),
+        company = literal(HH_EXP_COMPANY),
         add = literal(HH_EXP_ADD),
-        add_new = literal(HH_EXP_ADD_NEW_TEXT),
     ))
 }
 
 /// Polled: fills the new place and checks it is ticked for this resume only.
-/// Never touches a resume tick: another resume ticked is a stop.
+/// Never touches a resume tick other than unfolding the list.
 pub fn fill_script(fields: &PlaceFields, text: &str, resume_id: &str) -> String {
     wrap(&format!(
-        "{helpers}{ticks}var V={fields},T={text};var i=form();if(i===null||!st.added)return {{code:'form_missing'}};\
-var setv=function(name,v){{var e=fld(name,i);if(!e)return false;if(e.value===v)return true;\
-st.typed=st.typed||{{}};if((st.typed[name]=(st.typed[name]||0)+1)>3)return false;\
+        "{helpers}{ticks}var V={fields},T={text};var c=q({company});if(!c||!st.added||!onList())return {{code:'form_missing'}};\
+var setv=function(e,key,v){{if(!e)return false;if(e.value===v)return true;\
+st.typed=st.typed||{{}};if((st.typed[key]=(st.typed[key]||0)+1)>3)return false;\
 var proto=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;\
 Object.getOwnPropertyDescriptor(proto,'value').set.call(e,v);\
 e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}));\
 return e.value===v;}};\
-var month=function(name,v){{if(!v)return true;if(norm(wrapText(name,i))===norm(v))return true;\
-st.month=st.month||{{}};var s=st.month[name]=st.month[name]||{{}};\
-if(!s.open){{var w=q('[data-qa=\"'+F+name+'-'+i+'\"]');if(!w)return false;s.open=1;\
-(w.querySelector('button,[role=\"combobox\"]')||w).click();return false;}}\
-if(!s.picked){{var os=document.querySelectorAll('[role=\"option\"]');\
-for(var k=0;k<os.length;k++){{if(norm(os[k].textContent)===norm(v)){{s.picked=1;os[k].click();break;}}}}}}\
+var pick=function(side,v){{if(!v)return true;if(norm(monthText(side))===norm(v))return true;\
+var n=MONTHS.indexOf(norm(v));if(n<0)return false;st.month=st.month||{{}};var s=st.month[side]=st.month[side]||{{}};\
+var o=q('[data-qa=\"magritte-select-option-'+(n<9?'0':'')+(n+1)+'\"]');\
+if(o&&s.open&&!s.picked){{s.picked=1;o.click();return false;}}\
+if(!s.open){{var m=month(side);var a=m&&m.querySelector('[data-qa=\"magritte-select-activator\"]');if(!a)return false;s.open=1;a.click();}}\
 return false;}};\
-var ok=setv('company-input',V.company)&&setv('position-input',V.position)&&setv('datestart-year-input',V.startYear)\
-&&month('datestart-month-input',V.startMonth);\
-var now=fld('now-checkbox',i);\
+var ok=setv(c,'company',V.company)&&setv(q({position}),'position',V.position)&&setv(year('start'),'sy',V.startYear);\
+ok=ok&&pick('start',V.startMonth);var now=q({present});\
 if(V.now){{if(!now)return {{code:'waiting'}};if(!now.checked&&!st.now){{st.now=1;now.click();}}ok=ok&&now.checked;}}\
-else{{if(now&&now.checked)return {{code:'now_mismatch'}};ok=ok&&setv('dateend-year-input',V.endYear)&&month('dateend-month-input',V.endMonth);}}\
-ok=setv('responsibilities-input',T)&&ok;\
+else{{if(now&&now.checked){{if(!st.notNow){{st.notNow=1;now.click();}}return {{code:'waiting'}};}}\
+ok=ok&&setv(year('end'),'ey',V.endYear)&&pick('end',V.endMonth);}}\
+ok=setv(q({area}),'text',T)&&ok;\
 var tc=tickCode();if(tc==='waiting'){{st.ticksOk=0;return {{code:'waiting'}};}}if(tc)return {{code:tc}};\
 st.ticksOk=(st.ticksOk||0)+1;\
 if(!ok||st.ticksOk<2||q('[aria-invalid=\"true\"]'))return {{code:'waiting'}};return {{code:'filled'}};",
@@ -214,46 +211,50 @@ if(!ok||st.ticksOk<2||q('[aria-invalid=\"true\"]'))return {{code:'waiting'}};ret
         ticks = ticks_check(resume_id),
         fields = object(fields),
         text = literal(text),
+        company = literal(HH_EXP_COMPANY),
+        position = literal(HH_EXP_POSITION),
+        present = literal(HH_EXP_PRESENT),
+        area = literal(HH_EXP_TEXT),
     ))
 }
 
 /// Polled: saves the new place once, checking the resume ticks again right
-/// before the click; done when its form closes.
+/// before the click; done when hh.ru leaves for this resume's page.
 pub fn item_save_script(resume_id: &str) -> String {
     wrap(&format!(
-        "{helpers}{ticks}if(form()===null)return {{code:st.itemSaved?'item_saved':'form_missing'}};\
+        "{helpers}{ticks}if(location.pathname.replace(/\\/$/,'')==='/resume/'+H)return {{code:'item_saved'}};\
+if(!onList()||!q({company}))return {{code:st.itemSaved?'waiting':'form_missing'}};\
 if(!st.added)return {{code:'form_missing'}};if(q('[aria-invalid=\"true\"]'))return {{code:'field_invalid'}};\
-if(!st.itemSaved){{var tc=tickCode();if(tc)return {{code:tc}};var b=q({save});if(!b)return {{code:'waiting'}};if(locked(b))return {{code:'waiting'}};\
+if(!st.itemSaved){{var tc=tickCode();if(tc)return {{code:tc}};var b=q({save});if(!b||locked(b))return {{code:'waiting'}};\
 st.itemSaved=1;b.click();}}return {{code:'waiting'}};",
         helpers = helpers(),
         ticks = ticks_check(resume_id),
-        save = literal(HH_EXP_ITEM_SAVE),
+        company = literal(HH_EXP_COMPANY),
+        save = literal(HH_EXP_SAVE),
     ))
 }
 
-/// Polled: unticks the original place for this resume — its own text stays as it was.
+/// Polled on this resume's freshly loaded list: unticks the original once. The
+/// box's `checked` does not follow the click, so the read back decides.
 pub fn untick_script(place: &PlaceKey) -> String {
     wrap(&format!(
-        "{helpers}{matcher}var m=matches(was);if(m.length!==1)return {{code:'place_not_found'}};\
+        "{helpers}{matcher}if(!onList())return {{code:'editor_missing'}};if(cards().length===0)return {{code:'waiting'}};\
+if(st.unticked)return {{code:'unticked'}};var m=matches(was);if(m.length!==1)return {{code:'place_not_found'}};\
 var b=cardBox(m[0]);if(!b)return {{code:'place_not_found'}};if(!b.checked)return {{code:'unticked'}};\
-if(locked(b))return {{code:'original_locked'}};if(!st.unticked){{st.unticked=1;b.click();}}\
-return {{code:'waiting'}};",
+if(locked(m[0])||locked(b))return {{code:'original_locked'}};st.unticked=1;b.click();return {{code:'waiting'}};",
         helpers = helpers(),
         matcher = matcher(place),
     ))
 }
 
-/// Polled: presses the page's save once; done when hh.ru leaves the page or
-/// takes the button away. No page save at all is reported, not guessed.
+/// Polled: presses «Сохранить и продолжить» once; done when hh.ru leaves the list.
 pub fn page_save_script() -> String {
     wrap(&format!(
-        "{helpers}var b=q({save});\
-if(st.pageSaved){{if(location.pathname!==st.pageSaved||!b)return {{code:'saved'}};return {{code:'waiting'}};}}\
-if(!b){{st.noSave=(st.noSave||0)+1;return {{code:st.noSave>6?'no_page_save':'waiting'}};}}\
-if(q('[aria-invalid=\"true\"]'))return {{code:'field_invalid'}};if(locked(b))return {{code:'waiting'}};\
-st.pageSaved=location.pathname;b.click();return {{code:'waiting'}};",
+        "{helpers}if(!onList())return {{code:'saved'}};var b=q({save});\
+if(st.pageSaved)return {{code:'waiting'}};if(!b){{st.noSave=(st.noSave||0)+1;return {{code:st.noSave>6?'no_page_save':'waiting'}};}}\
+if(locked(b))return {{code:'waiting'}};st.pageSaved=1;b.click();return {{code:'waiting'}};",
         helpers = helpers(),
-        save = literal(HH_EXP_PAGE_SAVE),
+        save = literal(HH_EXP_SAVE),
     ))
 }
 
@@ -263,16 +264,39 @@ pub fn reload_script() -> String {
     wrap("window.__oqStale=1;location.reload();return {code:'reloading'};")
 }
 
-/// Reads the list back on a reloaded page: the new place ticked, the original not.
-pub fn read_back_script(place: &PlaceKey, text: &str) -> String {
+/// Polled after the new place was saved: opens its own form once and checks,
+/// without saving anything, that hh.ru ticked it for this resume and no other.
+pub fn new_place_ticks_script(place: &PlaceKey, text: &str, resume_id: &str) -> String {
     wrap(&format!(
-        "{helpers}{matcher}if(cards().length===0)return {{code:'waiting'}};\
+        "{helpers}{matcher}{ticks}if(onList()){{if(cards().length===0)return {{code:'waiting'}};if(st.opened)return {{code:'waiting'}};\
+var m=matches(norm({text}).slice(0,KEY));if(m.length!==1)return {{code:'new_place_not_found'}};\
+var pen=m[0].querySelector('[data-qa=\"'+{card}+'-edit\"]');if(!pen)return {{code:'new_place_not_found'}};\
+st.opened=1;pen.click();return {{code:'waiting'}};}}\
+if(!/^\\/profile\\/edit\\/experience\\/\\d+\\/?$/.test(location.pathname))return {{code:'form_missing'}};\
+var tc=tickCode();if(tc==='waiting')return {{code:'waiting'}};if(tc)return {{code:tc}};return {{code:'only_here'}};",
+        helpers = helpers(),
+        matcher = matcher(place),
+        ticks = ticks_check(resume_id),
+        text = literal(text),
+        card = literal(HH_EXP_CARD),
+    ))
+}
+
+/// Reads this resume's freshly loaded list: the new place ticked, the original
+/// not, and — for a place that has ended — the new place ending in `end_year`
+/// rather than «по настоящее время».
+pub fn read_back_script(place: &PlaceKey, text: &str, end_year: Option<&str>) -> String {
+    wrap(&format!(
+        "{helpers}{matcher}if(!onList())return {{code:'editor_missing'}};if(cards().length===0)return {{code:'waiting'}};\
 var ticked=function(list){{return list.some(function(c){{var b=cardBox(c);return !!(b&&b.checked);}});}};\
-return {{code:'read',added:ticked(matches(norm({text}).slice(0,KEY))),\
-originalTicked:was?ticked(matches(was)):true}};",
+var mine=matches(norm({text}).slice(0,KEY));var Y={year};\
+var ends=Y===null||mine.some(function(c){{var p=inCard(c,'position-period-subtitle');\
+return p.indexOf(Y)>=0&&p.indexOf('настоящ')<0;}});\
+return {{code:'read',added:ticked(mine),originalTicked:was?ticked(matches(was)):true,endKept:ends}};",
         helpers = helpers(),
         matcher = matcher(place),
         text = literal(text),
+        year = end_year.map(literal).unwrap_or_else(|| "null".into()),
     ))
 }
 
