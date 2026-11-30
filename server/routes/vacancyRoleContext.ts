@@ -12,6 +12,7 @@ import type { MatchedVacancyItem } from '../vacancies/multiSourceVacancyEngine';
 import { buildRoleProposals } from '../vacancies/roleHypotheses';
 import { sameCareerRole } from '../vacancies/careerRoleKey';
 import { withPositionRoles } from '../vacancies/careerRoleLadder';
+import { withResumeRoles } from '../vacancies/resumePositionRoles';
 import { deriveCandidateTargetLevel } from '../vacancies/candidateLevel';
 import { inferSeniorityLevel } from '../vacancies/levelMatcher';
 import { ontologyRoleLevel } from '../vacancies/ontologyRoleLevel';
@@ -245,6 +246,24 @@ function namedWithPositionRoles(
   });
 }
 
+/** Названные роли, а когда их меньше двух — ещё и должности из резюме (B811). */
+function rolesToPropose(
+  candidateStore: RouteDeps['candidateStore'],
+  candidateId: string,
+  input: {
+    readonly named: readonly NamedRole[];
+    readonly campaign: ReturnType<typeof readCampaign>;
+    readonly language: RoleNameLanguage;
+  },
+): NamedRole[] {
+  const named = namedWithPositionRoles(input.named, input.campaign, input.language);
+  const experience = candidateStore.getSnapshot(candidateId)?.resume?.draft.experience ?? [];
+  return dropOrganisationTitles(
+    withResumeRoles(named, experience),
+    candidateOrganisations(candidateStore, candidateId),
+  );
+}
+
 export async function readRoleContext(
   deps: RouteDeps,
   request: FastifyRequest,
@@ -284,7 +303,7 @@ export async function readRoleContext(
     proposals: withCheckedRoleAliases(
       buildRoleProposals({
         matched,
-        named: namedWithPositionRoles(named, campaign, language),
+        named: rolesToPropose(candidateStore, candidateId, { named, campaign, language }),
         candidateSkills: confirmedSkills,
         workplaceRefs,
         ...(preferences ? { preferences } : {}),

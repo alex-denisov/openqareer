@@ -1,13 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { CoachApiError } from '../../coach/apiClient';
-import { importCandidateResume } from '../../resume/resumeApi';
-import { forgetSharedRead } from '../../resume/sharedRead';
-import { PdfResumeImportError } from '../../workspace/pdfResume';
-import {
-  readResumeFile,
-  resumeFileRefusal,
-  RESUME_FILE_ACCEPT,
-} from '../../workspace/readResumeFile';
+import { resumeFileRefusal, RESUME_FILE_ACCEPT } from '../../workspace/readResumeFile';
 import { getConnections, type CandidateConnection } from '../../coach/coachApi';
 import { BlockSkeleton } from '../today/parts';
 import { useLoad } from '../today/useLoad';
@@ -28,30 +20,13 @@ import { buildNodePath, type B640Node } from '../routes';
 import { CONSULTANT_PATH } from '../shell/navigation';
 import { NEW_ENTRY_ID } from './newExperience';
 import { freshDraft } from './ExperienceEditScreen';
+import { startResumeImport, useResumeImport, type ResumeImportState } from './resumeImportStore';
 
 type UploadState =
-  | { readonly step: 'idle' }
-  | { readonly step: 'checking' | 'reading' }
+  | ResumeImportState
+  | { readonly step: 'checking' }
   /** В профиле уже есть места работы: импорт их заменит, нужно согласие. */
-  | { readonly step: 'confirm'; readonly file: File }
-  | { readonly step: 'done' }
-  | { readonly step: 'error'; readonly message: string };
-
-function failureText(reason: unknown): string {
-  // Эти тексты написаны для кандидата; остальные ошибки могут быть техническими.
-  if (reason instanceof CoachApiError || reason instanceof PdfResumeImportError) {
-    return reason.message;
-  }
-  // Ошибки чтения DOCX тоже написаны для кандидата.
-  return reason instanceof Error && reason.message.includes('DOCX')
-    ? reason.message
-    : 'Не удалось прочитать резюме.';
-}
-
-async function importFile(file: File): Promise<void> {
-  await importCandidateResume(await readResumeFile(file));
-  forgetSharedRead('resume');
-}
+  | { readonly step: 'confirm'; readonly file: File };
 
 /** Есть ли в профиле места работы, которые импорт заменит. Сбой чтения — считаем, что есть. */
 async function profileHasExperience(): Promise<boolean> {
@@ -97,30 +72,26 @@ function UploadStatus({ state }: { readonly state: UploadState }) {
 
 /** Выбор файла и импорт; замену уже заполненного профиля кандидат подтверждает. */
 function useUpload() {
-  const [state, setState] = useState<UploadState>({ step: 'idle' });
+  const shared = useResumeImport();
+  const [local, setLocal] = useState<UploadState | null>(null);
 
-  async function run(file: File) {
-    setState({ step: 'reading' });
-    try {
-      await importFile(file);
-      setState({ step: 'done' });
-    } catch (reason) {
-      setState({ step: 'error', message: failureText(reason) });
-    }
+  function run(file: File) {
+    setLocal(null);
+    void startResumeImport(file);
   }
 
   async function choose(file: File) {
     const refusal = resumeFileRefusal(file);
     if (refusal) {
-      setState({ step: 'error', message: refusal });
+      setLocal({ step: 'error', message: refusal });
       return;
     }
-    setState({ step: 'checking' });
-    if (await profileHasExperience()) setState({ step: 'confirm', file });
-    else await run(file);
+    setLocal({ step: 'checking' });
+    if (await profileHasExperience()) setLocal({ step: 'confirm', file });
+    else run(file);
   }
 
-  return { state, choose, run, cancel: () => setState({ step: 'idle' }) };
+  return { state: local ?? shared, choose, run, cancel: () => setLocal(null) };
 }
 
 interface ReplaceDialogProps {
@@ -191,7 +162,7 @@ function UploadSource({ primary }: { readonly primary: boolean }) {
       <ReplaceDialog
         open={state.step === 'confirm'}
         onCancel={cancel}
-        onReplace={() => state.step === 'confirm' && void run(state.file)}
+        onReplace={() => state.step === 'confirm' && run(state.file)}
       />
     </li>
   );

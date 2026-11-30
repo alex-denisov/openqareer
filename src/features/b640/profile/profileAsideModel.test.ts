@@ -30,12 +30,12 @@ describe('s01 правая колонка', () => {
       conditions(500_000, ['Москва'], { office: false, hybrid: true, remote: true }),
     );
     expect(rows).toEqual([
-      { label: 'Роль', value: 'Руководитель разработки' },
+      { label: 'Роль', value: 'Руководитель разработки, CTO' },
       { label: 'Деньги', value: 'от 500 000 ₽ на руки' },
       { label: 'Где', value: 'Москва' },
       { label: 'Формат', value: 'удалённо или гибрид' },
     ]);
-    expect(termsSummary(rows)).toBe('Руководитель разработки · от 500 000 ₽ на руки · Москва');
+    expect(termsSummary(rows)).toBe('Руководитель разработки, CTO · от 500 000 ₽ на руки · Москва');
   });
 
   it('условия без значения не показываются', () => {

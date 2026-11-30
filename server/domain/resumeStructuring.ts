@@ -141,6 +141,9 @@ Absolute rules:
   table row, a section heading, or a sentence.
 - "responsibilities" is what the person was responsible for; "achievements" is
   what measurably changed. Each entry is one bullet from the document.
+- "contact.location" is where the candidate lives, stated in the header or
+  contact block. A city of an employer, university or project is not it: return
+  null.
 - "fullName" is the person's name, never a certificate, employer or heading.
 - "targetRole" is the role the candidate is aiming for, from the headline or
   the "desired position" block. Never a section heading.`;

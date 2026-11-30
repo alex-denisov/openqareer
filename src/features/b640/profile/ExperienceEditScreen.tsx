@@ -1,3 +1,4 @@
+import { PROFILE_CHANGED } from './profileChanged';
 import { useRef, useState, type FormEvent } from 'react';
 import type {
   FactCorrectionOutcome,
@@ -59,7 +60,7 @@ interface EditorProps {
 }
 
 /** Событие «профиль изменён»: открытый экран профиля перечитывает данные. */
-export const PROFILE_CHANGED = 'openqareer:b640-profile-changed';
+export { PROFILE_CHANGED };
 
 /**
  * Свежий черновик перед записью: сохраняется весь профиль целиком, поэтому

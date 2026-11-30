@@ -317,7 +317,7 @@ export function ProfileScreen({ node }: { readonly node: B640Node }) {
         <>
           {draft ? <Head draft={draft} /> : null}
           <StatusRow status={status} />
-          {draft ? <TermsRowMobile terms={terms} /> : null}
+          {draft ? <TermsRowMobile terms={terms} draft={draft} /> : null}
           {draft ? (
             <Filled
               view={profile.data}

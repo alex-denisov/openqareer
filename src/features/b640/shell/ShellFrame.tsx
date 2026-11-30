@@ -20,6 +20,7 @@ import { Link } from './Link';
 import { backLabel } from './navigation';
 import { ShellPanels } from './panels';
 import { Rail } from './Rail';
+import { ResumeImportBanner } from './ResumeImportBanner';
 import { isReturning } from './scrollMemory';
 import { CONTEXT_NODES, ScreenLoading } from './ScreenLoading';
 import { SecTabs, type SecTab } from './SecTabs';
@@ -160,10 +161,9 @@ export function ShellFrame() {
         back={back}
       />
       <main className="main" id="career-main" tabIndex={-1}>
-        {tabs ? null : (
-          <Crumbs trail={trail} contextSlot={contextHead ? setCtxSlot : undefined} />
-        )}
+        {tabs ? null : <Crumbs trail={trail} contextSlot={contextHead ? setCtxSlot : undefined} />}
         {tabs ? <SecTabs label={tabs.label} tabs={tabs.tabs} className={tabs.className} /> : null}
+        <ResumeImportBanner node={node?.code ?? null} />
         <Suspense fallback={<div className="page b640-loading" aria-busy="true" />}>
           {isKit ? <Showcase /> : null}
           {!isKit && !match ? <NotFound /> : null}

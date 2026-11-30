@@ -24,7 +24,13 @@ export function termsRows(
 ): readonly TermsRow[] {
   const salary = formatSalaryFloor(conditions.salaryFrom.amountRubles);
   const rows: readonly (readonly [string, string | null])[] = [
-    ['Роль', roles[0]?.trim() || null],
+    [
+      'Роль',
+      roles
+        .map((role) => role.trim())
+        .filter(Boolean)
+        .join(', ') || null,
+    ],
     ['Деньги', salary ? `от ${salary} на руки` : null],
     ['Где', formatGeography(conditions.geography.selected)],
     ['Формат', formatOf(conditions.format)],
@@ -43,6 +49,36 @@ export function searchRole(
   const role = roles.value[0]?.trim();
   if (!role) return null;
   return roles.origin === 'profile' ? role : (titlesRu[role] ?? role);
+}
+
+/** B811: все роли поиска теми же названиями, что и первая. */
+export function searchRoles(
+  roles: { readonly value: readonly string[]; readonly origin: string },
+  titlesRu: Readonly<Record<string, string>> = {},
+): readonly string[] {
+  return roles.value.flatMap((value) => {
+    const label = searchRole({ value: [value], origin: roles.origin }, titlesRu);
+    return label ? [label] : [];
+  });
+}
+
+const OTHER_ROLES_MAX = 5;
+
+/** B811: должности из мест работы, которых нет среди ролей поиска. */
+export function experienceRoles(
+  experience: readonly { readonly title?: string }[],
+  chosen: readonly string[],
+): readonly string[] {
+  const seen = new Set(chosen.map((role) => role.trim().toLocaleLowerCase('ru')));
+  return experience
+    .flatMap((place) => {
+      const title = place.title?.trim();
+      const key = title?.toLocaleLowerCase('ru');
+      if (!title || !key || seen.has(key)) return [];
+      seen.add(key);
+      return [title];
+    })
+    .slice(0, OTHER_ROLES_MAX);
 }
 
 /** Свёрнутая строка условий на телефоне: роль, деньги и место. */
