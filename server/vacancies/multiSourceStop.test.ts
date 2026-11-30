@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { MultiSourceVacancyEngine } from './multiSourceVacancyEngine';
 import type { VacancySourceConfig } from '../domain/unifiedVacancy';
+import { HH_SEARCH_SOURCE_ID } from './hhSearchState';
 
 function board(index: number): VacancySourceConfig {
   return {
@@ -119,4 +120,41 @@ it('B759: зависшая проверка ссылок не держит ос�
   stop.abort();
   expect(await probing).toBeUndefined();
   expect(await engine.probeUnseenEmployerLinks()).toMatchObject({ checked: 0 });
+});
+
+/** Улов в две порции: отмена приходит, пока пишется первая. */
+async function stopMidWrite(sourceId: string) {
+  const stop = new AbortController();
+  const written: number[] = [];
+  const engine = new MultiSourceVacancyEngine({
+    sources: [{ ...board(1), id: sourceId }],
+    signal: stop.signal,
+    recluster: { mode: 'keyed', batchSize: 10 },
+    fetcher: async () => ({ vacancies: [], partial: true }),
+  });
+  const pool = (engine as unknown as { pool: Record<string, unknown> }).pool;
+  pool.mergeSourceSliceAsync = async (
+    _: string,
+    __: unknown,
+    ___: unknown,
+    options: { onChunkWritten: (chunk: never[]) => Promise<void> },
+  ) => {
+    for (const chunk of [1, 2]) {
+      written.push(chunk);
+      stop.abort();
+      await options.onChunkWritten([]);
+    }
+    return { dropped: [] };
+  };
+  (engine as unknown as { keyedStore: () => unknown }).keyedStore = () => ({});
+  const [outcome] = await engine.syncDue();
+  return { written, status: outcome!.status };
+}
+
+it('B759: частичное чтение без курсора останавливается после записанной порции', async () => {
+  expect(await stopMidWrite(board(1).id)).toEqual({ written: [1], status: 'stopped' });
+});
+
+it('B759: улов обхода hh, сдвинувшего курсор, дописывается целиком', async () => {
+  expect(await stopMidWrite(HH_SEARCH_SOURCE_ID)).toEqual({ written: [1, 2], status: 'healthy' });
 });

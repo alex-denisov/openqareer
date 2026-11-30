@@ -77,7 +77,7 @@ fn prelude() -> String {
         "var q=function(s){{return document.querySelector(s);}};\
 var seen=function(s){{var e=q(s);return !!(e&&e.getClientRects().length);}};\
 var signedIn=function(){{if(q({signed}))return true;\
-if(/^\\/applicant\\/(resumes|profile)(\\/|$)/.test(location.pathname)&&!q('[data-qa=account-login-page]'))return true;var t=document.getElementById({state});\
+if(/^\\/(applicant\\/(resumes|profile)|profile\\/edit)(\\/|$)/.test(location.pathname)&&!q('[data-qa=account-login-page]'))return true;var t=document.getElementById({state});\
 if(!t)return false;var raw=(t.content&&t.content.textContent)||t.textContent||'';\
 try{{return JSON.parse(raw).userType==='applicant';}}catch(e){{return false;}}}};\
 var bodyText=((document.body&&document.body.innerText)||'').slice(0,2000);\

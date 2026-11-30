@@ -2119,8 +2119,11 @@ export class MultiSourceVacancyEngine {
     const clusterChunk = async (chunk: readonly UnifiedVacancy[]) => {
       await this.clusterInBatches(store, chunk);
       for (const vacancy of chunk) clustered.add(vacancy.id);
-      // Записанная порция сведена; остальное полное чтение повторит следующий старт (B759).
-      if (this.signal?.aborted && !partial) throw new ReadingStopped();
+      // Записанная порция сведена; остальное чтение повторит следующий старт (B759). Дописывается
+      // только обход hh: его курсор уже сдвинут. Остальные частичные чтения не укладывали
+      // остановку в 60 с (прод 30.11).
+      const cursorMoved = partial && source.id === HH_SEARCH_SOURCE_ID;
+      if (this.signal?.aborted && !cursorMoved) throw new ReadingStopped();
     };
     let gone: readonly VacancyLink[];
     if (partial) {
