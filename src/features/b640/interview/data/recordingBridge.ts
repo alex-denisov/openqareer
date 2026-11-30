@@ -85,13 +85,28 @@ export async function launchRecording(
   });
 }
 
+/**
+ * i04b: если .app не начал запись, созданная на сервере остаётся «идёт запись» навсегда —
+ * удалить её; сбой удаления не подменяет код старта.
+ */
+async function launchOrDiscard(created: CreatedRecording): Promise<void> {
+  try {
+    await launchRecording(created);
+  } catch (error) {
+    await apiFetch(`/api/v1/candidate/recordings/${encodeURIComponent(created.recordingId)}`, {
+      method: 'DELETE',
+    }).catch(() => undefined);
+    throw error;
+  }
+}
+
 /** Создать запись на сервере и начать её в .app. */
 export async function startRecording(
   applicationId: string,
   interviewId: string,
 ): Promise<CreatedRecording> {
   const created = await createRecording(applicationId, interviewId);
-  await launchRecording(created);
+  await launchOrDiscard(created);
   return created;
 }
 
@@ -109,7 +124,7 @@ export async function resumeRecording(
     finishPart(previous.recordingId, { segments: 0, failed: 0 }),
   );
   const created = await createRecording(applicationId, interviewId, previous.recordingId);
-  await launchRecording(created);
+  await launchOrDiscard(created);
   return created;
 }
 

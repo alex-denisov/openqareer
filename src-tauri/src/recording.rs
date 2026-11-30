@@ -335,6 +335,21 @@ fn spawn_ticker(app: AppHandle) -> tauri::async_runtime::JoinHandle<()> {
     })
 }
 
+/// i04b: код ошибки старта без системного текста — для connector.log.
+fn start_error_code(error: &str) -> &str {
+    let code = error.split(':').next().unwrap_or_default().trim();
+    let plain = !code.is_empty()
+        && code.len() <= 40
+        && code
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+    if plain {
+        code
+    } else {
+        "unknown"
+    }
+}
+
 #[tauri::command]
 pub async fn recording_start(
     app: AppHandle,
@@ -359,6 +374,12 @@ pub async fn recording_start(
         .inspect_err(|error| {
             let _ = std::fs::remove_dir_all(&dir);
             emit_state(&app, "error", 0, Some(error.clone()));
+            let _ = crate::connector_session::append_connector_diagnostic(
+                &app,
+                "recording",
+                "start_failed",
+                Some(start_error_code(error)),
+            );
         })?;
     eprintln!(
         "recording: started, {} chars of resource id",
@@ -460,6 +481,21 @@ pub async fn recording_stop(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn start_error_code_keeps_only_the_code() {
+        assert_eq!(
+            start_error_code("microphone_permission"),
+            "microphone_permission"
+        );
+        assert_eq!(
+            start_error_code("start_capture: The user declined TCCs"),
+            "start_capture"
+        );
+        assert_eq!(start_error_code("mic_input: rejected"), "mic_input");
+        assert_eq!(start_error_code("Ошибка"), "unknown");
+        assert_eq!(start_error_code(""), "unknown");
+    }
 
     fn start_args(extra: &str) -> Result<StartArgs, serde_json::Error> {
         serde_json::from_str(&format!(
