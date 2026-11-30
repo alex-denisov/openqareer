@@ -96,6 +96,39 @@ st.duplicated=1;d[0].click();return {{code:'duplicate_clicked'}};",
 
 /// Polled after the press: hh.ru opens the new resume; its id is in the address
 /// and is none of the known ones.
+/// B787: where hh.ru landed after «Дублировать», as a log code: path segments,
+/// resume ids replaced by `id`, the query dropped.
+pub fn landing_code(path_and_query: &str) -> String {
+    let path = path_and_query.split(['?', '#']).next().unwrap_or_default();
+    let segments: Vec<String> = path
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .map(|segment| {
+            let hex = segment.len() >= 30 && segment.chars().all(|c| c.is_ascii_hexdigit());
+            if hex {
+                "id".to_string()
+            } else {
+                segment
+                    .chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() {
+                            c.to_ascii_lowercase()
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect()
+            }
+        })
+        .collect();
+    let code = if segments.is_empty() {
+        "root".to_string()
+    } else {
+        segments.join("_")
+    };
+    code.chars().take(60).collect()
+}
+
 pub fn landed_script(known_ids: &[String]) -> String {
     let known = serde_json::to_string(known_ids).unwrap_or_else(|_| "[]".into());
     wrap(&format!(

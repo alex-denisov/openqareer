@@ -93,6 +93,19 @@ describe('hhResumeParser', () => {
     ]);
   });
 
+  it('B787: неопубликованный черновик без ссылки читается с пометкой draft', () => {
+    const id = '85e0655fff117779370039ed1f6d7250666758';
+    const html =
+      '<a href="/resume/8031e902ff0763b56f0039ed1f633855625937">IT Директор</a>' +
+      `<div data-qa="resume" data-qa-title="Должность не указана"><div data-qa="resume-card-link-${id}" aria-disabled="true" role="button">` +
+      '<div data-qa="resume-title"><h3 data-qa="title">Должность не указана</h3></div></div>' +
+      `<a href="/profile/resume?resume=${id}&amp;hhtmFrom=my_resumes">Дополнить резюме</a></div>`;
+    expect(parseHhResumesList(html)).toEqual([
+      expect.objectContaining({ id: '8031e902ff0763b56f0039ed1f633855625937' }),
+      { id, title: 'Должность не указана', url: `https://hh.ru/resume/${id}`, draft: true },
+    ]);
+  });
+
   it('keeps the readable title when one card links the same resume twice', () => {
     const resumes = parseHhResumesList(
       '<a href="/resume/live-token-903"><svg></svg></a>' +

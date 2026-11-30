@@ -3,6 +3,7 @@ import {
   createHhSessionImportFlow,
   createHhSessionPoller,
   hhResumeImportFailure,
+  publishedResumes,
   hhWaitingNotice,
   readChosenHhResume,
   readHhResumeFromSession,
@@ -836,5 +837,18 @@ describe('a refusal that came from the server', () => {
     expect(
       hhResumeImportFailure(new Error('В документе не нашлось ни одного факта для профиля.')),
     ).toContain('В документе не нашлось ни одного факта');
+  });
+});
+
+describe('B787: черновики hh.ru не предлагаются для отклика', () => {
+  it('оставляет только опубликованные резюме', () => {
+    const published = { id: 'a', title: 'CTO', url: 'https://hh.ru/resume/a' };
+    const draft = {
+      id: 'b',
+      title: 'Должность не указана',
+      url: 'https://hh.ru/resume/b',
+      draft: true as const,
+    };
+    expect(publishedResumes([published, draft])).toEqual([published]);
   });
 });

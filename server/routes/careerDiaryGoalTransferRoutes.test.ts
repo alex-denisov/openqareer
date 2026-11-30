@@ -285,6 +285,31 @@ describe('s03d: «В профиль: результат» со слов канд
     expect(own.json().data.memoryIds).toEqual([saved.json().data.memoryId]);
   });
 
+  it('история профиля: строка результата словами «Пример из опыта», без служебных полей', async () => {
+    const { app } = await setup();
+    const created = await call(app, 'POST', `${DIARY}/workplaces`, {
+      company: 'Гринкод',
+      title: 'CTO',
+      startDate: '2026-10-15',
+    });
+    const url = `${DIARY}/workplaces/${created.json().data.id}/result-line`;
+    expect((await call(app, 'POST', url, { line: LINE })).statusCode).toBe(200);
+    const history = await call(app, 'GET', '/api/v1/candidate/profile/history');
+    expect(history.statusCode, history.body).toBe(200);
+    const rows = history.json().data.entries as Array<{
+      label: string;
+      previousText: string;
+      appliedText: string;
+    }>;
+    const text = rows
+      .map((row) => `${row.label} ${row.previousText} ${row.appliedText}`)
+      .join('\n');
+    expect(text).not.toMatch(/MemoryId|MediaId|employerGroupKey/u);
+    expect(rows).toContainEqual(
+      expect.objectContaining({ label: 'Пример из опыта', previousText: '—', appliedText: LINE }),
+    );
+  });
+
   it('места из плана нет в профиле — оно создаётся из плана, текущее место не трогается', async () => {
     const { app, candidateStore, candidateId } = await setup();
     const created = await call(app, 'POST', `${DIARY}/workplaces`, {

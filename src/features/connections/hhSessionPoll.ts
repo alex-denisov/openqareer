@@ -24,6 +24,8 @@ export interface HhResumeItem {
   readonly title: string;
   readonly url: string;
   readonly updatedLabel?: string;
+  /** B787: неопубликованный черновик hh.ru — выбирать его для отклика нельзя. */
+  readonly draft?: true;
 }
 
 export type HhWaitingStage = SessionWaitingStage;
@@ -390,4 +392,11 @@ function isAllowedHhUrl(rawUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** B787: резюме, которые можно выбрать для отклика, — без неопубликованных черновиков hh.ru. */
+export function publishedResumes<T extends { readonly id: string; readonly draft?: true }>(
+  items: readonly T[],
+): T[] {
+  return items.filter((item) => !item.draft);
 }
