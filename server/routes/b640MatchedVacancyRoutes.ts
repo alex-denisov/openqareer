@@ -176,16 +176,47 @@ interface ListReadTiming {
 
 const roundMs = (ms: number): number => Number(ms.toFixed(2));
 
+interface PageSpent {
+  readonly orderMs: number;
+  readonly pageMs: number;
+  readonly liveMs: number;
+}
+
+/** Строки страницы с уровнями, разбором и деньгами; `liveMs` — разбор показанных строк. */
+async function shownPage(
+  deps: RouteDeps,
+  candidateId: string,
+  rows: Rows,
+  query: Query,
+  targetLevel: B640ListContext['targetLevel'],
+) {
+  const shown = rows.slice(query.offset, query.offset + query.limit).map(trim);
+  const levels = addStoredVacancyLevels(shown, targetLevel, (key) => deps.titleParseStore.getByKey(key));
+  const liveStartedAt = performance.now();
+  const live = await withShownPageFitViews(deps, candidateId, levels);
+  const liveMs = performance.now() - liveStartedAt;
+  const data = withMarketSalary(deps, withOrderedPercents(live, rows.slice(query.offset)));
+  return { shown, live, data, liveMs };
+}
+
+const pageSpent = (orderStartedAt: number, pageStartedAt: number, liveMs: number): PageSpent => ({
+  orderMs: pageStartedAt - orderStartedAt,
+  pageMs: performance.now() - pageStartedAt,
+  liveMs,
+});
+
 function logListTiming(
   request: FastifyRequest,
   query: Query,
   timing: ListReadTiming,
-  orderMs: number,
+  spent: PageSpent,
 ): void {
   request.log.info(
     {
       ...timing,
-      orderMs: roundMs(orderMs),
+      orderMs: roundMs(spent.orderMs),
+      pageMs: roundMs(spent.pageMs),
+      liveMs: roundMs(spent.liveMs),
       offset: query.offset,
       sort: query.sort,
       titleFacts: titleFactsCount(),
@@ -389,14 +420,13 @@ const getMatchedVacancies = async (
   const { list, fitLimit, targetLevel } = read;
   const orderStartedAt = performance.now();
   const ordered = await orderRows(deps, request, candidate.id, context, read, query);
-  logListTiming(request, query, read.timing, performance.now() - orderStartedAt);
+  const pageStartedAt = performance.now();
   const { offset: _offset, limit: _limit, ...view } = query;
   const pagesKey = `${candidate.id}|${JSON.stringify(view)}`;
   const rows = inPageOrder(pagesKey, withinMoney(withinDays(ordered.rows, query), query), query.offset);
-  const shown = rows.slice(query.offset, query.offset + query.limit).map(trim);
-  const levels = addStoredVacancyLevels(shown, targetLevel, (key) => deps.titleParseStore.getByKey(key));
-  const live = await withShownPageFitViews(deps, candidate.id, levels);
-  const data = withMarketSalary(deps, withOrderedPercents(live, rows.slice(query.offset)));
+  const { shown, live, data, liveMs } = await shownPage(deps, candidate.id, rows, query, targetLevel);
+  // B770: ответ 0,9–1,5 с при ~40 мс до порядка строк (прод 30.11) — сборка страницы тоже в журнале.
+  logListTiming(request, query, read.timing, pageSpent(orderStartedAt, pageStartedAt, liveMs));
   // Подсчёт процентов идёт по порядку совпадения, а не по выбранному столбцу.
   const work = fitWorkIds(ordered.byFit, query.offset, fitLimit);
   startFitWork(backgroundDeps, candidate.id, { ...work, data: live }, { offset: query.offset, fitLimit }, request);
