@@ -497,7 +497,9 @@ export class SqliteVacancyPoolStore implements VacancyPoolStore {
     this.database.exec(VACANCY_CATALOG_ENTRIES_TABLE);
     this.database.exec(CATALOG_TOTALS_TABLE + CATALOG_LISTINGS_TABLE + CATALOG_ENTRIES_TOTAL_TABLE);
     this.database.exec(
-      HH_TEXT_PRIORITY_TABLE + DETAIL_TEXT_PRIORITY_TABLE + CLUSTER_TEXT_PENDING_TABLE +
+      HH_TEXT_PRIORITY_TABLE +
+        DETAIL_TEXT_PRIORITY_TABLE +
+        CLUSTER_TEXT_PENDING_TABLE +
         SELECTION_LIVENESS_TABLE,
     );
     this.database.exec(VACANCY_CLUSTER_KEYS_TABLE + PLACEMENT_TABLES + CLUSTER_SPLIT_TABLES);
@@ -2390,19 +2392,19 @@ export class SqliteVacancyPoolStore implements VacancyPoolStore {
     excludeIds: readonly string[],
   ): UnifiedVacancy[] {
     const boundedLimit = Math.max(1, Math.min(Math.trunc(limit), 100));
+    // B761 (прод 30.11): исключённых — тысячи по всем площадкам. Прибавка их числа к LIMIT
+    // читала столько же текстов записей в память на каждом обходе; отсев — в запросе.
     const rows = this.database
       .prepare(
-        `SELECT id, payload FROM vacancy_pool
+        `SELECT payload FROM vacancy_pool
           WHERE source_id = ? AND expired_at IS NULL
+            AND id NOT IN (SELECT value FROM json_each(?))
             AND length(trim(coalesce(json_extract(payload, '$.fullDescription'), ''))) = 0
           ORDER BY rowid DESC
           LIMIT ?`,
       )
-      .all(sourceId, boundedLimit + excludeIds.length) as Array<{ id: string; payload: string }>;
-    const excluded = new Set(excludeIds);
+      .all(sourceId, JSON.stringify(excludeIds), boundedLimit) as Array<{ payload: string }>;
     return rows
-      .filter((row) => !excluded.has(row.id))
-      .slice(0, boundedLimit)
       .map((row) => parseVacancy(row.payload))
       .filter((vacancy): vacancy is UnifiedVacancy => vacancy !== undefined);
   }
