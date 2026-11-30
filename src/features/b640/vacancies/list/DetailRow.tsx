@@ -4,10 +4,6 @@ import { vacancyFitMark } from '../../../vacancies/vacancyFitModel';
 import type { MatchedVacancyItem } from '../../../coach/cabinetTypes';
 import { sameCurrency } from '../../../../../shared/currencyRates';
 import { monthlySalary } from '../../../../../shared/monthlyRubSalary';
-import {
-  formatMarketSalaryRange,
-  marketSalaryLabel,
-} from '../../../../../shared/marketSalaryEstimate';
 import { formatCompensationCompact } from '../../../vacancies/vacancyCompensation';
 import { getVacancyConnectionCircles } from '../../../vacancies/vacancyLetterApi';
 import { Icon, Link } from '../../kit';
@@ -16,7 +12,12 @@ import { BarPart } from '../Bar';
 import { BriefBlock } from './BriefBlock';
 import { AppliedLink } from '../card/AppliedLink';
 import { companyFacts } from '../card/CompanyBlock';
-import { detailMoneyText, expectationCaption, expectationMark } from './detailMoney';
+import {
+  detailMoneyNote,
+  detailMoneyText,
+  expectationCaption,
+  expectationMark,
+} from './detailMoney';
 import { useDetailCompany, useExpectation } from './useDetailFacts';
 import { CompanyName, type RowEnv } from './VacancyRow';
 
@@ -99,16 +100,6 @@ export function forkOf(item: MatchedVacancyItem, rates: RowEnv['rates']): Fork |
   };
 }
 
-function moneyNote(item: MatchedVacancyItem): string {
-  const market = marketRange(item);
-  const base = item.cluster.salary
-    ? 'Вилка — из текста вакансии.'
-    : 'В вакансии зарплата не указана.';
-  if (!market) return base;
-  const range = formatMarketSalaryRange(market);
-  return `${base} ${marketSalaryLabel(market.computedAt)}: ${range}.`;
-}
-
 function FitScale({ item }: { item: MatchedVacancyItem }) {
   const mark = vacancyFitMark(item.explanation.fitView);
   if (mark.kind !== 'number') return null;
@@ -146,7 +137,7 @@ function MoneyScale({ item, env }: { item: MatchedVacancyItem; env: RowEnv }) {
         </span>
       ) : null}
       {compare ? <span className="vs-k vs-cmp">{compare}</span> : null}
-      <SourceTip label="Откуда это число" text={moneyNote(item)} />
+      <SourceTip label="Откуда это число" text={detailMoneyNote(item)} />
     </div>
   );
 }
