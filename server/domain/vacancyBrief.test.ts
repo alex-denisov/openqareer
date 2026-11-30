@@ -11,6 +11,25 @@ describe('краткое содержание вакансии (B791)', () => {
     expect(brief?.conditions).toEqual(['ДМС']);
   });
 
+  it('пожелания названы отдельно: по разделу и по самой строке (B794)', () => {
+    const brief = vacancyBrief(
+      'Требования:\n- Опыт от 5 лет\n- Go, PostgreSQL\n- Управление бюджетом\n- Опыт работы в розничных сетях является преимуществом\nБудет плюсом:\n- Опыт в HealthTech;\n- Знание **Kafka**.\nУсловия:\n- ДМС',
+    );
+    expect(brief?.wishes).toEqual([
+      'Опыт работы в розничных сетях является преимуществом',
+      'Опыт в HealthTech',
+      'Знание Kafka',
+    ]);
+    expect(brief?.requirements).toEqual(expect.arrayContaining([...(brief?.wishes ?? [])]));
+  });
+
+  it('«преимуществом» над единственным списком — это требования', () => {
+    const brief = vacancyBrief(
+      'Что будет вашим преимуществом:\n- Опыт управления командой разработки\n- Знание PostgreSQL и Go в продакшене\n- Опыт построения процессов поставки',
+    );
+    expect(brief?.wishes).toBeUndefined();
+  });
+
   it('HTML и заголовок, где раздел назван внутри строки', () => {
     const brief = vacancyBrief(
       '<p><strong>Role And Responsibilities</strong></p><ul><li>Lead the platform team.</li></ul><p>Show us what you have (aka requirements)</p><ul><li>10+ years in engineering</li></ul>',

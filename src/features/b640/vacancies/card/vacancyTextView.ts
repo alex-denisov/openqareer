@@ -17,6 +17,8 @@ export interface VacancySections {
   readonly duties: readonly string[];
   readonly requirements: readonly RequirementLine[];
   readonly conditions: readonly string[];
+  /** B794: пожелания — отдельным списком за требованиями. */
+  readonly wishes?: readonly RequirementLine[];
 }
 
 /** Короче — совпадение цитаты со строкой случайно («Go» внутри «Google»). */
@@ -84,9 +86,13 @@ export function vacancySections(
   fit: VacancyFitView | undefined,
 ): VacancySections | null {
   if (brief.duties.length === 0 && brief.requirements.length === 0) return null;
+  const wishKeys = new Set((brief.wishes ?? []).map(words));
+  const lines = requirementLines(brief, fit);
+  const wishes = lines.filter(({ text }) => wishKeys.has(words(text)));
   return {
     duties: unique(brief.duties),
-    requirements: requirementLines(brief, fit),
+    requirements: lines.filter((line) => !wishes.includes(line)),
+    ...(wishes.length > 0 ? { wishes } : {}),
     conditions: unique(brief.conditions ?? []),
   };
 }
