@@ -1,10 +1,8 @@
 import { convertAmount, type CurrencyRates } from '../../../../../shared/currencyRates';
-import {
-  formatMarketSalaryRange,
-  marketSalaryLabel,
-} from '../../../../../shared/marketSalaryEstimate';
+import { formatMarketSalaryRange } from '../../../../../shared/marketSalaryEstimate';
 import { monthlySalary } from '../../../../../shared/monthlyRubSalary';
 import type { MatchedVacancyItem } from '../../../coach/cabinetTypes';
+import { moneyTip } from '../card/moneyLines';
 import { moneyScale, type Expectation } from '../card/moneyScale';
 import { moneyView, type MoneyOptions } from '../format';
 
@@ -21,17 +19,9 @@ export function detailMoneyText(item: MatchedVacancyItem, options: MoneyOptions)
   });
 }
 
-/** Точка в конце фразы; сумма в валюте уже кончается на «тыс.». */
-const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
-
-/** «Откуда это число» у денег сводки: вилка из текста или её нет, затем оценка с датой. */
-export function detailMoneyNote(item: MatchedVacancyItem): string {
-  const market = item.explanation.marketSalary;
-  const base = item.cluster.salary
-    ? 'Вилка — из текста вакансии.'
-    : 'В вакансии зарплата не указана.';
-  if (!market) return base;
-  return `${base} ${marketSalaryLabel(market.computedAt)}: ${sentence(formatMarketSalaryRange(market))}`;
+/** «Откуда это число» у денег сводки — та же подсказка, что у карточки (v04/v06b2, 30.11). */
+export function detailMoneyNote(item: MatchedVacancyItem, expectation?: Expectation): string {
+  return moneyTip(item, expectation);
 }
 
 const VERDICTS = { below: 'ниже', inside: 'внутри', above: 'выше' } as const;
