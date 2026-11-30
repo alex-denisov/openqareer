@@ -21,11 +21,32 @@ interface DictationView {
 export async function beginAppDictation(): Promise<CreatedRecording> {
   const response = await apiFetch('/api/v1/candidate/dictations', { method: 'POST' });
   const created = await readDataObject<CreatedRecording>(response);
-  await launchRecording(created, 'mic');
+  try {
+    await launchRecording(created, 'mic');
+  } catch (error) {
+    deleteDictation(created.recordingId);
+    throw error;
+  }
   return created;
 }
 
 const recordingPath = (id: string) => `/api/v1/candidate/recordings/${encodeURIComponent(id)}`;
+
+/** Не удалилась — запись уберёт срок хранения B642; ответ кандидату от этого не зависит. */
+function deleteDictation(id: string): void {
+  void apiFetch(recordingPath(id), { method: 'DELETE' }).catch(() => undefined);
+}
+
+/** Кандидат ушёл с экрана: микрофон выключить, запись удалить без расшифровки. */
+export async function discardAppDictation(id: string): Promise<void> {
+  try {
+    await stopRecording(id);
+  } catch {
+    // Захват уже закрыт: остаётся удалить запись.
+  } finally {
+    deleteDictation(id);
+  }
+}
 
 async function readView(id: string, signal: AbortSignal): Promise<DictationView> {
   return readDataObject<DictationView>(await apiFetch(recordingPath(id), { signal }));
@@ -64,7 +85,6 @@ export async function finishAppDictation(id: string, signal: AbortSignal): Promi
     if (!text) throw new Error('speech_empty');
     return text;
   } finally {
-    // Не удалилась — запись уберёт срок хранения B642; ответ кандидату от этого не зависит.
-    void apiFetch(recordingPath(id), { method: 'DELETE' }).catch(() => undefined);
+    deleteDictation(id);
   }
 }
