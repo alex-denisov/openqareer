@@ -29,6 +29,8 @@ export interface PrepData {
   readonly response: ApplicationView;
   readonly questions: readonly PrepQuestion[];
   readonly askThem: readonly string[];
+  /** B635: вопросов из описания вакансии; `0` — описания нет и вопросы общие. */
+  readonly fromDescription: number;
   readonly paragraphs: readonly PrepParagraph[];
   readonly stories: readonly StarStoryView[];
   readonly floor: SalaryFloor | null;
@@ -129,6 +131,7 @@ export async function loadPrep(responseId: string, signal: AbortSignal): Promise
     response,
     questions: answeredQuestions(brief.starQuestions, common, prep.paragraphs),
     askThem: brief.counterQuestions,
+    fromDescription: brief.fromDescription,
     paragraphs: prep.paragraphs,
     stories: stories?.stories ?? [],
     floor,

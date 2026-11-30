@@ -1,9 +1,5 @@
 import type { CandidateMemory } from '../coach/coachApi';
-import {
-  askCounterQuestion,
-  askQuestion,
-  type InterviewAsk,
-} from '../../../shared/interviewAsks';
+import { askCounterQuestion, askQuestion, type InterviewAsk } from '../../../shared/interviewAsks';
 import { isResumeEvidenceEligible } from '../../../server/domain/resumeEvidenceEligibility';
 
 export interface InterviewVacancyTarget {
@@ -49,6 +45,8 @@ export interface InterviewPrepBrief {
   readonly interviewerFocus: InterviewerFocus;
   readonly starQuestions: readonly StarQuestion[];
   readonly counterQuestions: readonly string[];
+  /** B635: сколько вопросов — из описания этой вакансии; `0` — все вопросы общие. */
+  readonly fromDescription: number;
 }
 
 export interface InterviewPrepInput {
@@ -60,7 +58,6 @@ export interface InterviewPrepInput {
 }
 
 const QUESTION_COUNT = 10;
-const COUNTER_ASK_COUNT = 4;
 
 export function generateInterviewPrepBrief(input: InterviewPrepInput): InterviewPrepBrief {
   const { vacancy, facts, asks = [] } = input;
@@ -68,10 +65,12 @@ export function generateInterviewPrepBrief(input: InterviewPrepInput): Interview
     companyOverview: buildCompanyOverview(vacancy),
     interviewerFocus: buildInterviewerFocus(vacancy),
     starQuestions: withAskQuestions(asks, buildStarQuestions(vacancy, facts)),
-    counterQuestions: [
-      ...asks.slice(0, COUNTER_ASK_COUNT).map(askCounterQuestion),
-      ...buildCounterQuestions(vacancy),
-    ].slice(0, QUESTION_COUNT),
+    // Общие вопросы только добирают список: описание из десяти строк даёт все десять (возврат 30.11).
+    counterQuestions: [...asks.map(askCounterQuestion), ...buildCounterQuestions(vacancy)].slice(
+      0,
+      Math.max(QUESTION_COUNT, asks.length),
+    ),
+    fromDescription: asks.length,
   };
 }
 
@@ -135,7 +134,16 @@ function resolveTechStack(vacancy: InterviewVacancyTarget): readonly string[] {
   }
   const desc = vacancy.descriptionSummary ?? '';
   const matched: string[] = [];
-  const candidates = ['TypeScript', 'React', 'Node.js', 'Go', 'Python', 'PostgreSQL', 'Docker', 'Kubernetes'];
+  const candidates = [
+    'TypeScript',
+    'React',
+    'Node.js',
+    'Go',
+    'Python',
+    'PostgreSQL',
+    'Docker',
+    'Kubernetes',
+  ];
   for (const c of candidates) {
     if (new RegExp(`\\b${c}\\b`, 'i').test(desc)) {
       matched.push(c);
@@ -180,11 +188,13 @@ function buildStarQuestions(
   const achieveFact = confirmed.find((f) => f.domain === 'outcome') ?? confirmed[0];
   const expFact =
     confirmed.find(
-      (f) => (f.domain === 'responsibility' || f.domain === 'role-evidence') && f.id !== achieveFact?.id,
+      (f) =>
+        (f.domain === 'responsibility' || f.domain === 'role-evidence') && f.id !== achieveFact?.id,
     ) ?? confirmed[1];
   const skillFact =
-    confirmed.find((f) => f.domain === 'skill' && f.id !== achieveFact?.id && f.id !== expFact?.id) ??
-    confirmed[2];
+    confirmed.find(
+      (f) => f.domain === 'skill' && f.id !== achieveFact?.id && f.id !== expFact?.id,
+    ) ?? confirmed[2];
 
   const core = [
     buildTechnicalQuestion(vacancy, achieveFact),
@@ -214,10 +224,12 @@ function buildStarQuestions(
 
 function unknownStarAnswer(): StarAnswer {
   return {
-    situation: 'Контекст ситуации в подтверждённых данных не зафиксирован; выберите собственный пример.',
+    situation:
+      'Контекст ситуации в подтверждённых данных не зафиксирован; выберите собственный пример.',
     task: 'Задача и критерии успеха в подтверждённых данных не зафиксированы; уточните их перед встречей.',
     action: 'Действия кандидата в профиле не зафиксированы; не подставляйте шаблонный ответ.',
-    result: 'Результат в подтверждённых данных не зафиксирован; добавьте его только после подтверждения.',
+    result:
+      'Результат в подтверждённых данных не зафиксирован; добавьте его только после подтверждения.',
   };
 }
 
@@ -234,12 +246,14 @@ function buildTechnicalQuestion(
         ? 'Опишите сложную архитектурную задачу или проблему производительности, которую вы успешно решили.'
         : `Опишите профессиональную задачу, в которой вы приняли важное решение и можете показать результат.`,
       starAnswer: {
-        situation: 'Контекст ситуации в подтверждённых данных не зафиксирован; уточните его перед встречей.',
+        situation:
+          'Контекст ситуации в подтверждённых данных не зафиксирован; уточните его перед встречей.',
         task: 'Задача и критерии успеха в подтверждённых данных не зафиксированы; добавьте их при подготовке.',
         action: fact.statement,
-        result: fact.domain === 'outcome'
-          ? `Подтверждённый результат из профиля: ${fact.statement}`
-          : 'Результат этого действия в профиле не зафиксирован; не называйте его измеренным без подтверждения.',
+        result:
+          fact.domain === 'outcome'
+            ? `Подтверждённый результат из профиля: ${fact.statement}`
+            : 'Результат этого действия в профиле не зафиксирован; не называйте его измеренным без подтверждения.',
       },
       usedEvidenceIds: [fact.id],
     };
@@ -266,10 +280,12 @@ function buildBehavioralQuestion(
       category: 'behavioral',
       question: `Расскажите о ситуации, когда вам пришлось согласовывать сложное решение или координировать команду.`,
       starAnswer: {
-        situation: 'Ситуация в подтверждённых данных не зафиксирована; уточните её у себя перед встречей.',
+        situation:
+          'Ситуация в подтверждённых данных не зафиксирована; уточните её у себя перед встречей.',
         task: 'Задача и критерии успеха в подтверждённых данных не зафиксированы; добавьте их при подготовке.',
         action: fact.statement,
-        result: 'Результат в профиле не зафиксирован; используйте только подтверждённые последствия действия.',
+        result:
+          'Результат в профиле не зафиксирован; используйте только подтверждённые последствия действия.',
       },
       usedEvidenceIds: [fact.id],
     };

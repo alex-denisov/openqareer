@@ -67,7 +67,7 @@ import { labelledTimer } from './observability/backgroundSteps';
 import { backfillApplicationDescriptions } from './data/applicationDescriptionBackfill';
 import { applySqliteBusyTimeout } from './data/sqliteBusyTimeout';
 import { SealedText } from './data/sealedText';
-import { snapshotWithDescription } from './routes/applicationVacancyText';
+import { snapshotWithFullerDescription } from './routes/applicationVacancyText';
 import { openVacancyDemandStore } from './vacancies/vacancyDemandStore';
 
 const config = readServerConfig(process.env);
@@ -227,7 +227,9 @@ const smmAssistant = smmConfig
       config: smmConfig,
       getResumeCandidate: (candidateId) => candidateStore.getResumeCandidate(candidateId),
       log: (event, detail = {}) =>
-        process.stdout.write(`${JSON.stringify({ level: 30, time: Date.now(), msg: event, ...detail })}\n`),
+        process.stdout.write(
+          `${JSON.stringify({ level: 30, time: Date.now(), msg: event, ...detail })}\n`,
+        ),
     })
   : null;
 const app = await buildApp({
@@ -292,7 +294,9 @@ const app = await buildApp({
     vertexFetch: meteredVertexFetchFor(config.vertex, config.databasePath, 'campaignRoles'),
   }),
   // B734: русские названия навыков проверки роли — та же дешёвая цепочка, что у квиза.
-  skillNameTranslator: buildSkillNameTranslator({ providerCredentials: config.providerCredentials }),
+  skillNameTranslator: buildSkillNameTranslator({
+    providerCredentials: config.providerCredentials,
+  }),
   // В журнал: какая ступень ответила на вопросы квиза и за сколько.
   skillQuizModel: buildSkillQuizModel({
     providerCredentials: config.providerCredentials,
@@ -313,7 +317,9 @@ const app = await buildApp({
     ),
   }),
   // B753: сообщение знакомому и рекрутёру — своя цепочка, GLM первым, без Vertex.
-  contactMessageWriter: buildContactMessageWriter({ providerCredentials: config.providerCredentials }),
+  contactMessageWriter: buildContactMessageWriter({
+    providerCredentials: config.providerCredentials,
+  }),
   serveStatic: process.env.NODE_ENV === 'production',
 });
 matchedPoolPrecompute.setLogger(app.log);
@@ -414,7 +420,8 @@ async function runApplicationDescriptionBackfill(): Promise<void> {
     const result = await backfillApplicationDescriptions({
       database,
       sealedText: new SealedText(config.dataEncryptionKey),
-      enrich: (clusterId, snapshot) => snapshotWithDescription(vacancyEngine.engine, clusterId, snapshot),
+      enrich: (clusterId, snapshot) =>
+        snapshotWithFullerDescription(vacancyEngine.engine, clusterId, snapshot),
       pause: () => new Promise((resolve) => setTimeout(resolve, 50).unref()),
     });
     app.log.info({ ...result }, 'application-description-backfill-completed');
@@ -489,7 +496,10 @@ try {
   // B776: periodic web work under its own name, so a stall is not blamed on a catalog page waiting behind it.
   const webStep = (name: string, run: () => unknown) =>
     labelledTimer(name, run, (error) =>
-      app.log.error({ step: name, errorName: error instanceof Error ? error.name : 'UnknownError' }, 'web-step-failed'),
+      app.log.error(
+        { step: name, errorName: error instanceof Error ? error.name : 'UnknownError' },
+        'web-step-failed',
+      ),
     );
   scheduleLandingStatsRefresh(config.databasePath, scheduleLog);
   scheduleCurrencyRatesRefresh(config.databasePath, scheduleLog);
@@ -511,7 +521,9 @@ try {
   // Первый semantic-read не платит за создание отдельного SQLite-процесса.
   // Это только запуск reader: данные и SQL остаются запросом кандидата, а
   // HTTP уже слушает, когда OS начинает создавать дочерний процесс.
-  setImmediate(webStep('web:match-reader-start', () => vacancyEngine.pool.warmMatchReader())).unref();
+  setImmediate(
+    webStep('web:match-reader-start', () => vacancyEngine.pool.warmMatchReader()),
+  ).unref();
   // Снимки считаются через тот же изолированный reader, но до первого
   // кандидатского запроса и далее без параллельного дискового шквала.
   setImmediate(() => {
@@ -524,26 +536,44 @@ try {
     5 * 60 * 1_000,
   );
   matchedPoolPrecomputeTimer.unref();
-  vacancyRefreshTimer = setInterval(webStep('web:vacancy-refresh', runVacancyRefresh), 5 * 60 * 1_000);
+  vacancyRefreshTimer = setInterval(
+    webStep('web:vacancy-refresh', runVacancyRefresh),
+    5 * 60 * 1_000,
+  );
   vacancyRefreshTimer.unref();
-  recruiterIntelligenceTimer = setInterval(webStep('web:recruiter-intelligence', runRecruiterIntelligence), 5_000);
+  recruiterIntelligenceTimer = setInterval(
+    webStep('web:recruiter-intelligence', runRecruiterIntelligence),
+    5_000,
+  );
   recruiterIntelligenceTimer.unref();
-  documentRetentionTimer = setInterval(webStep('web:document-retention', runDocumentRetentionPurge), 5 * 60 * 1_000);
+  documentRetentionTimer = setInterval(
+    webStep('web:document-retention', runDocumentRetentionPurge),
+    5 * 60 * 1_000,
+  );
   documentRetentionTimer.unref();
   // Сроки измеряются годами и месяцами, поэтому час — достаточная частота.
-  retentionSweepTimer = setInterval(webStep('web:retention-sweep', runRetentionSweep), 60 * 60 * 1_000);
+  retentionSweepTimer = setInterval(
+    webStep('web:retention-sweep', runRetentionSweep),
+    60 * 60 * 1_000,
+  );
   retentionSweepTimer.unref();
   // B699: только ставит поднятия резюме в очередь кандидатам с флагом; в hh не ходит.
   // Включается OPENQAREER_HH_AUTO_RAISE=1 после первого живого подъёма, показанного оркестратору.
   if (process.env.OPENQAREER_HH_AUTO_RAISE === '1') {
     const hhRaiseRepository = new SqliteHhRaiseRepository({ databasePath: config.databasePath });
-    const hhRaiseFlag = candidateFlagLookup(new DatabaseSync(config.databasePath, { readOnly: true }), config);
+    const hhRaiseFlag = candidateFlagLookup(
+      new DatabaseSync(config.databasePath, { readOnly: true }),
+      config,
+    );
     hhRaiseQueueTimer = setInterval(
       webStep('web:hh-raise-queue', () => {
         try {
           queueDueRaises(hhRaiseRepository, new Date(), hhRaiseFlag);
         } catch (error) {
-          app.log.error({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'hh-raise-queue-failed');
+          app.log.error(
+            { errorName: error instanceof Error ? error.name : 'UnknownError' },
+            'hh-raise-queue-failed',
+          );
         }
       }),
       60_000,
@@ -551,7 +581,10 @@ try {
     hhRaiseQueueTimer.unref();
   }
   // Expired LinkedIn bearer cookies are removed at most fifteen minutes after li_at expiry.
-  linkedinPoolSessionExpiryTimer = setInterval(webStep('web:linkedin-session-purge', runLinkedinPoolSessionExpiryPurge), 15 * 60 * 1_000);
+  linkedinPoolSessionExpiryTimer = setInterval(
+    webStep('web:linkedin-session-purge', runLinkedinPoolSessionExpiryPurge),
+    15 * 60 * 1_000,
+  );
   linkedinPoolSessionExpiryTimer.unref();
 } catch (error) {
   app.log.fatal(
