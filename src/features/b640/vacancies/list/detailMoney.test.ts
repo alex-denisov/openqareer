@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchedVacancyItem } from '../../../coach/cabinetTypes';
-import { detailMoneyText, expectationCaption, expectationMark } from './detailMoney';
+import {
+  detailMoneyNote,
+  detailMoneyText,
+  expectationCaption,
+  expectationMark,
+} from './detailMoney';
 
 const market = {
   low: 380_000,
@@ -38,5 +43,21 @@ describe('B801 v06b: деньги сводки', () => {
     expect(expectationMark(axis, undefined, me(500_000))).toBe(50);
     expect(expectationMark(axis, undefined, me(2_000_000))).toBe(100);
     expect(expectationMark(axis, undefined, { amount: 5, currency: 'USD' })).toBeUndefined();
+  });
+});
+
+describe('B791 v06b2: подсказка «Откуда это число» у денег', () => {
+  it('вилка из текста и оценка с датой, одна точка в конце', () => {
+    expect(detailMoneyNote(item(fork))).toBe(
+      'Вилка — из текста вакансии. Оценка openqareer, 25.11: ≈ 380–520 тыс. ₽.',
+    );
+    expect(detailMoneyNote(item(undefined, null))).toBe('В вакансии зарплата не указана.');
+  });
+
+  it('сумма в долларах кончается на «тыс.» — без двойной точки', () => {
+    const usd = { ...market, low: 5_000, high: 24_000, currency: 'USD' };
+    const note = detailMoneyNote(item(undefined, usd));
+    expect(note).toMatch(/тыс\.$/u);
+    expect(note).not.toContain('..');
   });
 });
