@@ -223,7 +223,7 @@ export async function applyHhResumeEditInSession(
 }
 
 export interface HhCopyReport {
-  readonly outcome: 'copied' | 'hidden' | 'deleted' | 'failed';
+  readonly outcome: 'copied' | 'hidden' | 'published' | 'deleted' | 'failed';
   readonly copyId?: string | null;
   readonly failureCode?: string | null;
 }
@@ -247,6 +247,10 @@ export const copyHhResume = (sourceId: string, knownIds: readonly string[]) =>
 /** Копия не видна никому: подтверждено страницей hh.ru, загруженной заново. */
 export const hideHhCopy = (copyId: string, knownIds: readonly string[]) =>
   copyCommand('run_hh_resume_hide', { copyId, knownIds });
+
+/** Скрытый черновик копии опубликован мастером hh.ru и по-прежнему не виден никому. */
+export const publishHhCopy = (copyId: string, knownIds: readonly string[]) =>
+  copyCommand('run_hh_resume_publish', { copyId, knownIds });
 
 export const deleteHhCopy = (copyId: string, knownIds: readonly string[]) =>
   copyCommand('run_hh_resume_delete_copy', { copyId, knownIds });

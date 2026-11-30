@@ -371,6 +371,19 @@ async fn run_hh_resume_hide(
     hh_resume_copy::run_hh_resume_hide(&app, request).await
 }
 
+/// B787: the hidden draft copy published through hh.ru's wizard, still hidden afterwards.
+#[tauri::command]
+async fn run_hh_resume_publish(
+    app: AppHandle,
+    webview: tauri::Webview,
+    request: hh_resume_copy::HhCopyActionRequest,
+) -> Result<hh_resume_copy::HhCopyReport, String> {
+    if webview.label() != "main" {
+        return Err("forbidden_caller".into());
+    }
+    hh_resume_copy::run_hh_resume_publish(&app, request).await
+}
+
 /// B787: the copy taken away when it could not be hidden.
 #[tauri::command]
 async fn run_hh_resume_delete_copy(
@@ -878,6 +891,7 @@ fn main() {
             run_hh_experience_edit,
             run_hh_resume_copy,
             run_hh_resume_hide,
+            run_hh_resume_publish,
             run_hh_resume_delete_copy,
             run_hh_raise,
             desktop_native_fetch,
