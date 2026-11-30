@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type Mounted } from '../kit/testDom';
 import { useVoiceInput, type VoiceInput } from './useVoiceInput';
@@ -13,11 +13,19 @@ vi.mock('../interview/data/recordingBridge', () => bridge);
 const dictation = vi.hoisted(() => ({
   beginAppDictation: vi.fn(),
   finishAppDictation: vi.fn(),
+  discardAppDictation: vi.fn(),
 }));
 vi.mock('./appDictation', () => dictation);
 vi.mock('./recordingFeature', () => ({ interviewRecordingEnabled: async () => true }));
 vi.mock('../consultant/useDictation', () => ({
   speechSupported: () => false,
+  useExpiry: (shown: boolean, setShown: (shown: boolean) => void) => {
+    useEffect(() => {
+      if (!shown) return undefined;
+      const timer = setTimeout(() => setShown(false), 4_000);
+      return () => clearTimeout(timer);
+    }, [shown, setShown]);
+  },
   useDictation: () => ({
     supported: false,
     recording: false,
@@ -106,6 +114,61 @@ describe('голосовой ввод в .app без распознавания 
     await act(async () => state().stop());
     expect(state().failure).toBe('speech');
     expect(texts).toEqual([]);
+  });
+
+  it('разрешения приходят строками из .app: «denied» — это «mic», «granted» — запись', async () => {
+    bridge.requestRecordingPermissions.mockResolvedValue({
+      supported: true,
+      microphone: 'denied',
+      screen: 'denied',
+    });
+    const state = await render();
+    await act(async () => state().start(''));
+    expect(state().failure).toBe('mic');
+    expect(dictation.beginAppDictation).not.toHaveBeenCalled();
+    bridge.requestRecordingPermissions.mockResolvedValue({
+      supported: true,
+      microphone: 'granted',
+      screen: 'denied',
+    });
+    await act(async () => state().start(''));
+    expect([state().recording, state().failure]).toEqual([true, null]);
+  });
+
+  it('запись не началась — «record», а не «нет доступа»', async () => {
+    dictation.beginAppDictation.mockRejectedValue('start_capture: not running');
+    const state = await render();
+    await act(async () => state().start(''));
+    expect([state().failure, state().denied]).toEqual(['record', false]);
+    expect(state().notice).toBe('Запись не началась');
+  });
+
+  it('.app отказал из-за разрешения при старте — «mic»', async () => {
+    dictation.beginAppDictation.mockRejectedValue('microphone_permission');
+    const state = await render();
+    await act(async () => state().start(''));
+    expect([state().failure, state().denied]).toEqual(['mic', true]);
+  });
+
+  it('строка об отказе гаснет через четыре секунды, «Голосом» можно выбрать снова', async () => {
+    vi.useFakeTimers();
+    dictation.beginAppDictation.mockRejectedValue('microphone_permission');
+    const state = await render();
+    await act(async () => state().start(''));
+    await act(async () => {
+      vi.advanceTimersByTime(4_000);
+    });
+    expect([state().failure, state().denied, state().notice]).toEqual(['mic', false, null]);
+    vi.useRealTimers();
+  });
+
+  it('уход с экрана во время записи останавливает микрофон', async () => {
+    dictation.discardAppDictation.mockResolvedValue(undefined);
+    const state = await render();
+    await act(async () => state().start(''));
+    await act(async () => view?.unmount());
+    view = null;
+    expect(dictation.discardAppDictation).toHaveBeenCalledWith('dict-1');
   });
 
   it('вне .app голосового ввода нет', async () => {

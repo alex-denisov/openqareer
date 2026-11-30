@@ -26,6 +26,8 @@ export interface BlendInput {
   readonly confidence: SalaryBenchmark['confidence'];
   /** Сколько строк сведено в эту цифру; нет — одна. */
   readonly count?: number;
+  /** B800: на скольких вакансиях с зарплатой посчитана цифра; есть только у каталога. */
+  readonly vacancies?: number;
 }
 
 /** Только то, что можно отдать экрану. */
@@ -44,6 +46,8 @@ export interface BlendResult {
   /** Внутренняя пометка: в ответ API не входит. */
   readonly precision: BenchmarkPrecision | 'family-world';
   readonly lowConfidence: boolean;
+  /** B800: вакансий с зарплатой под оценкой — сумма по цифрам, у которых счётчик есть. */
+  readonly vacancies?: number;
 }
 
 const KIND_WEIGHT: Readonly<Record<BenchmarkSourceKind, number>> = {
@@ -153,6 +157,7 @@ export function blendSalary(
   const spread = spreadBounds({ low: mean('low'), high: mean('high') }, used, single);
   const range = distinctRange(rounded(spread), base, ordered, rates);
   if (!range) return undefined;
+  const vacancies = ordered.reduce((sum, input) => sum + (input.vacancies ?? 0), 0);
   return {
     estimate: {
       ...range,
@@ -163,5 +168,6 @@ export function blendSalary(
     },
     precision,
     lowConfidence: single,
+    ...(vacancies > 0 ? { vacancies } : {}),
   };
 }

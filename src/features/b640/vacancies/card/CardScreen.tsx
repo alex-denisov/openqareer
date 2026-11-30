@@ -24,7 +24,7 @@ import { StepTabs } from './StepTabs';
 import { useCardData, type CardData } from './useCardData';
 import { useSave } from './useSave';
 import { useVacancyFit, type VacancyFitState } from './useVacancyFit';
-import { VacancyText } from './VacancyText';
+import { VacancyText, type TextShape } from './VacancyText';
 import { appliedOn } from '../vacancyLinks';
 import { WaysBlock } from './WaysBlock';
 import { applyWays, sourceLinkOf, type ApplyWay, type ComposeAction } from './waysModel';
@@ -119,20 +119,52 @@ function SaveFailure({ onRetry }: { readonly onRetry: () => void }) {
 /** Процент совпадения и под ним «Требования: N из M есть в профиле» (v04). */
 function FitHead({
   fit,
-  source,
   risk,
+  withReqs,
 }: {
   readonly fit: VacancyFitState;
-  readonly source: string;
   readonly risk?: string;
+  /** v04b: при тексте по разделам строки «Требования: N из M» нет — пометки стоят в тексте. */
+  readonly withReqs: boolean;
 }) {
   const state = fitBlockState(fit.view, fit.failed);
   return (
     <>
-      <FitBlock state={state} view={fit.view} sourceName={source} onRetry={fit.retry} risk={risk} />
-      {state === 'ready' ? <ReqsBox view={fit.view} sourceName={source} /> : null}
+      <FitBlock state={state} view={fit.view} onRetry={fit.retry} risk={risk} />
+      {state === 'ready' && withReqs ? <ReqsBox view={fit.view} /> : null}
       <RiskLine risk={risk} />
     </>
+  );
+}
+
+/** Отклик по вакансии уже отправлен — его id, иначе `undefined`. */
+function sentResponseId(item: LoadedItem, data: CardData): string | undefined {
+  const existing = data.links.byCluster.get(item.cluster.id);
+  return appliedOn(existing) ? existing?.id : undefined;
+}
+
+interface HeadActionsProps {
+  readonly vacancyId: string;
+  readonly fit: VacancyFitState;
+  readonly save: ReturnType<typeof useSave>;
+  readonly responseId: string | undefined;
+  readonly risk: string | undefined;
+  readonly withReqs: boolean;
+}
+
+/** Совпадение, «Требования: N из M» (если текста по разделам нет), «Откликнуться» и «Сохранить». */
+function HeadActions({ vacancyId, fit, save, responseId, risk, withReqs }: HeadActionsProps) {
+  return (
+    <div className="v4-head2">
+      <FitHead fit={fit} risk={risk} withReqs={withReqs} />
+      <ActBar
+        vacancyId={vacancyId}
+        responseId={responseId}
+        noProfile={fitBlockState(fit.view, fit.failed) === 'none'}
+        save={save.button}
+      />
+      {save.failed ? <SaveFailure onRetry={save.retry} /> : null}
+    </div>
   );
 }
 
@@ -151,9 +183,9 @@ function CardBody({ vacancyId, item, data, companyPath, onCompose }: CardBodyPro
   const fit = useVacancyFit(vacancyId);
   const save = useSave(item, data.links);
   const ways = waysFor(item, data);
-  const existing = data.links.byCluster.get(item.cluster.id);
-  const responseId = appliedOn(existing) ? existing?.id : undefined;
+  const responseId = sentResponseId(item, data);
   const risk = countryRiskText(item.cluster.remoteScope);
+  const [shape, setShape] = useState<TextShape>('reading');
   return (
     <>
       <QuotaLine />
@@ -164,20 +196,19 @@ function CardBody({ vacancyId, item, data, companyPath, onCompose }: CardBodyPro
           save={save.button}
           countryRisk={risk !== undefined}
         />
-        <div className="v4-head2">
-          <FitHead fit={fit} source={sourceName(item)} risk={risk} />
-          <ActBar
-            vacancyId={vacancyId}
-            responseId={responseId}
-            noProfile={fitBlockState(fit.view, fit.failed) === 'none'}
-            save={save.button}
-          />
-          {save.failed ? <SaveFailure onRetry={save.retry} /> : null}
-        </div>
+        <HeadActions
+          vacancyId={vacancyId}
+          fit={fit}
+          save={save}
+          responseId={responseId}
+          risk={risk}
+          withReqs={shape === 'plain'}
+        />
         <VacancyText
           clusterId={vacancyId}
           fit={fit.view}
           source={sourceLinkOf(item.cluster, ways)}
+          onShape={setShape}
         />
         <WaysBlock
           ways={ways}

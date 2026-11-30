@@ -62,10 +62,7 @@ function Steps({ data }: { readonly data: Ready }) {
         return (
           <li className={tag.cls} key={`${step.title}-${step.source}`}>
             <span className="step-title">{step.title}</span>
-            <span className="step-sub">
-              {step.sub}
-              <InfoTip label="Источник" text={`Источник: ${step.source}`} />
-            </span>
+            <span className="step-sub">{step.sub}</span>
             <span className={`tag ${tag.tag}`}>{tag.text}</span>
           </li>
         );
@@ -84,7 +81,7 @@ function GrowLead({ data }: { readonly data: Ready }) {
         <h2 className="lead-title is-long" id="grow-title">
           {copy.title}
         </h2>
-        <InfoTip label="Источник" text={goalChosenTip(data.goal.chosenAt)} />
+        <InfoTip label="Как посчитано" text={goalChosenTip(data.goal.chosenAt)} />
       </div>
       <Steps data={data} />
       {copy.action ? (
@@ -111,7 +108,7 @@ function WageLine({ data }: { readonly data: Ready }) {
   return (
     <p className="mod-text">
       {data.title}: <span className="num">{formatFork(data.wage.min, data.wage.max)}</span>
-      <InfoTip label="Источник" text={wageTip(data.wage.sampleSize, data.wage.observedAt)} />
+      <InfoTip label="Как посчитано" text={wageTip(data.wage.sampleSize)} />
     </p>
   );
 }

@@ -1,14 +1,13 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { VacancyFitView } from '../../../../../shared/vacancyFit';
-import { vacancyFitSentence } from '../../../vacancies/vacancyFitModel';
 import { Icon } from '../../kit';
-import { listedRows, sourceLine } from './fitRows';
+import { fitSheetVerdict } from './coachVerdict';
+import { countLine, listedRows } from './fitRows';
 import { RequirementList } from './RequirementList';
 
 export interface FitWhyProps {
   readonly percent: number;
   readonly view: VacancyFitView;
-  readonly sourceName: string;
   /** v04f: риск страны заменяет общий вывод. */
   readonly risk?: string;
 }
@@ -18,22 +17,12 @@ interface FitDialogProps {
   readonly id: string;
   readonly percent: number;
   readonly view: VacancyFitView;
-  readonly sourceName: string;
   readonly risk?: string;
   readonly open: boolean;
   readonly onClose: () => void;
 }
 
-function FitDialog({
-  dialogRef,
-  id,
-  percent,
-  view,
-  sourceName,
-  risk,
-  open,
-  onClose,
-}: FitDialogProps) {
+function FitDialog({ dialogRef, id, percent, view, risk, open, onClose }: FitDialogProps) {
   const titleId = `${id}-t`;
   return (
     <div
@@ -53,10 +42,10 @@ function FitDialog({
         </button>
       </div>
       <div className="v4-fd-b">
-        <p className="v4-fd-v">{risk ?? vacancyFitSentence(view)}</p>
+        <p className="v4-fd-v">{risk ?? fitSheetVerdict(view)}</p>
         <RequirementList rows={listedRows(view)} />
       </div>
-      <p className="v4-fd-src">{sourceLine(view, sourceName)}</p>
+      <p className="v4-fd-src">{countLine(view)}</p>
       <div className="v4-fd-f">
         <button className="btn" type="button" onClick={onClose}>
           Закрыть
@@ -66,8 +55,8 @@ function FitDialog({
   );
 }
 
-/** ⓘ «Почему N %» и окно с выводом, требованиями и источником. Закрывается по Esc. */
-export function FitWhy({ percent, view, sourceName, risk }: FitWhyProps) {
+/** ⓘ «Почему N %» и окно с выводом, требованиями и их числом. Закрывается по Esc. */
+export function FitWhy({ percent, view, risk }: FitWhyProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -110,7 +99,6 @@ export function FitWhy({ percent, view, sourceName, risk }: FitWhyProps) {
         id={id}
         percent={percent}
         view={view}
-        sourceName={sourceName}
         risk={risk}
         open={open}
         onClose={close}
