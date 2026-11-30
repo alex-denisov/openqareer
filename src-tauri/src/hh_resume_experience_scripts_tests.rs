@@ -323,7 +323,7 @@ fn stops_off_the_list_or_without_signing_in() {
     };
     assert_eq!(codes(&out), ["editor_missing", "editor_missing"]);
     let Some(out) = run(
-        "<script></script>",
+        r#"<div data-qa="account-login-page"></div>"#,
         PATH,
         "document.getElementById('HH-Lux-InitialState').remove();",
         &[locate_script(&place())],
@@ -331,6 +331,20 @@ fn stops_off_the_list_or_without_signing_in() {
         return;
     };
     assert_eq!(codes(&out), ["not_signed_in"]);
+}
+
+/// The profile editor pages carry no initial state: being on them is the sign-in mark.
+#[test]
+fn the_profile_editor_counts_as_signed_in_without_initial_state() {
+    let Some(out) = run(
+        &list(""),
+        PATH,
+        "document.getElementById('HH-Lux-InitialState').remove();",
+        &[locate_script(&place())],
+    ) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["located"]);
 }
 
 #[test]
