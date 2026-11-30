@@ -64,6 +64,7 @@ import {
   MAX_VACANCY_AGE_DAYS,
   clusterProjectionOf,
 } from './vacancyPoolQuery';
+import type { LinkedinLivenessProbe } from './linkedinGuestLiveness';
 import { runSelectionLiveness, type SelectionLivenessReport } from './selectionLiveness';
 import type { VacancyLink, VacancyPoolStore } from './vacancyPoolStore';
 import {
@@ -530,6 +531,7 @@ export class MultiSourceVacancyEngine {
    * ссылок — измерение, а не догадка, и выдумывать её нельзя (B200 срез 2).
    */
   private readonly linkProbe?: LinkProbe;
+  private readonly linkedinProbe?: LinkedinLivenessProbe;
   private readonly unseenWalk = new UnseenLinkWalk();
   private readonly descriptionLoader?: VacancyDescriptionLoader;
   private readonly descriptionLoads = new Map<string, Promise<VacancyDescriptionLoadResult>>();
@@ -547,6 +549,8 @@ export class MultiSourceVacancyEngine {
     robots?: RobotsPolicyLoader;
     linkProbe?: LinkProbe;
     descriptionLoader?: VacancyDescriptionLoader;
+    /** B797: гостевая проверка объявления LinkedIn; без неё его строки не сверяются. */
+    linkedinProbe?: LinkedinLivenessProbe;
     recluster?: ReclusterMode;
     /** Роли кандидатов для очереди текста hh (02.11); без них очередь — каталог и пул. */
     workdayDetailFetch?: WorkdayDetailFetch;
@@ -576,6 +580,7 @@ export class MultiSourceVacancyEngine {
     this.pool = options?.pool ?? new MemoryVacancyPoolStore();
     this.robots = options?.robots;
     this.linkProbe = options?.linkProbe;
+    this.linkedinProbe = options?.linkedinProbe;
     this.descriptionLoader = options?.descriptionLoader;
     this.workdayDetailFetch = options?.workdayDetailFetch;
     // Source state is a small bounded registry, unlike the vacancy/cluster
@@ -1623,7 +1628,8 @@ export class MultiSourceVacancyEngine {
     const sourceId = vacancy.provenance.sourceId;
     const source = this.sources.get(sourceId);
     const { kind } = sourceKind(sourceId);
-    if (!source?.enabled || kind === 'linkedin') return 'unknown';
+    if (!source?.enabled) return 'unknown';
+    if (kind === 'linkedin') return (await this.linkedinProbe?.(vacancy.url)) ?? 'unknown';
     if (kind === 'hh') return this.checkHhLiveness(vacancy);
     if (!this.linkProbe || !isPublicHttpUrl(vacancy.url)) return 'unknown';
     const outcome = await this.linkProbe(vacancy.url);
@@ -2475,7 +2481,8 @@ export class MultiSourceVacancyEngine {
     const linksWereDead =
       this.healthOf(sourceId, nowMs).liveness.pausedBecause === 'links_not_opening';
     const outcome = await this.syncOne(sourceId, undefined, nowMs);
-    if (linksWereDead && !this.signal?.aborted) await this.probeSourceLinks(sourceId, nowMs, DEAD_SOURCE_LINK_SAMPLE);
+    if (linksWereDead && !this.signal?.aborted)
+      await this.probeSourceLinks(sourceId, nowMs, DEAD_SOURCE_LINK_SAMPLE);
     return outcome;
   }
 
