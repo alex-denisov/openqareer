@@ -36,6 +36,8 @@ it('B641 s01g: «Город: …» и «Изменить» без пометки
 it('B811: без города — вопрос «Где вы ищете работу?» и «Указать город»', () => {
   view = mount(<CityRow draft={{ candidate: { contact: {} } } as ResumeDraft} />);
   expect(view.container.textContent).toBe('Где вы ищете работу?Указать город');
+  // Вопрос переносится, а не обрезается на телефоне.
+  expect(view.container.querySelector('p')?.className).toBe('phead-city is-ask');
 });
 
 it('B641 s01h: поле «Город» без подсказок, «Отменить» закрывает, «Сохранить» пишет candidate_entered', async () => {

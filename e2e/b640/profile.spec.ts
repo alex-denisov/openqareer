@@ -396,6 +396,14 @@ test.describe('B651: «Профиль» (s01)', () => {
       'href',
       '/app/career/roles',
     );
+    if (!desk) {
+      // B811: ссылки раскрытых «Условий» не слипаются в одну строку.
+      const choose = await terms
+        .getByRole('link', { name: 'Выбрать или добавить роль' })
+        .boundingBox();
+      const change = await terms.getByRole('link', { name: 'Изменить' }).boundingBox();
+      expect(change?.y).toBeGreaterThanOrEqual((choose?.y ?? 0) + (choose?.height ?? 0));
+    }
     await expect(screen.locator('#ln-t')).toHaveText('Связи · 512');
     await expect(screen.locator('#unk-title')).toHaveText('Чего мы не знаем');
     await expect(screen.getByRole('link', { name: 'Ответить на 3 вопроса' })).toBeVisible();
