@@ -32,6 +32,15 @@ function floorText(floor: SalaryFloor): string {
   return `от ${amount} ${CURRENCY[floor.currency] ?? floor.currency}`;
 }
 
+/** B635: описания нет — вопросы общие, и кандидат это видит. */
+const GENERIC_QUESTIONS = 'Описания этой вакансии нет, поэтому вопросы общие, по должности.';
+
+function questionsSource(fromDescription: number): string {
+  return fromDescription > 0
+    ? 'Вопросы — из описания вакансии, на которую вы откликнулись.'
+    : GENERIC_QUESTIONS;
+}
+
 function Row({ row }: { readonly row: PrepRow }) {
   return (
     <li className="row">
@@ -197,7 +206,7 @@ function PrepLead({
         </h2>
         <InfoTip
           label="Откуда вопросы"
-          text="Вопросы — по описанию вакансии, на которую вы откликнулись, а без него — по должности. Готовый ответ — пример из ваших историй об опыте."
+          text={`${questionsSource(data.fromDescription)} Готовый ответ — пример из ваших историй об опыте.`}
         />
       </div>
       <PrepActions responseId={data.response.id} next={next} onPrepare={answer.open} />
@@ -211,6 +220,7 @@ function PrepLead({
         <RecordingRow responseId={data.response.id} />
       </ul>
       <QuotaNote quota={data.quota} />
+      {data.fromDescription === 0 ? <p className="note">{GENERIC_QUESTIONS}</p> : null}
       {answer.question ? (
         <AnswerDialog
           question={answer.question}

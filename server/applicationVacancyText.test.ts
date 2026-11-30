@@ -5,7 +5,9 @@ import { apps, config, noSessions, stores, successProvider } from './appTestHarn
 import type { MultiSourceVacancyEngine } from './vacancies/multiSourceVacancyEngine';
 import {
   APPLICATION_DESCRIPTION_LIMIT,
+  LEGACY_DESCRIPTION_LIMIT,
   snapshotWithDescription,
+  snapshotWithFullerDescription,
 } from './routes/applicationVacancyText';
 
 /**
@@ -56,6 +58,40 @@ describe('snapshotWithDescription', () => {
   it('leaves a card without a vacancy untouched', () => {
     expect(snapshotWithDescription(engine('Из пула'), null, snapshot)).toEqual(snapshot);
     expect(snapshotWithDescription(engine('Из пула'), 'cluster-1', undefined)).toBeUndefined();
+  });
+});
+
+/**
+ * Возврат 30.11: снимок резал описание на 1500 знаках, и у Snowflake в нём осталась только
+ * вводная о компании — задачи и требования стоят дальше.
+ */
+describe('snapshotWithFullerDescription', () => {
+  const full = `${'Вводная о компании. '.repeat(100)}Требования: опыт управления руководителями.`;
+  const cut = { ...snapshot, description: full.slice(0, LEGACY_DESCRIPTION_LIMIT) };
+
+  it('keeps enough text for the duties and requirements', () => {
+    expect(APPLICATION_DESCRIPTION_LIMIT).toBeGreaterThanOrEqual(6000);
+  });
+
+  it('replaces a snapshot cut at the old limit with the longer pool text', () => {
+    expect(snapshotWithFullerDescription(engine(full), 'cluster-1', cut)?.description).toBe(full);
+  });
+
+  it('fills an empty snapshot like snapshotWithDescription', () => {
+    expect(snapshotWithFullerDescription(engine(full), 'cluster-1', snapshot)?.description).toBe(
+      full,
+    );
+  });
+
+  it('never replaces a text the client sent or a different text', () => {
+    const own = { ...snapshot, description: 'Текст из письма рекрутера' };
+    expect(snapshotWithFullerDescription(engine(full), 'cluster-1', own)).toEqual(own);
+    const other = { ...snapshot, description: 'б'.repeat(LEGACY_DESCRIPTION_LIMIT) };
+    expect(snapshotWithFullerDescription(engine(full), 'cluster-1', other)).toEqual(other);
+  });
+
+  it('keeps the snapshot when the vacancy left the pool', () => {
+    expect(snapshotWithFullerDescription(engine(undefined), 'cluster-1', cut)).toEqual(cut);
   });
 });
 
