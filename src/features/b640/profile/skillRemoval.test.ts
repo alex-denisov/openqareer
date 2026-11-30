@@ -19,7 +19,7 @@ describe('B809: удаление навыка', () => {
     expect(draft.skills).toHaveLength(3);
   });
 
-  it('навык без факта убирается без обращения к досье', () => {
+  it('навык без факта убирается без обращения к фактам', () => {
     expect(withoutSkill(draft, 'Свой навык').memoryIds).toEqual([]);
   });
 

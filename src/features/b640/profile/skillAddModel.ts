@@ -15,7 +15,7 @@ export function withSkill(draft: ResumeDraft, rawName: string, id: string): Resu
 
 export interface SkillRemoval {
   readonly draft: ResumeDraft;
-  /** Факты досье, на которых держались убранные записи. */
+  /** Факты профиля, на которых держались убранные записи. */
   readonly memoryIds: readonly string[];
 }
 
