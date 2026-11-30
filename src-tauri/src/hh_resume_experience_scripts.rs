@@ -168,17 +168,25 @@ endMonth:monthText('end'),endYear:(year('end')||{{}}).value||'',now:!!(now&&now.
     ))
 }
 
-/// Polled on this resume's list: «Добавить новый»; done when an empty place form is open.
+/// Polls between presses of «Добавить новый» when no form opened (a press on a
+/// page that was not ready yet does nothing).
+const ADD_RETRY_POLLS: usize = 4;
+/// Presses of «Добавить новый» before giving up; each only opens an empty form.
+const ADD_TRIES: usize = 3;
+
+/// Polled on this resume's list: «Добавить новый», pressed again when no form
+/// opened; done when an empty place form is open.
 pub fn add_script() -> String {
     wrap(&format!(
         "{helpers}if(!onList())return {{code:'editor_missing'}};var c=q({company});\
 if(c){{if(!st.added)return {{code:'form_unexpected'}};return {{code:c.value?'form_not_empty':'form_open'}};}}\
-if(!st.added){{var a=q({add});if(!a)return {{code:'waiting'}};if(locked(a))return {{code:'add_locked'}};\
-st.added=1;a.click();}}return {{code:'waiting'}};",
+st.polls=(st.polls||0)+1;if(st.added&&(st.polls-st.addedAt)<ADD_RETRY)return {{code:'waiting'}};\
+if((st.added||0)>=ADD_TRIES)return {{code:'add_no_form'}};var a=q({add});if(!a)return {{code:'waiting'}};\
+if(locked(a))return {{code:'add_locked'}};st.added=(st.added||0)+1;st.addedAt=st.polls;a.click();return {{code:'waiting'}};",
         helpers = helpers(),
         company = literal(HH_EXP_COMPANY),
         add = literal(HH_EXP_ADD),
-    ))
+    ).replace("ADD_RETRY", &ADD_RETRY_POLLS.to_string()).replace("ADD_TRIES", &ADD_TRIES.to_string()))
 }
 
 /// Polled: fills the new place and checks it is ticked for this resume only.
