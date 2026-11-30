@@ -3,10 +3,13 @@ import {
   cancelledOnlyRuns,
   creditDecision,
   effectiveChecks,
+  MAX_ROUNDS,
+  NEW_BATCH_DEADLINE_MS,
   inheritParentChecks,
   isOwnMainMerge,
   isRetryableMergeError,
   landedMembers,
+  nextBatch,
   retryMerge,
   shouldNoticeStuck,
   deferStacked,
@@ -15,7 +18,6 @@ import {
   rejectReason,
   resolveRound,
   selectCandidates,
-  shouldStart,
   split,
   statusDescription,
   waves,
@@ -83,17 +85,32 @@ describe('rejectReason', () => {
   });
 });
 
-describe('selectCandidates / shouldStart', () => {
+describe('selectCandidates', () => {
   it('keeps ready PRs oldest first and caps the batch', () => {
     const prs = [pr(9), pr(3, { isDraft: true }), pr(5), pr(7)];
     expect(selectCandidates(prs).map((p) => p.number)).toEqual([5, 7, 9]);
     expect(selectCandidates(prs, 2).map((p) => p.number)).toEqual([5, 7]);
   });
-  it('starts with two PRs, or one woken by its own label', () => {
-    expect(shouldStart([pr(1), pr(2)], 'schedule')).toBe(true);
-    expect(shouldStart([pr(1)], 'schedule')).toBe(false);
-    expect(shouldStart([pr(1)], 'label')).toBe(true);
-    expect(shouldStart([], 'label')).toBe(false);
+});
+
+describe('nextBatch (B804)', () => {
+  const state = (over = {}) => ({
+    round: 1,
+    elapsedMs: 0,
+    progressed: true,
+    dryRun: false,
+    ...over,
+  });
+  it('takes the next batch while the last one moved the queue', () => {
+    expect(nextBatch(state())).toBe(true);
+  });
+  it.each([
+    { round: MAX_ROUNDS },
+    { elapsedMs: NEW_BATCH_DEADLINE_MS },
+    { progressed: false },
+    { dryRun: true },
+  ])('stops at %o', (over) => {
+    expect(nextBatch(state(over))).toBe(false);
   });
 });
 
@@ -384,6 +401,13 @@ describe('stale and cancelled runs (B804)', () => {
   const reason = (...checks) => rejectReason(pr(1, { statusCheckRollup: checks }));
   const reruns = (...checks) => cancelledOnlyRuns(pr(1, { statusCheckRollup: checks }));
 
+  it('does not let a label no-op run outvote the real light run', () => {
+    const real = check('Verify', 1, 'SUCCESS');
+    expect(reason(real, check('Verify', 2, 'SKIPPED'))).toBeNull();
+    expect(reason(check('Verify', 1, ''), check('Verify', 2, 'SKIPPED'))).toMatch(
+      /IN_PROGRESS|pending/,
+    );
+  });
   it('ignores a cancelled shard that the later green run does not have', () => {
     const old = check('Affected tests (shard 1/8)', 1, 'CANCELLED');
     expect(reason(old, check('Verify', 2, 'SUCCESS'))).toBeNull();
