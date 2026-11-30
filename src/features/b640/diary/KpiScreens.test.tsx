@@ -143,10 +143,10 @@ describe('d02k «Загрузить KPI»', () => {
   });
 });
 
-describe('d02k: ⓘ «Источник» и «Загрузить другой файл»', () => {
-  it('ⓘ называется «Источник»', async () => {
+describe('d02k: ⓘ «Пояснение» и «Загрузить другой файл»', () => {
+  it('ⓘ называется «Пояснение»', async () => {
     const page = await open(<KpiUploadScreen node={nodeByCode('d02k')!} />);
-    expect(page.querySelector('[aria-label="Источник"]')).not.toBeNull();
+    expect(page.querySelector('[aria-label="Пояснение"]')).not.toBeNull();
   });
 
   it('в файле нет показателей — «Загрузить другой файл» убирает файл и ошибку', async () => {

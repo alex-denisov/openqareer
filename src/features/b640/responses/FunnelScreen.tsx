@@ -177,7 +177,7 @@ function Funnel({ items }: { readonly items: readonly ListedResponse[] }) {
             </h2>
             {summary.since ? (
               <InfoTip
-                label="Источник"
+                label="Пояснение"
                 text={`Воронка с ${summary.since}. Статусы — по вашим отметкам и подтверждениям площадок.`}
               />
             ) : null}

@@ -414,7 +414,7 @@ export function CompanyWantsScreen() {
               {headline(page)}
             </h2>
             <InfoTip
-              label="Источник"
+              label="Пояснение"
               text={`Вакансии на ${longDate(new Date().toISOString())}. Новые — появились за последние 7 дней.`}
             />
           </div>

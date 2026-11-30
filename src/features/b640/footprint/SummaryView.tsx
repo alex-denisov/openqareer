@@ -22,9 +22,20 @@ interface ListProps {
 }
 
 /** Находки списком; больше 20 — порциями с «Показать ещё». */
-export function FindingList({ items, showLevel = false, profileOnly = false, onChanged }: ListProps) {
+export function FindingList({
+  items,
+  showLevel = false,
+  profileOnly = false,
+  onChanged,
+}: ListProps) {
   const render = (item: FootprintRiskItem) => (
-    <FindingRow key={item.id} item={item} showLevel={showLevel} profileOnly={profileOnly} onChanged={onChanged} />
+    <FindingRow
+      key={item.id}
+      item={item}
+      showLevel={showLevel}
+      profileOnly={profileOnly}
+      onChanged={onChanged}
+    />
   );
   if (items.length <= PAGE) return <ul className="rows exp-rows fp-finds">{items.map(render)}</ul>;
   return <PagedList items={items} renderItem={render} listClassName="rows exp-rows fp-finds" />;
@@ -35,7 +46,9 @@ function Categories({ summary }: { readonly summary: FootprintRiskSummary }) {
   if (shown.length === 0) return null;
   return (
     <>
-      <h3 className="pf-sub" id="fp-sum-t">Что увидит работодатель</h3>
+      <h3 className="pf-sub" id="fp-sum-t">
+        Что увидит работодатель
+      </h3>
       <ul className="fp-cats" aria-labelledby="fp-sum-t">
         {shown.map((category) => (
           <li className="fp-cat" key={category.id}>
@@ -64,8 +77,10 @@ function SummaryLead({ data, reload }: ViewProps) {
   return (
     <section className="lead" aria-labelledby="fp-title">
       <div className="lead-head">
-        <h2 className="lead-title is-long" id="fp-title">{summary.headline}</h2>
-        {checked ? <InfoTip label="Источник" text={`Проверено ${checked}.`} /> : null}
+        <h2 className="lead-title is-long" id="fp-title">
+          {summary.headline}
+        </h2>
+        {checked ? <InfoTip label="Пояснение" text={`Проверено ${checked}.`} /> : null}
       </div>
       {summary.items.length > 0 ? (
         <div className="actions">
@@ -92,7 +107,9 @@ function ChecksModule({ data, reload }: ViewProps) {
   const status = checksStatus(data.summary.items);
   return (
     <section className="mod" aria-labelledby="fp-sum">
-      <h3 className="mod-title" id="fp-sum">Проверки и запросы</h3>
+      <h3 className="mod-title" id="fp-sum">
+        Проверки и запросы
+      </h3>
       {checked || status.requests.length > 0 || data.summary.networks?.length ? (
         <dl className="kv">
           {checked ? (
@@ -112,7 +129,11 @@ function ChecksModule({ data, reload }: ViewProps) {
       ) : null}
       {repeat.error ? <StatusLine state="err" text={repeat.error} /> : null}
       <div className="actions">
-        <Button icon="refresh" busy={repeat.busy} onClick={() => void repeat.start(repeatIds(data))}>
+        <Button
+          icon="refresh"
+          busy={repeat.busy}
+          onClick={() => void repeat.start(repeatIds(data))}
+        >
           Проверить снова
         </Button>
         <Link className="row-act" to={buildNodePath('p04')}>
@@ -147,9 +168,14 @@ function ConsentModule({ data, reload }: ViewProps) {
 
   return (
     <section className="mod" aria-labelledby="fp-cons">
-      <h3 className="mod-title" id="fp-cons">Ищем только с вашего согласия</h3>
-      <details className="revoke" open={open}
-        onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}>
+      <h3 className="mod-title" id="fp-cons">
+        Ищем только с вашего согласия
+      </h3>
+      <details
+        className="revoke"
+        open={open}
+        onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}
+      >
         <summary>
           {since ? `Согласие дано ${since} · ` : 'Согласие дано · '}
           <span className="row-act">Отозвать</span>
@@ -158,8 +184,12 @@ function ConsentModule({ data, reload }: ViewProps) {
           <p className="revoke-q">Отозвать согласие? Проверки и находки удалятся.</p>
           {error ? <StatusLine state="err" text="Не удалось отозвать. Повторите." /> : null}
           <div className="actions">
-            <Button variant="danger" busy={busy} onClick={() => void revoke()}>Отозвать</Button>
-            <Button variant="quiet" onClick={() => setOpen(false)}>Оставить</Button>
+            <Button variant="danger" busy={busy} onClick={() => void revoke()}>
+              Отозвать
+            </Button>
+            <Button variant="quiet" onClick={() => setOpen(false)}>
+              Оставить
+            </Button>
           </div>
         </div>
       </details>

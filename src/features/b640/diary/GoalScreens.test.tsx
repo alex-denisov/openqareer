@@ -338,7 +338,7 @@ describe('d02a «Цель»', () => {
     expect(page.querySelector('.gt-num')?.textContent).toBe('0 из 2');
   });
 
-  it('B684: без замеров — исходное значение и строка «старт» в истории', async () => {
+  it('B684: без замеров — исходное значение первой строкой истории, без колонки «Источник»', async () => {
     api.listMeasurements.mockResolvedValue({
       items: [
         {
@@ -358,8 +358,8 @@ describe('d02a «Цель»', () => {
     const cells = [...page.querySelectorAll('.gt-hist tbody tr')].map((row) =>
       [...row.querySelectorAll('td')].map((cell) => cell.textContent),
     );
-    expect(cells[0]).toEqual(['1 октября', '0 из 2', 'старт', '']);
-    expect(cells[1]?.slice(1)).toEqual(['1 из 2', 'вы', 'финал']);
+    expect(cells[0]).toEqual(['1 октября', '0 из 2', '']);
+    expect(cells[1]?.slice(1)).toEqual(['1 из 2', 'финал']);
   });
 
   it('B684: исходного значения нет и замеров нет — «не внесено»', async () => {

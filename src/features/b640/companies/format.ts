@@ -7,9 +7,11 @@ const COUNT = new Intl.NumberFormat('ru-RU');
 
 export const formatCount = (count: number): string => COUNT.format(count);
 
-export const vacancyWord = (count: number): string => pluralRu(count, 'вакансия', 'вакансии', 'вакансий');
+export const vacancyWord = (count: number): string =>
+  pluralRu(count, 'вакансия', 'вакансии', 'вакансий');
 
-export const companyWord = (count: number): string => pluralRu(count, 'компания', 'компании', 'компаний');
+export const companyWord = (count: number): string =>
+  pluralRu(count, 'компания', 'компании', 'компаний');
 
 /** «132 компании в подборке» — заголовок списка. */
 export function companiesTitle(count: number): string {
@@ -32,18 +34,14 @@ export function shortDate(iso: string): string {
   return `${day}.${month}`;
 }
 
-/** Подпись ⓘ компании: отрасль, город, источники с датой. */
+/** Подпись ⓘ компании: отрасль и город. */
 export function companyAbout(input: {
   readonly industry: string | null;
   readonly location: string | null;
-  readonly sources: readonly { readonly name: string; readonly observedAt: string }[];
 }): string {
   const lines: string[] = [];
   if (input.industry) lines.push(`Отрасль: ${input.industry}`);
   if (input.location) lines.push(`Город: ${input.location}`);
-  const names = [...new Set(input.sources.map((source) => source.name))];
-  const latest = input.sources.map((source) => source.observedAt).sort().at(-1);
-  if (names.length) lines.push(`Источник: ${names.join(' и ')}${latest ? `, ${shortDate(latest)}` : ''}`);
   return lines.join(' · ');
 }
 

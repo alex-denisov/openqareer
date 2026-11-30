@@ -233,7 +233,7 @@ export function KpiUploadScreen({ node }: { readonly node: B640Node }) {
         <h2 className="lead-title" id="kd-title">
           Загрузите KPI — разберём на цели
         </h2>
-        <InfoTip label="Источник" text={ABOUT} />
+        <InfoTip label="Пояснение" text={ABOUT} />
       </div>
       <form
         className="gb-form"

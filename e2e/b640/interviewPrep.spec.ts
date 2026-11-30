@@ -70,7 +70,7 @@ test.describe('B659: «Подготовка к интервью» (I1)', () => {
       'Сергей Минин, технический директор',
     ]);
     await expect(about).not.toContainText('Новости');
-    await expect(about.getByRole('button', { name: 'Откуда данные' })).toBeVisible();
+    await expect(about.getByRole('button')).toHaveCount(0);
     await expectGates(page);
   });
 
