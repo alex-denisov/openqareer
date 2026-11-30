@@ -84,12 +84,14 @@ export function letterResumeState(deps: RouteDeps, candidateId: string, document
  */
 export const TARGETED_RESUME_BUILD = 'b785-results-first';
 
-function stableVersionId(candidateId: string, vacancyId: string, masterRevision: string, choices: ResumeEditChoices, assessed: boolean): string {
-  // Без выбранного языка переводы на версию не влияют.
-  const { translations, ...rest } = choices;
-  const decided = canonicalJson(choices.lang ? { ...rest, translations } : rest);
+/**
+ * Версия — то, что собрано: подгонка по разбору вакансии, правки и перевод. Id из содержимого, поэтому
+ * обновлённый разбор или новая редакция перевода собирают новую версию, а RU и EN листы всегда из одного
+ * отбора пунктов (B785, Wildberries 40247: русский лист оставался прежней сборкой).
+ */
+function stableVersionId(candidateId: string, vacancyId: string, masterRevision: string, snapshot: unknown): string {
   const hex = createHash('sha256')
-    .update(['letter-approval-resume', TARGETED_RESUME_BUILD, candidateId, vacancyId, masterRevision, decided, ...(assessed ? ['assessed'] : [])].join('\u0000'))
+    .update(['letter-approval-resume', TARGETED_RESUME_BUILD, candidateId, vacancyId, masterRevision, canonicalJson(snapshot)].join('\u0000'))
     .digest('hex');
   const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16);
   return [hex.slice(0, 8), hex.slice(8, 12), '5' + hex.slice(13, 16), variant + hex.slice(17, 20), hex.slice(20, 32)].join('-');
@@ -171,14 +173,15 @@ function approvedVersion(
   const { candidateStore } = deps;
   const relevance = vacancyRelevance(deps, candidateId, cluster);
   const fit = (slice: TargetedResumeSlice) => withVacancyResidence(fitVacancyResume(slice, relevance), cluster);
-  // Разбор появился после первой версии: она собирается заново, уже по нему.
-  const versionId = stableVersionId(candidateId, cluster.id, master.revision, choices, relevance.evidence.length > 0);
   const { title, requirements } = versionTarget(cluster);
+  const draft = buildVersionContent(master, title, requirements, 'draft', tailor, translate, fit);
+  // Разбор появился или обновился после прежней версии: она собирается заново, уже по нему.
+  const versionId = stableVersionId(candidateId, cluster.id, master.revision, draft.snapshot);
   const created = candidateStore.createResumeVersion(
     candidateId,
     versionId,
     master.revision,
-    { ...buildVersionContent(master, title, requirements, 'draft', tailor, translate, fit), vacancyId: cluster.id },
+    { ...draft, vacancyId: cluster.id },
   );
   const version = created.status === 'id_conflict'
     ? candidateStore.getResumeVersion(candidateId, versionId)

@@ -26,12 +26,8 @@ describe('growthModel', () => {
 
   it('dates the goal and the wage sample', () => {
     expect(goalChosenTip('2026-01-12T09:00:00.000Z')).toBe('Цель выбрана 12 января.');
-    expect(wageTip(31, '2026-11-10T00:00:00.000Z')).toBe(
-      'hh.ru, 31 вакансия с указанной зарплатой, на 10.11.',
-    );
-    expect(wageTip(5, '2026-11-10T00:00:00.000Z')).toBe(
-      'hh.ru, 5 вакансий с указанной зарплатой, на 10.11.',
-    );
+    expect(wageTip(31)).toBe('31 вакансия с указанной зарплатой.');
+    expect(wageTip(5)).toBe('5 вакансий с указанной зарплатой.');
   });
 
   it('maps step state to the tag', () => {

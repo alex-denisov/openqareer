@@ -149,7 +149,7 @@ test.describe('B664/B696: hh.ru и журнал LinkedIn нового кабин
     await expect(page.locator('.hh-st dt')).toContainText([
       'Последнее поднятие',
       'Поднятий сегодня',
-      'Данные из резюме обновлены',
+      'Профиль загружен с hh.ru',
     ]);
     const raise = page.getByRole('switch', { name: 'Автоподнятие резюме' });
     await expect(raise).toBeChecked();

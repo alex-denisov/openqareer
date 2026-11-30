@@ -46,12 +46,8 @@ function vacanciesWord(count: number): string {
   return 'вакансий';
 }
 
-export function wageTip(sampleSize: number, observedAt: string): string {
-  const date = new Date(observedAt).toLocaleDateString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-  });
-  return `hh.ru, ${sampleSize} ${vacanciesWord(sampleSize)} с указанной зарплатой, на ${date}.`;
+export function wageTip(sampleSize: number): string {
+  return `${sampleSize} ${vacanciesWord(sampleSize)} с указанной зарплатой.`;
 }
 
 export function stepTag(state: GrowthStep['state']) {

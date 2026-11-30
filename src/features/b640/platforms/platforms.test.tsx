@@ -128,7 +128,7 @@ describe('a11: hh.ru', () => {
     vi.mocked(raise.getHhRaise).mockRejectedValue(new Error('x'));
     const view = mount(<Section node={node('a11')} params={{}} />);
     await flush();
-    expect(view.container.textContent).toContain('Данные из резюме обновлены');
+    expect(view.container.textContent).toContain('Профиль загружен с hh.ru');
     expect(view.container.textContent).not.toContain('Поднятий сегодня');
     view.unmount();
   });

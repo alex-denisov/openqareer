@@ -53,6 +53,8 @@ const LANGS: ReadonlyArray<{
 export interface ResumeLangControl {
   readonly value: ResumeLang;
   readonly busy: boolean;
+  /** Язык меняется: лист переводится и собирается заново. */
+  readonly switching?: boolean;
   readonly onChange: (lang: ResumeLang) => void;
 }
 

@@ -32,6 +32,7 @@ import {
   markSelectionLivenessChecked,
   markSelectionLivenessTried,
   closedSelection,
+  closedSelectionOffLoop,
   recentlyChecked,
   requestSelectionLiveness,
   SELECTION_LIVENESS_TABLE,
@@ -131,6 +132,7 @@ import { readCatalogChipCounts, readCatalogChipKeys } from './catalogChipStore';
 import type { ChipCounts } from './catalogChips';
 import { extractSkillsFromText } from '../connectors/telegramChannelParser';
 import { mapYielding } from './mapYielding';
+import { CLOSED_SELECTION_TTL_MS, memoizeClosedSelection } from './closedSelectionMemo';
 
 const CATALOG_TOTALS_SLICE_ROWS = 20_000;
 const CATALOG_ACTIVE_CLUSTERS_SQL = `SELECT coalesce(sum(json_extract(cluster_json, '$.status') = 'active'), 0) AS active FROM vacancy_clusters`;
@@ -459,6 +461,11 @@ export class SqliteVacancyPoolStore implements VacancyPoolStore {
     rowid: 0,
   };
   private readonly overCapTokens = new OverCapTokens();
+  /** B702: снятые записи подборки читаются вне веб-потока, ответ живёт минуту. */
+  private readonly closedSelectionMemo = memoizeClosedSelection(
+    () => closedSelectionOffLoop(this.database),
+    { ttlMs: CLOSED_SELECTION_TTL_MS },
+  );
   private readonly clock: () => number;
 
   constructor(options: SqliteVacancyPoolStoreOptions) {
@@ -2067,6 +2074,10 @@ export class SqliteVacancyPoolStore implements VacancyPoolStore {
 
   closedSelection(): ReadonlySet<string> {
     return closedSelection(this.database);
+  }
+
+  closedSelectionAsync(): Promise<ReadonlySet<string>> {
+    return this.closedSelectionMemo();
   }
 
   selectionRecentlyChecked(id: string, nowMs: number = Date.now()): boolean {
