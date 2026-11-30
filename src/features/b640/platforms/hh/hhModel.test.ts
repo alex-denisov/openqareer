@@ -2,10 +2,23 @@ import { describe, expect, it } from 'vitest';
 import type { CandidateConnection } from '../../../coach/coachApi';
 import { buildHhView } from './hhModel';
 
-const off: CandidateConnection = { platform: 'hh', available: true, capabilities: [], importsCareerHistory: true, status: 'disconnected' };
+const off: CandidateConnection = {
+  platform: 'hh',
+  available: true,
+  capabilities: [],
+  importsCareerHistory: true,
+  status: 'disconnected',
+};
 const on: CandidateConnection = {
-  platform: 'hh', available: true, capabilities: ['resume_read'], importsCareerHistory: true, status: 'connected',
-  accessMode: 'native_session_snapshot', connectedAt: '2026-11-01T10:00:00Z', lastImportedAt: '2026-11-03T10:00:00Z', factCount: 4,
+  platform: 'hh',
+  available: true,
+  capabilities: ['resume_read'],
+  importsCareerHistory: true,
+  status: 'connected',
+  accessMode: 'native_session_snapshot',
+  connectedAt: '2026-11-01T10:00:00Z',
+  lastImportedAt: '2026-11-03T10:00:00Z',
+  factCount: 4,
 };
 
 describe('buildHhView', () => {
@@ -27,19 +40,41 @@ describe('buildHhView', () => {
     const view = buildHhView([on], { raisedToday: 0, lastRaisedAt: null });
     expect(view.kind === 'on' && view.stats.map((stat) => stat.id)).toEqual(['today', 'loaded']);
   });
-  it('дата данных — последнее чтение резюме: снимок новее импорта или импорт новее снимка', () => {
+  it('после чтения резюме hh.ru дата — время чтения, а не импорт профиля', () => {
     const snapshot = (readAt: string, read = true) => ({
-      resumes: [{ id: 'r1', title: 'COO' }], selected: read ? { id: 'r1', title: 'COO', text: 'Опыт' } : null, readAt,
+      resumes: [{ id: 'r1', title: 'COO' }],
+      selected: read ? { id: 'r1', title: 'COO', text: 'Опыт' } : null,
+      readAt,
     });
-    const loaded = (readAt: string, read = true) => {
+    const stat = (readAt: string, read = true) => {
       const view = buildHhView([on], null, snapshot(readAt, read));
-      return view.kind === 'on' ? view.stats[0]?.value : null;
+      return view.kind === 'on' ? view.stats.find((item) => item.id === 'loaded') : undefined;
     };
-    const imported = buildHhView([on], null);
-    const importDay = imported.kind === 'on' ? imported.stats[0]?.value : null;
-    expect(loaded('2026-11-24T17:00:49Z')).toContain('24');
-    expect(loaded('2026-11-02T10:00:00Z')).toBe(importDay);
-    // Прочитан только список — содержимое резюме не обновлялось.
-    expect(loaded('2026-11-24T17:00:49Z', false)).toBe(importDay);
+    const fresh = stat('2026-11-24T17:00:49Z');
+    expect(fresh?.label).toBe('Резюме прочитаны');
+    expect(fresh?.value).toMatch(/^24 ноября, \d\d:\d\d$/u);
+    // Импорт новее чтения — дата всё равно чтения резюме: импорт резюме hh.ru не читает.
+    expect(stat('2026-11-02T10:00:00Z')?.value).toMatch(/^2 ноября/u);
+    // Прочитан только список — это тоже чтение резюме hh.ru.
+    expect(stat('2026-11-24T17:00:49Z', false)?.value).toMatch(/^24 ноября/u);
+  });
+  it('резюме ещё не читали — дата импорта профиля с hh.ru, подписанная как импорт', () => {
+    const view = buildHhView([on], null);
+    const loaded = view.kind === 'on' ? view.stats.find((item) => item.id === 'loaded') : undefined;
+    expect(loaded).toEqual({ id: 'loaded', label: 'Профиль загружен с hh.ru', value: '3 ноября' });
+  });
+  it('источник аналитики называет выбранное резюме и время чтения', () => {
+    const view = buildHhView([on], null, {
+      resumes: [{ id: 'r1', title: 'COO' }],
+      selected: { id: 'r1', title: 'COO', text: 'Опыт' },
+      readAt: '2026-11-24T17:00:49Z',
+    });
+    expect(view.kind === 'on' && view.source).toMatch(
+      /^hh\.ru, страница резюме «COO», прочитана 24 ноября, \d\d:\d\d\.$/u,
+    );
+    const bare = buildHhView([on], null);
+    expect(bare.kind === 'on' && bare.source).toBe(
+      'Подключение hh.ru и журнал действий OpenQareer.',
+    );
   });
 });

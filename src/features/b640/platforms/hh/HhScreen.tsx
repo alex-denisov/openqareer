@@ -34,7 +34,7 @@ async function loadHh(signal: AbortSignal): Promise<HhData> {
   return { view: buildHhView(connections, raise?.connected ? raise : null, snapshot), raise };
 }
 
-function Stats({ stats }: { readonly stats: readonly HhStat[] }) {
+function Stats({ stats, source }: { readonly stats: readonly HhStat[]; readonly source: string }) {
   if (!stats.length) {
     return (
       <p className="vl-empty-t" role="status">
@@ -48,7 +48,7 @@ function Stats({ stats }: { readonly stats: readonly HhStat[] }) {
         <h3 className="li-sec-t" id="hh-an">
           Аналитика
         </h3>
-        <InfoTip label="Откуда данные" text="Подключение hh.ru и журнал действий OpenQareer." />
+        <InfoTip label="Откуда данные" text={source} />
       </div>
       <dl className="hh-stats" aria-labelledby="hh-an">
         {stats.map((stat) => (
@@ -74,7 +74,7 @@ function Body({ load }: { readonly load: ReturnType<typeof useLoad<HhData>> }) {
         Резюме на hh.ru
       </h2>
       <HhRaiseStatus initial={load.data.raise} />
-      <Stats stats={load.data.view.stats} />
+      <Stats stats={load.data.view.stats} source={load.data.view.source} />
     </section>
   );
 }
