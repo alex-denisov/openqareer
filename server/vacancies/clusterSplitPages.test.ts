@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { vacancyKey, vacancyPath } from '../../shared/vacancyCatalogRoutes';
 import type { UnifiedVacancy } from '../domain/unifiedVacancy';
+import { runClusterSplitDryRun } from './clusterSplit';
 import { pageOwner } from './clusterSplitPages';
 import { revertClusterSplitStep, splitClustersStep } from './clusterSplitStep';
 import { SqliteVacancyPoolStore } from './sqliteVacancyPoolStore';
@@ -89,9 +90,12 @@ const pathOf = (db: DatabaseSync, id: string) =>
 /** Шаг, проверка, откат строка в строку — для каждого случая. */
 function splitThenRevert(world: ReturnType<typeof seed>, check: (pages: unknown) => void): void {
   const before = snapshot(world.db);
+  const predicted = runClusterSplitDryRun(world.db).pages;
   const result = splitClustersStep(world.db, { now: 1_000 });
   expect(result).toMatchObject({ split: 1, pages: { unresolved: 0 } });
   check(result.pages);
+  // Пробный прогон называет тот же итог страницы, что записал шаг.
+  expect({ ...predicted, unresolved: 0 }).toEqual(result.pages);
   revertClusterSplitStep(world.db, result.stepId!);
   expect(snapshot(world.db)).toEqual(before);
 }

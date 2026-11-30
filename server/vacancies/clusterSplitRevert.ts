@@ -227,3 +227,37 @@ export function revertClusterSplitStep(
     if (chunk.done) return restored;
   }
 }
+
+export interface RevertAllOptions extends RevertChunkOptions {
+  /** Пауза между частями: другие писатели базы работают в неё. */
+  readonly pauseMs?: number;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly log?: (fields: { stepId: string; restored: number; writeMs: number }) => void;
+}
+
+/**
+ * Откат всего разбиения по журналу, от последнего шага к первому. Повтор после
+ * обрыва продолжает с остатка. Разбиение на это время выключено флагом.
+ */
+export async function revertAllClusterSplit(
+  db: DatabaseSync,
+  options: RevertAllOptions = {},
+): Promise<{ steps: number; restored: number }> {
+  const sleep = options.sleep ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms)));
+  const latest = db.prepare(
+    'SELECT step_id AS stepId FROM cluster_split_journal ORDER BY id DESC LIMIT 1',
+  );
+  const total = { steps: 0, restored: 0 };
+  for (;;) {
+    const row = latest.get() as { stepId: string } | undefined;
+    if (!row) return total;
+    for (let done = false; !done;) {
+      const chunk = revertClusterSplitChunk(db, row.stepId, options);
+      done = chunk.done;
+      total.restored += chunk.restored;
+      options.log?.({ stepId: row.stepId, restored: chunk.restored, writeMs: chunk.writeMs });
+      await sleep(options.pauseMs ?? 0);
+    }
+    total.steps += 1;
+  }
+}

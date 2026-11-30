@@ -13,7 +13,7 @@ use crate::connector_session::{
 use crate::hh_apply::{on_hh, wait_for, RunningGuard};
 use crate::hh_resume_copy_scripts::{
     delete_script, duplicate_script, hide_script, landed_script, landing_code, menu_script,
-    visibility_script,
+    publish_script, visibility_script,
 };
 use crate::hh_resume_edit::{
     editor_url, open_editor, pause_ms, reset_editor, save, wait_before_next_edit,
@@ -86,7 +86,7 @@ pub struct HhCopyActionRequest {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HhCopyReport {
-    /// `copied`, `hidden`, `deleted` or `failed`.
+    /// `copied`, `hidden`, `published`, `deleted` or `failed`.
     pub outcome: String,
     pub copy_id: Option<String>,
     pub failure_code: Option<String>,
@@ -299,6 +299,56 @@ pub async fn run_hh_resume_hide(
     )
 }
 
+/// The draft wizard of the copy; the address carries the copy's id only.
+fn wizard_url(copy_id: &str) -> String {
+    format!("https://hh.ru/profile/resume/professional_role?resume={copy_id}")
+}
+
+/// Only a copy that a reloaded editor shows as «Не видно никому» goes into the wizard.
+fn may_publish(visibility: &str) -> Result<(), String> {
+    match visibility {
+        "hidden" => Ok(()),
+        "timeout" => Err("editor_missing".into()),
+        "visible" => Err("visibility_not_hidden".into()),
+        other => Err(other.into()),
+    }
+}
+
+/// B787: a still hidden draft copy goes through hh.ru's wizard, which publishes it on its
+/// last «Сохранить и продолжить». Visibility is checked right before and after: the copy is
+/// published only while «Не видно никому» and must still be that afterwards.
+async fn publish(app: &AppHandle, copy_id: &str) -> Result<(), String> {
+    let (_, before) = shown_visibility(app, copy_id).await?;
+    note(app, "visibility", &before);
+    may_publish(&before)?;
+    human_pause().await;
+    let window = open_clean(app, &wizard_url(copy_id))
+        .await?
+        .ok_or("target_redirect_rejected")?;
+    let code = wait_for(&window, &publish_script(copy_id), LAND_WAIT).await;
+    note(app, "wizard", &code);
+    expect(code, "published", "publish_unconfirmed")?;
+    let (_, after) = shown_visibility(app, copy_id).await?;
+    note(app, "visibility_after", &after);
+    expect(after, "hidden", "visibility_unconfirmed")
+}
+
+pub async fn run_hh_resume_publish(
+    app: &AppHandle,
+    request: HhCopyActionRequest,
+) -> Result<HhCopyReport, String> {
+    validate_action(&request)?;
+    let Some(_running) = RunningGuard::take() else {
+        return Ok(HhCopyReport::failed("hh_busy"));
+    };
+    Ok(
+        match traced(app, "publish", publish(app, &request.copy_id).await).await {
+            Ok(()) => HhCopyReport::done("published", &request.copy_id),
+            Err(code) => HhCopyReport::failed(&code),
+        },
+    )
+}
+
 async fn delete(app: &AppHandle, copy_id: &str) -> Result<(), String> {
     let window = open_editor(app, &format!("https://hh.ru/resume/{copy_id}")).await?;
     if !on_hh(&window) {
@@ -367,8 +417,23 @@ mod tests {
     }
 
     #[test]
+    fn publishes_only_a_copy_that_is_hidden_from_everyone() {
+        let request = |copy: &str| HhCopyActionRequest {
+            copy_id: copy.into(),
+            known_ids: ids(&["orig"]),
+        };
+        assert_eq!(validate_action(&request("orig")), Err("not_a_copy".into()));
+        assert!(validate_action(&request("copy")).is_ok());
+        assert!(may_publish("hidden").is_ok());
+        assert_eq!(may_publish("visible"), Err("visibility_not_hidden".into()));
+        assert_eq!(may_publish("timeout"), Err("editor_missing".into()));
+        assert_eq!(may_publish("not_signed_in"), Err("not_signed_in".into()));
+    }
+
+    #[test]
     fn opens_only_hh_pages() {
         assert!(is_allowed_session_url("hh", LIST_URL));
+        assert!(is_allowed_session_url("hh", &wizard_url("abc")));
         assert!(is_allowed_session_url(
             "hh",
             &editor_url("abc", VISIBILITY_BLOCK)

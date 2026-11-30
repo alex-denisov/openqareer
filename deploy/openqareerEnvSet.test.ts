@@ -123,3 +123,13 @@ describe('openqareer-env-set: ключ YouTube Data API (B668, 19.11)', () => {
     expect(run(`OPENQAREER_YOUTUBE_API_KEY=${key}\n`, file)).toContain('unchanged');
   });
 });
+
+describe('openqareer-env-set: B752', () => {
+  it('включает и выключает разбиение кластеров', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'env-set-')), 'openqareer.env');
+    writeFileSync(file, '');
+    expect(run('CLUSTER_SPLIT_ENABLED=true\n', file)).toContain('CLUSTER_SPLIT_ENABLED set');
+    run('CLUSTER_SPLIT_ENABLED=false\n', file);
+    expect(readFileSync(file, 'utf8')).toBe('CLUSTER_SPLIT_ENABLED=false\n');
+  });
+});
