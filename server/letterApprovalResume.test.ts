@@ -340,3 +340,48 @@ describe('язык резюме по умолчанию — язык вакан�
     expect(await text()).toContain('Перевела платформу');
   });
 });
+
+describe('B785: строка без перевода переводится при следующем открытии', () => {
+  const vacancy = {
+    canonicalTitle: 'Руководитель технической поддержки',
+    descriptionSummary:
+      'Ищем руководителя технической поддержки: развитие команды инженеров, внутренние сервисы, работа с подрядчиками.',
+  };
+  const RU: Record<string, string> = {
+    'Head of Technical Support': 'Руководитель технической поддержки',
+    'Grew the support team to 11 engineers': 'Команда поддержки выросла до 11 инженеров',
+    'Cut incident resolution time by 40%': 'Время устранения инцидентов сократилось на 40%',
+    'Moved the platform to Kubernetes': 'Платформа переехала на Kubernetes',
+    'Ran the vendor review for the help desk': 'Проверка подрядчиков службы поддержки',
+  };
+  const BULLETS = [
+    'Grew the support team to 11 engineers',
+    'Cut incident resolution time by 40%',
+    'Moved the platform to Kubernetes',
+    'Ran the vendor review for the help desk',
+  ];
+
+  it('большая часть листа переведена — недостающий пункт всё равно спрашивается снова', async () => {
+    let answers = false;
+    const translate = async ({ bullets }: { bullets: ReadonlyArray<{ key: string; text: string }> }) => ({
+      bullets: bullets.flatMap(({ key, text }) =>
+        RU[text] === undefined || (text === BULLETS[3] && !answers) ? [] : [{ key, text: RU[text]! }],
+      ),
+    });
+    const { candidates, candidateId, prepareResume } = await setup(undefined, {
+      vacancy,
+      experienceFactRewriter: { translate, rewrite: async () => null } as never,
+    });
+    seedResume(candidates, candidateId, 'Head of Technical Support', BULLETS);
+    const bullets = async () => {
+      const id = (await prepareResume()).json().data.versionId;
+      const document = candidates.getResumeVersion(candidateId, id)?.snapshot.document;
+      return document?.experience.flatMap((place) => place.bullets.map(({ value }) => value)) ?? [];
+    };
+    const first = await bullets();
+    expect(first).toContain(RU[BULLETS[0]!]);
+    expect(first).toContain(BULLETS[3]);
+    answers = true;
+    expect(await bullets()).toContain(RU[BULLETS[3]!]);
+  });
+});

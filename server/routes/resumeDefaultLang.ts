@@ -1,5 +1,5 @@
 import type { ResumeEditChoices, ResumeLang } from '../../shared/resumeVacancyEdits';
-import { documentLang, isTranslated, translateDocument } from '../domain/resumeTranslation';
+import { documentLang, translateDocument } from '../domain/resumeTranslation';
 import { tailorResumeSlice } from '../domain/resumeVacancyEdits';
 import type { VacancyCluster } from '../domain/unifiedVacancy';
 import { detectVacancyLanguage } from '../domain/vacancyPitchService';
@@ -36,8 +36,9 @@ export function withVacancyLang(
 }
 
 /**
- * Решения для сборки резюме; резюме заранее переведено на язык вакансии. Перевод не собрался —
- * резюме остаётся на языке профиля, а готовые строки хранятся до следующего открытия.
+ * Решения для сборки резюме; резюме заранее переведено на язык вакансии или на язык, выбранный
+ * кандидатом. Перевод не собрался — готовые строки хранятся, недостающие спрашиваются при следующем
+ * открытии.
  */
 export async function prepareVacancyLang(
   deps: ResumeEditDeps,
@@ -46,14 +47,14 @@ export async function prepareVacancyLang(
 ): Promise<ResumeEditChoices> {
   const stored = deps.resumeEdits.read(candidateId, cluster.id);
   const master = currentMaster(deps, candidateId);
-  if (stored.lang || letterResumeKind(deps, candidateId) === 'master') return stored;
+  if (letterResumeKind(deps, candidateId) === 'master') return stored;
   if (!hasAttachableResume(master.document)) return stored;
   const slice = targetedSliceFor(master, cluster);
   const { lang } = withVacancyLang(deps, stored, slice, cluster);
-  if (!lang) return stored;
+  if (!lang || lang === documentLang(slice.document)) return stored;
   const { document } = tailorResumeSlice(slice, stored);
   const known = stored.translations ?? {};
-  if (isTranslated(document, lang, known)) return { ...stored, lang };
+  // Недостающие строки спрашиваются при каждом открытии; когда их нет, модель не зовётся.
   const { translations } = await translateDocument(
     document,
     lang,
