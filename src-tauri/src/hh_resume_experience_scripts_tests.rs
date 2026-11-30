@@ -505,7 +505,11 @@ fn opens_a_month_list_again_when_the_first_press_did_nothing() {
     let Some(out) = run(&list(""), PATH, &deaf_once, &scripts) else {
         return;
     };
-    assert!(codes(&out).contains(&"filled".to_string()), "{:?}", codes(&out));
+    assert!(
+        codes(&out).contains(&"filled".to_string()),
+        "{:?}",
+        codes(&out)
+    );
     assert_eq!(count(&out, "magritte-select-option-03"), 1);
     assert_eq!(count(&out, "magritte-select-option-05"), 1);
 }
