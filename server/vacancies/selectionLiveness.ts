@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS selection_liveness_tried (
 
 const HH_ID_PREFIX = 'src-hh-search:';
 const HOUR_MS = 60 * 60 * 1_000;
+/** Мест подборки в одной полосе очереди: верхняя полоса сверяется раньше нижних. */
+const RANK_BAND = 50;
 /** Верх одной подборки. */
 export const SELECTION_LIVENESS_TOP = 200;
 /** Записей в одном запросе: строки верха и остальные записи их склеек. */
@@ -97,13 +99,20 @@ export function recentlyChecked(database: DatabaseSync, id: string, nowMs: numbe
   return row !== undefined;
 }
 
+/** Отказ hh и паузу LinkedIn получают все их строки; прочие площадки отвечают каждая за себя. */
+function platformOf(id: string): string {
+  if (id.startsWith(HH_ID_PREFIX)) return 'hh';
+  return id.includes('linkedin') || id.startsWith('src-company-li-') ? 'linkedin' : id;
+}
+
 /** Очередь делится по площадкам: у hh, у остальных и у LinkedIn свои строки такта. */
 const PLATFORM_SQL = `CASE WHEN q.vacancy_id LIKE '${HH_ID_PREFIX}%' THEN 'hh'
   WHEN q.vacancy_id LIKE '%linkedin%' OR q.vacancy_id LIKE 'src-company-li-%' THEN 'linkedin'
   ELSE 'other' END`;
 
 /**
- * Сначала ни разу не сверенные по месту в подборке, потом самые давние сверки и попытки. У hh и остальных
+ * Сначала верх подборки; внутри полосы — ни разу не сверенные по месту, потом самые давние сверки
+ * и попытки. У hh и остальных
  * площадок свои `limit` строк: отказ hh не занимает весь такт его же строками. LinkedIn идёт последним
  * и не больше своей доли: слот его бюджета приходится ждать.
  */
@@ -119,7 +128,7 @@ export function dueSelectionLiveness(
       WHERE q.requested_ms >= ? AND q.checked_ms < ?
         AND coalesce(t.tried_ms, 0) < ?
         AND ${PLATFORM_SQL} = ?
-      ORDER BY max(q.checked_ms, coalesce(t.tried_ms, 0)), q.rank LIMIT ?`,
+      ORDER BY q.rank / ${RANK_BAND}, max(q.checked_ms, coalesce(t.tried_ms, 0)), q.rank LIMIT ?`,
   );
   const shares = [
     ['hh', limit],
@@ -178,7 +187,7 @@ export interface SelectionLivenessReport {
   readonly gone: number;
   readonly open: number;
   readonly unknown: number;
-  /** hh отказал: остальные его строки этого такта не читаются и повторятся, другие площадки идут. */
+  /** Площадка отказала: остальные её строки этого такта не читаются и повторятся, другие идут. */
   readonly blocked?: true;
 }
 
@@ -196,14 +205,15 @@ export async function runSelectionLiveness(
   steps: SelectionLivenessSteps,
 ): Promise<SelectionLivenessReport> {
   const counts = { gone: 0, open: 0, unknown: 0 };
-  let blocked = false;
+  const blocked = new Set<string>();
   const report = () => ({ checked: counts.gone + counts.open + counts.unknown, ...counts });
   for (const id of steps.due(LIVENESS_PER_TICK)) {
     if (steps.stopped()) break;
-    if (blocked && id.startsWith(HH_ID_PREFIX)) continue;
+    const platform = platformOf(id);
+    if (blocked.has(platform)) continue;
     const verdict = await steps.check(id);
     if (verdict === 'blocked') {
-      blocked = true;
+      blocked.add(platform);
       continue;
     }
     if (verdict === 'gone') steps.retire(id);
@@ -211,5 +221,5 @@ export async function runSelectionLiveness(
     if (verdict === 'unknown') steps.markTried(id);
     else steps.markChecked(id);
   }
-  return blocked ? { ...report(), blocked } : report();
+  return blocked.size > 0 ? { ...report(), blocked: true } : report();
 }
