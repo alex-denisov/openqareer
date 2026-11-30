@@ -3,7 +3,7 @@ import { getCandidateCampaign } from '../../coach/matchedVacancyApi';
 import { listCandidateConnectionContacts } from '../../outreach/connectionContactsApi';
 import { getResumeVersions } from '../../resume/resumeVersionsApi';
 import { loadConditions } from '../career/conditionsApi';
-import { searchRole, termsRows, type TermsRow } from './profileAsideModel';
+import { searchRoles, termsRows, type TermsRow } from './profileAsideModel';
 
 /** Сколько резюме под вакансии видно в профиле; остальные — в «Откликах». */
 export const VERSIONS_SHOWN = 3;
@@ -12,6 +12,7 @@ export interface ProfileTerms {
   readonly rows: readonly TermsRow[];
   /** Первая роль поиска, по-русски, если её назвала платформа; `null` — роли не выбраны. */
   readonly role: string | null;
+  readonly roles: readonly string[];
 }
 
 export async function loadTerms(signal: AbortSignal): Promise<ProfileTerms> {
@@ -19,8 +20,12 @@ export async function loadTerms(signal: AbortSignal): Promise<ProfileTerms> {
     getCandidateCampaign(signal),
     loadConditions(signal),
   ]);
-  const role = searchRole(campaign.roles, campaign.titlesRu);
-  return { rows: termsRows(role ? [role] : [], conditions.conditions), role };
+  const roles = searchRoles(campaign.roles, campaign.titlesRu);
+  return {
+    rows: termsRows(roles, conditions.conditions),
+    role: roles[0] ?? null,
+    roles,
+  };
 }
 
 export async function loadLinksTotal(): Promise<number> {

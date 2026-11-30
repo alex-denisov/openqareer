@@ -3,6 +3,7 @@ import {
   SECTION_DELIMITERS,
   sectionLookahead,
 } from './resumeParserConstants';
+import { residenceFromResume } from './resumeResidence';
 import {
   joinWrappedLines,
   readSplitDateColumn,
@@ -252,15 +253,6 @@ function extractContacts(text: string): ParsedResume['contact'] {
   const tgMatch = text.match(/(?:telegram|телеграм|tg):\s*@?([a-zA-Z0-9_]{4,32})|t\.me\/([a-zA-Z0-9_]{4,32})|(?:\s|^)@([a-zA-Z0-9_]{4,32})\b(?!\.[a-z])/iu);
   const tgUser = tgMatch?.[1] || tgMatch?.[2] || tgMatch?.[3];
   
-  let location: string | undefined;
-  const locMatch = text.match(/(?:Проживает|Город|Локация|Location|City):\s*([^\n,]+(?:,\s*[^\n]+)?)/iu);
-  if (locMatch?.[1]) {
-    location = locMatch[1].trim();
-  } else if (/Москва|Санкт-Петербург|Минск|Алматы|Екатеринбург|Новосибирск|Тбилиси|Ереван|Берлин|London|Berlin|Dubai|Cyprus|Amsterdam/iu.test(text)) {
-    const city = text.match(/\b(Москва|Санкт-Петербург|Минск|Алматы|Екатеринбург|Новосибирск|Тбилиси|Ереван|Берлин|London|Berlin|Dubai|Cyprus|Amsterdam)\b/iu);
-    if (city?.[1]) location = city[1];
-  }
-
   const links: string[] = [];
   const urlMatches = text.matchAll(/(?:https?:\/\/|www\.)[^\s)]+/giu);
   for (const match of urlMatches) {
@@ -275,7 +267,7 @@ function extractContacts(text: string): ParsedResume['contact'] {
     email: emailMatch?.[0],
     phone: phoneMatch?.[0],
     telegram: tgUser ? `@${tgUser.replace(/^@/u, '')}` : undefined,
-    location,
+    location: residenceFromResume(text),
     links: links.slice(0, 10),
   };
 }

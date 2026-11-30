@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { pluralRu } from '../../../../shared/pluralRu';
 import { apiErrorMessage } from '../../coach/apiClient';
 import { getCandidate } from '../../coach/candidateSnapshotApi';
@@ -10,6 +10,11 @@ import { BlockError, BlockSkeleton } from '../today/parts';
 import { useLoad } from '../today/useLoad';
 import { reviewRows, type ReviewRow } from './experienceForm';
 import { splitVisible } from './profileModel';
+import { CityRow } from './CityRow';
+import { PROFILE_CHANGED } from './profileChanged';
+import { residenceCity } from './residenceModel';
+import { hasRoleFork } from './roleFork';
+import { useResumeImport } from './resumeImportStore';
 
 const VISIBLE = 3;
 
@@ -115,15 +120,43 @@ export function ReviewList({ rows, level = 3 }: ReviewListProps) {
 }
 
 /** p06 «Проверка записей»: как прочитан профиль, «Верно» или «Исправить» у каждого места. */
+/** B811: город не распознан — на его месте вопрос; названный город остаётся на виду. */
+function ResidenceAsk() {
+  const load = useLoad(getResumeStudio);
+  const [asked, setAsked] = useState(false);
+  const draft = load.state === 'ready' ? load.data.draft : undefined;
+  const { retry } = load;
+  const empty = Boolean(draft) && !residenceCity(draft!);
+  useEffect(() => {
+    if (empty) setAsked(true);
+  }, [empty]);
+  useEffect(() => {
+    window.addEventListener(PROFILE_CHANGED, retry);
+    return () => window.removeEventListener(PROFILE_CHANGED, retry);
+  }, [retry]);
+  return draft && (empty || asked) ? <CityRow draft={draft} /> : null;
+}
+
+/** Несколько ролей в резюме — дальше развилка ролей (s10), иначе профиль. */
+function NextStep({ rows }: { readonly rows: readonly ReviewRow[] }) {
+  const fork = hasRoleFork(rows);
+  return (
+    <Link className="btn is-primary" to={buildNodePath(fork ? 's10' : 's01')}>
+      <Icon name="arrow" />
+      {fork ? 'Выбрать роль' : 'Дальше'}
+    </Link>
+  );
+}
+
 export function ReviewScreen({ node }: { readonly node: B640Node }) {
   const rows = useLoad(loadReview);
   const mobile = useIsMobile();
-  const next = (
-    <Link className="btn is-primary" to={buildNodePath('s01')}>
-      <Icon name="arrow" />
-      Дальше
-    </Link>
-  );
+  const imported = useResumeImport().step === 'done';
+  const { retry } = rows;
+  useEffect(() => {
+    if (imported) retry();
+  }, [imported, retry]);
+  const next = <NextStep rows={rows.state === 'ready' ? rows.data : []} />;
   return (
     <div className="page pf" data-b640-node={node.code} data-b640-section={node.section}>
       <div className="col">
@@ -131,6 +164,7 @@ export function ReviewScreen({ node }: { readonly node: B640Node }) {
           <h2 className="lead-title is-long" id="pf-t">
             Так мы прочитали ваш профиль — всё верно?
           </h2>
+          <ResidenceAsk />
           {rows.state === 'loading' ? <BlockSkeleton label="Загружаем записи" rows={3} /> : null}
           {rows.state === 'error' ? (
             <BlockError text="Не удалось загрузить записи." onRetry={rows.retry} />

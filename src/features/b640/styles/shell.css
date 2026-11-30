@@ -34,4 +34,9 @@
   .b640 .b640-loading {
     min-block-size: 40vh;
   }
+
+  /* B811: ход и итог разбора резюме — над экраном, где кандидат сейчас. */
+  .b640 .rimp {
+    padding: var(--career-space-3) var(--career-space-4) 0;
+  }
 }
