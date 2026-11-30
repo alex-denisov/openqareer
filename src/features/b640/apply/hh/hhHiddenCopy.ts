@@ -197,6 +197,20 @@ function inputsFor(
 }
 
 /**
+ * Черновик — карточка с пометкой в списке или копия, которой в списке нет и которая не читается
+ * по своему адресу: список hh.ru в .app не всегда показывает черновик, а id копии подтверждён скрытием.
+ */
+async function isDraft(deps: HiddenCopyDeps, copyId: string): Promise<boolean> {
+  const listed = (await listOf(deps)).find((entry) => entry.id === copyId);
+  if (listed) return listed.draft === true;
+  const direct = { id: copyId, title: UNTITLED, url: `https://hh.ru/resume/${copyId}` };
+  return deps.readContent(direct).then(
+    (content) => !hhSectionsRead(content.sections),
+    () => true,
+  );
+}
+
+/**
  * B787: «Дублировать» на hh.ru даёт неопубликованный черновик без должности. Должность — из правки
  * подтверждённого профиля или название вакансии; после неё видимость сверяется заново. Остался
  * черновиком — остановка: публикацию механика не нажимает.
@@ -206,8 +220,7 @@ async function finishDraft(
   copy: Owned,
   input: HiddenCopyInput,
 ): Promise<boolean> {
-  const list = await listOf(deps);
-  if (!list.find((entry) => entry.id === copy.copyId)?.draft) return false;
+  if (!(await isDraft(deps, copy.copyId))) return false;
   const proposed = (await deps.edits())
     .filter(canApply)
     .flatMap((edit) => editInput(copy.copyId, edit) ?? []);
@@ -221,8 +234,7 @@ async function finishDraft(
   const result = await deps.edit(title);
   if (result.outcome !== 'applied') stop(result.failureCode ?? 'edit_failed');
   await hidden(deps, copy);
-  const after = await listOf(deps);
-  if (after.find((entry) => entry.id === copy.copyId)?.draft) stop('copy_needs_publish');
+  if (await isDraft(deps, copy.copyId)) stop('copy_needs_publish');
   return true;
 }
 

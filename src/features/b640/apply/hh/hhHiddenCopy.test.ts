@@ -281,4 +281,38 @@ describe('B787: скрытая копия резюме hh.ru', () => {
     expect(await create(started)).toEqual({ ok: false, code: 'copy_needs_publish' });
     expect(log.filter((line) => line.startsWith('edit'))).toEqual(['edit title new']);
   });
+  it('черновика нет в списке .app и он не читается по адресу — тоже черновик: сначала должность', async () => {
+    let drafted = true;
+    const readable = deps.readContent.getMockImplementation() as (
+      entry: object,
+    ) => Promise<unknown>;
+    deps.readContent.mockImplementation(async (entry: { id: string; title: string }) => {
+      if (entry.id === 'new' && drafted) throw new Error('hh_resume_not_read');
+      return readable(entry);
+    });
+    deps.edit.mockImplementation(
+      async (input: { section: string; resumeId: string; text: string }) => {
+        log.push(`edit ${input.section} ${input.resumeId}`);
+        if (input.section === 'title') drafted = false;
+        return { outcome: 'applied' };
+      },
+    );
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: true, copyId: 'new' });
+    expect(deps.edit.mock.calls[0][0]).toMatchObject({
+      section: 'title',
+      text: 'Head of Platform',
+    });
+    expect(log.filter((line) => line.startsWith('edit'))).toEqual([
+      'edit title new',
+      'edit skills new',
+    ]);
+  });
+
+  it('невидимый в списке черновик так и не читается после должности — остановка до публикации', async () => {
+    deps.readContent.mockRejectedValue(new Error('hh_resume_not_read'));
+    const started = { sourceId: 'src', knownIds: KNOWN, stage: 'hidden' as const, copyId: 'new' };
+    expect(await create(started)).toEqual({ ok: false, code: 'copy_needs_publish' });
+    expect(log.filter((line) => line.startsWith('edit'))).toEqual(['edit title new']);
+  });
 });
