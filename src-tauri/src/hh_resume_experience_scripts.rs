@@ -204,7 +204,8 @@ var pick=function(side,v){{if(!v)return true;if(norm(monthText(side))===norm(v))
 var n=MONTHS.indexOf(norm(v));if(n<0)return false;st.month=st.month||{{}};var s=st.month[side]=st.month[side]||{{}};\
 var o=q('[data-qa=\"magritte-select-option-'+(n<9?'0':'')+(n+1)+'\"]');\
 if(o&&s.open&&!s.picked){{s.picked=1;o.click();return false;}}\
-if(!s.open){{var m=month(side);var a=m&&m.querySelector('[data-qa=\"magritte-select-activator\"]');if(!a)return false;s.open=1;a.click();}}\
+if(s.open&&!o&&!s.picked&&++s.idle>=3&&s.open<3)s.open=-s.open;\
+if(!(s.open>0)){{var m=month(side);var a=m&&m.querySelector('[data-qa=\"magritte-select-activator\"]');if(!a)return false;s.open=Math.abs(s.open||0)+1;s.idle=0;a.click();}}\
 return false;}};\
 var ok=setv(c,'company',V.company)&&setv(q({position}),'position',V.position)&&setv(year('start'),'sy',V.startYear);\
 ok=ok&&pick('start',V.startMonth);var now=q({present});\

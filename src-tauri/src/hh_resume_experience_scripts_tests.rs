@@ -493,3 +493,19 @@ fn presses_add_again_when_no_form_opened_and_gives_up_after_three() {
     assert_eq!(last_code(&out), "add_no_form");
     assert_eq!(count(&out, "list-add"), 3);
 }
+
+/// hh.ru's month list sometimes ignores the first press of its activator.
+#[test]
+fn opens_a_month_list_again_when_the_first_press_did_nothing() {
+    let deaf_once = format!(
+        "document.addEventListener('click', (e) => {{ if (e.target.closest('[data-qa=\"magritte-select-activator\"]') && !window.__deafMonth) {{ window.__deafMonth = 1; e.stopImmediatePropagation(); }} }}, true);{PAGE}"
+    );
+    let mut scripts = polled(add_script(), 2);
+    scripts.extend(polled(fill_script(&fields(), NOW, HASH), 16));
+    let Some(out) = run(&list(""), PATH, &deaf_once, &scripts) else {
+        return;
+    };
+    assert!(codes(&out).contains(&"filled".to_string()), "{:?}", codes(&out));
+    assert_eq!(count(&out, "magritte-select-option-03"), 1);
+    assert_eq!(count(&out, "magritte-select-option-05"), 1);
+}
