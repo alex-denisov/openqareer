@@ -214,12 +214,15 @@ test.describe('B645 a03: профиль LinkedIn по макету', () => {
     expect(await noOverflow(page)).toBe(true);
   });
 
-  test('без импорта LinkedIn — «Подключить», разделов нет', async ({ page }) => {
+  test('a10: без импорта LinkedIn на сайте — «Работает в приложении», разделов нет', async ({
+    page,
+  }) => {
     await mock(page, { view: { kind: 'no_import' } });
     await page.goto(PROFILE, { waitUntil: 'domcontentloaded' });
-    const link = page.getByRole('link', { name: 'Подключить LinkedIn' });
-    await expect(link).toBeVisible({ timeout: 15_000 });
-    await expect(link).toHaveAttribute('href', '/app/account/connections');
+    await expect(page.locator('.app-works li')).toHaveText(
+      ['Оптимизация профиля', 'Посты и комментарии', 'Контакты'],
+      { timeout: 15_000 },
+    );
     await expect(page.locator('.li-sec')).toHaveCount(0);
   });
 
