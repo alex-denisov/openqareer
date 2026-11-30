@@ -56,7 +56,11 @@ if (process.platform === 'darwin') {
   if (!existsSync(executable) || statSync(executable).mtimeMs < startedAt - 2_000) {
     throw new Error('Fresh OpenQareer.app must exist after the macOS build');
   }
-  const signed = spawnSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' });
+  const signed = spawnSync('codesign', [
+    '--force', '--deep', '--options', 'runtime',
+    '--entitlements', join(process.cwd(), 'src-tauri', 'Entitlements.plist'),
+    '--sign', '-', app,
+  ], { stdio: 'inherit' });
   if (signed.status !== 0) throw new Error('Could not ad-hoc sign the local OpenQareer.app');
 
   mkdirSync(dmgRoot, { recursive: true });
