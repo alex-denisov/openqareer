@@ -2528,6 +2528,8 @@ pub fn write_hh_resumes_list(app: &AppHandle, report: &str) -> Result<(), String
 
 /// B787: the masked page sketch of a failed hh.ru resume-copy step.
 pub const HH_COPY_MARKUP_FILE: &str = "hh-copy-markup.txt";
+/// B787: the masked page sketch of a failed hh.ru place-of-work step.
+pub const HH_EXP_MARKUP_FILE: &str = "hh-exp-markup.txt";
 
 /// Overwrites one masked sketch file next to the diagnostics log.
 pub fn write_markup_sketch(app: &AppHandle, file: &str, sketch: &str) -> Result<(), String> {

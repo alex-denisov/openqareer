@@ -49,7 +49,7 @@ export const LINKEDIN_PAGES_PER_SYNC = LINKEDIN_COMBOS_PER_SYNC * LINKEDIN_PAGES
  * разрывов и не тратит страницы на то, что уже прочитано.
  */
 const LINKEDIN_FRESH_WINDOW_SECONDS = 7 * 24 * 60 * 60;
-const LINKEDIN_HEADERS = {
+export const LINKEDIN_HEADERS = {
   accept: 'text/html,application/xhtml+xml',
   'accept-language': 'en-US,en;q=0.9',
   'User-Agent':

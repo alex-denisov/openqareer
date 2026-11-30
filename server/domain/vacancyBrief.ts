@@ -1,6 +1,7 @@
 import type { VacancyBrief } from '../../shared/vacancyBrief';
 import { headingOf, type Section } from './vacancyRequirementDuty';
 import { vacancySourceText } from './vacancyRequirements';
+import { vacancyWishLines } from './vacancyWish';
 
 /** Карточка (B800) показывает раздел целиком, строка подборки берёт из него три. */
 const MAX_LINES = 60;
@@ -139,9 +140,12 @@ export function vacancyBrief(description: string): VacancyBrief | undefined {
     paragraphs.length < 2 && opening.length < MIN_TEXT_CHARS && !/[.!?;](?:\s|$)/u.test(opening);
   if (isStub) return undefined;
   const lines = linesOf(description);
+  const requirements = ofSection(lines, 'requirement');
+  const wishes = vacancyWishLines(description, requirements);
   return {
     duties: ofSection(lines, 'duty'),
-    requirements: ofSection(lines, 'requirement'),
+    requirements,
+    ...(wishes.length > 0 ? { wishes } : {}),
     conditions: ofSection(lines, 'condition'),
     opening,
   };

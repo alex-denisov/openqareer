@@ -78,6 +78,29 @@ function wishLines(description: string): ReadonlySet<string> {
   return wishes;
 }
 
+const comparable = (text: string): string =>
+  text
+    .replace(/\[([^\]]+)\]\([^)\s]*\)/gu, '$1')
+    .toLocaleLowerCase('ru')
+    .replace(/[^\p{L}\p{N}+#]+/gu, ' ')
+    .trim();
+
+/**
+ * The card's wishes among its requirement lines (B794). A wish section over the only list of the
+ * text is its requirements, as in `vacancyWishIds`.
+ */
+export function vacancyWishLines(
+  description: string,
+  requirements: readonly string[],
+): readonly string[] {
+  const section = [...wishLines(description)].map(comparable);
+  const own = requirements.filter(isWishText);
+  const all = requirements.filter(
+    (line) => own.includes(line) || section.some((entry) => entry.includes(comparable(line))),
+  );
+  return requirements.length - all.length >= MIN_FIT_SKILL_REQUIREMENTS ? all : own;
+}
+
 /** Ids of the requirements the vacancy itself calls optional. */
 export function vacancyWishIds(
   description: string,

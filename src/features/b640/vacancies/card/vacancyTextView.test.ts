@@ -47,6 +47,19 @@ const brief = {
 };
 
 describe('vacancySections (B800)', () => {
+  it('раздел требований не распознан — пожелание из расчёта не теряется (B794)', () => {
+    const withWish = { ...fit, result: { ...fit.result!, duties: ['5'], wishes: ['5'] } };
+    const sections = vacancySections({ ...brief, requirements: [] }, withWish);
+    expect(sections?.wishes).toEqual([{ text: 'English' }]);
+    expect(sections?.requirements.map(({ text }) => text)).not.toContain('English');
+  });
+
+  it('пожелания — отдельным списком, не среди требований (B794)', () => {
+    const sections = vacancySections({ ...brief, wishes: ['Опыт в антифроде.'] }, fit);
+    expect(sections?.wishes).toEqual([{ text: 'Опыт в антифроде.', mark: 'нет в профиле' }]);
+    expect(sections?.requirements.map(({ text }) => text)).not.toContain('Опыт в антифроде.');
+  });
+
   it('все требования текста; пометки только из готового расчёта, слово целиком', () => {
     expect(vacancySections(brief, fit)).toEqual({
       duties: ['Вести команду'],

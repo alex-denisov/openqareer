@@ -38,6 +38,8 @@ export const LIVENESS_RETRY_MS = HOUR_MS;
  * (по 5 за такт — 40 минут, прод 25.11). Суточный расход держит `LIVENESS_RECHECK_MS`.
  */
 export const LIVENESS_PER_TICK = 25;
+/** LinkedIn за такт: гостевой бюджет общий с обходом (900 запросов в час, B622). */
+export const LINKEDIN_LIVENESS_PER_TICK = 5;
 
 export function requestSelectionLiveness(
   database: DatabaseSync,
@@ -95,9 +97,15 @@ export function recentlyChecked(database: DatabaseSync, id: string, nowMs: numbe
   return row !== undefined;
 }
 
+/** Очередь делится по площадкам: у hh, у остальных и у LinkedIn свои строки такта. */
+const PLATFORM_SQL = `CASE WHEN q.vacancy_id LIKE '${HH_ID_PREFIX}%' THEN 'hh'
+  WHEN q.vacancy_id LIKE '%linkedin%' OR q.vacancy_id LIKE 'src-company-li-%' THEN 'linkedin'
+  ELSE 'other' END`;
+
 /**
  * Сначала ни разу не сверенные по месту в подборке, потом самые давние сверки и попытки. У hh и остальных
- * площадок свои `limit` строк: отказ hh не занимает весь такт его же строками.
+ * площадок свои `limit` строк: отказ hh не занимает весь такт его же строками. LinkedIn идёт последним
+ * и не больше своей доли: слот его бюджета приходится ждать.
  */
 export function dueSelectionLiveness(
   database: DatabaseSync,
@@ -110,17 +118,22 @@ export function dueSelectionLiveness(
        LEFT JOIN selection_liveness_tried t ON t.vacancy_id = q.vacancy_id
       WHERE q.requested_ms >= ? AND q.checked_ms < ?
         AND coalesce(t.tried_ms, 0) < ?
-        AND (q.vacancy_id LIKE 'src-hh-search:%') = ?
+        AND ${PLATFORM_SQL} = ?
       ORDER BY max(q.checked_ms, coalesce(t.tried_ms, 0)), q.rank LIMIT ?`,
   );
-  return [1, 0].flatMap((hh) =>
+  const shares = [
+    ['hh', limit],
+    ['other', limit],
+    ['linkedin', Math.min(limit, LINKEDIN_LIVENESS_PER_TICK)],
+  ] as const;
+  return shares.flatMap(([platform, share]) =>
     (
       read.all(
         nowMs - LIVENESS_REQUEST_TTL_MS,
         nowMs - LIVENESS_RECHECK_MS,
         nowMs - LIVENESS_RETRY_MS,
-        hh,
-        limit,
+        platform,
+        share,
       ) as Array<{
         id: string;
       }>

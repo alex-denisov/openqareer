@@ -698,6 +698,7 @@
   .b640 a.v4-fd-ev:hover { color: var(--career-accent); }
   .b640 .v4-fd-go { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
   .b640 .v4-fd-src { margin: 0; padding-block-start: var(--career-space-2); border-block-start: var(--career-border-width) solid var(--career-line); font-size: var(--career-text-xs); color: var(--career-text-dim); font-variant-numeric: tabular-nums; }
+  .b640 .v4-wish-h { margin: var(--career-space-2) 0 0; font-size: var(--career-text-sm); font-weight: 600; }
   .b640 .v4-fd-f,
   .b640 .v4-fd-scrim { display: none; }
 }

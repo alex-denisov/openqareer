@@ -4,6 +4,7 @@ import { vacancyFitPercent } from '../../../../../shared/vacancyFitPercent';
 import {
   countedSkillRequirements,
   requirementVerdict,
+  wishRequirements,
 } from '../../../vacancies/vacancyRequirementChips';
 
 export type RequirementMark = 'частично' | 'нет в профиле';
@@ -17,6 +18,8 @@ export interface VacancySections {
   readonly duties: readonly string[];
   readonly requirements: readonly RequirementLine[];
   readonly conditions: readonly string[];
+  /** B794: пожелания — отдельным списком за требованиями. */
+  readonly wishes?: readonly RequirementLine[];
 }
 
 /** Короче — совпадение цитаты со строкой случайно («Go» внутри «Google»). */
@@ -84,9 +87,17 @@ export function vacancySections(
   fit: VacancyFitView | undefined,
 ): VacancySections | null {
   if (brief.duties.length === 0 && brief.requirements.length === 0) return null;
+  const wishKeys = new Set((brief.wishes ?? []).map(words));
+  const lines = requirementLines(brief, fit);
+  // Раздел требований не распознан: строки взяты из расчёта, пожелания — оттуда же.
+  const wishes =
+    brief.requirements.length > 0
+      ? lines.filter(({ text }) => wishKeys.has(words(text)))
+      : wishRequirements(fit).map(({ text }) => ({ text: text.trim() }));
   return {
     duties: unique(brief.duties),
-    requirements: requirementLines(brief, fit),
+    requirements: lines.filter((line) => !wishes.includes(line)),
+    ...(wishes.length > 0 ? { wishes } : {}),
     conditions: unique(brief.conditions ?? []),
   };
 }
