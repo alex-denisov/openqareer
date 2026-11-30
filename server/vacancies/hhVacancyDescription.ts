@@ -38,6 +38,15 @@ export function isForbiddenVacancyPage(body: string | undefined): boolean {
 }
 const ARCHIVED_MARKER = /(?:&#34;|")status(?:&#34;|"):\{(?:&#34;|")archived(?:&#34;|"):true/u;
 
+/**
+ * 01.11: hh отвечает 404 на удалённую вакансию — это статус ответа, не текст страницы.
+ * 30.11: архивную отдаёт и за 403 «доступ ограничен» — она тоже снята (B797).
+ */
+function isGoneAnswer(status: number, body: string): boolean {
+  if (status === 404) return true;
+  return status === 403 && isForbiddenVacancyPage(body) && ARCHIVED_MARKER.test(body);
+}
+
 export interface HhVacancyDescriptionLoaderOptions {
   readonly transport: HhSearchTransport;
   readonly sleep: (ms: number) => Promise<void>;
@@ -284,8 +293,7 @@ export class HhVacancyDescriptionLoader {
         REFUSAL_STATUSES.has(response.status) && !FORBIDDEN_VACANCY_MARKER.test(response.body);
       restricted = response.status === 403 && FORBIDDEN_VACANCY_MARKER.test(response.body);
       serverWaitMs = response.retryAfterMs ?? 0;
-      // 01.11: hh отвечает 404 на удалённую вакансию — это статус ответа, не текст страницы.
-      if (response.status === 404) details = { archived: true, skills: [] };
+      if (isGoneAnswer(response.status, response.body)) details = { archived: true, skills: [] };
       else if (response.status === 200) {
         details = detailsFromPage(response.body);
         if (!details && CAPTCHA_MARKER.test(response.body)) refused = true;

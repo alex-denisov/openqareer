@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { UnifiedVacancy, VacancySourceConfig } from '../domain/unifiedVacancy';
 import { HhVacancyDescriptionLoader } from './hhVacancyDescription';
 import { MultiSourceVacancyEngine } from './multiSourceVacancyEngine';
-import { LIVENESS_PER_TICK, LIVENESS_RECHECK_MS, LIVENESS_RETRY_MS, runSelectionLiveness } from './selectionLiveness';
+import {
+  LINKEDIN_LIVENESS_PER_TICK,
+  LIVENESS_PER_TICK,
+  LIVENESS_RECHECK_MS,
+  LIVENESS_RETRY_MS,
+  runSelectionLiveness,
+} from './selectionLiveness';
 import { SqliteVacancyPoolStore } from './sqliteVacancyPoolStore';
 import { DEFAULT_VACANCY_SOURCES } from './defaultVacancySources';
 import { UNKNOWN_PUBLISHED_AT } from './jsonVacancyRecord';
@@ -128,6 +134,54 @@ describe('B797: сверка живости верха подборок', () => 
     expect([...engine.closedSelection()]).toEqual(['x:1']);
   });
 
+  it('архивная вакансия hh за 403 «доступ ограничен» уходит', async () => {
+    const pool = openStore();
+    pool.mergeSourceSlice(HH, [hh(1), hh(2)]);
+    const page = (archived: boolean) =>
+      `{"forbidden":true,"errorPage":{"isError":true},"status":{"archived":${archived}}}`;
+    const { engine } = engineOf(pool, (url) => ({ status: 403, body: page(url.endsWith('/1')) }));
+    engine.requestSelectionLiveness([`${HH}:1`, `${HH}:2`]);
+    expect(await step(engine)).toEqual({ checked: 2, gone: 1, open: 0, unknown: 1 });
+    expect([...engine.closedSelection()]).toEqual([`${HH}:1`]);
+  });
+
+  it('закрытая вакансия LinkedIn уходит по гостевой странице, а не по коду ссылки', async () => {
+    const pool = openStore();
+    const id = 'src-linkedin-guest:1';
+    const url = 'https://www.linkedin.com/jobs/view/1';
+    pool.mergeSourceSlice('src-linkedin-guest', [vacancy(id, 'src-linkedin-guest', url)]);
+    const asked: string[] = [];
+    const engine = new MultiSourceVacancyEngine({
+      sources: DEFAULT_VACANCY_SOURCES.filter((source) => source.id === 'src-linkedin-guest'),
+      pool,
+      linkedinProbe: async (link) => {
+        asked.push(link);
+        return 'gone';
+      },
+      recluster: { mode: 'keyed', batchSize: 100 },
+    });
+    engine.requestSelectionLiveness([id]);
+    expect(await step(engine)).toMatchObject({ gone: 1 });
+    expect(asked).toEqual([url]);
+  });
+
+  it('LinkedIn берёт из такта не больше своей доли и не вытесняет остальных', () => {
+    const pool = openStore();
+    const rows = Array.from({ length: LIVENESS_PER_TICK }, (_, n) =>
+      vacancy(
+        `src-linkedin-guest:${n}`,
+        'src-linkedin-guest',
+        `https://www.linkedin.com/jobs/view/${n}`,
+      ),
+    );
+    pool.mergeSourceSlice('src-linkedin-guest', rows);
+    pool.mergeSourceSlice('src-other', [vacancy('x:1', 'src-other', 'https://jobs.example.com/1')]);
+    pool.requestSelectionLiveness([...rows.map((row) => row.id), 'x:1']);
+    const due = pool.dueSelectionLiveness(LIVENESS_PER_TICK);
+    expect(due).toHaveLength(LINKEDIN_LIVENESS_PER_TICK + 1);
+    expect(due[0]).toBe('x:1');
+  });
+
   it('уже снятая запись — закрыта без нового запроса', async () => {
     const pool = openStore();
     pool.mergeSourceSlice(HH, [hh(1)]);
@@ -144,10 +198,7 @@ describe('B797: сверка живости верха подборок', () => 
       provenance: { ...row.provenance, externalId },
     });
     const own = withKey(hh(1), '1');
-    const other = withKey(
-      vacancy('src-other:7', 'src-other', 'https://jobs.example.com/7'),
-      '7',
-    );
+    const other = withKey(vacancy('src-other:7', 'src-other', 'https://jobs.example.com/7'), '7');
     pool.mergeSourceSlice(HH, [own]);
     pool.mergeSourceSlice('src-other', [other]);
     const base = createClusterFromVacancy(own);

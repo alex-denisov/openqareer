@@ -13,6 +13,7 @@ import { createHhCrawlSettings, type SqliteHhCrawlSettings } from './hhCrawlSett
 import { buildHhPageFetcher, type HhFetchEvent } from './hhSearchTransport';
 import type { HhSearchTransport } from './hhSearchFetcher';
 import { HhTextRateController } from './hhTextRate';
+import { createLinkedinLivenessProbe } from './linkedinGuestLiveness';
 import { HhVacancyDescriptionLoader } from './hhVacancyDescription';
 import { createHttpLinkProbe } from './linkLivenessProbe';
 import {
@@ -132,6 +133,22 @@ function buildFetcher(
   });
 }
 
+/** B797: объявления LinkedIn сверяет только процесс с гостевым бюджетом. */
+function linkedinLiveness({ linkedinBudget, linkedinFetch }: ComposeVacancyEngineOptions) {
+  return linkedinBudget
+    ? { linkedinProbe: createLinkedinLivenessProbe(linkedinBudget, linkedinFetch) }
+    : {};
+}
+
+function createDescriptionLoader(transport: ReturnType<typeof buildHhPageFetcher>) {
+  return new HhVacancyDescriptionLoader({
+    transport,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    // 03.11: адаптивный темп (старт 2/с, потолок 10/с); первый отказ делит его пополам.
+    rate: new HhTextRateController(),
+  });
+}
+
 export function composeVacancyEngine(options: ComposeVacancyEngineOptions): ComposedVacancyEngine {
   const pool = new SqliteVacancyPoolStore({
     databasePath: options.databasePath,
@@ -158,7 +175,10 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
   const engine: MultiSourceVacancyEngine = new MultiSourceVacancyEngine({
     sources: registryWithCompanyChannels(options.databasePath),
     ...(options.registerRequestedAts
-      ? { loadRequestedSource: (sourceId) => readVerifiedRequestedAts(options.databasePath, sourceId) }
+      ? {
+          loadRequestedSource: (sourceId) =>
+            readVerifiedRequestedAts(options.databasePath, sourceId),
+        }
       : {}),
     // Во время паузы бюджета LinkedIn-источники не занимают места в волне (B622).
     ...(options.linkedinBudget
@@ -173,12 +193,8 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
     // может отдавать свежие даты у вакансий, которых на сайте уже нет (B200
     // срез 2).
     linkProbe: options.linkProbe ?? createHttpLinkProbe(),
-    descriptionLoader: new HhVacancyDescriptionLoader({
-      transport: hhPageFetcher,
-      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      // 03.11: адаптивный темп (старт 2/с, потолок 10/с); первый отказ делит его пополам.
-      rate: new HhTextRateController(),
-    }),
+    ...linkedinLiveness(options),
+    descriptionLoader: createDescriptionLoader(hhPageFetcher),
     ...(options.recluster ? { recluster: options.recluster } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
   });
