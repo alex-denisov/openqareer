@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { DatabaseSync } from 'node:sqlite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UnifiedVacancy } from '../domain/unifiedVacancy';
 import { MemoryVacancyPoolStore } from './memoryVacancyPoolStore';
 import { SqliteVacancyPoolStore } from './sqliteVacancyPoolStore';
@@ -124,4 +125,29 @@ describe('SqliteVacancyPoolStore write transactions (B535)', () => {
     expect(begins.length).toBeGreaterThan(0);
     expect(begins.every((sql) => sql === 'BEGIN IMMEDIATE')).toBe(true);
   });
+});
+
+it('B761: исключённые id не читаются из базы вместе с текстом записи', () => {
+  const store = openSqlite();
+  store.mergeSourceSlice(SOURCE, [1, 2, 3, 4, 5, 6].map(workday));
+  const database = (store as unknown as { database: DatabaseSync }).database;
+  const prepare = database.prepare.bind(database);
+  const read: number[] = [];
+  vi.spyOn(database, 'prepare').mockImplementation((sql: string) => {
+    const statement = prepare(sql);
+    const all = statement.all.bind(statement);
+    statement.all = ((...params: never[]) => {
+      const rows = all(...params);
+      read.push(rows.length);
+      return rows;
+    }) as typeof statement.all;
+    return statement;
+  });
+  // Исчерпавшие попытки копятся по всем площадкам: на проде их тысячи.
+  const excluded = [3, 4, 5, 6].map((n) => workday(n).id);
+
+  const ids = store.loadVacanciesWithoutFullText(SOURCE, 1, excluded).map((v) => v.id);
+
+  expect(ids).toEqual([workday(2).id]);
+  expect(read).toEqual([1]);
 });

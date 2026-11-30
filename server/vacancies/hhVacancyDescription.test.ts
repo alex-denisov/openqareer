@@ -102,6 +102,34 @@ describe('HhVacancyDescriptionLoader', () => {
     expect(transport).toHaveBeenCalledTimes(2);
   });
 
+  it('карточка без текста со словом captcha в скриптах — сбой карточки, а не отказ hh (B797)', async () => {
+    const empty = '<script>{"captchaKey":"x"}</script>{"status":{"archived":false}}';
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 200, body: empty })
+      .mockResolvedValueOnce({ status: 200, body: page });
+    const loader = new HhVacancyDescriptionLoader({
+      transport,
+      sleep: vi.fn().mockResolvedValue(undefined),
+      now: () => 1_000,
+    });
+
+    await expect(loader.load('https://hh.ru/vacancy/9001')).resolves.toBeUndefined();
+    await expect(loader.load('https://hh.ru/vacancy/9002')).resolves.toMatchObject({
+      description: 'Полное описание роли\n\n- TypeScript',
+    });
+  });
+
+  it('страница капчи без карточки — по-прежнему отказ', async () => {
+    const loader = new HhVacancyDescriptionLoader({
+      transport: async () => ({ status: 200, body: '<div class="captcha">Подтвердите</div>' }),
+      sleep: vi.fn().mockResolvedValue(undefined),
+    });
+    await expect(loader.load('https://hh.ru/vacancy/9001')).resolves.toMatchObject({
+      blocked: 'refused',
+    });
+  });
+
   it('403 «employer restricted this vacancy» fails only that card, not the whole platform (prod 28.10)', async () => {
     const forbidden =
       '<template id="HH-Lux-InitialState">{&#34;i18n&#34;:{&#34;applicant.vacancyStatus.forbidden.reason&#34;:&#34;x&#34;},' +
@@ -307,7 +335,9 @@ describe('HhVacancyDescriptionLoader', () => {
     await loader.load('https://hh.ru/vacancy/2');
     // The second refusal in a row waits twice as long.
     now += 60_001;
-    await expect(loader.load('https://hh.ru/vacancy/3')).resolves.toMatchObject({ blocked: 'backoff' });
+    await expect(loader.load('https://hh.ru/vacancy/3')).resolves.toMatchObject({
+      blocked: 'backoff',
+    });
     now += 60_001;
     await expect(loader.load('https://hh.ru/vacancy/3')).resolves.toMatchObject({ skills: [] });
     expect(transport).toHaveBeenCalledTimes(3);
@@ -326,7 +356,9 @@ describe('HhVacancyDescriptionLoader', () => {
     await loader.load('https://hh.ru/vacancy/1');
     await expect(loader.load('https://hh.ru/vacancy/2')).resolves.toBeUndefined();
     await loader.load('https://hh.ru/vacancy/3');
-    await expect(loader.load('https://hh.ru/vacancy/4')).resolves.toMatchObject({ blocked: 'backoff' });
+    await expect(loader.load('https://hh.ru/vacancy/4')).resolves.toMatchObject({
+      blocked: 'backoff',
+    });
     expect(transport).toHaveBeenCalledTimes(3);
   });
 });

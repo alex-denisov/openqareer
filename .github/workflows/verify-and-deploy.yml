@@ -33,8 +33,10 @@ concurrency:
     ${{ inputs.batch && format('batch-{0}', github.ref)
     || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'openqareer-production'
     || (github.event.action == 'labeled' && github.event.label.name != 'merge-ready') && format('noop-{0}', github.run_id)
+    || (github.event.action == 'labeled' && vars.MERGE_BATCH_ENABLED == 'true') && format('verify-{0}-label', github.ref)
     || format('verify-{0}-{1}', github.ref, contains(github.event.pull_request.labels.*.name, 'merge-ready') && 'full' || 'light') }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A relabel waits for the earlier label run instead of killing its verdict.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' }}
 
 jobs:
   # A push to main whose tree is byte-for-byte a PR head that already passed
@@ -59,12 +61,20 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
+      checks: read
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
+      b640: ${{ steps.plan.outputs.b640 || 'false' }}
       affected_shards: ${{ steps.affected.outputs.shards || '[1]' }}
       affected_shard_count: ${{ steps.affected.outputs.count || '1' }}
     steps:
-      - name: Decide light, full or deploy-only
+      - name: Check out the plan scripts
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+
+      - name: Decide light, full, deploy-only or nothing
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,6 +86,8 @@ jobs:
           MERGE_BATCH: ${{ vars.MERGE_BATCH_ENABLED == 'true' }}
           PR: ${{ github.event.pull_request.number }}
           DEPLOY_VERIFIED: ${{ inputs.deploy_verified == true }}
+          ACTION: ${{ github.event.action }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           mode=full
@@ -110,6 +122,19 @@ jobs:
               printf 'no merged PR found for %s\n' "$GITHUB_SHA"
             fi
           fi
+          b640=false
+          if [ "$EVENT" = "pull_request" ] && [ "$mode" = "light" ]; then
+            b640="$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' \
+              | node scripts/ci-plan.mjs b640)"
+            # A merge-ready label on a head that already has its light run adds nothing.
+            if [ "$ACTION" = "labeled" ]; then
+              covered="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+                --paginate --jq '.check_runs[] | {name, status, conclusion, details_url}' \
+                | node scripts/ci-plan.mjs covered "$GITHUB_RUN_ID")"
+              if [ "$covered" = "true" ]; then mode=noop; fi
+            fi
+          fi
+          printf 'b640=%s\n' "$b640" | tee -a "$GITHUB_OUTPUT"
           printf 'mode=%s\n' "$mode" | tee -a "$GITHUB_OUTPUT"
 
       # Light mode shards the affected job when the diff reaches many browser
@@ -160,7 +185,7 @@ jobs:
   static:
     name: Lint, types, audit, built shell
     needs: plan
-    if: needs.plan.outputs.mode != 'deploy'
+    if: needs.plan.outputs.mode == 'light' || needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     # Chromium and its system libraries ship in the image: no apt step.
     container: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
@@ -252,6 +277,10 @@ jobs:
         if: matrix.shard == 1
         run: npx vitest run --changed "origin/${{ github.base_ref }}" --passWithNoTests
 
+      - name: Tree-wide invariant tests
+        if: matrix.shard == 1
+        run: npx vitest run $(node scripts/invariant-tests.mjs)
+
       - name: Build production artifact
         run: npm run build
 
@@ -261,6 +290,41 @@ jobs:
         run: >-
           npx playwright test --only-changed="origin/${{ github.base_ref }}" --pass-with-no-tests
           --shard=${{ matrix.shard }}/${{ needs.plan.outputs.affected_shard_count }}
+
+  cabinet:
+    name: Cabinet specs (shard ${{ matrix.shard }}/4)
+    needs: plan
+    if: needs.plan.outputs.mode == 'light' && needs.plan.outputs.b640 == 'true'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Build production artifact
+        run: npm run build
+
+      - name: All cabinet specs
+        env:
+          E2E_WEBKIT: skip
+        run: npx playwright test e2e/b640/ --shard=${{ matrix.shard }}/4
 
   unit:
     name: Unit tests (shard ${{ matrix.shard }}/4)
@@ -496,8 +560,8 @@ jobs:
 
   verify:
     name: Verify
-    if: always() && needs.plan.result != 'skipped'
-    needs: [plan, static, affected, unit, coverage, e2e, e2e-webkit, release]
+    if: always() && needs.plan.result != 'skipped' && needs.plan.outputs.mode != 'noop'
+    needs: [plan, static, affected, cabinet, unit, coverage, e2e, e2e-webkit, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -509,6 +573,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           MODE: ${{ needs.plan.outputs.mode }}
+          B640: ${{ needs.plan.outputs.b640 }}
           DEPLOYS: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.batch) }}
         run: |
           set -euo pipefail
@@ -519,6 +584,7 @@ jobs:
             deploy) want='["plan"]' ;;
             *) exit 1 ;;
           esac
+          if [ "$MODE" = "light" ] && [ "$B640" = "true" ]; then want="$(printf '%s' "$want" | jq -c '. + ["cabinet"]')"; fi
           if [ "$DEPLOYS" = "true" ]; then want="$(printf '%s' "$want" | jq -c '. + ["release"]')"; fi
           printf '%s' "$NEEDS" | jq -e --argjson want "$want" \
             '. as $n | $want | all(. as $k | $n[$k].result == "success")'

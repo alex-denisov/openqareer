@@ -182,6 +182,42 @@ describe('B797: сверка живости верха подборок', () => 
     expect(due[0]).toBe('x:1');
   });
 
+  it('пауза LinkedIn не тратит очередь: после неё верх сверяется сразу', async () => {
+    const pool = openStore();
+    const rows = [1, 2].map((n) =>
+      vacancy(
+        `src-linkedin-guest:${n}`,
+        'src-linkedin-guest',
+        `https://www.linkedin.com/jobs/view/${n}`,
+      ),
+    );
+    pool.mergeSourceSlice('src-linkedin-guest', rows);
+    let asked = 0;
+    const engine = new MultiSourceVacancyEngine({
+      sources: DEFAULT_VACANCY_SOURCES.filter((source) => source.id === 'src-linkedin-guest'),
+      pool,
+      linkedinProbe: async () => {
+        asked += 1;
+        return 'blocked';
+      },
+      recluster: { mode: 'keyed', batchSize: 100 },
+    });
+    engine.requestSelectionLiveness(rows.map((row) => row.id));
+    expect(await step(engine)).toEqual({ checked: 0, gone: 0, open: 0, unknown: 0, blocked: true });
+    expect(asked).toBe(1);
+    expect(pool.dueSelectionLiveness(10)).toEqual(rows.map((row) => row.id));
+  });
+
+  it('верх подборки идёт раньше давно пробованного низа', () => {
+    const pool = openStore();
+    const rows = Array.from({ length: 60 }, (_, n) => hh(n + 1));
+    pool.mergeSourceSlice(HH, rows);
+    pool.requestSelectionLiveness(rows.map((row) => row.id));
+    pool.markSelectionLivenessTried(`${HH}:1`, Date.now() - LIVENESS_RETRY_MS - 1_000);
+    const due = pool.dueSelectionLiveness(60);
+    expect(due.indexOf(`${HH}:1`)).toBeLessThan(due.indexOf(`${HH}:60`));
+  });
+
   it('уже снятая запись — закрыта без нового запроса', async () => {
     const pool = openStore();
     pool.mergeSourceSlice(HH, [hh(1)]);
