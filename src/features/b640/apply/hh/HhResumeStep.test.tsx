@@ -253,6 +253,20 @@ it('B787: начатая копия без подтверждённого id —
   expect(text).not.toContain('Одобрить резюме');
 });
 
+it('B787: перепривязанная скрытая копия при выбранном исходном — «Продолжить создание»', async () => {
+  bridge.isTauriEnvironment.mockReturnValue(true);
+  api.getHhResumeEdits.mockResolvedValue(EDITS);
+  api.getHhResumes.mockResolvedValue({
+    ...READ,
+    readAt: new Date().toISOString(),
+    copy: { ...COPY, stage: 'hidden' },
+  });
+  const text = await render();
+  expect(text).toContain('Продолжить создание');
+  expect(text).not.toContain('Создать резюме под вакансию');
+  expect(text).not.toContain('Одобрить резюме');
+});
+
 it('B787: перевод правок ещё идёт — шаг переспрашивает и показывает дошедшие правки', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
