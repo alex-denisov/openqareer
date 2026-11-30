@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { VacancyFitView } from '../../../../../shared/vacancyFit';
 import { useVacancyDetail, type VacancyDetailState } from '../../../vacancies/vacancyDetailApi';
 import { Icon, StatusLine } from '../../kit';
@@ -15,7 +15,12 @@ export interface VacancyTextProps {
   readonly fit: VacancyFitView | undefined;
   /** Ссылка на площадку; `undefined` — она уже есть в «Как откликнуться». */
   readonly source: SourceLink | undefined;
+  /** Вид текста: при разделах карточка прячет «Требования: N из M» (v04b), пометки — в самом тексте. */
+  readonly onShape?: (shape: TextShape) => void;
 }
+
+/** reading — читаем, sections — задачи/требования/условия, plain — абзацы, ссылка или сбой. */
+export type TextShape = 'reading' | 'sections' | 'plain';
 
 function Section({ children }: { readonly children: ReactNode }) {
   return (
@@ -108,9 +113,27 @@ function isReading(state: VacancyDetailState): boolean {
   return state.status === 'ready' && Boolean(state.detail.pending);
 }
 
-function ReadText({ clusterId, fit, source, onRetry }: VacancyTextProps & { onRetry: () => void }) {
+function shapeOf(state: VacancyDetailState, fit: VacancyFitView | undefined): TextShape {
+  if (isReading(state)) return 'reading';
+  if (state.status !== 'ready') return 'plain';
+  const { brief, textHidden } = state.detail;
+  if (!brief || textHidden) return 'plain';
+  return vacancySections(brief, fit) ? 'sections' : 'plain';
+}
+
+function ReadText({
+  clusterId,
+  fit,
+  source,
+  onShape,
+  onRetry,
+}: VacancyTextProps & { onRetry: () => void }) {
   const state = useVacancyDetail(clusterId, true);
-  if (isReading(state)) return <Skeleton />;
+  const shape = shapeOf(state, fit);
+  useEffect(() => {
+    onShape?.(shape);
+  }, [onShape, shape]);
+  if (shape === 'reading') return <Skeleton />;
   if (state.status !== 'ready') {
     return (
       <StatusLine

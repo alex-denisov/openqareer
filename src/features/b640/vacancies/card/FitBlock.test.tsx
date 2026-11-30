@@ -57,7 +57,7 @@ const view = {
 
 const noop = () => undefined;
 const render = (state: Parameters<typeof FitBlock>[0]['state'], fit?: VacancyFitView) =>
-  renderToStaticMarkup(<FitBlock state={state} view={fit} sourceName="hh.ru" onRetry={noop} />);
+  renderToStaticMarkup(<FitBlock state={state} view={fit} onRetry={noop} />);
 
 describe('FitBlock', () => {
   it('считаем: v4-fit is-busy и «Считаем совпадение…»', () => {
@@ -88,7 +88,8 @@ describe('FitBlock', () => {
     expect(html).toContain('aria-label="Почему 75 %"');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('role="dialog"');
-    expect(html).toContain('Требования — из текста вакансии, hh.ru, 11.11 · 4 требования');
+    expect(html).toContain('<p class="v4-fd-src">4 требования</p>');
+    expect(html).not.toMatch(/hh\.ru|из текста вакансии|11\.11/u);
   });
 
   it('атрибута style в разметке нет', () => {
@@ -120,13 +121,13 @@ describe('RequirementList', () => {
 
 describe('ReqsBox', () => {
   it('строка «Требования: N из M есть в профиле», закрыта', () => {
-    const html = renderToStaticMarkup(<ReqsBox view={view} sourceName="hh.ru" />);
+    const html = renderToStaticMarkup(<ReqsBox view={view} />);
     expect(html).toContain('Требования: 2 из 4 есть в профиле');
     expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain('v4-fd-l');
   });
   it('нет требований — строки нет', () => {
-    expect(renderToStaticMarkup(<ReqsBox view={undefined} sourceName="hh.ru" />)).toBe('');
+    expect(renderToStaticMarkup(<ReqsBox view={undefined} />)).toBe('');
   });
 });
 
@@ -137,7 +138,7 @@ describe('FitBlock: риск страны (v04f)', () => {
       <FitBlock
         state="ready"
         view={view}
-        sourceName="hh.ru"
+
         onRetry={() => undefined}
         risk={risk}
       />,

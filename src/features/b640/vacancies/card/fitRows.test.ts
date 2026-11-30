@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VacancyFitView } from '../../../../../shared/vacancyFit';
 import { vacancyFitSentence } from '../../../vacancies/vacancyFitModel';
-import { fitBlockState, fitRows, listedRows, requirementsLabel, sourceLine } from './fitRows';
+import { countLine, fitBlockState, fitRows, listedRows, requirementsLabel } from './fitRows';
 
 function req(id: string, text: string, skill = true) {
   return {
@@ -128,7 +128,7 @@ describe('fitRows', () => {
     expect(fitRows(wish).map((row) => row.id)).toEqual(['a', 'b', 'c']);
     expect(listedRows(wish).map((row) => row.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(listedRows(wish)[3]).toMatchObject({ evidence: 'желательно', canCheck: false });
-    expect(sourceLine(wish, 'hh.ru')).toContain('· 3 требования');
+    expect(countLine(wish)).toBe('3 требования');
     const duty = view({ result: { ...base.result!, duties: ['d'] } });
     expect(listedRows(duty)).toHaveLength(3);
   });
@@ -143,7 +143,7 @@ describe('requirementsLabel', () => {
   it('«N из M есть в профиле» по покрытию', () => {
     expect(requirementsLabel(view())).toBe('Требования: 2 из 4 есть в профиле');
   });
-  it('без процента — «Требования из текста вакансии · N»', () => {
+  it('без процента — «Требования · N» (v04h)', () => {
     const none = view({
       result: {
         ...view().result!,
@@ -152,15 +152,13 @@ describe('requirementsLabel', () => {
         coveragePercent: null,
       },
     });
-    expect(requirementsLabel(none)).toBe('Требования из текста вакансии · 4');
+    expect(requirementsLabel(none)).toBe('Требования · 4');
   });
 });
 
-describe('sourceLine', () => {
-  it('строка источника с числом и датой', () => {
-    expect(sourceLine(view(), 'hh.ru')).toBe(
-      'Требования — из текста вакансии, hh.ru, 11.11 · 4 требования',
-    );
+describe('countLine', () => {
+  it('под списком только число требований, без площадки и даты', () => {
+    expect(countLine(view())).toBe('4 требования');
   });
 });
 

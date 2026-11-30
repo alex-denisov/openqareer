@@ -87,7 +87,14 @@ const DETAIL = {
   },
 };
 
-async function openCard(page: Page, remaining: number | null = 3): Promise<void> {
+/** Текст закрыт работодателем: разделов нет, «Требования: N из M» стоит под процентом (v04). */
+const HIDDEN_DETAIL = { ...DETAIL, textHidden: true };
+
+async function openCard(
+  page: Page,
+  remaining: number | null = 3,
+  detail: object = DETAIL,
+): Promise<void> {
   // Свои маршруты — после общей заглушки: срабатывает последний зарегистрированный.
   await mockSignedInCabinet(page, { cabinetB640: true, firstVacancyFitView: FIT_VIEW });
   await page.route('**/api/v1/candidate/b640/application-quota', (route) =>
@@ -105,7 +112,7 @@ async function openCard(page: Page, remaining: number | null = 3): Promise<void>
     }),
   );
   await page.route('**/api/v1/candidate/vacancies/*/detail', (route) =>
-    route.fulfill({ json: { data: DETAIL } }),
+    route.fulfill({ json: { data: detail } }),
   );
   await page.route('**/api/v1/vacancies/*/contacts', (route) =>
     route.fulfill({ json: { data: { contacts: [], job: null } } }),
@@ -117,7 +124,7 @@ async function openCard(page: Page, remaining: number | null = 3): Promise<void>
 
 test.describe('B654: карточка вакансии нового кабинета', () => {
   test('открывается по адресу: шапка, совпадение, шаги', async ({ page }) => {
-    await openCard(page);
+    await openCard(page, 3, HIDDEN_DETAIL);
     await expect(page.locator('.r6-steps [aria-current="page"]')).toHaveText('Вакансия');
     await expect(page.locator('.v4-head .lead-title')).toBeVisible();
     await expect(page.locator('.v4-req-row')).toHaveText('Требования: 2 из 4 есть в профиле');
@@ -132,12 +139,16 @@ test.describe('B654: карточка вакансии нового кабине
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('.v4-fd-l li')).toHaveCount(4);
     await expect(dialog.locator('.is-part')).toContainText('частично');
+    // v04o: вывод одной фразой — решение, счёт и самое сильное, без списка навыков.
+    await expect(dialog.locator('.v4-fd-v')).toHaveText(
+      /^[^:]+: 2 из 4 требований есть в профиле, включая «[^»]+»\.$/u,
+    );
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   });
 
   test('B800 v04: «Требования: N из M» под процентом — размеры как в макете', async ({ page }) => {
-    await openCard(page);
+    await openCard(page, 3, HIDDEN_DETAIL);
     const row = page.locator('.v4-head2 .v4-req-row');
     await expect(row).toHaveText('Требования: 2 из 4 есть в профиле');
     await expect(row).toHaveAttribute('aria-expanded', 'false');
@@ -190,9 +201,8 @@ test.describe('B654: карточка вакансии нового кабине
     );
     const placeLines = lines.filter((text) => text.includes(' · '));
     expect(new Set(placeLines).size).toBe(placeLines.length);
-    await expect(open.locator('.v4-fd-src')).toHaveText(
-      /^Требования — из текста вакансии, .+, 11\.11 · 4 требования$/,
-    );
+    // Решение владельца 30.11: под списком только число требований, без площадки и даты.
+    await expect(open.locator('.v4-fd-src')).toHaveText('4 требования');
     await expectGates(page);
   });
 
@@ -204,6 +214,8 @@ test.describe('B654: карточка вакансии нового кабине
       'Найм руководителей · частично',
     );
     await expect(text.locator('.miss')).toHaveCount(1);
+    // v04b: при тексте по разделам строки «Требования: N из M» нет — пометки стоят в самом тексте.
+    await expect(page.locator('.v4-req-row')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Текст вакансии' })).toHaveCount(0);
     const money = await page.locator('.v4-money').boundingBox();
     const box = await text.boundingBox();

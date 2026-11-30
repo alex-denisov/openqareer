@@ -148,6 +148,14 @@ function thousands(value: number): string {
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits }).format(value / 1_000);
 }
 
+/** «500 тыс. ₽», «$6 тыс.»: одна сумма месяца без «≈». */
+export function formatSalaryAmount(amount: number, currency: string): string {
+  const code = currency.toUpperCase();
+  if (code === 'RUR' || code === 'RUB') return `${thousands(amount)} тыс. ₽`;
+  const sign = CURRENCY_SIGN[code];
+  return sign ? `${sign}${thousands(amount)} тыс.` : `${thousands(amount)} тыс. ${code}`;
+}
+
 /** «≈ 480–560 тыс. ₽», «≈ $150–190 тыс.» */
 export function formatMarketSalaryRange(estimate: {
   readonly low: number;
