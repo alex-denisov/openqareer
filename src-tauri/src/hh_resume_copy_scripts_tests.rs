@@ -331,3 +331,80 @@ fn the_landing_page_is_logged_as_a_code_without_ids() {
     assert_eq!(landing_code(&format!("/resume/{COPY}")), "resume_id");
     assert_eq!(landing_code(""), "root");
 }
+
+/// B787: the draft wizard as seen on 30.11.2026, reduced to what the publish script touches.
+fn wizard(position: &str) -> (String, String) {
+    let html =
+        r#"<div id=w><div data-qa="resume-profile-card-select-job">Укажу профессию</div></div>"#;
+    let setup = format!(
+        "document.addEventListener('click',function(e){{var k=e.target.getAttribute('data-qa');var w=document.getElementById('w');\
+if(k==='resume-profile-card-select-job')w.innerHTML='<input data-qa=\"resume-profile-position-input\" value=\"{position}\">\
+<input type=radio name=p data-qa=\"resume-profile-position-chip-popular\" value=\"IT Director\">\
+<input type=radio name=p data-qa=\"resume-profile-position-chip-popular\" value=\"Администратор\">\
+<button data-qa=\"resume-profile-next-screen\"></button>';\
+if(k==='resume-profile-next-screen')w.innerHTML='<button data-qa=\"resume-profile-work-important-submit\"></button>';\
+if(k==='resume-profile-work-important-submit')history.pushState({{}},'','/applicant/resumes/suitable_vacancies?resume={COPY}&published=true');}});"
+    );
+    (html.into(), setup)
+}
+
+#[test]
+fn publishes_the_copy_through_the_wizard_keeping_its_title_and_pressing_each_step_once() {
+    let (html, setup) = wizard("IT Director");
+    let steps: Vec<String> = (0..6).map(|_| publish_script(COPY)).collect();
+    let path = format!("/profile/resume/professional_role?resume={COPY}");
+    let Some(out) = run(&html, &path, &setup, &steps) else {
+        return;
+    };
+    assert_eq!(
+        codes(&out),
+        [
+            "waiting",
+            "waiting",
+            "waiting",
+            "waiting",
+            "published",
+            "published"
+        ]
+    );
+    assert_eq!(
+        clicks(&out),
+        [
+            "resume-profile-card-select-job",
+            "resume-profile-position-chip-popular",
+            "resume-profile-next-screen",
+            "resume-profile-work-important-submit"
+        ]
+    );
+}
+
+#[test]
+fn never_runs_the_wizard_of_another_resume() {
+    let (html, setup) = wizard("IT Director");
+    let steps = [publish_script(COPY), publish_script(COPY)];
+    let path = format!("/profile/resume/professional_role?resume={SRC}");
+    let Some(out) = run(&html, &path, &setup, &steps) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["editor_missing", "editor_missing"]);
+    assert!(clicks(&out).is_empty());
+}
+
+#[test]
+fn a_title_without_its_own_profession_stops_before_any_save() {
+    let (html, setup) = wizard("Совсем другая должность");
+    let steps = [
+        publish_script(COPY),
+        publish_script(COPY),
+        publish_script(COPY),
+    ];
+    let path = format!("/profile/resume/professional_role?resume={COPY}");
+    let Some(out) = run(&html, &path, &setup, &steps) else {
+        return;
+    };
+    assert_eq!(
+        codes(&out),
+        ["waiting", "profession_missing", "profession_missing"]
+    );
+    assert_eq!(clicks(&out), ["resume-profile-card-select-job"]);
+}
