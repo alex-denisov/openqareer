@@ -69,6 +69,15 @@ export interface HhVacancyDescriptionLoaderOptions {
 /** Страница-заглушка антибота: ответ 200 без карточки, но с маркером капчи. */
 const CAPTCHA_MARKER = /captcha/i;
 
+/**
+ * Состояние вакансии есть только на странице карточки: слово «captcha» стоит и в её скриптах,
+ * поэтому карточка без текста останавливала все запросы к hh (прод 30.11, B797).
+ */
+const VACANCY_STATUS_MARKER = /(?:&#34;|")status(?:&#34;|"):\{(?:&#34;|")archived(?:&#34;|"):/u;
+function isCaptchaPage(body: string): boolean {
+  return CAPTCHA_MARKER.test(body) && !VACANCY_STATUS_MARKER.test(body);
+}
+
 /** Пауза после отказа удваивается с каждым подряд идущим, но не дольше этого. */
 const MAX_REFUSAL_BACKOFF_MS = 15 * 60 * 1_000;
 /** Столько подряд ответов 5xx/сбоев сети считаются сбоем площадки, а не карточки. */
@@ -296,7 +305,7 @@ export class HhVacancyDescriptionLoader {
       if (isGoneAnswer(response.status, response.body)) details = { archived: true, skills: [] };
       else if (response.status === 200) {
         details = detailsFromPage(response.body);
-        if (!details && CAPTCHA_MARKER.test(response.body)) refused = true;
+        if (!details && isCaptchaPage(response.body)) refused = true;
       }
     } catch {
       transient = true;
