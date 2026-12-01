@@ -303,8 +303,32 @@ async fn add_place(
         "no_confirmation",
     )
     .await;
-    traced(app, "item_save", saved).await?;
-    Ok((fields, Added::New))
+    if saved.is_ok() {
+        traced(app, "item_save", saved).await?;
+        return Ok((fields, Added::New));
+    }
+    // No confirmation: hh.ru may still have saved the place. The list is read
+    // afresh before the run counts it as a failure.
+    note(app, "item_save", "no_confirmation");
+    let again = open_clean(app, url)
+        .await
+        .and_then(|w| w.ok_or_else(|| "target_redirect_rejected".to_string()));
+    let window = traced(app, "recheck_open", again).await?;
+    let found = step(
+        &window,
+        &existing_place_script(&fields, &text, false),
+        STEP_WAIT,
+        "present",
+        "no_confirmation",
+    )
+    .await;
+    traced(
+        app,
+        "recheck",
+        found.map_err(|_| "no_confirmation".to_string()),
+    )
+    .await?;
+    Ok((fields, Added::Existing))
 }
 
 /// Whether this run saved the new place or found it already on hh.ru.
