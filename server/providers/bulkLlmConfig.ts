@@ -8,6 +8,14 @@ export interface BulkOpenRouterLane {
   quantization: string;
   inputPerMillionUsd: number;
   outputPerMillionUsd: number;
+  /**
+   * 01.12: no pinned list — OpenRouter picks the cheapest host of the quantization under the price
+   * cap and moves hosts slower than this p90 first-token latency to the end. Live run on the fit
+   * task (12 vacancies, prod-size input): 1017 pool p50 4.7 s / p95 7.2 s at $0.00041 a call,
+   * against the pinned v4.1 DeepInfra p50 10.0 s / p95 14.7 s at $0.00094. `provider` is then only
+   * the ledger label.
+   */
+  pool?: { readonly maxLatencyP90Seconds: number };
 }
 
 /**
@@ -28,6 +36,13 @@ export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'm
     quantization: 'fp8',
     inputPerMillionUsd: 0.14,
     outputPerMillionUsd: 0.42,
+  },
+  'deepseek/deepseek-v4.1-flash-1017': {
+    provider: 'pool/fp8',
+    quantization: 'fp8',
+    inputPerMillionUsd: 0.12,
+    outputPerMillionUsd: 0.5,
+    pool: { maxLatencyP90Seconds: 3 },
   },
   'z-ai/glm-5.3-flash': {
     provider: 'streamlake/fp8,gmicloud/fp8,novita/fp8',
