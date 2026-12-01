@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   experienceYearAnswers,
+  experienceYearHints,
   knownAnswers,
   skillYearAnswers,
   standardQuestions,
@@ -123,6 +124,30 @@ describe('типовые вопросы ручного отклика', () => {
       ];
       const answers = skillYearAnswers(['Kubernetes', 'aws', 'CI/CD', 'Go'], named, NOW);
       expect(answers.map(({ text }) => text)).toEqual(['4', '4', '4']);
+    });
+
+    it('B641: годы по местам, где навык в описании, без двойного счёта пересечений', () => {
+      const overlapping = [
+        { startDate: '2015-01', endDate: '2018-12', current: false, texts: ['Vendor management.'] },
+        { startDate: '2017-01', endDate: '2019-12', current: false, title: 'Head of IT, vendor management' },
+        { startDate: '2020-01', endDate: '2021-12', current: false, texts: ['Support desk.'] },
+      ];
+      const questions = standardQuestions({ vacancyId: 'v1', skills: ['Управление подрядчиками'] });
+      expect(experienceYearAnswers(questions, overlapping, NOW).map(({ text }) => text)).toEqual(['5']);
+      expect(experienceYearHints(questions, overlapping, NOW)).toEqual([]);
+    });
+
+    it('B641: навык нигде не найден — ответа нет, подсказка с общим стажем по роли', () => {
+      const career = [
+        { startDate: '2010-01', endDate: '2017-12', current: false, texts: ['Support desk.'] },
+        { startDate: '2016-01', endDate: '2025-12', current: false, title: 'CTO' },
+      ];
+      const questions = standardQuestions({ vacancyId: 'v1', skills: ['Бюджетирование'] });
+      expect(experienceYearAnswers(questions, career, NOW)).toEqual([]);
+      expect(experienceYearHints(questions, career, NOW)).toEqual([
+        { questionId: questions[4]!.id, text: 'Общий стаж по роли: 16 лет' },
+      ]);
+      expect(experienceYearHints(questions, [], NOW)).toEqual([]);
     });
 
     it('без данных в профиле вопрос остаётся пустым', () => {

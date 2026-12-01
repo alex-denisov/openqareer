@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isJobTitle } from './jobTitleName';
+import { pluralRu } from '../../shared/pluralRu';
 import type {
   QuestionnaireAnswer,
   QuestionnaireQuestion,
@@ -148,17 +149,52 @@ function namedSkill(skill: string): RegExp | null {
   return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu');
 }
 
-function yearsOf(skill: string, places: readonly WorkplaceSkills[], now: Date): number {
+/** Месяцы мест работы, отобранных проверкой; пересечения мест считаются один раз. */
+function workedMonths(
+  places: readonly WorkplaceSkills[],
+  now: Date,
+  counts: (place: WorkplaceSkills) => boolean,
+): number {
   const today = now.getUTCFullYear() * MONTHS_IN_YEAR + now.getUTCMonth();
   const months = new Set<number>();
   for (const place of places) {
-    if (!showsSkill(skill, place)) continue;
+    if (!counts(place)) continue;
     const start = monthIndex(place.startDate);
     const end = place.current ? today : monthIndex(place.endDate);
     if (start === null || end === null) continue;
     for (let month = start; month <= end; month += 1) months.add(month);
   }
-  return Math.floor(months.size / MONTHS_IN_YEAR);
+  return months.size;
+}
+
+function yearsOf(skill: string, places: readonly WorkplaceSkills[], now: Date): number {
+  return Math.floor(
+    workedMonths(places, now, (place) => showsSkill(skill, place)) / MONTHS_IN_YEAR,
+  );
+}
+
+/** Общий стаж по всем местам работы с датами. */
+export function careerYears(places: readonly WorkplaceSkills[], now: Date): number {
+  return Math.floor(workedMonths(places, now, () => true) / MONTHS_IN_YEAR);
+}
+
+/**
+ * B641: навык нигде в опыте не найден — ответа нет, кандидат отвечает сам;
+ * в поле подсказка с общим стажем по роли.
+ */
+export function experienceYearHints(
+  questions: readonly QuestionnaireQuestion[],
+  places: readonly WorkplaceSkills[],
+  now: Date,
+): readonly QuestionnaireAnswer[] {
+  const total = careerYears(places, now);
+  if (total <= 0) return [];
+  const text = `Общий стаж по роли: ${pluralRu(total, ['год', 'года', 'лет'])}`;
+  return questions.flatMap((question) => {
+    const skill = yearsSkill(question);
+    const found = skill && !isJobTitle(skill) ? yearsOf(skill, places, now) > 0 : true;
+    return found ? [] : [{ questionId: question.id, text }];
+  });
 }
 
 /** Годы опыта — по местам работы, где навык или его область видны в профиле. */
