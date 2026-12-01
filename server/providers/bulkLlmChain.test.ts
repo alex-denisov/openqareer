@@ -29,7 +29,8 @@ const req = {
   prefix: 'p',
   input: 'v',
 };
-const HEAD = 'deepseek/deepseek-v4-flash';
+const HEAD = 'deepseek/deepseek-v4.1-flash-1017';
+const MID = 'deepseek/deepseek-v4.1-flash';
 const GLM = 'z-ai/glm-5.3-flash';
 
 /** OpenRouter answers per model: a status, or 200 with `{"from": model}`. */
@@ -76,30 +77,24 @@ const rows = (runtime: ReturnType<typeof setup>['runtime']) =>
     .all() as { model: string; status: string; failure: string | null }[];
 
 describe('фон: Vertex первым, затем OpenRouter (решение владельца 04.11)', () => {
-  it('OpenRouter-ступени цепочки — deepseek-v4-flash, затем glm-5.3-flash, с закреплёнными хостами', () => {
+  it('OpenRouter-ступени цепочки — 1017, deepseek-v4.1-flash, glm-5.3-flash, каждая на пуле fp8', () => {
+    const pool = { maxLatencyP90Seconds: 3 };
     expect(bulkOpenRouterLanes()).toEqual([
-      {
-        model: HEAD,
-        provider: 'streamlake/fp8,deepinfra/fp8,gmicloud/fp8',
-        quantization: 'fp8',
-        inputPerMillionUsd: 0.15,
-        outputPerMillionUsd: 0.3,
-      },
-      {
-        model: GLM,
-        provider: 'streamlake/fp8,gmicloud/fp8,novita/fp8',
-        quantization: 'fp8',
-        inputPerMillionUsd: 0.15,
-        outputPerMillionUsd: 0.5,
-      },
+      { model: HEAD, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.12, outputPerMillionUsd: 0.5, pool },
+      { model: MID, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6, pool },
+      { model: GLM, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.5, pool },
     ]);
   });
 
-  it('фоновая цепочка — две ступени OpenRouter, без Vertex (выключен решением владельца 20.11)', () => {
-    expect(MODEL_CHAINS.bulk.map((stage) => stage.provider)).toEqual(['openrouter', 'openrouter']);
+  it('фоновая цепочка — три ступени OpenRouter, без Vertex (выключен решением владельца 20.11)', () => {
+    expect(MODEL_CHAINS.bulk.map((stage) => stage.provider)).toEqual([
+      'openrouter',
+      'openrouter',
+      'openrouter',
+    ]);
   });
 
-  it('deepseek-v4-flash — голова: ответил он, больше никто не зовётся', async () => {
+  it('голова 1017: ответила она, больше никто не зовётся', async () => {
     const transport = openRouter({});
     const { runtime, pauses } = setup(transport);
     const result = await runtime.client!.complete(req);
@@ -109,21 +104,24 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
     expect(pauses).toEqual([]);
   });
 
-  it('5xx: три попытки deepseek с паузой и сменой первого хоста, потом glm', async () => {
+  it('5xx: три попытки головы с паузой, затем следующая ступень; запрос идёт в пул, не в закреплённый список', async () => {
     const transport = openRouter({ [HEAD]: 503 });
     const { runtime, pauses, events } = setup(transport);
     const result = await runtime.client!.complete(req);
-    expect(modelsCalled(transport)).toEqual([HEAD, HEAD, HEAD, GLM]);
+    expect(modelsCalled(transport)).toEqual([HEAD, HEAD, HEAD, MID]);
     expect(pauses).toEqual([750, 1_500]);
-    const firstHosts = transport.mock.calls.slice(0, 3).map(([, init]) => {
-      const body = JSON.parse(String(init?.body)) as {
-        provider: { order: string[]; only: string[] };
-      };
-      expect(body.provider.only).toEqual(['streamlake/fp8', 'deepinfra/fp8', 'gmicloud/fp8']);
-      return body.provider.order[0];
-    });
-    expect(firstHosts).toEqual(['streamlake/fp8', 'deepinfra/fp8', 'gmicloud/fp8']);
-    expect(result).toMatchObject({ model: GLM, fallbackReason: 'openrouter_503' });
+    for (const [, init] of transport.mock.calls.slice(0, 3)) {
+      const { provider } = JSON.parse(String(init?.body)) as { provider: Record<string, unknown> };
+      expect(provider).toMatchObject({
+        quantizations: ['fp8'],
+        sort: 'price',
+        preferred_max_latency: { p90: 3 },
+        allow_fallbacks: true,
+      });
+      expect(provider.order).toBeUndefined();
+      expect(provider.only).toBeUndefined();
+    }
+    expect(result).toMatchObject({ model: MID, fallbackReason: 'openrouter_503' });
     expect(events).toEqual([{ kind: 'fallback', reason: 'openrouter_503' }]);
   });
 
@@ -148,27 +146,27 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
     await runtime.client!.complete(req);
     transport.mockClear();
     await runtime.client!.complete(req);
-    expect(modelsCalled(transport)).toEqual([GLM]);
+    expect(modelsCalled(transport)).toEqual([MID]);
     clock.now += 10 * 60_000 + 1;
     transport.mockClear();
     await runtime.client!.complete(req);
     expect(modelsCalled(transport)[0]).toBe(HEAD);
   });
 
-  it('400 повторять незачем: сразу к glm, голова не остывает', async () => {
+  it('400 повторять незачем: сразу к следующей ступени, голова не остывает', async () => {
     const transport = openRouter({ [HEAD]: 400 });
     const { runtime, events } = setup(transport);
-    expect((await runtime.client!.complete(req)).model).toBe(GLM);
-    expect(modelsCalled(transport)).toEqual([HEAD, GLM]);
+    expect((await runtime.client!.complete(req)).model).toBe(MID);
+    expect(modelsCalled(transport)).toEqual([HEAD, MID]);
     expect(events).toEqual([]);
   });
 
   it('402: без повторов, владельцу уходит событие о балансе', async () => {
-    const transport = openRouter({ [HEAD]: 402, [GLM]: 402 });
+    const transport = openRouter({ [HEAD]: 402, [MID]: 402, [GLM]: 402 });
     const { runtime, events } = setup(transport);
     await expect(runtime.client!.complete(req)).rejects.toBeInstanceOf(BulkChannelUnavailable);
-    expect(modelsCalled(transport)).toEqual([HEAD, GLM]);
-    expect(events.filter((event) => event.kind === 'balance_exhausted')).toHaveLength(2);
+    expect(modelsCalled(transport)).toEqual([HEAD, MID, GLM]);
+    expect(events.filter((event) => event.kind === 'balance_exhausted')).toHaveLength(3);
   });
 
   it('негодный ответ оплачен: две попытки на ступень, не больше', async () => {
@@ -177,7 +175,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
     await expect(runtime.client!.complete({ ...req, accept: () => false })).rejects.toThrow(
       'Bulk answer rejected',
     );
-    expect(modelsCalled(transport)).toEqual([HEAD, HEAD, GLM, GLM]);
+    expect(modelsCalled(transport)).toEqual([HEAD, HEAD, MID, MID, GLM, GLM]);
     expect(rows(runtime).every((row) => row.status === 'settled')).toBe(true);
   });
 
@@ -191,7 +189,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
     expect(result).toMatchObject({ model: GLM, fallbackReason: 'answer_rejected' });
   });
 
-  it('тело ответа не дошло: удержание снято, причина записана, идём к glm', async () => {
+  it('тело ответа не дошло: удержание снято, причина записана, идём к следующей ступени', async () => {
     const answer = openRouter({});
     const transport = vi.fn(async (url: string, init?: RequestInit) => {
       const model = (JSON.parse(String(init?.body)) as { model: string }).model;
@@ -205,7 +203,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
       } as unknown as Response;
     });
     const { runtime } = setup(transport as never);
-    expect((await runtime.client!.complete(req)).model).toBe(GLM);
+    expect((await runtime.client!.complete(req)).model).toBe(MID);
     expect(rows(runtime)[0]).toMatchObject({
       status: 'rejected',
       failure: 'openrouter_body_timeout',
@@ -232,7 +230,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
   });
 
   it('всё недоступно: BulkChannelUnavailable, удержаний нет', async () => {
-    const transport = openRouter({ [HEAD]: 500, [GLM]: 503 });
+    const transport = openRouter({ [HEAD]: 500, [MID]: 500, [GLM]: 503 });
     const { runtime } = setup(transport);
     const failure = await runtime.client!.complete(req).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(BulkChannelUnavailable);
@@ -241,7 +239,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
   });
 
   it('недоступность дольше 30 минут: событие владельцу; ответ сбрасывает отсчёт', async () => {
-    const transport = openRouter({ [HEAD]: 500, [GLM]: 503 });
+    const transport = openRouter({ [HEAD]: 500, [MID]: 500, [GLM]: 503 });
     const { runtime, clock, events } = setup(transport);
     const down = () => events.filter((event) => event.kind === 'channel_down');
     await runtime.client!.complete(req).catch(() => undefined);
@@ -277,13 +275,13 @@ describe('месячный потолок в настройке (B580)', () => {
 
 describe('glm-5.3-flash и причина отказа (04.11)', () => {
   it('glm получает обязательное рассуждение low, deepseek — выключенное', async () => {
-    const transport = openRouter({ [HEAD]: 400 });
+    const transport = openRouter({ [HEAD]: 400, [MID]: 400 });
     const { runtime } = setup(transport);
     await runtime.client!.complete(req);
     const reasoning = transport.mock.calls.map(
       ([, init]) => (JSON.parse(String(init?.body)) as { reasoning: unknown }).reasoning,
     );
-    expect(reasoning).toEqual([{ enabled: false }, { effort: 'low' }]);
+    expect(reasoning).toEqual([{ enabled: false }, { enabled: false }, { effort: 'low' }]);
   });
 
   it('отказ провайдера хранит его сообщение в журнале, ключей в нём нет', async () => {
@@ -310,6 +308,7 @@ describe('glm-5.3-flash и причина отказа (04.11)', () => {
     const { runtime } = setup(transport as never);
     await expect(runtime.client!.complete(req)).rejects.toBeInstanceOf(BulkChannelUnavailable);
     expect(rows(runtime).map((row) => row.failure)).toEqual([
+      'openrouter_timeout',
       'openrouter_timeout',
       'openrouter_timeout',
     ]);

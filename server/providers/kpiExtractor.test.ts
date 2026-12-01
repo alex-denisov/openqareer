@@ -63,7 +63,7 @@ describe('buildKpiExtractor', () => {
     const extractor = buildKpiExtractor({
       vertex,
       vertexFetch: vertexFetch(ANSWER, vertexCalls),
-      providerCredentials: { openai: 'sk-test' },
+      providerCredentials: { openrouter: 'sk-test' },
       fetchImpl: chatFetch(ANSWER, chatCalls),
     })!;
     const answer = await extractor.extract({ text: '2 вакансии закрыть', today: '2026-11-19' });
@@ -80,7 +80,7 @@ describe('buildKpiExtractor', () => {
         JSON.stringify({ choices: [{ message: { content: JSON.stringify(ANSWER) } }] }),
       );
     }) as unknown as typeof fetch;
-    const extractor = buildKpiExtractor({ providerCredentials: { openai: 'sk-test' }, fetchImpl })!;
+    const extractor = buildKpiExtractor({ providerCredentials: { openrouter: 'sk-test' }, fetchImpl })!;
     await extractor.extract({ text: '2 вакансии закрыть', today: '2026-11-19' });
     expect(system).toContain(JSON.stringify(KPI_MODEL_JSON_SCHEMA));
   });
@@ -93,7 +93,7 @@ describe('buildKpiExtractor', () => {
         JSON.stringify({ choices: [{ message: { content: JSON.stringify(ANSWER) } }] }),
       );
     }) as unknown as typeof fetch;
-    const extractor = buildKpiExtractor({ providerCredentials: { openai: 'sk-test' }, fetchImpl })!;
+    const extractor = buildKpiExtractor({ providerCredentials: { openrouter: 'sk-test' }, fetchImpl })!;
     const answer = await extractor.extract({
       text: '',
       image: { mimeType: 'image/png', data: new Uint8Array([1, 2, 3]) },
@@ -119,6 +119,11 @@ describe('buildKpiExtractor', () => {
       fetchImpl,
     })!;
     await extractor.extract({ text: '2 вакансии закрыть', today: '2026-11-19' });
-    expect(bodies[0]?.provider).toEqual({ data_collection: 'deny' });
+    expect(bodies[0]?.provider).toMatchObject({
+      data_collection: 'deny',
+      quantizations: ['fp8'],
+      sort: 'price',
+      allow_fallbacks: true,
+    });
   });
 });

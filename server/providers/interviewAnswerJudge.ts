@@ -77,7 +77,7 @@ export class LlmInterviewAnswerJudge implements InterviewAnswerJudge {
         : { max_completion_tokens: OUTPUT_TOKENS }),
       response_format: { type: 'json_schema', json_schema: judgeJsonSchema(input.type) },
       ...(openRouter ? { reasoning: openRouterReasoning(this.options.model) } : {}),
-      ...openRouterRouting({ personal: openRouter }),
+      ...openRouterRouting({ personal: openRouter, model: this.options.model }),
     });
     try {
       return acceptJudgement(JSON.parse(response.choices[0]?.message.content ?? ''), input);

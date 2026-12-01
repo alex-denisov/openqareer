@@ -55,7 +55,7 @@ export async function requestChatJson(
             max_tokens: request.maxTokens,
             reasoning: openRouterReasoning(route.model),
             ...(route.provider === 'openrouter' && request.personal
-              ? openRouterRouting({ personal: true })
+              ? openRouterRouting({ personal: true, model: route.model })
               : {}),
           }),
     }),

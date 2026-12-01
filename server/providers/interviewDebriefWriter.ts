@@ -180,7 +180,7 @@ export class LlmInterviewDebriefWriter implements InterviewDebriefWriter {
         ? { max_tokens: OUTPUT_TOKENS }
         : { max_completion_tokens: OUTPUT_TOKENS }),
       response_format: { type: 'json_schema', json_schema: schema },
-      ...openRouterRouting({ personal: openRouter }),
+      ...openRouterRouting({ personal: openRouter, model: this.options.model }),
     });
     return response.choices[0]?.message.content ?? '';
   }

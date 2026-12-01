@@ -215,6 +215,7 @@ export class LlmRoleNamer implements RoleNamer {
             }
           : {}),
         ...openRouterRouting({
+          model: this.model,
           personal: this.openRouter,
           requireParameters: this.structuredOutput && this.requireParameters,
         }),
@@ -238,7 +239,7 @@ export class LlmRoleNamer implements RoleNamer {
         { role: 'system', content: ROLE_TITLE_TRANSLATION_INSTRUCTIONS },
         { role: 'user', content: JSON.stringify({ titles }) },
       ],
-      ...openRouterRouting({ personal: this.openRouter, requireParameters: false }),
+      ...openRouterRouting({ personal: this.openRouter, requireParameters: false, model: this.model }),
     });
     return parseTranslations(response.choices[0]?.message?.content ?? null, titles);
   }

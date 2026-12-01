@@ -41,7 +41,7 @@ const vertexAnswer = (text = '{"ok":true}') =>
   });
 const openRouterAnswer = () =>
   Response.json({
-    model: 'deepseek/deepseek-v4-flash',
+    model: 'deepseek/deepseek-v4.1-flash-1017',
     provider: 'DeepInfra',
     choices: [{ message: { content: '{"from":"openrouter"}' } }],
     usage: { cost: 0.001, prompt_tokens: 50, completion_tokens: 20 },
@@ -134,7 +134,7 @@ describe('Vertex first stage of the bulk channel', () => {
 
   it('a large input that OpenRouter would refuse (reserved budget) goes through Vertex', async () => {
     const h = harness({});
-    const result = await h.runtime.client!.complete({ ...req, input: 'x'.repeat(400_000) });
+    const result = await h.runtime.client!.complete({ ...req, input: 'x'.repeat(499_000) });
     expect(result.provider).toBe('vertex');
     expect(h.openRouterCalls).toBe(0);
     h.runtime.close();
@@ -272,7 +272,7 @@ describe('Vertex first stage of the bulk channel', () => {
   it('an ordinary error of body() on an OpenRouter stage after a Vertex refusal behaves as before', async () => {
     const h = harness({ vertex: () => new Response('boom', { status: 500 }) });
     await expect(
-      h.runtime.client!.complete({ ...req, input: 'x'.repeat(400_000) }),
+      h.runtime.client!.complete({ ...req, input: 'x'.repeat(499_000) }),
     ).rejects.toThrow('Request exceeds reserved budget');
     expect(h.vertexCalls).toHaveLength(1);
     h.runtime.close();
@@ -382,7 +382,7 @@ describe('Vertex first stage of the bulk channel', () => {
     it('on no stage is a final refusal: no OpenRouter call, no outage, the channel stays open', async () => {
       const h = harness({});
       const error = await h.runtime
-        .client!.complete({ ...req, withoutVertex: true, input: 'x'.repeat(400_000) })
+        .client!.complete({ ...req, withoutVertex: true, input: 'x'.repeat(700_000) })
         .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(BulkInputTooLarge);
       expect(error).not.toBeInstanceOf(BulkChannelUnavailable);

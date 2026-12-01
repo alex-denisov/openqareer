@@ -101,26 +101,15 @@ describe('цепочки без Vertex (выключен решением вла
     expect(labels(mechanic)).not.toContain('vertex');
   });
 
-  it('цепочки диалога и хвосты прежние', () => {
-    expect(labels('coach')).toEqual([
-      'openrouter:deepseek/deepseek-v4.1-flash-1017',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
-    ]);
-    expect(labels('coachFree')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-    ]);
+  it('цепочки диалога и хвосты: три разные модели OpenRouter, без Luna', () => {
+    const M1017 = 'openrouter:deepseek/deepseek-v4.1-flash-1017';
+    const V41 = 'openrouter:deepseek/deepseek-v4.1-flash';
+    const GLM = 'openrouter:z-ai/glm-5.3-flash';
+    expect(labels('coach')).toEqual([M1017, V41, GLM]);
+    expect(labels('coachFree')).toEqual([GLM, M1017, V41]);
     expect(labels('skillQuizzes')).toEqual(labels('coach'));
-    expect(labels('resumeParsing')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
-    ]);
-    expect(labels('experienceBullets')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openai:gpt-5.6-luna',
-    ]);
+    expect(labels('resumeParsing')).toEqual([M1017, V41, GLM]);
+    expect(labels('experienceBullets')).toEqual([GLM, M1017, V41]);
   });
 
   it('потолки Vertex: кандидату хватает времени на следующую ступень', () => {

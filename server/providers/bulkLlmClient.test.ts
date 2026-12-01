@@ -30,7 +30,7 @@ const req = {
 };
 function response(cost: number) {
   return Response.json({
-    model: 'deepseek/deepseek-v4-flash',
+    model: 'deepseek/deepseek-v4.1-flash-1017',
     provider: 'DeepInfra',
     choices: [{ message: { content: '{}' } }],
     usage: {
@@ -59,11 +59,12 @@ it('accounts actual cost and pins privacy, routing and reasoning', async () => {
   expect(result.usage.cost).toBe(0.013);
   expect(runtime.status().spentUsd).toBe(0.013);
   expect(body!.provider).toMatchObject({
-    only: ['streamlake/fp8', 'deepinfra/fp8', 'gmicloud/fp8'],
     allow_fallbacks: true,
     data_collection: 'deny',
     quantizations: ['fp8'],
+    sort: 'price',
   });
+  expect(body!.provider).not.toHaveProperty('only');
   expect(body!.reasoning).toEqual({ enabled: false });
   // 02.11: one input gave 25 % and 58 %; greedy sampling. No seed: streamlake has none and
   // `require_parameters` would drop it.
@@ -192,7 +193,7 @@ it('an upstream cost above reservation records actual charge and keeps dispatchi
   expect(calls).toBe(2);
   runtime.close();
 });
-it('routes through an ordered list of pinned providers so one price change or rate limit does not stop the work', async () => {
+it('routes through the fp8 pool under a price cap so one price change or rate limit does not stop the work', async () => {
   let body: {
     model: string;
     provider: { order: string[]; only: string[]; allow_fallbacks: boolean; max_price: unknown };
@@ -204,12 +205,12 @@ it('routes through an ordered list of pinned providers so one price change or ra
     }) as typeof fetch),
   );
   await runtime.client!.complete(req);
-  expect(body!.model).toBe('deepseek/deepseek-v4-flash');
+  expect(body!.model).toBe('deepseek/deepseek-v4.1-flash-1017');
   expect(body!.provider).toMatchObject({
-    order: ['streamlake/fp8', 'deepinfra/fp8', 'gmicloud/fp8'],
     allow_fallbacks: true,
-    max_price: { prompt: 0.15, completion: 0.3 },
+    max_price: { prompt: 0.12, completion: 0.5 },
   });
+  expect(body!.provider).not.toHaveProperty('order');
   runtime.close();
 });
 it('expires a hold left by a call that never settled after the TTL at the average settled call of its task, not at the cap (B556, 04.11)', async () => {
@@ -230,7 +231,7 @@ it('expires a hold left by a call that never settled after the TTL at the averag
     expect(runtime.status().heldUsd).toBe(0);
     mode = 'ok';
     // A worker stopped mid-call leaves its hold behind: that one waits for the TTL.
-    runtime.ledger.reserve({ ...req, model: 'deepseek/deepseek-v4-flash', provider: 'p' }, {
+    runtime.ledger.reserve({ ...req, model: 'deepseek/deepseek-v4.1-flash-1017', provider: 'p' }, {
       runUsd: 0.1,
       dayUsd: 0.1,
       monthUsd: 0.1,

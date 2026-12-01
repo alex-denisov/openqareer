@@ -149,7 +149,12 @@ describe('OpenRouter coach provider', () => {
       return routerResponse(JSON.stringify(validOutput));
     }, 'deepseek/deepseek-v4.1-flash');
     await provider.createTurn({ ...syntheticInput, dataClass: 'personal' }, 'idempotency-deny');
-    expect(calls[0]?.provider).toEqual({ data_collection: 'deny' });
+    expect(calls[0]?.provider).toMatchObject({
+      data_collection: 'deny',
+      quantizations: ['fp8'],
+      sort: 'price',
+      allow_fallbacks: true,
+    });
   });
 
   it('never sends a personal turn to a free model or pool', async () => {
