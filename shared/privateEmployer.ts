@@ -76,3 +76,13 @@ export function looksLikePersonName(raw: string): boolean {
 export function publicEmployerName(company: string, employerIsPerson?: boolean): string {
   return employerIsPerson === true || looksLikePersonName(company) ? PRIVATE_EMPLOYER : company;
 }
+
+/** Работодатель для письма: частное лицо и его маска не называются вовсе (B815). */
+export function namedEmployerOrNone(
+  company?: string,
+  employerIsPerson?: boolean,
+): string | undefined {
+  if (!company) return undefined;
+  const shown = publicEmployerName(company, employerIsPerson);
+  return shown === PRIVATE_EMPLOYER ? undefined : shown;
+}

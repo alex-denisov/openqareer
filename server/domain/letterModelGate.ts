@@ -8,6 +8,7 @@
 import { withWrittenAmounts } from './writtenAmounts';
 import { letterPlaceCheck, residenceClaims } from './letterPlaces';
 import { distortedWords } from './letterWordDistortion';
+import { belongsToSentence, ownedLines, type OwnedLine } from './letterNumberOwner';
 
 export interface LetterGateSources {
   /** Язык письма: латиница в начале русской фразы — имя, а в английской — обычное слово. */
@@ -188,6 +189,17 @@ function gluesGrowthToAmount(sentence: string, profileSentences: readonly string
 function hasForeignNumber(sentence: string, known: readonly Quantity[], backing: string): boolean {
   return quantities(sentence).some((wanted) => !known.some((item) => backedBy(wanted, item))) ||
     reversesTransition(sentence, backing);
+}
+
+/** B815: сумма из профиля стоит в письме рядом со своей компанией или своим фактом. */
+function movesAmount(sentence: string, profileLines: readonly OwnedLine[]): boolean {
+  return quantities(sentence)
+    .filter((wanted) => wanted.kind === 'amount')
+    .some((wanted) => {
+      const sources = profileLines.filter((line) =>
+        quantities(line.text).some((item) => backedBy(wanted, item)));
+      return sources.length > 0 && !sources.some((line) => belongsToSentence(sentence, line));
+    });
 }
 
 const WORD = /\p{L}[\p{L}\p{N}'’]*/gu;
@@ -397,9 +409,14 @@ export function reviewLetterBody(body: string, sources: LetterGateSources): Lett
     vacancyNames: sources.vacancyNames ?? [],
     ...(sources.residence ? { residence: sources.residence } : {}),
   });
+  const profileLines = ownedLines(sources.candidate).flatMap((line) =>
+    sentencesOf(line.text)
+      .filter((text) => !NEGATED.test(text))
+      .map((text) => ({ ...line, text })));
   const checked = sentences.flatMap((sentence) => {
+    const own = withoutVacancyText(sentence, sources.vacancy);
     const checks: readonly (readonly [LetterGateRule, boolean])[] = [
-      ['number', hasForeignNumber(withoutVacancyText(sentence, sources.vacancy), known, profile) || gluesGrowthToAmount(sentence, profileSentences)],
+      ['number', hasForeignNumber(own, known, profile) || gluesGrowthToAmount(sentence, profileSentences) || movesAmount(own, profileLines)],
       ['name', hasForeignName(sentence, names, language)],
       ['place', hasForeignPlace(sentence)],
     ];

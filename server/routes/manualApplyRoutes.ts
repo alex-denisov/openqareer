@@ -1,3 +1,4 @@
+import { publicEmployerName } from '../../shared/privateEmployer';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -271,7 +272,7 @@ function toItem(
     vacancyId,
     applicationId,
     title,
-    company,
+    company: publicEmployerName(company),
     url: manualApplyUrl(url),
     reason,
     host,
@@ -322,7 +323,7 @@ function vacancyFacts(
   const route = preferredApplySource(cluster);
   return {
     title: cluster.canonicalTitle,
-    company: cluster.canonicalCompany,
+    company: publicEmployerName(cluster.canonicalCompany, cluster.employerIsPerson),
     url: manualApplyUrl(route.url) ?? '',
     source: route.source ?? cluster.sources[0]?.sourceType ?? '',
     reason,
