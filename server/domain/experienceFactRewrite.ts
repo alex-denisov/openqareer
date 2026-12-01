@@ -338,6 +338,20 @@ function cleanBulletText(text: string): string {
   return flat && !/[.!?…]$/u.test(flat) ? `${flat}.` : flat;
 }
 
+/** Shortest piece of a fact id that may stand for the whole one. */
+const MIN_ID_PREFIX = 8;
+
+/**
+ * B814 (01.12): glm-5.3-flash returns the first eight characters of a fact id, and every bullet of
+ * such an answer lost its sources. A piece stands for a fact only when exactly one fact starts with it.
+ */
+function resolveFactId(id: string, statements: ReadonlyMap<string, string>): string | null {
+  if (statements.has(id)) return id;
+  if (id.length < MIN_ID_PREFIX) return null;
+  const matches = [...statements.keys()].filter((known) => known.startsWith(id));
+  return matches.length === 1 ? matches[0]! : null;
+}
+
 /**
  * A bullet that may reach the profile: cites known facts, has a sane length,
  * is no verbatim fragment, speaks without a subject, states only sourced
@@ -348,7 +362,9 @@ export function checkedBullet(
   statements: ReadonlyMap<string, string>,
   language: ProfileLanguage,
 ): ProposedBullet | null {
-  const sourceFactIds = [...new Set(bullet.sourceFactIds)].filter((id) => statements.has(id));
+  const sourceFactIds = [
+    ...new Set(bullet.sourceFactIds.flatMap((id) => resolveFactId(id, statements) ?? [])),
+  ];
   const text = cleanBulletText(bullet.text);
   if (sourceFactIds.length === 0) return null;
   if (text.length < MIN_BULLET_LENGTH || text.length > MAX_BULLET_LENGTH) return null;

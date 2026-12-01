@@ -25,11 +25,11 @@ describe('цепочки моделей по механикам (28.10)', () => 
     expect(labels('bulk').every((label) => label.startsWith('openrouter:'))).toBe(true);
   });
 
-  it('разбор резюме — только платные маршруты, luna первой', () => {
+  it('разбор резюме — только платные маршруты, GLM первой (решение владельца 26.11, B814)', () => {
     expect(labels('resumeParsing')).toEqual([
-      'openai:gpt-5.6-luna',
-      'openrouter:deepseek/deepseek-v4.1-flash',
       'openrouter:z-ai/glm-5.3-flash',
+      'openrouter:deepseek/deepseek-v4.1-flash',
+      'openai:gpt-5.6-luna',
     ]);
   });
 
@@ -76,9 +76,15 @@ describe('цепочки моделей по механикам (28.10)', () => 
       'openrouter:deepseek/deepseek-v4-flash',
       'openrouter:z-ai/glm-5.3-flash',
     ]);
-    for (const mechanic of ['experienceBullets', 'kpiImport'] as const) {
-      expect(labels(mechanic)).toEqual(['openai:gpt-5.6-luna', 'openrouter:z-ai/glm-5.3-flash']);
-    }
+    expect(labels('experienceBullets')).toEqual([
+      'openrouter:z-ai/glm-5.3-flash',
+      'openai:gpt-5.6-luna',
+    ]);
+    expect(labels('kpiImport')).toEqual([
+      'openrouter:z-ai/glm-5.3-flash',
+      'openrouter:deepseek/deepseek-v4.1-flash',
+      'openai:gpt-5.6-luna',
+    ]);
   });
 
   it('Vertex выключен решением владельца 20.11: он остаётся только последней ступенью письма', () => {

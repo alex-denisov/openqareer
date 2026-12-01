@@ -138,25 +138,23 @@ const WORK_RIGHT_CLAIM =
   /authori[sz]ed to work|right to work|eligible to work|work (?:permit|authori[sz]ation|visa)|visa sponsorship|residence (?:permit|visa)|golden visa|прав\p{L}* на работу|разрешени\p{L}* на работу|рабоч\p{L}* виз|вид\p{L}* на жительство/iu;
 
 /** Место жительства в письме — только город из контактов, право на работу — никогда. */
-function residenceCheck(residence: string | undefined): (sentence: string) => boolean {
-  const home = residence ?? '';
-  return (sentence) => {
-    if (WORK_RIGHT_CLAIM.test(sentence)) return true;
-    if (!RESIDENCE_CLAIM.test(sentence)) return false;
-    const named = PLACES.filter((place) => isMentioned(place, sentence));
-    return named.length === 0 ? !home : named.some((place) => !isMentioned(place, home));
-  };
+/**
+ * B641: где кандидат живёт и право на работу письмо не утверждает вовсе.
+ * Город профиля может быть городом поездки, а не статусом резидента.
+ */
+function residenceCheck(): (sentence: string) => boolean {
+  return (sentence) => WORK_RIGHT_CLAIM.test(sentence) || RESIDENCE_CLAIM.test(sentence);
 }
 
 /** B641: где кандидат живёт и право на работу письмо не утверждает — фразы, где это сказано. */
 export function residenceClaims(sentences: readonly string[]): readonly string[] {
-  const claims = residenceCheck(undefined);
+  const claims = residenceCheck();
   return sentences.filter((sentence) => claims(sentence));
 }
 
 /** Фраза называет место или обещает переезд, которых нет у кандидата. */
 export function letterPlaceCheck(sources: LetterPlaceSources): (sentence: string) => boolean {
-  const claimsResidence = residenceCheck(sources.residence);
+  const claimsResidence = residenceCheck();
   const placeCheck = ownPlaceCheck({
     ...sources,
     candidate: [...sources.candidate, ...(sources.residence ? [sources.residence] : [])],

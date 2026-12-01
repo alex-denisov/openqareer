@@ -83,3 +83,24 @@ describe('B801: анкета на сайте компании (o04b)', () => {
     expect(view.container.textContent).not.toContain('Ответьте');
   });
 });
+
+describe('B641: годы опыта, которых нет в профиле', () => {
+  it('поле пустое, помечено «нужно ответить», в поле подсказка с общим стажем', () => {
+    const questions = [{ id: 'y1', text: 'Сколько лет опыта: Бюджетирование?', required: true, kind: 'text' }];
+    const hinted = {
+      ...form,
+      formUrl: 'https://jobs.example.com/apply',
+      questions,
+      hints: [{ questionId: 'y1', text: 'Общий стаж по роли: 16 лет' }],
+    } as ApplicationQuestionnaire;
+    function Hinted() {
+      const visibility = useVisibilityQuestion();
+      return <FormStep state={{ ...state, form: hinted, draft: {} }} form={hinted} visibility={visibility} onSend={onSend} />;
+    }
+    view = mount(<Hinted />);
+    const field = view.container.querySelector<HTMLTextAreaElement>('#qa-y1')!;
+    expect(field.value).toBe('');
+    expect(field.placeholder).toBe('Общий стаж по роли: 16 лет');
+    expect(view.container.querySelector('.qa-q .tag.part')?.textContent).toBe('нужно ответить');
+  });
+});

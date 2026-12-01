@@ -58,6 +58,8 @@ export interface ApplicationQuestionnaire {
   readonly questions: readonly QuestionnaireQuestion[];
   readonly answers: readonly QuestionnaireAnswer[];
   readonly suggestions: readonly QuestionnaireSuggestion[];
+  /** B641: вопросы о годах, на которые профиль не отвечает: подсказка в поле, ответ даёт кандидат. */
+  readonly hints?: readonly QuestionnaireAnswer[];
   /** Готовых ответов и всего вопросов. */
   readonly answered: number;
   readonly total: number;

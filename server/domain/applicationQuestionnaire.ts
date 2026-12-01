@@ -9,7 +9,11 @@ import {
   type QuestionnaireQuestion,
   type QuestionnaireSuggestion,
 } from '../../shared/applicationQuestionnaire';
-import { experienceYearAnswers, type WorkplaceSkills } from './manualApplyQuestions';
+import {
+  experienceYearAnswers,
+  experienceYearHints,
+  type WorkplaceSkills,
+} from './manualApplyQuestions';
 import {
   isCityQuestion,
   profileAnswers,
@@ -265,6 +269,16 @@ function profileCityQuestions(input: QuestionnaireInput): ReadonlySet<string> {
 }
 
 /** Анкета для экрана: вопросы, ответы, подсказки и счётчики готовности. */
+/** Подсказки только у вопросов без ответа. Источник подставленного ответа виден, пока кандидат не написал своё. */
+function yearHints(
+  input: QuestionnaireInput,
+  answered: ReadonlySet<string>,
+): readonly QuestionnaireAnswer[] {
+  const open = input.questions.filter(({ id }) => !answered.has(id));
+  return experienceYearHints(open, input.experience ?? [], input.now ?? new Date());
+}
+
+/** Стёртый кандидатом ответ хранится пустым: из профиля он больше не подставляется. */
 export function buildQuestionnaire(input: QuestionnaireInput): ApplicationQuestionnaire {
   const cities = profileCityQuestions(input);
   const saved = cleanAnswers(
@@ -273,15 +287,13 @@ export function buildQuestionnaire(input: QuestionnaireInput): ApplicationQuesti
   );
   const contacts = profileAnswers(input.questions, input.facts ?? null);
   const taken = new Set(contacts.map((item) => item.questionId));
-  // Стёртый кандидатом ответ хранится пустым: из профиля он больше не подставляется.
   const cleared = new Set(
     input.answers
       .filter((answer) => !answer.text.trim() && !cities.has(answer.questionId))
       .map((answer) => answer.questionId),
   );
-  const answeredSaved = new Set(saved.map((answer) => answer.questionId));
   const open = input.questions.filter(
-    ({ id }) => !taken.has(id) && !cleared.has(id) && !answeredSaved.has(id),
+    ({ id }) => !taken.has(id) && !cleared.has(id) && !saved.some((a) => a.questionId === id),
   );
   const expected = input.profile?.salaryFloor
     ? salarySuggestions(input.questions, input.profile)
@@ -304,8 +316,8 @@ export function buildQuestionnaire(input: QuestionnaireInput): ApplicationQuesti
     formUrl: input.formUrl,
     questions: input.questions,
     answers,
-    // Источник у подставленного ответа виден, пока кандидат не написал своё.
     suggestions: fromProfile.filter((item) => texts.get(item.questionId) === item.text),
+    hints: yearHints(input, answered),
     answered: answers.length,
     total: input.questions.length,
     missingRequired: input.questions.filter(
