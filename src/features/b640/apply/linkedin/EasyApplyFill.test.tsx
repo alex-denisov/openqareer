@@ -1,12 +1,21 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { EasyApplyLine, easyApplyText } from './EasyApplyFill';
+import { EasyApplyLine, easyApplyAction, easyApplyText } from './EasyApplyFill';
 
 describe('B641: ответы в форме LinkedIn из .app', () => {
-  it('готовая форма — отправку нажимает кандидат в окне LinkedIn', () => {
+  it('готовая форма — кандидат проверяет её и подтверждает отправку в приложении', () => {
     expect(easyApplyText({ outcome: 'ready', failureCode: null, missing: 0 })).toBe(
-      'Ответы в форме LinkedIn. Проверьте их и нажмите «Submit application» в окне LinkedIn',
+      'Ответы в форме LinkedIn. Проверьте их в окне LinkedIn и нажмите «Отправить в LinkedIn»',
     );
+    expect(easyApplyAction({ kind: 'done', outcome: 'ready', text: '' })).toBe('send');
+    expect(easyApplyAction({ kind: 'idle' })).toBe('fill');
+    expect(easyApplyAction({ kind: 'done', outcome: 'needs_candidate', text: '' })).toBe('fill');
+  });
+
+  it('отправка не прошла — кандидату путь в вакансию, без кодов', () => {
+    expect(
+      easyApplyText({ outcome: 'failed', failureCode: 'form_timeout', missing: 0 }, true),
+    ).toBe('Отклик не отправился. Откройте вакансию и отправьте в ней');
   });
 
   it('оставшиеся вопросы кандидат заполняет сам', () => {

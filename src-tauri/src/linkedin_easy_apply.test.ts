@@ -42,7 +42,7 @@ const FORM = `
   </section>
 </div>`;
 
-function page(html: string, url = JOB) {
+function page(html: string, url = JOB, submit = false) {
   const { window } = new JSDOM(`<body>${html}</body>`, { url, runScripts: 'outside-only' });
   window.Element.prototype.getClientRects = function (this: Element) {
     return (this.closest('[hidden]') ? [] : [{}]) as unknown as DOMRectList;
@@ -56,15 +56,18 @@ function page(html: string, url = JOB) {
   doc.getElementById('n1')?.addEventListener('click', () => show('s2', 's1'));
   doc.getElementById('n2')?.addEventListener('click', () => show('s3', 's2'));
   let submitted = false;
-  doc.getElementById('submit')?.addEventListener('click', () => (submitted = true));
-  const script = SCRIPT.replace('__OQ_EASY_APPLY__', () => JSON.stringify(ACT));
+  doc.getElementById('submit')?.addEventListener('click', () => {
+    submitted = true;
+    doc.getElementById('s3')!.textContent = 'Your application was sent to Acme';
+  });
+  const script = SCRIPT.replace('__OQ_EASY_APPLY__', () => JSON.stringify({ ...ACT, submit }));
   const step = () => (window.eval(script) as { code: string; missing?: number }).code;
   const run = () => {
     const codes: string[] = [];
     for (let i = 0; i < 12; i += 1) {
       const code = step();
       codes.push(code);
-      if (!['opening', 'next', 'waiting'].includes(code)) break;
+      if (!['opening', 'next', 'waiting', 'submitting'].includes(code)) break;
     }
     return codes;
   };
@@ -79,6 +82,7 @@ describe('B641: ответы в форме Easy Apply в окне LinkedIn пр�
     expect(codes.at(-1)).toBe('ready');
     expect(codes[0]).toBe('opening');
     expect(p.value('ph')).toBe('+7 965 193 6059');
+    expect(p.value('ct')).toBe('Москва');
     expect(p.value('yr')).toBe('14');
     expect((p.doc.getElementById('rn') as HTMLInputElement).checked).toBe(true);
     expect(p.value('sp')).toBe('Yes');
@@ -86,10 +90,13 @@ describe('B641: ответы в форме Easy Apply в окне LinkedIn пр�
     expect(p.submitted()).toBe(false);
   });
 
-  it('не переписывает то, что LinkedIn уже подставил', () => {
-    const p = page(FORM);
+  it('город ставит из профиля поверх подставленного LinkedIn, прочее не переписывает', () => {
+    const p = page(
+      FORM.replace('<input id="ph" required>', '<input id="ph" required value="+971 50">'),
+    );
     p.run();
-    expect(p.value('ct')).toBe('Dubai');
+    expect(p.value('ct')).toBe('Москва');
+    expect(p.value('ph')).toBe('+971 50');
   });
 
   it('незнакомый обязательный вопрос оставляет кандидату', () => {
@@ -103,6 +110,19 @@ describe('B641: ответы в форме Easy Apply в окне LinkedIn пр�
   it('вне LinkedIn и на странице входа ничего не делает', () => {
     expect(page(FORM, 'https://example.com/jobs/view/1/').step()).toBe('off_page');
     expect(page(FORM, 'https://www.linkedin.com/login').step()).toBe('signed_out');
+  });
+
+  it('по подтверждению кандидата нажимает «Submit application» и видит отправку', () => {
+    const p = page(FORM, JOB, true);
+    const codes = p.run();
+    expect(p.submitted()).toBe(true);
+    expect(codes.at(-1)).toBe('already_sent');
+  });
+
+  it('без подтверждения и с пустым обязательным вопросом не отправляет', () => {
+    const p = page(FORM.replace('with Team Management', 'with Kubernetes'), JOB, true);
+    expect(p.run().at(-1)).toBe('needs_candidate');
+    expect(p.submitted()).toBe(false);
   });
 
   it('скрипт не отправляет форму и не ходит в сеть', () => {

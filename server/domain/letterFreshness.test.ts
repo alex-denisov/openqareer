@@ -49,4 +49,14 @@ describe('письмо и текущие факты профиля', () => {
       profileChanged: true,
     });
   });
+
+  it('B641: письмо с «Dubai-based» или правом на работу устарело, даже по тому же профилю', () => {
+    const body = 'As a Dubai-based technology leader, I scaled teams.';
+    const mark = letterFactMark(before, body, []);
+    expect(letterFreshness(before, body, [], mark).factsChanged).toBe(true);
+    expect(
+      letterFreshness(before, 'I am authorized to work in the UAE.', [], null).factsChanged,
+    ).toBe(true);
+    expect(letterFreshness(before, 'I scaled teams in Dubai.', [], mark).factsChanged).toBe(false);
+  });
 });
