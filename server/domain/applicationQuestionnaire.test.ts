@@ -184,6 +184,27 @@ describe('B641: готовность анкеты', () => {
     expect(view.state).toBe('none');
   });
 
+  it('B641: «Город» равен городу профиля, старый сохранённый ответ не держится', () => {
+    const questions: QuestionnaireQuestion[] = [
+      { id: 'std-city', text: 'Город', required: true, kind: 'text' },
+      { id: 'li-city', text: 'City', required: true, kind: 'text' },
+    ];
+    const answers = [
+      { questionId: 'std-city', text: 'Dubai' },
+      { questionId: 'li-city', text: 'Dubai' },
+    ];
+    const base = {
+      vacancyId: 'v1', state: 'ready' as const, formUrl: null, questions, answers,
+      profile: null, readAt: null, submittedAt: null,
+    };
+    const moved = buildQuestionnaire({ ...base, facts: { location: 'Москва, Россия' } });
+    expect(moved.answers.map(({ text }) => text)).toEqual(['Москва', 'Москва']);
+    // Без города в профиле город не выдумывается: остаётся то, что кандидат написал в анкете.
+    const none = buildQuestionnaire({ ...base, facts: {} });
+    expect(none.answers.map(({ text }) => text)).toEqual(['Dubai', 'Dubai']);
+    expect(buildQuestionnaire({ ...base, answers: [], facts: {} }).answers).toEqual([]);
+  });
+
   it('B641: годы опыта из мест работы профиля подставляются в сохранённую анкету', () => {
     const questions: QuestionnaireQuestion[] = [
       { id: 'std-years-a', text: 'Сколько лет опыта: Управление командой?', required: true, kind: 'text' },

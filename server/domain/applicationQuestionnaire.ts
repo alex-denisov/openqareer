@@ -10,7 +10,11 @@ import {
   type QuestionnaireSuggestion,
 } from '../../shared/applicationQuestionnaire';
 import { experienceYearAnswers, type WorkplaceSkills } from './manualApplyQuestions';
-import { profileAnswers, type QuestionnaireProfileFacts } from './questionnaireProfileAnswers';
+import {
+  isCityQuestion,
+  profileAnswers,
+  type QuestionnaireProfileFacts,
+} from './questionnaireProfileAnswers';
 import { salaryMarketAnswers, type SalaryMarketInput } from './salaryMarketAnswer';
 import { isSalaryExpectation } from './salaryQuestion';
 import { workRightAnswers } from './workRightAnswers';
@@ -254,14 +258,26 @@ function withProfileAnswers(
   });
 }
 
+/** Город есть в профиле — ответ только из него: сохранённый устаревает, когда кандидат сменил город. */
+function profileCityQuestions(input: QuestionnaireInput): ReadonlySet<string> {
+  if (!input.facts?.location?.trim()) return new Set();
+  return new Set(input.questions.filter(isCityQuestion).map(({ id }) => id));
+}
+
 /** Анкета для экрана: вопросы, ответы, подсказки и счётчики готовности. */
 export function buildQuestionnaire(input: QuestionnaireInput): ApplicationQuestionnaire {
-  const saved = cleanAnswers(input.questions, input.answers);
+  const cities = profileCityQuestions(input);
+  const saved = cleanAnswers(
+    input.questions,
+    input.answers.filter(({ questionId }) => !cities.has(questionId)),
+  );
   const contacts = profileAnswers(input.questions, input.facts ?? null);
   const taken = new Set(contacts.map((item) => item.questionId));
   // Стёртый кандидатом ответ хранится пустым: из профиля он больше не подставляется.
   const cleared = new Set(
-    input.answers.filter((answer) => !answer.text.trim()).map((answer) => answer.questionId),
+    input.answers
+      .filter((answer) => !answer.text.trim() && !cities.has(answer.questionId))
+      .map((answer) => answer.questionId),
   );
   const answeredSaved = new Set(saved.map((answer) => answer.questionId));
   const open = input.questions.filter(

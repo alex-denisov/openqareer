@@ -14,7 +14,7 @@ import {
 } from '../candidate/sqliteTextVariantRepository';
 import { normalizeWish, wishInstruction } from '../domain/textVariants';
 import { letterFactSource } from '../domain/letterFreshness';
-import { unbackedLetterNumbers } from '../domain/letterModelGate';
+import { letterResidenceClaims, unbackedLetterNumbers } from '../domain/letterModelGate';
 import { letterVacancyTexts } from './letterDraftRoutes';
 import { requireCabinetB640 } from './cabinetB640Flag';
 import type { RouteDeps } from './deps';
@@ -84,7 +84,7 @@ function candidateOf(deps: BoundDeps, request: FastifyRequest, reply: FastifyRep
   return principal.candidate.id;
 }
 
-/** Вариант письма с числом, которое профиль больше не подтверждает, не предлагается. */
+/** Вариант письма с неподтверждённым числом или словами о месте жительства не предлагается. */
 function currentVariants(deps: BoundDeps, subject: TextSubject): TextVariantList {
   const list = deps.variants.list(subject);
   if (subject.kind !== 'letter' || list.variants.length === 0) return list;
@@ -93,7 +93,9 @@ function currentVariants(deps: BoundDeps, subject: TextSubject): TextVariantList
   return {
     ...list,
     variants: list.variants.filter(
-      (variant) => unbackedLetterNumbers(variant.text, lines, vacancy).length === 0,
+      (variant) =>
+        unbackedLetterNumbers(variant.text, lines, vacancy).length === 0 &&
+        letterResidenceClaims(variant.text).length === 0,
     ),
   };
 }
