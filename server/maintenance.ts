@@ -7,6 +7,11 @@ import {
   PlacementBackfill,
   PlacementBackfillTicker,
 } from './companyDirectory/placement/placementBackfill';
+import {
+  CompanySummaryBuilder,
+  CompanySummaryTicker,
+  PlacementWithSummaryTicker,
+} from './companyDirectory/adminCompanies/summaryBuilder';
 import { CareersPrune, CareersPruneTicker } from './companyDirectory/siteDiscovery/careersPrune';
 import {
   AggregatorCompanyBackfill,
@@ -300,7 +305,21 @@ const worker = new MaintenanceWorker({
   // B643-3: размещения компаний; откат — OPENQAREER_COMPANY_PLACEMENT_OFF=1.
   ...(process.env.OPENQAREER_COMPANY_PLACEMENT_OFF === '1'
     ? {}
-    : { placements: new PlacementBackfillTicker(new PlacementBackfill(semanticDatabase)) }),
+    : {
+        placements:
+          process.env.OPENQAREER_COMPANY_ADMIN_SUMMARY_OFF === '1'
+            ? new PlacementBackfillTicker(new PlacementBackfill(semanticDatabase))
+            : // B817: the admin company summary shares this tick; off — OPENQAREER_COMPANY_ADMIN_SUMMARY_OFF=1.
+              new PlacementWithSummaryTicker(
+                new PlacementBackfill(semanticDatabase),
+                new CompanySummaryTicker(new CompanySummaryBuilder(semanticDatabase)),
+                {
+                  onPass: (report) => log.info({ ...report }, 'company-admin-summary-pass'),
+                  onError: (error) =>
+                    log.error({ reason: describeFailure(error) }, 'company-admin-summary-failed'),
+                },
+              ),
+      }),
   // B643-8: компания для строк агрегаторов по точному имени; откат — OPENQAREER_AGGREGATOR_COMPANY_OFF=1.
   ...(process.env.OPENQAREER_COMPANY_PLACEMENT_OFF === '1' ||
   process.env.OPENQAREER_AGGREGATOR_COMPANY_OFF === '1'
