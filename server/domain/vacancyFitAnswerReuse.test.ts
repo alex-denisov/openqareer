@@ -6,6 +6,7 @@ import type { BulkLlmClient, BulkLlmInput } from '../providers/bulkLlmClient';
 import { VacancyMechanicsRuntime } from './vacancyMechanicsRuntime';
 import type { VacancyFitInput } from './vacancyFit';
 import { vacancyDescriptionHash } from './vacancyRequirements';
+import { OWN_VACANCY_ID_PREFIX } from '../../shared/b640OwnVacancy';
 
 const unknownGate = (reason: string) => ({ status: 'unknown' as const, reason });
 
@@ -85,5 +86,20 @@ describe('a fit whose model request did not change is re-evaluated in code (01.1
     runtime.enqueue(input({ checkedFactIds: ['fact-1'] }));
     await runtime.runNext(client);
     expect(fitCalls()).toBe(2);
+  });
+  it.each(['candidate', 'vacancy'] as const)('a %s removed while the model answers leaves no stored answer behind', async (removed) => {
+    const runtime = setup(); const { client } = countingClient();
+    // forgetVacancy reaches the candidate's own vacancies (B676), so the vacancy is one of those.
+    const source = input({ vacancyId: `${OWN_VACANCY_ID_PREFIX}reuse` });
+    const removing = { complete: async (request: BulkLlmInput) => {
+      if (request.task !== 'vacancy-requirements') {
+        if (removed === 'candidate') runtime.fit.deleteCandidate(source.candidateId);
+        else runtime.fit.forgetVacancy(source.candidateId, source.vacancyId);
+      }
+      return client.complete(request);
+    } } as unknown as BulkLlmClient;
+    runtime.enqueue(source);
+    await runtime.runNext(removing);
+    expect(runtime.database.prepare('SELECT COUNT(*) AS n FROM vacancy_fit_answers').get()).toEqual({ n: 0 });
   });
 });
