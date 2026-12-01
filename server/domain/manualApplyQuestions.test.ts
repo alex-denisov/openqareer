@@ -111,6 +111,20 @@ describe('типовые вопросы ручного отклика', () => {
       expect(budget?.text).toBe('3');
     });
 
+    it('навык, названный в тексте места работы, считается по датам этого места', () => {
+      const named = [
+        {
+          startDate: '2019-01',
+          endDate: '2022-12',
+          current: false,
+          title: 'CTO',
+          texts: ['Перевёл платформу на Kubernetes и AWS, внедрил CI/CD.'],
+        },
+      ];
+      const answers = skillYearAnswers(['Kubernetes', 'aws', 'CI/CD', 'Go'], named, NOW);
+      expect(answers.map(({ text }) => text)).toEqual(['4', '4', '4']);
+    });
+
     it('без данных в профиле вопрос остаётся пустым', () => {
       expect(skillYearAnswers(['Управление подрядчиками', 'Kafka'], places, NOW)).toEqual([]);
     });

@@ -148,6 +148,12 @@ function residenceCheck(residence: string | undefined): (sentence: string) => bo
   };
 }
 
+/** B641: где кандидат живёт и право на работу письмо не утверждает — фразы, где это сказано. */
+export function residenceClaims(sentences: readonly string[]): readonly string[] {
+  const claims = residenceCheck(undefined);
+  return sentences.filter((sentence) => claims(sentence));
+}
+
 /** Фраза называет место или обещает переезд, которых нет у кандидата. */
 export function letterPlaceCheck(sources: LetterPlaceSources): (sentence: string) => boolean {
   const claimsResidence = residenceCheck(sources.residence);

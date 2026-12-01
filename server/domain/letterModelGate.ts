@@ -6,7 +6,7 @@
  * и термины направления не отклоняются. Цифры прописью и слово в начале фразы не проверяются.
  */
 import { withWrittenAmounts } from './writtenAmounts';
-import { letterPlaceCheck } from './letterPlaces';
+import { letterPlaceCheck, residenceClaims } from './letterPlaces';
 import { distortedWords } from './letterWordDistortion';
 
 export interface LetterGateSources {
@@ -340,6 +340,11 @@ function sentencesOf(body: string): string[] {
     .split(/(?<=[.!?…])(?:(?<!(?:тыс|млн|млрд|руб|долл)\.)\s+|\s+(?=\p{Lu}))|\n+/u)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/** B641: фразы письма о месте жительства или праве на работу. */
+export function letterResidenceClaims(body: string): readonly string[] {
+  return residenceClaims(sentencesOf(body));
 }
 
 /** Название вакансии цитируется как есть: его числа и слова — не заслуги кандидата. */

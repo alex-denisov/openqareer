@@ -198,13 +198,14 @@ export function OpenVacancy({ url }: { readonly url: string | null }) {
 }
 
 /** Ответы анкеты, их готовность и «Ответить в LinkedIn» в .app (B641). */
-function useAnswers(url: string | null, questionnaire: QuestionnaireState) {
+function useAnswers(url: string | null, questionnaire: QuestionnaireState, onSent: () => void) {
   const questions = questionnaire.form?.questions ?? [];
   const ready = readiness(questions, questionnaire.draft);
   const easy = useEasyApplyFill({
     url,
     payload: () => easyApplyPayload(questions, questionnaire.draft),
     primary: ready.missingRequired === 0,
+    onSent,
   });
   return { questions, ready, easy };
 }
@@ -221,7 +222,7 @@ export function ManualSendStep({
 }: ManualSendStepProps) {
   const { item, refresh } = manual;
   const { closing, close } = useClosing(item.vacancyId);
-  const { questions, ready, easy } = useAnswers(item.url, questionnaire);
+  const { questions, ready, easy } = useAnswers(item.url, questionnaire, () => close('sent'));
   // Вернулись с ответов: состояние очереди на сервере уже другое.
   useEffect(refresh, [refresh]);
 

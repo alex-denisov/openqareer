@@ -52,12 +52,16 @@ pub struct EasyApplyRequest {
     pub job_id: String,
     pub fields: Vec<EasyApplyField>,
     pub answers: Vec<EasyApplyAnswer>,
+    /// The candidate pressed «Отправить в LinkedIn»: the script presses «Submit application».
+    #[serde(default)]
+    pub submit: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct EasyApplyReport {
-    /// `ready` (stopped at «Submit application»), `needs_candidate` or `failed`.
+    /// `ready` (stopped at «Submit application»), `sent` (only on the candidate's
+    /// confirmation), `needs_candidate` or `failed`.
     pub outcome: String,
     pub failure_code: Option<String>,
     /// Required fields the candidate still fills on the current step.
@@ -109,7 +113,11 @@ pub fn job_url(job_id: &str) -> String {
 }
 
 pub fn step_script(request: &EasyApplyRequest) -> String {
-    let act = serde_json::json!({ "fields": request.fields, "answers": request.answers });
+    let act = serde_json::json!({
+        "fields": request.fields,
+        "answers": request.answers,
+        "submit": request.submit,
+    });
     SCRIPT.replacen(ACT_MARK, &act.to_string(), 1)
 }
 
@@ -128,13 +136,23 @@ enum Step {
     Done(EasyApplyReport),
 }
 
-fn step_of(raw: &str) -> Step {
+fn sent() -> EasyApplyReport {
+    EasyApplyReport {
+        outcome: "sent".into(),
+        failure_code: None,
+        missing: 0,
+    }
+}
+
+fn step_of(raw: &str, submit: bool) -> Step {
     let Ok(answer) = serde_json::from_str::<StepAnswer>(raw) else {
         return Step::Done(EasyApplyReport::failed("step_shape"));
     };
     match answer.code.as_str() {
         "waiting" => Step::Again,
         "opening" | "next" => Step::Advanced,
+        "submitting" if submit => Step::Advanced,
+        "already_sent" | "already_applied" if submit => Step::Done(sent()),
         "ready" => Step::Done(EasyApplyReport {
             outcome: "ready".into(),
             failure_code: None,
@@ -168,7 +186,7 @@ impl Drop for Guard {
     }
 }
 
-async fn drive(window: &tauri::Webview, script: &str) -> EasyApplyReport {
+async fn drive(window: &tauri::Webview, script: &str, submit: bool) -> EasyApplyReport {
     let deadline = tokio::time::Instant::now() + RUN_WAIT;
     let mut steps = 0;
     loop {
@@ -179,7 +197,7 @@ async fn drive(window: &tauri::Webview, script: &str) -> EasyApplyReport {
             return EasyApplyReport::failed("target_redirect_rejected");
         }
         let step = match eval_json(window, script).await {
-            Ok(raw) => step_of(&raw),
+            Ok(raw) => step_of(&raw, submit),
             Err(error) if is_transient_eval_error(&error) => Step::Again,
             Err(_) => Step::Done(EasyApplyReport::failed("script_error")),
         };
@@ -223,7 +241,7 @@ pub async fn run_easy_apply(
     };
     read_fresh_session_page(app, &page).await?;
     let window = app.get_webview(label).ok_or("session_window_missing")?;
-    let report = drive(&window, &step_script(&request)).await;
+    let report = drive(&window, &step_script(&request), request.submit).await;
     let detail = report.failure_code.as_deref().unwrap_or(&report.outcome);
     let _ = append_connector_diagnostic(app, "linkedin-easy-apply", "result", Some(detail));
     Ok(report)
@@ -252,6 +270,7 @@ mod tests {
                 text: "Why?".into(),
                 value: "Because".into(),
             }],
+            submit: false,
         }
     }
 
@@ -292,23 +311,41 @@ mod tests {
 
     #[test]
     fn stops_at_submit_and_never_reports_sent() {
-        assert_eq!(step_of(r#"{"code":"waiting"}"#), Step::Again);
-        assert_eq!(step_of(r#"{"code":"next"}"#), Step::Advanced);
-        let Step::Done(ready) = step_of(r#"{"code":"ready"}"#) else {
+        assert_eq!(step_of(r#"{"code":"waiting"}"#, false), Step::Again);
+        assert_eq!(step_of(r#"{"code":"next"}"#, false), Step::Advanced);
+        let Step::Done(ready) = step_of(r#"{"code":"ready"}"#, false) else {
             panic!("ready ends the run");
         };
         assert_eq!(ready.outcome, "ready");
-        let Step::Done(left) = step_of(r#"{"code":"needs_candidate","missing":2}"#) else {
+        let Step::Done(left) = step_of(r#"{"code":"needs_candidate","missing":2}"#, false) else {
             panic!("needs_candidate ends the run");
         };
         assert_eq!(
             (left.outcome.as_str(), left.missing),
             ("needs_candidate", 2)
         );
-        let Step::Done(odd) = step_of("null") else {
+        let Step::Done(odd) = step_of("null", false) else {
             panic!("bad shape ends the run");
         };
         assert_eq!(odd.failure_code.as_deref(), Some("step_shape"));
+    }
+
+    #[test]
+    fn reports_sent_only_when_the_candidate_confirmed() {
+        assert_eq!(step_of(r#"{"code":"submitting"}"#, true), Step::Advanced);
+        assert_eq!(
+            step_of(r#"{"code":"already_sent"}"#, true),
+            Step::Done(sent())
+        );
+        let Step::Done(unasked) = step_of(r#"{"code":"submitting"}"#, false) else {
+            panic!("an unasked submit ends the run");
+        };
+        assert_eq!(unasked.outcome, "failed");
+        assert!(step_script(&EasyApplyRequest {
+            submit: true,
+            ..request("1")
+        })
+        .contains(r#""submit":true"#));
     }
 
     #[test]

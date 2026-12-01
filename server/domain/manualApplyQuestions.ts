@@ -134,10 +134,18 @@ function showsSkill(skill: string, place: WorkplaceSkills): boolean {
   );
   if (listed) return true;
   if (canonical === TEAM_SKILL && (place.teamSize ?? 0) > 0) return true;
-  const matcher = managementSkillMatcher(skill);
+  const matcher = managementSkillMatcher(skill) ?? namedSkill(skill);
   return matcher
     ? [place.title ?? '', ...(place.texts ?? [])].some((text) => matcher.test(text))
     : false;
+}
+
+/** Навык, названный словом в должности или текстах: «Kubernetes», «CI/CD»; не часть другого слова. */
+function namedSkill(skill: string): RegExp | null {
+  const name = skill.trim();
+  if (name.length < 2) return null;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu');
 }
 
 function yearsOf(skill: string, places: readonly WorkplaceSkills[], now: Date): number {
