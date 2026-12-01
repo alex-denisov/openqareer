@@ -342,6 +342,27 @@ export class VacancyMechanicsRuntime {
     } else if (this.fit.complete(job, result, undefined, resolved, outcome.answeredBy)) this.stats.completed += 1;
   }
 
+  /**
+   * 01.12: the same request bytes were answered before — gates, confirmed facts or the profile
+   * context changed, which code applies; the stored answer is re-evaluated, no model call.
+   */
+  private async storedOrAsked(
+    client: BulkCompletion,
+    resolved: VacancyFitInput,
+    outcome: AssessmentOutcome,
+    request: Parameters<BulkCompletion['complete']>[0],
+  ) {
+    const stored = this.fit.answers.get(resolved.candidateId, request);
+    if (stored !== undefined && (request.accept?.(stored) ?? true)) {
+      outcome.answeredBy = 'stored answer';
+      return { content: stored };
+    }
+    const answer = await client.complete(request);
+    if (answer.provider && answer.model) outcome.answeredBy = `${answer.provider} ${answer.model}`;
+    this.fit.answers.put(resolved.candidateId, resolved.vacancyId, request, answer.content);
+    return answer;
+  }
+
   /** The fit assessor with what happened to its call: the failure class names the row (B562-r). */
   private trackedAssessor(
     client: BulkCompletion | null,
@@ -351,11 +372,7 @@ export class VacancyMechanicsRuntime {
     const outcome: AssessmentOutcome = { staleProfile: false, budgetPaused: false, channelDown: false, returned: false, invalid: false, answeredBy: null, tooLarge: false };
     const base = client
       ? createVacancyFitAssessor({
-          complete: async (request) => {
-            const answer = await client.complete(request);
-            if (answer.provider && answer.model) outcome.answeredBy = `${answer.provider} ${answer.model}`;
-            return answer;
-          },
+          complete: (request) => this.storedOrAsked(client, resolved, outcome, request),
         }, runId)
       : undefined;
     const assessor = base
