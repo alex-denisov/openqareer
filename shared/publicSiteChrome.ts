@@ -95,7 +95,8 @@ export const PLAN_BAR = {
   href: '/tariffs',
 } as const;
 
-export const OPERATOR_LINE = 'ИНН 774315089677';
+export const OPERATOR_REGISTRY_NUMBER = '77-26-562518';
+export const OPERATOR_LINE = `ИНН 774315089677 · оператор ПДн № ${OPERATOR_REGISTRY_NUMBER}`;
 export const SUPPORT_CONTACT = 'support@openqareer.com';
 
 /** The nav section a public path belongs to, for `aria-current`. */

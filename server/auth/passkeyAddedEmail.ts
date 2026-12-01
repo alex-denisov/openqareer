@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PasskeyAddedDelivery } from './authTypes';
+import { privacyFooterHtml } from './emailPrivacyFooter';
 
 interface PasskeyAddedNotifierOptions {
   readonly apiKey: string;
@@ -61,6 +62,7 @@ function passkeyAddedHtml(
       <p style="margin:0 0 24px;font-size:16px;line-height:1.5">В ваш аккаунт openqareer добавлен вход по Touch ID / Face ID${device}.</p>
       <a href="${escapeHtml(securityUrl)}" style="display:inline-block;padding:12px 18px;border-radius:12px;background:#2f6f62;color:#ffffff;text-decoration:none;font-weight:700">Вход и безопасность</a>
       <p style="margin:24px 0 0;color:#60736e;font-size:13px;line-height:1.5">Если это были не вы, смените пароль: при сбросе пароля все ключи входа удаляются.</p>
+      ${privacyFooterHtml()}
     </main>
   </body>
 </html>`;

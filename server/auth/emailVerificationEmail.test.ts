@@ -36,7 +36,7 @@ describe('email verification message', () => {
 
   it('uses the approved Russian message with the six-digit code', () => {
     expect(emailVerificationEmailText('012345')).toBe(
-      'Ваш код подтверждения: 012345. Он действует 15 минут. Если это были не вы — просто проигнорируйте письмо.',
+      'Ваш код подтверждения: 012345. Он действует 15 минут. Если это были не вы, проигнорируйте письмо.\n\nПолитика обработки персональных данных: https://openqareer.com/legal/privacy',
     );
   });
 

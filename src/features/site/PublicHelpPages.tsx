@@ -3,6 +3,7 @@ import { SiteLink } from './SiteLink';
 import { preloadAuthPages } from './authPagesLoader';
 import { PublicFooter, PublicHeader } from './PublicSiteChrome';
 import {
+  OPERATOR_REGISTRY_NUMBER,
   OPERATOR_TAX_ID,
   SUPPORT_EMAIL,
   TELEGRAM_BOT_URL,
@@ -112,6 +113,22 @@ function SupportChannels() {
   );
 }
 
+function OperatorRequisites() {
+  return (
+    <div className="ps-req">
+      <b>Реквизиты</b>
+      <span>
+        ИП, ИНН {OPERATOR_TAX_ID}, номер в реестре операторов персональных данных{' '}
+        {OPERATOR_REGISTRY_NUMBER}
+      </span>
+      <span>
+        Документы: <a href="/legal/terms">соглашение</a>,{' '}
+        <a href="/legal/privacy">персональные данные</a>.
+      </span>
+    </div>
+  );
+}
+
 function SupportExtras({ onNavigate }: { onNavigate: (p: string) => void }) {
   return (
     <>
@@ -150,14 +167,7 @@ function SupportExtras({ onNavigate }: { onNavigate: (p: string) => void }) {
           </SiteLink>
         </div>
       </div>
-      <div className="ps-req">
-        <b>Реквизиты</b>
-        <span>ИП, ИНН {OPERATOR_TAX_ID}</span>
-        <span>
-          Документы: <a href="/legal/terms">соглашение</a>,{' '}
-          <a href="/legal/privacy">персональные данные</a>.
-        </span>
-      </div>
+      <OperatorRequisites />
     </>
   );
 }

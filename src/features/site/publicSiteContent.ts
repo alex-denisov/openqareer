@@ -12,6 +12,7 @@ export const SUPPORT_EMAIL = 'support@openqareer.com';
 export const TELEGRAM_BOT_URL = 'https://t.me/openqareer_bot';
 export const TELEGRAM_COMMUNITY_URL = 'https://t.me/+i1xBvvPP7w43MWMy';
 export const OPERATOR_TAX_ID = '774315089677';
+export const OPERATOR_REGISTRY_NUMBER = '77-26-562518';
 export const ORG_ID = `${SITE_ORIGIN}/#org`;
 export const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
 
