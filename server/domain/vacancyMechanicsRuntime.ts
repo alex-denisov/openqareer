@@ -6,7 +6,7 @@ import { writeBriefly } from '../data/sqliteBriefLock';
 import { isSqliteBusy } from '../data/sqliteBusyRetry';
 import type { VacancyFitFailure, VacancyFitResult, VacancyFitView } from '../../shared/vacancyFit';
 import { SqliteVacancyRequirementsStore } from '../data/sqliteVacancyRequirementsStore';
-import { FIT_INPUT_TOO_LARGE, SqliteVacancyFitStore, type FitEnqueueOptions } from '../data/sqliteVacancyFitStore';
+import { FIT_INPUT_TOO_LARGE, SqliteVacancyFitStore, type FitEnqueueOptions, type VacancyFitJob } from '../data/sqliteVacancyFitStore';
 import { SealedText } from '../data/sealedText';
 import { extractVacancyRequirements, extractVacancyRequirementsWithFallback, vacancyDescriptionHash, VacancyRequirementsPausedError, VACANCY_REQUIREMENTS_EXTRACTOR_VERSION, type VacancyRequirement } from './vacancyRequirements';
 import { labelVacancyRequirement } from './vacancyRequirementLabel';
@@ -317,7 +317,7 @@ export class VacancyMechanicsRuntime {
         return Boolean(extracted);
       }
       const resolved = { ...job.input, requirements: requirements.requirements };
-      const { assessor, outcome } = this.trackedAssessor(client, runId, resolved);
+      const { assessor, outcome } = this.trackedAssessor(client, job, runId, resolved);
       const result = await assessVacancyFit(resolved, assessor);
       this.settleAssessment(job, resolved, result, outcome, Boolean(client));
     } catch (error) {
@@ -342,20 +342,39 @@ export class VacancyMechanicsRuntime {
     } else if (this.fit.complete(job, result, undefined, resolved, outcome.answeredBy)) this.stats.completed += 1;
   }
 
+  /**
+   * 01.12: the same request bytes were answered before — gates, confirmed facts or the profile
+   * context changed, which code applies; the stored answer is re-evaluated, no model call.
+   */
+  private async storedOrAsked(
+    client: BulkCompletion,
+    job: VacancyFitJob,
+    resolved: VacancyFitInput,
+    outcome: AssessmentOutcome,
+    request: Parameters<BulkCompletion['complete']>[0],
+  ) {
+    const stored = this.fit.answers.get(resolved.candidateId, request);
+    if (stored !== undefined && (request.accept?.(stored) ?? true)) {
+      outcome.answeredBy = 'stored answer';
+      return { content: stored };
+    }
+    const answer = await client.complete(request);
+    if (answer.provider && answer.model) outcome.answeredBy = `${answer.provider} ${answer.model}`;
+    this.fit.storeAnswer(job, request, answer.content);
+    return answer;
+  }
+
   /** The fit assessor with what happened to its call: the failure class names the row (B562-r). */
   private trackedAssessor(
     client: BulkCompletion | null,
+    job: VacancyFitJob,
     runId: string,
     resolved: VacancyFitInput,
   ) {
     const outcome: AssessmentOutcome = { staleProfile: false, budgetPaused: false, channelDown: false, returned: false, invalid: false, answeredBy: null, tooLarge: false };
     const base = client
       ? createVacancyFitAssessor({
-          complete: async (request) => {
-            const answer = await client.complete(request);
-            if (answer.provider && answer.model) outcome.answeredBy = `${answer.provider} ${answer.model}`;
-            return answer;
-          },
+          complete: (request) => this.storedOrAsked(client, job, resolved, outcome, request),
         }, runId)
       : undefined;
     const assessor = base

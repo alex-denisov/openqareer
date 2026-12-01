@@ -156,7 +156,9 @@ describe('a finished fit job whose result is gone (04.11)', () => {
     rewriteRequirements(runtime, (rows) => [...rows, unsourced]);
     runtime.enqueue(source);
     await runtime.runNext(client);
-    expect(fitCalls()).toBe(2);
+    // 01.12: the model request holds only lines of the text, so it is unchanged and the stored
+    // answer is re-evaluated in code — no second call.
+    expect(fitCalls()).toBe(1);
     // The model is asked about lines of the text only, so no result ever holds a verdict for this one.
     const view = runtime.view(source);
     expect(view.result?.assessments.map((item) => item.requirementId)).not.toContain('no-source');
@@ -164,7 +166,7 @@ describe('a finished fit job whose result is gone (04.11)', () => {
     expect(view.result?.coveragePercent).toBeGreaterThan(0);
     runtime.enqueue(source);
     await runtime.runNext(client);
-    expect(fitCalls()).toBe(2);
+    expect(fitCalls()).toBe(1);
   });
 
   it('a result with no verdict for a line the text does hold stays hidden (02.11)', async () => {

@@ -6,6 +6,7 @@ import { evaluateVacancyFit, isVacancyFitEvidence, sourcedRequirements, vacancyF
 import { syncSection } from '../observability/syncSections';
 import { SealedText } from './sealedText';
 import { addLateColumns } from './sqliteLateColumn';
+import { VacancyFitAnswerCache, type FitModelRequest } from './vacancyFitAnswerCache';
 import { VacancyFitSeals } from './vacancyFitSeals';
 import { MECHANICS_REQUEUE_REVISION } from './sqliteVacancyRequirementsStore';
 
@@ -93,6 +94,8 @@ export class SqliteVacancyFitStore {
   /** Rows the sealed ids hold; absent until this process has looked for the seal. */
   private readonly sealedIdsCount = new Map<string, number>();
   private readonly seals: VacancyFitSeals;
+  /** Raw model answers by exact request (01.12): a key change that leaves the request alone costs no call. */
+  readonly answers: VacancyFitAnswerCache;
 
   constructor(private readonly database: DatabaseSync, private readonly sealedText: SealedText) {
     database.exec(`CREATE TABLE IF NOT EXISTS vacancy_fit_cache (
@@ -119,6 +122,7 @@ export class SqliteVacancyFitStore {
     CREATE INDEX IF NOT EXISTS vacancy_fit_own_rows_vacancy ON vacancy_fit_own_rows(vacancy_key);
     CREATE INDEX IF NOT EXISTS vacancy_fit_own_rows_candidate ON vacancy_fit_own_rows(candidate_key);`);
     this.seals = new VacancyFitSeals(database, sealedText);
+    this.answers = new VacancyFitAnswerCache(database, sealedText);
     addLateColumns(database, 'vacancy_fit_queue', LATE_COLUMNS);
     addLateColumns(database, 'vacancy_fit_cache', LATE_CACHE_COLUMNS);
   }
@@ -502,6 +506,20 @@ export class SqliteVacancyFitStore {
   }
 
   /**
+   * Stores the model's answer only while this job still holds its lease: a candidate deleted or a
+   * vacancy forgotten during the call removed the job row, and its answer must not outlive them.
+   */
+  storeAnswer(job: VacancyFitJob, request: FitModelRequest, answer: string, now = new Date().toISOString()): boolean {
+    this.database.exec('BEGIN IMMEDIATE');
+    try {
+      const alive = this.database.prepare("SELECT 1 FROM vacancy_fit_queue WHERE cache_key=? AND status='leased' AND lease_token=?").get(job.key, job.leaseToken);
+      if (alive) this.answers.put(job.input.candidateId, job.input.vacancyId, request, answer, now);
+      this.database.exec('COMMIT');
+      return Boolean(alive);
+    } catch (error) { this.database.exec('ROLLBACK'); throw error; }
+  }
+
+  /**
    * A job for a profile that changed before its model call: its key (facts and profile stamp) is
    * never asked again, so the row goes. Kept as `failed`, 18.5K of them held 2 GB of sealed input
    * on prod (23.11) and a revision bump would requeue them into the day's recount ceiling.
@@ -632,6 +650,7 @@ export class SqliteVacancyFitStore {
       removed += Number(this.database.prepare(`DELETE FROM vacancy_fit_queue WHERE cache_key IN (${linked})`).run(vacancyKey).changes);
       removed += Number(this.database.prepare('DELETE FROM vacancy_fit_latest WHERE latest_key=?').run(this.latestKey(candidateId, vacancyId)).changes);
       this.database.prepare('DELETE FROM vacancy_fit_own_rows WHERE vacancy_key=?').run(vacancyKey);
+      removed += this.answers.forgetVacancy(candidateId, vacancyId);
       this.database.exec('COMMIT');
       return removed;
     } catch (error) { this.database.exec('ROLLBACK'); throw error; }
@@ -645,6 +664,7 @@ export class SqliteVacancyFitStore {
       this.database.prepare('DELETE FROM vacancy_fit_queue WHERE candidate_key=?').run(key);
       this.database.prepare('DELETE FROM vacancy_fit_latest WHERE candidate_key=?').run(key);
       this.database.prepare('DELETE FROM vacancy_fit_own_rows WHERE candidate_key=?').run(key);
+      this.answers.deleteCandidate(candidateId);
       this.seals.delete(key);
       this.database.exec('COMMIT');
     } catch (error) { this.database.exec('ROLLBACK'); throw error; }
