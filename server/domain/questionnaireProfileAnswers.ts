@@ -64,6 +64,9 @@ function isGithub(link: string): boolean {
 }
 
 /** Город и страна: только когда место записано через запятую — иначе страну не знаем. */
+const CITY_QUESTION = /\bcity\b|город/iu;
+const CITY_EXCEPT = /office|офис|relocat|переезд|переехать/iu;
+
 function locationParts(location: string | undefined): { city?: string; country?: string } {
   const parts = (location ?? '').split(',').map((part) => part.trim()).filter(Boolean);
   if (parts.length === 0) return {};
@@ -117,8 +120,8 @@ const RULES: readonly Rule[] = [
     value: (facts) => locationParts(facts.location).country,
   },
   {
-    matches: /\bcity\b|город/iu,
-    except: /office|офис|relocat|переезд|переехать/iu,
+    matches: CITY_QUESTION,
+    except: CITY_EXCEPT,
     source: SOURCE_CONTACTS,
     value: (facts) => locationParts(facts.location).city,
   },
@@ -134,6 +137,11 @@ const RULES: readonly Rule[] = [
     value: (facts) => clean(facts.fullName),
   },
 ];
+
+/** B641: вопрос о городе проживания — ответ на него всегда из профиля, не из старой анкеты. */
+export function isCityQuestion(question: QuestionnaireQuestion): boolean {
+  return CITY_QUESTION.test(question.text) && !CITY_EXCEPT.test(question.text);
+}
 
 /** Значение для вопроса с выбором — только если среди вариантов есть ровно оно. */
 function forQuestion(question: QuestionnaireQuestion, value: string): string | undefined {

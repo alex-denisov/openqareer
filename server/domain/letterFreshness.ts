@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
-import { unbackedLetterNumbers, unbackedLetterTransitions } from './letterModelGate';
+import {
+  unbackedLetterNumbers,
+  unbackedLetterTransitions,
+  letterResidenceClaims,
+} from './letterModelGate';
 import { letterProfileText } from './letterProfile';
 import { EMPTY_RESUME_DRAFT, type ResumeDraft } from './resumeDraft';
 import { filterUsablePitchFacts, type VacancyPitchInputFact } from './vacancyPitchService';
@@ -71,6 +75,8 @@ export function letterFreshness(
   vacancy: readonly string[],
   mark: LetterFactMark | null,
 ): LetterFreshness {
+  // Место жительства и право на работу — не факты профиля: такое письмо пересобирается всегда.
+  if (letterResidenceClaims(body).length > 0) return { profileChanged: true, factsChanged: true };
   const profileChanged = mark?.profileHash !== source.profileHash;
   if (!profileChanged) return { profileChanged, factsChanged: false };
   // Без метки не знаем, был ли переход в профиле одной фразой: судим только по числам.

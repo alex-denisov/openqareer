@@ -1,7 +1,7 @@
 /* eslint-disable no-undef -- исполняется в окне LinkedIn приложения, ответы вставляет linkedin_easy_apply.rs */
 // B641: подтверждённые кандидатом ответы в форме Easy Apply. Один вызов — один шаг: открыть форму,
-// заполнить пустые поля, перейти к следующему шагу. Кнопку «Submit application» не нажимает никогда:
-// на ней скрипт останавливается и отвечает `ready`, отправляет кандидат сам.
+// заполнить пустые поля, перейти к следующему шагу. На «Submit application» останавливается и отвечает
+// `ready`; нажимает её, только если кандидат подтвердил отправку в приложении (`submit: true`).
 (function () {
   var ACT = __OQ_EASY_APPLY__;
   var norm = function (text) {
@@ -130,7 +130,10 @@
         if (option) put(field, option.value);
         return;
       }
-      if (norm(field.value)) return;
+      // Город LinkedIn берёт из своего профиля; в форму идёт город профиля кандидата.
+      var city = byKey('city');
+      var isCity = city && value === city.value;
+      if (norm(field.value) && !(isCity && norm(field.value) !== norm(value))) return;
       if (field.type === 'number' || /numeric/.test(field.getAttribute('id') || '')) {
         var digits = /\d+(?:[.,]\d+)?/.exec(String(value).replace(/\s/g, ''));
         if (digits) put(field, digits[0].replace(',', '.'));
@@ -196,7 +199,13 @@
   }).length;
   if (count > 0) return { code: 'needs_candidate', missing: count };
 
-  if (findButton(dialog, /^submit application\b/i)) return { code: 'ready' };
+  var submit = findButton(dialog, /^submit application\b/i);
+  // Отправка — только когда кандидат сам нажал «Отправить в LinkedIn» в приложении.
+  if (submit && ACT.submit === true) {
+    submit.click();
+    return { code: 'submitting' };
+  }
+  if (submit) return { code: 'ready' };
   var next = findButton(
     dialog,
     /^(continue to next step|review your application|next|review|continue)$/i,
