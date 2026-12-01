@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { preloadCareerWorkspaceShell } from '../shell/careerWorkspaceLoader';
 import { login, register, CoachApiError, TwoFactorRequiredError, type AuthUser } from '../coach/coachApi';
 import { isTauriEnvironment } from '../../services/desktop/desktopBridge';
-import { LEGAL_DOCS, LEGAL_PACK_VERSION_ID, legalPath } from '../../../shared/legalRegistry';
+import { LEGAL_PACK_VERSION_ID, legalPath } from '../../../shared/legalRegistry';
 import { AuthCardHeader, AuthInputField } from './AuthPageComponents';
 import { TwoFactorLoginStep } from './TwoFactorLoginStep';
 import { usePasskeyAutofill } from './usePasskeyAutofill';
@@ -278,7 +278,7 @@ export function validateSignup(
   }
   if (!termsAccepted) {
     return {
-      legalConsent: 'Без принятия соглашения, политики и дисклеймера регистрация невозможна.',
+      legalConsent: 'Без принятия оферты регистрация невозможна.',
     };
   }
   return null;
@@ -421,8 +421,8 @@ function SignupForm({
 
 /**
  * Two separate boxes, neither ticked in advance (B830): the consent to process
- * personal data (152-ФЗ, art. 9) stands alone; the agreement, the policy and
- * the disclaimer are accepted by the second one. Registration is refused
+ * personal data (152-ФЗ, art. 9) stands alone; the offer (the agreement, which
+ * carries the policy reference and the disclaimer) is the second one. Registration is refused
  * without both and the accepted version travels to the server (B173).
  */
 function PersonalDataConsentField({
@@ -467,12 +467,6 @@ function PersonalDataConsentField({
 }
 
 const LEGAL_AGE = 16;
-const TERMS_DOC_SLUGS = ['terms', 'privacy', 'disclaimer'] as const;
-const TERMS_DOC_LABELS: Record<(typeof TERMS_DOC_SLUGS)[number], string> = {
-  terms: 'пользовательское соглашение',
-  privacy: 'политику обработки персональных данных',
-  disclaimer: 'дисклеймер',
-};
 
 function LegalConsentField({
   accepted,
@@ -485,9 +479,6 @@ function LegalConsentField({
   error?: string;
   onChange: (accepted: boolean) => void;
 }) {
-  const docs = LEGAL_DOCS.filter((doc) =>
-    (TERMS_DOC_SLUGS as readonly string[]).includes(doc.slug),
-  );
   return (
     <div className="auth-field auth-legal-consent">
       <label htmlFor="signup-legal">
@@ -503,14 +494,13 @@ function LegalConsentField({
         />
         <span>
           Принимаю{' '}
-          {docs.map((doc, index) => (
-            <React.Fragment key={doc.slug}>
-              {index > 0 ? (index === docs.length - 1 ? ' и ' : ', ') : null}
-              <a href={legalPath(doc.slug)} target="_blank" rel="noreferrer">
-                {TERMS_DOC_LABELS[doc.slug as keyof typeof TERMS_DOC_LABELS]}
-              </a>
-            </React.Fragment>
-          ))}
+          <a href={legalPath('terms')} target="_blank" rel="noreferrer">
+            оферту
+          </a>{' '}
+          и{' '}
+          <a href={legalPath('privacy')} target="_blank" rel="noreferrer">
+            политику обработки персональных данных
+          </a>
           . Мне исполнилось {LEGAL_AGE} лет.
         </span>
       </label>

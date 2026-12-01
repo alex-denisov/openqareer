@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  LEGAL_CONTENT,
-  LEGAL_OPERATOR,
-  OWNER_MARK,
-  OWNER_MARKERS_HEADING,
-  type LegalBlock,
-} from './legalContent';
+import { LEGAL_CONTENT, LEGAL_OPERATOR, type LegalBlock } from './legalContent';
 import {
   LEGAL_DOCS,
   LEGAL_DOC_SLUGS,
@@ -131,7 +125,6 @@ describe('published legal pack', () => {
         expect(text, `${slug}: ${secret}`).not.toContain(secret);
       }
     }
-    expect(plainText('privacy')).toContain('провайдер хостинга');
   });
 
   it('keeps the address out of everything but the consent text', () => {
@@ -139,6 +132,7 @@ describe('published legal pack', () => {
       expect(plainText(slug)).not.toContain('хлебозаводская');
       expect(plainText(slug)).not.toContain('кв. 135');
     }
+    expect(plainText('consent')).toContain('г. ивантеевка, г. пушкино, обл. московская');
     expect(plainText('consent')).toContain(LEGAL_OPERATOR.address.toLowerCase());
   });
 
@@ -146,7 +140,7 @@ describe('published legal pack', () => {
     const privacy = plainText('privacy');
 
     expect(privacy).toContain('10 рабочих дней');
-    expect(privacy).toContain('часть 5 статьи 18');
+
     expect(plainText('consent')).toContain('не более 30 дней');
   });
 
@@ -155,20 +149,21 @@ describe('published legal pack', () => {
     expect(plainText('consent')).toContain('сервис не запрашивает сведения о здоровье');
   });
 
-  it('keeps every owner mark in one closing list of the policy', () => {
-    const sections = LEGAL_CONTENT.privacy;
-    const last = sections[sections.length - 1]!;
-
-    expect(last.heading).toBe(OWNER_MARKERS_HEADING);
+  it('has no owner marks and no hosting details left (B830)', () => {
     for (const slug of LEGAL_DOC_SLUGS) {
-      const body = LEGAL_CONTENT[slug]
-        .filter((section) => section !== last)
-        .flatMap((section) => section.blocks.flatMap(blockText))
-        .join('\n');
-      expect(body, slug).not.toContain(OWNER_MARK);
+      const text = plainText(slug);
+      expect(text, slug).not.toContain('владелец: подставить');
+      expect(text, slug).not.toContain('хостинг');
     }
-    const marks = last.blocks.flatMap(blockText).filter((line) => line.includes(OWNER_MARK));
-    expect(marks.length).toBe(4);
+  });
+
+  it('folds the disclaimer and the policy reference into the offer', () => {
+    const terms = plainText('terms');
+
+    expect(terms).toContain('является офертой');
+    expect(terms).toContain('openqareer.com/legal/privacy');
+    expect(terms).toContain('10. границы сервиса');
+    expect(terms).toContain('не гарантирует получение оффера');
   });
 
   it('writes without long dashes and without source hints to the candidate', () => {

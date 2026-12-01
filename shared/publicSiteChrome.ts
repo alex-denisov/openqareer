@@ -95,8 +95,6 @@ export const PLAN_BAR = {
   href: '/tariffs',
 } as const;
 
-export const OPERATOR_REGISTRY_NUMBER = '77-26-562518';
-export const OPERATOR_LINE = `ИНН 774315089677 · оператор ПДн № ${OPERATOR_REGISTRY_NUMBER}`;
 export const SUPPORT_CONTACT = 'support@openqareer.com';
 
 /** The nav section a public path belongs to, for `aria-current`. */
@@ -182,7 +180,7 @@ export function renderChromeFooterHtml(brand: string, year: number): string {
   return (
     '<footer class="ps-footer"><div class="ps-wrap ps-footer-grid">' +
     `<div>${brand}<p class="ps-footer-about">${FOOTER_ABOUT}</p></div>${columns}` +
-    `<div class="ps-footer-legal"><span>© ${year} openqareer</span><span>${OPERATOR_LINE}</span>` +
+    `<div class="ps-footer-legal"><span>© ${year} openqareer</span>` +
     `<span>${SUPPORT_CONTACT}</span>` +
     '<button type="button" class="ps-footer-cookie" data-oq-consent-open="">Настройки cookie</button></div>' +
     '</div></footer>'

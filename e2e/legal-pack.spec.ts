@@ -70,11 +70,10 @@ test.describe('published legal pack', () => {
     );
     await page.locator('#signup-consent').check();
     await page.getByRole('button', { name: 'Создать аккаунт' }).click();
-    await expect(page.locator('#signup-legal-error')).toContainText(
-      'Без принятия соглашения, политики и дисклеймера',
-    );
-    for (const doc of DOCS) {
-      await expect(page.locator(`.auth-legal-consent a[href="/legal/${doc.slug}"]`)).toHaveCount(1);
+    await expect(page.locator('#signup-legal-error')).toContainText('Без принятия оферты');
+    await expect(page.locator('input[type="checkbox"]')).toHaveCount(2);
+    for (const slug of ['terms', 'privacy', 'consent']) {
+      await expect(page.locator(`.auth-legal-consent a[href="/legal/${slug}"]`)).toHaveCount(1);
     }
   });
 });
