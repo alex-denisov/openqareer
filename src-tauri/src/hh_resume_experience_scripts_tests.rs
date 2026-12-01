@@ -694,3 +694,37 @@ fn presses_save_at_most_twice() {
     assert_eq!(last_code(&out), "waiting", "{:?}", codes(&out));
     assert_eq!(count(&out, "profile-layout-save-button"), 2);
 }
+
+/// hh.ru ignored both presses: the form that stayed open is described in the
+/// log (empty fields, visible field errors, the save button) so the next live
+/// failure names its cause instead of «no_confirmation».
+#[test]
+fn describes_the_form_that_hh_would_not_save() {
+    let setup = format!(
+        "document.addEventListener('click', (e) => {{ if (e.target.closest('[data-qa=\"profile-layout-save-button\"]')) \
+{{ const p = document.getElementById('place'); if (p && !document.getElementById('err')) \
+p.insertAdjacentHTML('beforeend', '<div id=\"err\" data-qa=\"form-helper-error\">Укажите компанию</div>'); }} }}, true);{}",
+        deaf_save(true)
+    );
+    let mut scripts = polled(add_script(), 2);
+    scripts.extend(polled(fill_script(&fields(), NOW, HASH), 12));
+    scripts.extend(polled(item_save_script(HASH), 40));
+    scripts.push(form_state_script());
+    let Some(out) = run(&list(""), PATH, &setup, &scripts) else {
+        return;
+    };
+    assert_eq!(
+        last_code(&out),
+        "empty=-;errors=form-helper-error;invalid=0;save=on",
+        "{:?}",
+        codes(&out)
+    );
+}
+
+#[test]
+fn says_the_form_is_gone_when_hh_left_it() {
+    let Some(out) = run(&list(""), PATH, PAGE, &[form_state_script()]) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "form_gone");
+}
