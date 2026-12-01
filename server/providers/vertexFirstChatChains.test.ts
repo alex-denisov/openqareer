@@ -113,13 +113,13 @@ describe('цепочки без Vertex (выключен решением вла
     ]);
     expect(labels('skillQuizzes')).toEqual(labels('coach'));
     expect(labels('resumeParsing')).toEqual([
-      'openai:gpt-5.6-luna',
-      'openrouter:deepseek/deepseek-v4.1-flash',
       'openrouter:z-ai/glm-5.3-flash',
+      'openrouter:deepseek/deepseek-v4.1-flash',
+      'openai:gpt-5.6-luna',
     ]);
     expect(labels('experienceBullets')).toEqual([
-      'openai:gpt-5.6-luna',
       'openrouter:z-ai/glm-5.3-flash',
+      'openai:gpt-5.6-luna',
     ]);
   });
 
