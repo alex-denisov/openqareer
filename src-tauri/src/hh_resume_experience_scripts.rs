@@ -31,6 +31,7 @@
 
 use crate::hh_apply_scripts::{literal, wrap};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 pub const HH_EXP_CARD: &str = "resume-profile-experience-checkable-item";
 pub const HH_EXP_LIST_PATH: &str = "/profile/edit/experience";
@@ -250,9 +251,10 @@ return {{code:'waiting'}};",
     ))
 }
 
-/// Read once after hh.ru ignored «Сохранить»: what the open place form shows,
-/// for the log — the empty fields, visible field errors (by data-qa, never their
-/// text), fields marked invalid and whether the save button is locked.
+/// Read once after hh.ru ignored «Сохранить»: what the open place form shows —
+/// the empty fields, visible field errors (by data-qa, never their text), fields
+/// marked invalid and whether the save button is locked. `form_state_notes`
+/// turns it into log codes.
 pub fn form_state_script() -> String {
     wrap(&format!(
         "{helpers}var c=q({company});if(!c)return {{code:'form_gone'}};\
@@ -262,7 +264,7 @@ if(!monthText('start'))empty.push('sm');if(!(now&&now.checked)&&!monthText('end'
 var errs=Array.prototype.filter.call(document.querySelectorAll('[data-qa*=\"error\"],[role=\"alert\"]'),\
 function(e){{return String(e.textContent).trim().length>0;}}).map(function(e){{return e.getAttribute('data-qa')||'alert';}});\
 var inv=document.querySelectorAll('[aria-invalid=\"true\"]').length;var b=q({save});\
-return {{code:'empty='+(empty.join(',')||'-')+';errors='+(errs.join(',')||'-')+';invalid='+inv+';save='+(!b?'none':locked(b)?'locked':'on')}};",
+return {{code:'state',empty:empty,errors:errs,invalid:inv,save:(!b?'none':locked(b)?'locked':'on')}};",
         helpers = helpers(),
         company = literal(HH_EXP_COMPANY),
         position = literal(HH_EXP_POSITION),
@@ -368,3 +370,67 @@ return {{code:'read',added:ticked(mine),originalTicked:was?ticked(matches(was)):
 #[cfg(test)]
 #[path = "hh_resume_experience_scripts_tests.rs"]
 mod tests;
+
+/// The log takes only `[a-z0-9_-]` codes of up to 60 characters: anything else
+/// is dropped whole, so every part of the form state is reduced to that.
+pub fn form_state_notes(state: &Value) -> Vec<(&'static str, String)> {
+    if state["code"] == "form_gone" {
+        return vec![("form_state", "form_gone".into())];
+    }
+    let list = |key: &str| -> String {
+        let parts: Vec<String> = state[key]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(log_code)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let joined = parts
+            .into_iter()
+            .filter(|p| !p.is_empty())
+            .collect::<Vec<_>>()
+            .join("_");
+        clip(if joined.is_empty() {
+            "none".into()
+        } else {
+            joined
+        })
+    };
+    let invalid = state["invalid"]
+        .as_u64()
+        .map_or("unknown".into(), |n| n.to_string());
+    let save = clip(log_code(state["save"].as_str().unwrap_or("unknown")));
+    vec![
+        ("form_empty", list("empty")),
+        ("form_errors", list("errors")),
+        ("form_invalid", invalid),
+        (
+            "form_save",
+            if save.is_empty() {
+                "unknown".into()
+            } else {
+                save
+            },
+        ),
+    ]
+}
+
+fn log_code(raw: &str) -> String {
+    raw.to_ascii_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect()
+}
+
+fn clip(code: String) -> String {
+    code.chars().take(60).collect()
+}
