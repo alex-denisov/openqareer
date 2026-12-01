@@ -453,3 +453,33 @@ describe('owner fixes before «Принять» (29.10 evening)', () => {
     expect(applied.draft.factRewriteProposal).toBeUndefined();
   });
 });
+
+describe('B814: модель сокращает идентификаторы фактов', () => {
+  const request = buildFactRewriteRequest(draft, memory);
+  const place = request.places[0]!;
+  const fact = request.facts[0]!;
+  const answer = (sourceFactIds: string[]) => ({
+    places: [
+      {
+        experienceId: place.experienceId,
+        bullets: [
+          {
+            text: 'Rebuilt the support service of the platform for enterprise clients.',
+            sourceFactIds,
+          },
+        ],
+      },
+    ],
+  });
+  const kept = (ids: string[]) =>
+    checkFactRewrite(request, answer(ids), 'p').places.flatMap((item) => item.bullets);
+
+  it('первые восемь знаков идентификатора указывают на тот же факт (GLM, прод-замер 01.12)', () => {
+    expect(kept([fact.id.slice(0, 8)])[0]?.sourceFactIds).toEqual([fact.id]);
+  });
+
+  it('короткий или чужой обрывок источником не становится', () => {
+    expect(kept([fact.id.slice(0, 4)])).toEqual([]);
+    expect(kept(['ffffffff'])).toEqual([]);
+  });
+});
