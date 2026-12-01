@@ -661,3 +661,36 @@ fn of_several_saved_places_the_exact_text_wins() {
     let Some(probe) = probe else { return };
     assert_eq!(codes(&probe), ["waiting", "true,false"]);
 }
+
+fn deaf_save(always: bool) -> String {
+    let once = if always { "" } else { "&& !window.__deafSave" };
+    format!(
+        "document.addEventListener('click', (e) => {{ if (e.target.closest('[data-qa=\"profile-layout-save-button\"]') {once}) {{ window.__deafSave = 1; e.stopImmediatePropagation(); }} }}, true);{PAGE}"
+    )
+}
+
+/// hh.ru sometimes ignores the first «Сохранить» with no field error: the form
+/// stays open, so it is pressed once more.
+#[test]
+fn presses_save_once_more_when_hh_ignores_the_first_press() {
+    let mut scripts = polled(add_script(), 2);
+    scripts.extend(polled(fill_script(&fields(), NOW, HASH), 12));
+    scripts.extend(polled(item_save_script(HASH), 24));
+    let Some(out) = run(&list(""), PATH, &deaf_save(false), &scripts) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "item_saved", "{:?}", codes(&out));
+    assert_eq!(count(&out, "profile-layout-save-button"), 2);
+}
+
+#[test]
+fn presses_save_at_most_twice() {
+    let mut scripts = polled(add_script(), 2);
+    scripts.extend(polled(fill_script(&fields(), NOW, HASH), 12));
+    scripts.extend(polled(item_save_script(HASH), 40));
+    let Some(out) = run(&list(""), PATH, &deaf_save(true), &scripts) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "waiting", "{:?}", codes(&out));
+    assert_eq!(count(&out, "profile-layout-save-button"), 2);
+}

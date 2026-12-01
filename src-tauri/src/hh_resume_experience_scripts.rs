@@ -171,6 +171,9 @@ endMonth:monthText('end'),endYear:(year('end')||{{}}).value||'',now:!!(now&&now.
 /// Polls between presses of «Добавить новый» when no form opened (a press on a
 /// page that was not ready yet does nothing).
 const ADD_RETRY_POLLS: usize = 4;
+/// Polls (500 ms each) the place form may stay open after «Сохранить» with no
+/// field error before it is pressed a second and last time.
+const SAVE_RETRY_POLLS: usize = 16;
 /// Presses of «Добавить новый» before giving up; each only opens an empty form.
 const ADD_TRIES: usize = 3;
 
@@ -227,7 +230,8 @@ if(!ok||st.ticksOk<2||q('[aria-invalid=\"true\"]'))return {{code:'waiting'}};ret
     ))
 }
 
-/// Polled: saves the new place once, checking the resume ticks again right
+/// Polled: saves the new place (pressing «Сохранить» again once if hh.ru
+/// ignores the first press), checking the resume ticks again right
 /// before the click; done when hh.ru leaves for this resume's page.
 pub fn item_save_script(resume_id: &str) -> String {
     wrap(&format!(
@@ -235,11 +239,14 @@ pub fn item_save_script(resume_id: &str) -> String {
 if(st.itemSaved&&onList()&&!q({company})&&cards().length>0)return {{code:'item_saved'}};if(!onList()||!q({company}))return {{code:st.itemSaved?'waiting':'form_missing'}};\
 if(!st.added)return {{code:'form_missing'}};if(q('[aria-invalid=\"true\"]'))return {{code:'field_invalid'}};\
 if(!st.itemSaved){{var tc=tickCode();if(tc)return {{code:tc}};var b=q({save});if(!b||locked(b))return {{code:'waiting'}};\
-st.itemSaved=1;b.click();}}return {{code:'waiting'}};",
+st.itemSaved=1;st.savePolls=0;b.click();return {{code:'waiting'}};}}\
+st.savePolls=(st.savePolls||0)+1;if(st.itemSaved===1&&st.savePolls>={retry}){{var b2=q({save});if(b2&&!locked(b2)){{st.itemSaved=2;b2.click();}}}}\
+return {{code:'waiting'}};",
         helpers = helpers(),
         ticks = ticks_check(resume_id),
         company = literal(HH_EXP_COMPANY),
         save = literal(HH_EXP_SAVE),
+        retry = SAVE_RETRY_POLLS,
     ))
 }
 
