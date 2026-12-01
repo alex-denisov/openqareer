@@ -16,9 +16,9 @@ use crate::hh_resume_edit::{
     field_text, open_editor, pause_ms, plain_line, wait_before_next_edit, HhResumeEditReport,
 };
 use crate::hh_resume_experience_scripts::{
-    add_script, fill_script, item_save_script, locate_script, new_place_ticks_script,
-    page_save_script, read_back_script, read_original_script, reload_script, untick_script,
-    PlaceFields, PlaceKey,
+    add_script, existing_place_script, fill_script, item_save_script, locate_script,
+    new_place_ticks_script, page_save_script, read_back_script, read_original_script,
+    reload_script, untick_script, PlaceFields, PlaceKey,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -227,7 +227,7 @@ async fn add_place(
     url: &str,
     request: &HhExperienceEditRequest,
     place: &PlaceKey,
-) -> Result<PlaceFields, String> {
+) -> Result<(PlaceFields, Added), String> {
     let found = step(
         window,
         &locate_script(place),
@@ -237,9 +237,13 @@ async fn add_place(
     )
     .await;
     let found = traced(app, "locate", found).await?;
-    if let Some(code) = located_failure(&found) {
-        return traced(app, "locate_state", Err(code.to_string())).await;
-    }
+    // An original no longer ticked here may be a retry after the new place was
+    // saved: that is decided once the place's fields are known.
+    let unticked_here = match located_failure(&found) {
+        Some("place_not_in_resume") => true,
+        Some(code) => return traced(app, "locate_state", Err(code.to_string())).await,
+        None => false,
+    };
     let read = step(
         window,
         &read_original_script(place),
@@ -257,6 +261,28 @@ async fn add_place(
         .await
         .and_then(|w| w.ok_or_else(|| "target_redirect_rejected".to_string()));
     let window = traced(app, "reopen", back).await?;
+    let text = field_text(&request.text);
+    // A place with these fields and this text already on hh.ru (an earlier run
+    // saved it) is reused: ticked here later, never added a second time.
+    let existing = step(
+        &window,
+        &existing_place_script(&fields, &text, false),
+        STEP_WAIT,
+        "present",
+        "existing_unknown",
+    )
+    .await;
+    match existing {
+        Ok(_) => {
+            note(app, "existing", "present");
+            return Ok((fields, Added::Existing));
+        }
+        Err(code) if code == "absent" => note(app, "existing", "absent"),
+        Err(code) => return traced(app, "existing", Err(code)).await,
+    }
+    if unticked_here {
+        return traced(app, "locate_state", Err("place_not_in_resume".to_string())).await;
+    }
     let added = step(
         &window,
         &add_script(),
@@ -266,7 +292,6 @@ async fn add_place(
     )
     .await;
     traced(app, "add", added).await?;
-    let text = field_text(&request.text);
     let fill = fill_script(&fields, &text, &request.resume_id);
     let filled = step(&window, &fill, FILL_WAIT, "filled", "fill_incomplete").await;
     traced(app, "fill", filled).await?;
@@ -279,7 +304,14 @@ async fn add_place(
     )
     .await;
     traced(app, "item_save", saved).await?;
-    Ok(fields)
+    Ok((fields, Added::New))
+}
+
+/// Whether this run saved the new place or found it already on hh.ru.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Added {
+    New,
+    Existing,
 }
 
 pub async fn run_hh_experience_edit(
@@ -298,17 +330,20 @@ pub async fn run_hh_experience_edit(
         note(app, "open", "target_redirect_rejected");
         return Ok(HhResumeEditReport::failed("target_redirect_rejected"));
     };
-    let fields = match add_place(app, &window, &url, &request, &place).await {
-        Ok(fields) => fields,
+    let (fields, added) = match add_place(app, &window, &url, &request, &place).await {
+        Ok(found) => found,
         Err(code) => return Ok(HhResumeEditReport::failed(&code)),
     };
     let text = field_text(&request.text);
     // hh.ru must have ticked the new place for this resume only, or nothing more is done.
-    if let Err(code) = new_place_only_here(app, &url, &place, &text, &request.resume_id).await {
-        return Ok(HhResumeEditReport::failed(&code));
+    if added == Added::New {
+        if let Err(code) = new_place_only_here(app, &url, &place, &text, &request.resume_id).await {
+            return Ok(HhResumeEditReport::failed(&code));
+        }
     }
+    let reuse = (added == Added::Existing).then(|| existing_place_script(&fields, &text, true));
     // The new place is on hh.ru: a failure from here says so, not the step's code.
-    if finish(app, &url, &place).await.is_err() {
+    if finish(app, &url, &place, reuse.as_deref()).await.is_err() {
         return Ok(HhResumeEditReport::failed(NEW_PLACE_LEFT));
     }
     let end_year = (!fields.now).then_some(fields.end_year.as_str());
@@ -348,11 +383,22 @@ async fn new_place_only_here(
     traced(app, "new_place_ticks", checked).await
 }
 
-async fn finish(app: &AppHandle, url: &str, place: &PlaceKey) -> Result<(), String> {
+/// Ticks a place found already on hh.ru (`reuse`), unticks the original, then
+/// saves the page — all on one freshly loaded list.
+async fn finish(
+    app: &AppHandle,
+    url: &str,
+    place: &PlaceKey,
+    reuse: Option<&str>,
+) -> Result<(), String> {
     let opened = open_clean(app, url)
         .await
         .and_then(|w| w.ok_or_else(|| "target_redirect_rejected".to_string()));
     let window = traced(app, "reopen_list", opened).await?;
+    if let Some(script) = reuse {
+        let ticked = step(&window, script, STEP_WAIT, "ticked", "existing_not_ticked").await;
+        traced(app, "tick_existing", ticked).await?;
+    }
     let unticked = step(
         &window,
         &untick_script(place),
