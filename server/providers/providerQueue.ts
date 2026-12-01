@@ -14,6 +14,8 @@ export interface ProviderRoute {
   provider: ProviderId;
   apiKey: string;
   model: string;
+  /** Пул fp8 по задержке (`openRouterPools.ts`) вместо выбора OpenRouter по умолчанию. */
+  pool?: true;
 }
 
 /**

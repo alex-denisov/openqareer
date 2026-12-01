@@ -362,14 +362,14 @@ describe('QueuedCoverLetterWriter: пустых писем нет (B640, реш�
 });
 
 describe('цепочка письма (решение владельца, B601)', () => {
-  it('DeepSeek, затем 1017, затем GLM через OpenRouter, по одному вызову (B640)', () => {
+  it('DeepSeek, затем GLM, затем 1017 через OpenRouter, по одному вызову (B640)', () => {
     const writer = buildCoverLetterWriter({ providerCredentials: { openrouter: 'o', gemini: 'g', openai: 'k' } }) as unknown as {
       descriptors: readonly string[];
     };
     expect(writer.descriptors).toEqual([
       'openrouter:deepseek/deepseek-v4.1-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash-1017',
       'openrouter:z-ai/glm-5.3-flash',
+      'openrouter:deepseek/deepseek-v4.1-flash-1017',
     ]);
   });
 });
@@ -404,10 +404,10 @@ describe('сроки письма (B601)', () => {
 describe('ступень DeepSeek уступает GLM за 8 с (B730)', () => {
   const OPENROUTER = 'https://openrouter.ai/api/v1';
 
-  it('цепочка ставит обеим DeepSeek срок 8 с, GLM — 15 с', () => {
+  it('цепочка ставит DeepSeek срок 8 с, GLM — 15 с, 1017 — 8 с', () => {
     const stages = coverLetterStages({ providerCredentials: { openrouter: 'o' } });
     const limits = stages.map((stage) => (stage.writer as unknown as { timeoutMs: number }).timeoutMs);
-    expect(limits).toEqual([8_000, 8_000, 15_000]);
+    expect(limits).toEqual([8_000, 15_000, 8_000]);
   });
 
   it('зависший DeepSeek через 8 с отдаёт письмо GLM', async () => {

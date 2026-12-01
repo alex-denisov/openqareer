@@ -106,9 +106,9 @@ describe('цепочки без Vertex (выключен решением вла
     const V41 = 'openrouter:deepseek/deepseek-v4.1-flash';
     const GLM = 'openrouter:z-ai/glm-5.3-flash';
     expect(labels('coach')).toEqual([M1017, V41, GLM]);
-    expect(labels('coachFree')).toEqual([GLM, M1017, V41]);
+    expect(labels('coachFree')).toEqual([GLM, V41, M1017]);
     expect(labels('skillQuizzes')).toEqual(labels('coach'));
-    expect(labels('resumeParsing')).toEqual([M1017, V41, GLM]);
+    expect(labels('resumeParsing')).toEqual([GLM, V41, M1017]);
     expect(labels('experienceBullets')).toEqual([GLM, M1017, V41]);
   });
 

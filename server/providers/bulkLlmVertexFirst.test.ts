@@ -41,7 +41,7 @@ const vertexAnswer = (text = '{"ok":true}') =>
   });
 const openRouterAnswer = () =>
   Response.json({
-    model: 'deepseek/deepseek-v4.1-flash-1017',
+    model: 'deepseek/deepseek-v4-flash',
     provider: 'DeepInfra',
     choices: [{ message: { content: '{"from":"openrouter"}' } }],
     usage: { cost: 0.001, prompt_tokens: 50, completion_tokens: 20 },
@@ -134,7 +134,7 @@ describe('Vertex first stage of the bulk channel', () => {
 
   it('a large input that OpenRouter would refuse (reserved budget) goes through Vertex', async () => {
     const h = harness({});
-    const result = await h.runtime.client!.complete({ ...req, input: 'x'.repeat(499_000) });
+    const result = await h.runtime.client!.complete({ ...req, input: 'x'.repeat(400_000) });
     expect(result.provider).toBe('vertex');
     expect(h.openRouterCalls).toBe(0);
     h.runtime.close();

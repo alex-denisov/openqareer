@@ -119,11 +119,6 @@ describe('buildKpiExtractor', () => {
       fetchImpl,
     })!;
     await extractor.extract({ text: '2 вакансии закрыть', today: '2026-11-19' });
-    expect(bodies[0]?.provider).toMatchObject({
-      data_collection: 'deny',
-      quantizations: ['fp8'],
-      sort: 'price',
-      allow_fallbacks: true,
-    });
+    expect(bodies[0]?.provider).toEqual({ data_collection: 'deny' });
   });
 });

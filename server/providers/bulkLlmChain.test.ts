@@ -29,8 +29,8 @@ const req = {
   prefix: 'p',
   input: 'v',
 };
-const HEAD = 'deepseek/deepseek-v4.1-flash-1017';
-const MID = 'deepseek/deepseek-v4.1-flash';
+const HEAD = 'deepseek/deepseek-v4-flash';
+const MID = 'deepseek/deepseek-v4.1-flash-1017';
 const GLM = 'z-ai/glm-5.3-flash';
 
 /** OpenRouter answers per model: a status, or 200 with `{"from": model}`. */
@@ -77,11 +77,17 @@ const rows = (runtime: ReturnType<typeof setup>['runtime']) =>
     .all() as { model: string; status: string; failure: string | null }[];
 
 describe('фон: Vertex первым, затем OpenRouter (решение владельца 04.11)', () => {
-  it('OpenRouter-ступени цепочки — 1017, deepseek-v4.1-flash, glm-5.3-flash, каждая на пуле fp8', () => {
+  it('OpenRouter-ступени цепочки — deepseek-v4-flash на закреплённых хостах, затем 1017 и glm-5.3-flash на пуле fp8', () => {
     const pool = { maxLatencyP90Seconds: 3 };
     expect(bulkOpenRouterLanes()).toEqual([
-      { model: HEAD, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.12, outputPerMillionUsd: 0.5, pool },
-      { model: MID, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6, pool },
+      {
+        model: HEAD,
+        provider: 'streamlake/fp8,deepinfra/fp8,gmicloud/fp8',
+        quantization: 'fp8',
+        inputPerMillionUsd: 0.15,
+        outputPerMillionUsd: 0.3,
+      },
+      { model: MID, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.12, outputPerMillionUsd: 0.5, pool },
       { model: GLM, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.5, pool },
     ]);
   });
@@ -94,7 +100,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
     ]);
   });
 
-  it('голова 1017: ответила она, больше никто не зовётся', async () => {
+  it('голова deepseek-v4-flash: ответила она, больше никто не зовётся', async () => {
     const transport = openRouter({});
     const { runtime, pauses } = setup(transport);
     const result = await runtime.client!.complete(req);
@@ -104,23 +110,20 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
     expect(pauses).toEqual([]);
   });
 
-  it('5xx: три попытки головы с паузой, затем следующая ступень; запрос идёт в пул, не в закреплённый список', async () => {
+  it('5xx: три попытки головы с паузой, затем следующая ступень; смена первого из закреплённых хостов', async () => {
     const transport = openRouter({ [HEAD]: 503 });
     const { runtime, pauses, events } = setup(transport);
     const result = await runtime.client!.complete(req);
     expect(modelsCalled(transport)).toEqual([HEAD, HEAD, HEAD, MID]);
     expect(pauses).toEqual([750, 1_500]);
-    for (const [, init] of transport.mock.calls.slice(0, 3)) {
-      const { provider } = JSON.parse(String(init?.body)) as { provider: Record<string, unknown> };
-      expect(provider).toMatchObject({
-        quantizations: ['fp8'],
-        sort: 'price',
-        preferred_max_latency: { p90: 3 },
-        allow_fallbacks: true,
-      });
-      expect(provider.order).toBeUndefined();
-      expect(provider.only).toBeUndefined();
-    }
+    const firstHosts = transport.mock.calls.slice(0, 3).map(([, init]) => {
+      const body = JSON.parse(String(init?.body)) as {
+        provider: { order: string[]; only: string[] };
+      };
+      expect(body.provider.only).toEqual(['streamlake/fp8', 'deepinfra/fp8', 'gmicloud/fp8']);
+      return body.provider.order[0];
+    });
+    expect(firstHosts).toEqual(['streamlake/fp8', 'deepinfra/fp8', 'gmicloud/fp8']);
     expect(result).toMatchObject({ model: MID, fallbackReason: 'openrouter_503' });
     expect(events).toEqual([{ kind: 'fallback', reason: 'openrouter_503' }]);
   });

@@ -35,11 +35,12 @@ export function openRouterRouting(input: {
    * за 10,8 с и 47,4 с плюс один обрыв на 60 с: быстрый вывод не спасает от долгого старта у провайдера.
    */
   readonly fastest?: boolean;
-  /** Модель запроса: у модели из пулов (`openRouterPools.ts`) — пул fp8 по цене с порогом задержки (01.12). */
+  /** Модель запроса: потолок цены пула берётся по ней. */
   readonly model?: string;
+  /** Пул fp8 под потолком цены, хост по задержке (02.12: выиграл замер только у квиза). */
+  readonly pooled?: boolean;
 }): { provider?: Record<string, unknown> } {
-  // Письмо и сообщения (`fastest`) — без пула: 01.12 на пуле fp8 письмо вышло 3–4 из 6 против 6 из 6.
-  const pool = input.fastest ? undefined : openRouterPoolRouting(input.model);
+  const pool = input.pooled ? openRouterPoolRouting(input.model) : undefined;
   const provider = {
     ...(input.personal ? { data_collection: 'deny' as const } : {}),
     ...(input.requireParameters ? { require_parameters: true as const } : {}),

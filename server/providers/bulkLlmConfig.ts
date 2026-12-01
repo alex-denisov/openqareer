@@ -20,20 +20,29 @@ export interface BulkOpenRouterLane {
 }
 
 /**
- * Each OpenRouter model of the bulk chain runs on its fp8 pool under the price cap (`openRouterPools.ts`,
+ * The fallback models of the bulk chain run on their fp8 pool under the price cap (`openRouterPools.ts`,
  * owner 01.12): the pinned lists of 19.10 had lost a host from the catalogue and answered 429 on two
  * more. `provider` is only the ledger label. Every host keeps `require_parameters`, so `reasoning`
  * and `max_tokens` still hold (`openRouterReasoning`).
  */
-export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'model'>>> = Object.fromEntries(
-  Object.entries(OPENROUTER_POOLS).map(([model, pool]) => [model, {
-    provider: `pool/${pool.quantization}`,
-    quantization: pool.quantization,
-    inputPerMillionUsd: pool.inputPerMillionUsd,
-    outputPerMillionUsd: pool.outputPerMillionUsd,
-    pool: { maxLatencyP90Seconds: pool.maxLatencyP90Seconds },
-  }]),
-);
+export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'model'>>> = {
+  ...Object.fromEntries(
+    Object.entries(OPENROUTER_POOLS).map(([model, pool]) => [model, {
+      provider: `pool/${pool.quantization}`,
+      quantization: pool.quantization,
+      inputPerMillionUsd: pool.inputPerMillionUsd,
+      outputPerMillionUsd: pool.outputPerMillionUsd,
+      pool: { maxLatencyP90Seconds: pool.maxLatencyP90Seconds },
+    }]),
+  ),
+  // Голова фона — хосты и потолок, с которыми фон работал на проде с 19.10 (B580); её скорость и цена не меняются.
+  'deepseek/deepseek-v4-flash': {
+    provider: 'streamlake/fp8,deepinfra/fp8,gmicloud/fp8',
+    quantization: 'fp8',
+    inputPerMillionUsd: 0.15,
+    outputPerMillionUsd: 0.3,
+  },
+};
 
 /** OpenRouter lanes in the order of the bulk chain (`MODEL_CHAINS.bulk`); Vertex is not one of them. */
 export function bulkOpenRouterLanes(): BulkOpenRouterLane[] {

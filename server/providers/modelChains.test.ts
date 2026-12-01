@@ -15,42 +15,42 @@ describe('цепочки моделей по механикам (28.10, три �
   });
 
   it('консультант Free: glm первой, затем две запасные DeepSeek (B579)', () => {
-    expect(labels('coachFree')).toEqual([GLM, M1017, V41]);
+    expect(labels('coachFree')).toEqual([GLM, V41, M1017]);
   });
 
   it('фоновая обработка только через OpenRouter (решение владельца 04.11)', () => {
     expect(labels('bulk').every((label) => label.startsWith('openrouter:'))).toBe(true);
   });
 
-  it('разбор резюме: 1017 первой, затем deepseek-v4.1-flash и glm', () => {
-    expect(labels('resumeParsing')).toEqual([M1017, V41, GLM]);
+  it('разбор резюме: glm первой, затем deepseek-v4.1-flash и 1017', () => {
+    expect(labels('resumeParsing')).toEqual([GLM, V41, M1017]);
   });
 
   it('черновики LinkedIn и названия ролей: три разные модели, без Luna и Vertex', () => {
-    expect(labels('linkedinDrafts')).toEqual([V41, M1017, GLM]);
+    expect(labels('linkedinDrafts')).toEqual([M1017, V41, GLM]);
     expect(labels('roleNames')).toEqual([V41, M1017, GLM]);
   });
 
-  it('письмо: по одному вызову — DeepSeek, 1017, GLM (B640), Vertex не ступень', () => {
-    expect(labels('coverLetters')).toEqual([V41, M1017, GLM]);
+  it('письмо: по одному вызову — DeepSeek, GLM, 1017 (B640), Vertex не ступень', () => {
+    expect(labels('coverLetters')).toEqual([V41, GLM, M1017]);
   });
 
   it('сообщение знакомому и рекрутёру: GLM, затем две DeepSeek (B753)', () => {
     expect(labels('contactMessages')).toEqual([GLM, V41, M1017]);
   });
 
-  it('роли кампании: deepseek-v4-flash, 1017, glm', () => {
+  it('роли кампании: deepseek-v4-flash дважды, затем glm', () => {
     expect(labels('campaignRoles')).toEqual([
       'openrouter:deepseek/deepseek-v4-flash',
-      M1017,
+      'openrouter:deepseek/deepseek-v4-flash',
       GLM,
     ]);
   });
 
   it('фон, пункты резюме и KPI: три ступени', () => {
-    expect(labels('bulk')).toEqual([M1017, V41, GLM]);
+    expect(labels('bulk')).toEqual(['openrouter:deepseek/deepseek-v4-flash', M1017, GLM]);
     expect(labels('experienceBullets')).toEqual([GLM, M1017, V41]);
-    expect(labels('kpiImport')).toEqual([GLM, M1017, V41]);
+    expect(labels('kpiImport')).toEqual([GLM, V41, M1017]);
   });
 
   it('Vertex и Luna выключены решением владельца: ни одна цепочка их не содержит', () => {
@@ -70,7 +70,8 @@ describe('цепочки моделей по механикам (28.10, три �
     (mechanic) => {
       const chain = labels(mechanic);
       expect(chain.length).toBeGreaterThanOrEqual(3);
-      expect(new Set(chain).size).toBe(chain.length);
+      // campaignRoles повторяет голову (вторая попытка дешёвой ступени до GLM), остальные цепочки без повторов.
+      expect(new Set(chain).size).toBe(mechanic === 'campaignRoles' ? chain.length - 1 : chain.length);
       for (const label of chain) {
         expect(label).not.toMatch(/:free$|openrouter\/free|^gemini:|^anthropic:|claude-fable/u);
         expect(isMutableModelAlias(label.slice(label.indexOf(':') + 1))).toBe(false);

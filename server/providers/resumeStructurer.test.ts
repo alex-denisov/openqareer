@@ -135,7 +135,7 @@ describe('buildResumeStructurer', () => {
     expect(buildResumeStructurer({ providerCredentials: {} })).toBeUndefined();
   });
 
-  it('builds the paid chain 1017 → deepseek-v4.1-flash → glm-5.3-flash inside hygiene (B814)', () => {
+  it('builds the paid chain glm-5.3-flash → deepseek-v4.1-flash → 1017 inside hygiene (B814)', () => {
     // Собранный структуратор обязан быть в чистке: разобранное резюме кандидат
     // правит и уносит в отклики, и мимо чистки пути быть не должно (B210).
     const built = buildResumeStructurer({
@@ -145,9 +145,9 @@ describe('buildResumeStructurer', () => {
     const inner = ((built as HygienicResumeStructurer).inner as FragmentedResumeStructurer).whole as QueuedResumeStructurer;
     expect(inner).toBeInstanceOf(QueuedResumeStructurer);
     expect(inner.stages.map((stage) => stage.provenance?.model)).toEqual([
-      'deepseek/deepseek-v4.1-flash-1017',
-      'deepseek/deepseek-v4.1-flash',
       'z-ai/glm-5.3-flash',
+      'deepseek/deepseek-v4.1-flash',
+      'deepseek/deepseek-v4.1-flash-1017',
     ]);
   });
 });
