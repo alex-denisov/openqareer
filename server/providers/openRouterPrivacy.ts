@@ -6,7 +6,7 @@
  * models answer 200 with `data_collection: 'deny'`, a `:free` model gets 404
  * «No endpoints found matching your data policy».
  */
-import { openRouterPoolRouting } from './openRouterPools';
+import { openRouterPoolRouting, type OpenRouterPoolSort } from './openRouterPools';
 
 const FREE_POOLS = new Set(['openrouter/free', 'openrouter/auto']);
 
@@ -37,10 +37,10 @@ export function openRouterRouting(input: {
   readonly fastest?: boolean;
   /** Модель запроса: потолок цены пула берётся по ней. */
   readonly model?: string;
-  /** Пул fp8 под потолком цены, хост по задержке (02.12: выиграл замер только у квиза). */
-  readonly pooled?: boolean;
+  /** Пул fp8 под потолком цены (02.12: только где выиграл замер). */
+  readonly pool?: OpenRouterPoolSort;
 }): { provider?: Record<string, unknown> } {
-  const pool = input.pooled ? openRouterPoolRouting(input.model) : undefined;
+  const pool = input.pool ? openRouterPoolRouting(input.model, input.pool) : undefined;
   const provider = {
     ...(input.personal ? { data_collection: 'deny' as const } : {}),
     ...(input.requireParameters ? { require_parameters: true as const } : {}),

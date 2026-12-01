@@ -1,3 +1,4 @@
+import type { OpenRouterPoolSort } from './openRouterPools';
 import OpenAI from 'openai';
 import {
   acceptDebrief,
@@ -131,6 +132,8 @@ interface LlmOptions {
   readonly client?: ChatCompletionClient;
   readonly baseUrl?: string;
   readonly provider?: ProviderId;
+  /** Пул fp8 ступени (`MODEL_CHAINS`, 02.12). */
+  readonly pool?: OpenRouterPoolSort;
 }
 
 export class LlmInterviewDebriefWriter implements InterviewDebriefWriter {
@@ -180,7 +183,7 @@ export class LlmInterviewDebriefWriter implements InterviewDebriefWriter {
         ? { max_tokens: OUTPUT_TOKENS }
         : { max_completion_tokens: OUTPUT_TOKENS }),
       response_format: { type: 'json_schema', json_schema: schema },
-      ...openRouterRouting({ personal: openRouter, model: this.options.model }),
+      ...openRouterRouting({ personal: openRouter, model: this.options.model, pool: this.options.pool }),
     });
     return response.choices[0]?.message.content ?? '';
   }
@@ -244,13 +247,13 @@ function withDeadline<T>(work: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([work, expired]).finally(() => clearTimeout(timer));
 }
 
-/** Цепочка письма (`MODEL_CHAINS.coverLetters`) без ступени Vertex. */
+/** Своя цепочка (`MODEL_CHAINS.interviewDebriefs`, 02.12): модели письма на пуле fp8; без ступени Vertex. */
 export function buildInterviewDebriefWriter(
   config: CoverLetterWriterConfig,
   onStageError?: (error: unknown) => void,
 ): InterviewDebriefWriter {
   const stages = resolveChain(
-    MODEL_CHAINS.coverLetters,
+    MODEL_CHAINS.interviewDebriefs,
     config.providerCredentials ?? {},
     config.vertex,
   );
@@ -263,6 +266,7 @@ export function buildInterviewDebriefWriter(
         model: route.model,
         provider: route.provider,
         baseUrl: route.provider === 'openai' ? undefined : modelRegistry[route.provider].baseUrl,
+        ...(route.pool ? { pool: route.pool } : {}),
       }),
     ];
   });

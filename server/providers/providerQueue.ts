@@ -10,12 +10,14 @@ export interface ProviderQueueEntry {
   model?: string;
 }
 
+import type { OpenRouterPoolSort } from './openRouterPools';
+
 export interface ProviderRoute {
   provider: ProviderId;
   apiKey: string;
   model: string;
-  /** Пул fp8 по задержке (`openRouterPools.ts`) вместо выбора OpenRouter по умолчанию. */
-  pool?: true;
+  /** Пул fp8 (`openRouterPools.ts`) вместо выбора OpenRouter по умолчанию. */
+  pool?: OpenRouterPoolSort;
 }
 
 /**

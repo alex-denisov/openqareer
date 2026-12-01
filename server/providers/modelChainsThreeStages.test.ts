@@ -32,17 +32,21 @@ describe('цепочки без Luna и Vertex, не хуже текущих п�
     expect(labels('coverLetters')).toEqual([V41, GLM, M1017]);
     expect(labels('roleNames')).toEqual([V41, M1017, GLM]);
     expect(labels('systemDesignTasks')).toEqual([V41, GLM, M1017]);
+    // Свои цепочки (замер 02.12, круг 8): те же модели, что у письма, но на пуле fp8.
+    expect(labels('interviewDebriefs')).toEqual([V41, GLM, M1017]);
+    expect(labels('interviewAnswerJudges')).toEqual([V41, GLM, M1017]);
     // Без Luna и так — прежняя:
     expect(labels('campaignRoles')).toEqual([V4, V4, GLM]);
     // Фон: голова прежняя, запасные ступени — на пулах.
     expect(labels('bulk')).toEqual([V4, M1017, GLM]);
   });
 
-  it('пул fp8 по задержке — только у квиза и перевода навыков, где он выиграл замер', () => {
-    for (const [mechanic, chain] of Object.entries(MODEL_CHAINS)) {
-      const pooled = chainRoutes(chain, { openrouter: 'k' }).some((route) => route.pool);
-      expect(pooled, mechanic).toBe(mechanic === 'skillQuizzes');
-    }
+  it('пул fp8 — только там, где он выиграл замер: квиз и оценка ответа по задержке, разбор интервью по цене', () => {
+    const pools = Object.fromEntries(Object.entries(MODEL_CHAINS).map(([mechanic, chain]) =>
+      [mechanic, [...new Set(chainRoutes(chain, { openrouter: 'k' }).map((route) => route.pool ?? 'none'))].join()]));
+    expect(pools).toMatchObject({ skillQuizzes: 'latency', interviewAnswerJudges: 'latency', interviewDebriefs: 'price', coverLetters: 'none', coach: 'none' });
+    const pooled = Object.entries(pools).filter(([, pool]) => pool !== 'none').map(([mechanic]) => mechanic).sort();
+    expect(pooled).toEqual(['interviewAnswerJudges', 'interviewDebriefs', 'skillQuizzes']);
   });
 });
 
@@ -56,10 +60,21 @@ describe('маршрут OpenRouter', () => {
   });
 
   it('пул: fp8 под потолком цены, по задержке, переход между хостами — и без данных кандидата', () => {
-    expect(openRouterRouting({ personal: false, pooled: true, model: 'deepseek/deepseek-v4.1-flash-1017' }).provider).toEqual({
+    expect(openRouterRouting({ personal: false, pool: 'latency', model: 'deepseek/deepseek-v4.1-flash-1017' }).provider).toEqual({
       quantizations: ['fp8'],
       max_price: { prompt: 0.12, completion: 0.5 },
       sort: 'latency',
+      allow_fallbacks: true,
+    });
+  });
+
+  it('пул по цене: самый дешёвый хост fp8 с порогом задержки p90', () => {
+    expect(openRouterRouting({ personal: true, pool: 'price', model: 'z-ai/glm-5.3-flash' }).provider).toEqual({
+      data_collection: 'deny',
+      quantizations: ['fp8'],
+      max_price: { prompt: 0.15, completion: 0.5 },
+      sort: 'price',
+      preferred_max_latency: { p90: 3 },
       allow_fallbacks: true,
     });
   });

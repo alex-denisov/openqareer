@@ -20,14 +20,18 @@ export const OPENROUTER_POOLS: Readonly<Record<string, OpenRouterPool>> = {
   'z-ai/glm-5.3-flash': { quantization: 'fp8', inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.5, maxLatencyP90Seconds: 3 },
 };
 
-/** Поля пула для интерактивного запроса (по задержке); `undefined` — у модели пула нет. Фон собирает свой блок. */
-export function openRouterPoolRouting(model: string | undefined) {
+/** `latency` — самый быстрый хост; `price` — самый дешёвый, а медленнее порога p90 уходят в конец. */
+export type OpenRouterPoolSort = 'latency' | 'price';
+
+/** Поля пула для интерактивного запроса; `undefined` — у модели пула нет. Фон собирает свой блок. */
+export function openRouterPoolRouting(model: string | undefined, sort: OpenRouterPoolSort = 'latency') {
   const pool = model ? OPENROUTER_POOLS[model] : undefined;
   if (!pool) return undefined;
   return {
     quantizations: [pool.quantization],
     max_price: { prompt: pool.inputPerMillionUsd, completion: pool.outputPerMillionUsd },
-    sort: 'latency' as const,
+    sort,
+    ...(sort === 'price' ? { preferred_max_latency: { p90: pool.maxLatencyP90Seconds } } : {}),
     allow_fallbacks: true as const,
   };
 }

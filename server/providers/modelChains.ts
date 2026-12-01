@@ -1,5 +1,6 @@
 import { CoachProviderError, type CoachProvider } from './coachProvider';
 import { allowedModels, type ProviderId } from './modelRegistry';
+import type { OpenRouterPoolSort } from './openRouterPools';
 import type { ProviderRoute } from './providerQueue';
 import {
   ResilientCoachProvider,
@@ -13,7 +14,7 @@ import type { VertexConfig } from './vertexAi';
  * Vertex (модель берётся из `OPENQAREER_VERTEX_MODEL`, ключ — сервисный аккаунт).
  */
 export type ChainStage =
-  | { readonly provider: ProviderId; readonly model: string; readonly pool?: true }
+  | { readonly provider: ProviderId; readonly model: string; readonly pool?: OpenRouterPoolSort }
   | { readonly provider: 'vertex' };
 
 const DEEPSEEK_FLASH = { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash' } as const;
@@ -23,8 +24,8 @@ const DEEPSEEK_1017 = {
   model: 'deepseek/deepseek-v4.1-flash-1017',
 } as const;
 const GLM_FLASH = { provider: 'openrouter', model: 'z-ai/glm-5.3-flash' } as const;
-/** Ступень на пуле fp8 с выбором хоста по задержке (`openRouterPools.ts`): замер 02.12 выиграл только у квиза. */
-const pooled = <T extends { provider: 'openrouter'; model: string }>(stage: T) => ({ ...stage, pool: true as const });
+/** Ступень на пуле fp8 (`openRouterPools.ts`): только где замер 02.12 показал выигрыш. */
+const pooled = <T extends { provider: 'openrouter'; model: string }>(stage: T, pool: OpenRouterPoolSort = 'latency') => ({ ...stage, pool });
 
 /**
  * 02.12 (решение владельца, круги 5–7): три ступени OpenRouter, без Luna и Vertex. Цепочка меняется
@@ -82,6 +83,10 @@ export const MODEL_CHAINS = {
   roleNames: [DEEPSEEK_FLASH, DEEPSEEK_1017, GLM_FLASH],
   /** Письмо, адаптация, разбор интервью и оценка ответа (B601, B640): Vertex в хвосте заменён 1017. */
   coverLetters: [DEEPSEEK_FLASH, GLM_FLASH, DEEPSEEK_1017],
+  /** Разбор записи интервью: модели письма на пуле fp8 по цене — 02.12 6/6, p50 6,7 с и 0,40 $ против 7,0 с и 1,39 $. */
+  interviewDebriefs: [pooled(DEEPSEEK_FLASH, 'price'), pooled(GLM_FLASH, 'price'), pooled(DEEPSEEK_1017, 'price')],
+  /** Оценка ответа в тренажёре: на пуле fp8 по задержке — 02.12 6/6, p50 1,6 с и 0,16 $ против 1,7 с и 0,20 $. */
+  interviewAnswerJudges: [pooled(DEEPSEEK_FLASH), pooled(GLM_FLASH), pooled(DEEPSEEK_1017)],
   /** B753: сообщение знакомому и рекрутёру — 02.12 с 1017 третьей 6/6, p50 4,3 с против 5/6 и 5,6 с. */
   contactMessages: [GLM_FLASH, DEEPSEEK_FLASH, DEEPSEEK_1017],
   /** Черновики LinkedIn: 1017 первой — 02.12 p50 6,3 с и 0,94 $ против 13,7 с и 1,86 $. */
@@ -120,7 +125,7 @@ export function chainRoutes(
     const apiKey = credentials[stage.provider];
     const allowed = allowedModels(stage.provider).some((model) => model.id === stage.model);
     return apiKey && allowed
-      ? [{ provider: stage.provider, apiKey, model: stage.model, ...(stage.pool ? { pool: true as const } : {}) }]
+      ? [{ provider: stage.provider, apiKey, model: stage.model, ...(stage.pool ? { pool: stage.pool } : {}) }]
       : [];
   });
 }
