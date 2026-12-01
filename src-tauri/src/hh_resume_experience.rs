@@ -16,8 +16,8 @@ use crate::hh_resume_edit::{
     field_text, open_editor, pause_ms, plain_line, wait_before_next_edit, HhResumeEditReport,
 };
 use crate::hh_resume_experience_scripts::{
-    add_script, existing_place_script, fill_script, form_state_script, item_save_script,
-    locate_script, new_place_ticks_script, page_save_script, read_back_script,
+    add_script, existing_place_script, fill_script, form_state_notes, form_state_script,
+    item_save_script, locate_script, new_place_ticks_script, page_save_script, read_back_script,
     read_original_script, reload_script, untick_script, PlaceFields, PlaceKey,
 };
 use serde::Deserialize;
@@ -60,14 +60,13 @@ async fn describe_form(app: &AppHandle, window: &tauri::Webview) {
     let state = eval_json(window, &form_state_script())
         .await
         .ok()
-        .and_then(|raw| {
-            let value: Value = serde_json::from_str(&raw).ok()?;
-            value
-                .get("code")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        });
-    note(app, "form_state", state.as_deref().unwrap_or("unknown"));
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
+    match state {
+        Some(state) => form_state_notes(&state)
+            .into_iter()
+            .for_each(|(event, code)| note(app, event, &code)),
+        None => note(app, "form_state", "unknown"),
+    }
     dump_page(app).await;
 }
 
@@ -340,12 +339,12 @@ async fn add_place(
         "no_confirmation",
     )
     .await;
-    traced(
-        app,
-        "recheck",
-        found.map_err(|_| "no_confirmation".to_string()),
-    )
-    .await?;
+    // Only the log line: the page sketch keeps the form hh.ru would not save.
+    if found.is_err() {
+        note(app, "recheck", "no_confirmation");
+        return Err("no_confirmation".into());
+    }
+    note(app, "recheck", "ok");
     Ok((fields, Added::Existing))
 }
 
