@@ -250,6 +250,28 @@ return {{code:'waiting'}};",
     ))
 }
 
+/// Read once after hh.ru ignored «Сохранить»: what the open place form shows,
+/// for the log — the empty fields, visible field errors (by data-qa, never their
+/// text), fields marked invalid and whether the save button is locked.
+pub fn form_state_script() -> String {
+    wrap(&format!(
+        "{helpers}var c=q({company});if(!c)return {{code:'form_gone'}};\
+var f={{company:c,position:q({position}),sy:year('start'),ey:year('end'),text:q({area})}};var now=q({present});\
+var empty=Object.keys(f).filter(function(k){{if(k==='ey'&&now&&now.checked)return false;return !f[k]||!String(f[k].value||'').trim();}});\
+if(!monthText('start'))empty.push('sm');if(!(now&&now.checked)&&!monthText('end'))empty.push('em');\
+var errs=Array.prototype.filter.call(document.querySelectorAll('[data-qa*=\"error\"],[role=\"alert\"]'),\
+function(e){{return String(e.textContent).trim().length>0;}}).map(function(e){{return e.getAttribute('data-qa')||'alert';}});\
+var inv=document.querySelectorAll('[aria-invalid=\"true\"]').length;var b=q({save});\
+return {{code:'empty='+(empty.join(',')||'-')+';errors='+(errs.join(',')||'-')+';invalid='+inv+';save='+(!b?'none':locked(b)?'locked':'on')}};",
+        helpers = helpers(),
+        company = literal(HH_EXP_COMPANY),
+        position = literal(HH_EXP_POSITION),
+        present = literal(HH_EXP_PRESENT),
+        area = literal(HH_EXP_TEXT),
+        save = literal(HH_EXP_SAVE),
+    ))
+}
+
 /// Polled on this resume's freshly loaded list: is a place with this company,
 /// these dates and this text already on hh.ru (saved by an earlier run)? Answers
 /// `absent` or `present`; with `tick` it ticks that place here once and answers

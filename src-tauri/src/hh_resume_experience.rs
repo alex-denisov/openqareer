@@ -16,9 +16,9 @@ use crate::hh_resume_edit::{
     field_text, open_editor, pause_ms, plain_line, wait_before_next_edit, HhResumeEditReport,
 };
 use crate::hh_resume_experience_scripts::{
-    add_script, existing_place_script, fill_script, item_save_script, locate_script,
-    new_place_ticks_script, page_save_script, read_back_script, read_original_script,
-    reload_script, untick_script, PlaceFields, PlaceKey,
+    add_script, existing_place_script, fill_script, form_state_script, item_save_script,
+    locate_script, new_place_ticks_script, page_save_script, read_back_script,
+    read_original_script, reload_script, untick_script, PlaceFields, PlaceKey,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -52,6 +52,23 @@ async fn dump_page(app: &AppHandle) {
             note(app, "dump", "invalid");
         }
     }
+}
+
+/// hh.ru kept the place form open: its state goes to the log and the page sketch
+/// is kept, before the list is reloaded and the form is lost.
+async fn describe_form(app: &AppHandle, window: &tauri::Webview) {
+    let state = eval_json(window, &form_state_script())
+        .await
+        .ok()
+        .and_then(|raw| {
+            let value: Value = serde_json::from_str(&raw).ok()?;
+            value
+                .get("code")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        });
+    note(app, "form_state", state.as_deref().unwrap_or("unknown"));
+    dump_page(app).await;
 }
 
 /// Logs the outcome of a step; a failure also leaves the page sketch.
@@ -310,6 +327,7 @@ async fn add_place(
     // No confirmation: hh.ru may still have saved the place. The list is read
     // afresh before the run counts it as a failure.
     note(app, "item_save", "no_confirmation");
+    describe_form(app, &window).await;
     let again = open_clean(app, url)
         .await
         .and_then(|w| w.ok_or_else(|| "target_redirect_rejected".to_string()));
