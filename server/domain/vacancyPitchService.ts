@@ -234,7 +234,7 @@ interface Copy {
   closing(tone: PitchTone): string;
   linkedIn(vacancy: VacancyPitchInputVacancy, tone: PitchTone, snippet: string): string;
   ats: {
-    to(companyLine: string): string;
+    to(company: string | undefined): string;
     position: string;
     candidate: string;
     greeting(company: string | undefined): string;
@@ -248,7 +248,6 @@ interface Copy {
   contactIntro(candidateName: string, title: string, company?: string): string;
   contactFacts(statements: readonly string[]): string;
   contactClosing(tone: PitchTone): string;
-  companyFallback: string;
   candidateFallback: string;
   noticeNoFacts: string;
 }
@@ -256,14 +255,14 @@ interface Copy {
 const RU_COPY: Copy = {
   subject: (title, candidateName) => `${title} — ${candidateName}`,
   intro: (title, company, tone) => {
-    const target = company ? 'компании ' + company : 'вашей команды';
+    const target = company ? ' в компании ' + company : '';
     const opening =
       tone === 'confident'
         ? 'Направляю отклик и хочу обсудить задачи роли.'
         : tone === 'technical'
           ? 'Хочу обсудить технический контекст и ожидания команды.'
           : 'Хочу узнать больше о целях и приоритетах роли.';
-    return 'Здравствуйте! Заинтересовала вакансия ' + title + ' в ' + target + '. ' + opening;
+    return 'Здравствуйте! Заинтересовала вакансия ' + title + target + '. ' + opening;
   },
   targetCompany: (company) => `${company} — компания, в которой я хочу работать.`,
   evidenceIntro: 'Из результатов:',
@@ -289,7 +288,7 @@ const RU_COPY: Copy = {
     return `Здравствуйте! Заинтересовала роль ${vacancy.title}${companyPart}.${snippet} Хочу обсудить задачи команды и добавить вас в сеть контактов!`;
   },
   ats: {
-    to: (companyLine) => `Кому: Нанимающей команде ${companyLine}`,
+    to: (company) => `Кому: Нанимающей команде${company ? ` ${company}` : ''}`,
     position: 'Позиция',
     candidate: 'Кандидат',
     greeting: (company) => `Уважаемая команда${company ? ` ${company}` : ''}!`,
@@ -314,7 +313,6 @@ const RU_COPY: Copy = {
     }
     return 'Предлагаю короткий звонок, чтобы обсудить задачи роли и взаимные ожидания.';
   },
-  companyFallback: 'вашей команды',
   candidateFallback: 'Кандидат',
   noticeNoFacts: 'В профиле пока нет фактов, годных для письма — добавьте их перед отправкой.',
 };
@@ -355,7 +353,7 @@ const EN_COPY: Copy = {
     return `Hello! I'm interested in the ${vacancy.title} role${companyPart}.${snippet} I'd be glad to discuss the team's scope and connect!`;
   },
   ats: {
-    to: (companyLine) => `To: Hiring team, ${companyLine}`,
+    to: (company) => `To: Hiring team${company ? `, ${company}` : ''}`,
     position: 'Position',
     candidate: 'Candidate',
     greeting: (company) => `Dear ${company ?? 'Hiring'} Team,`,
@@ -380,7 +378,6 @@ const EN_COPY: Copy = {
     }
     return "I'd welcome a brief call to discuss the role's scope and expectations.";
   },
-  companyFallback: 'your team',
   candidateFallback: 'Candidate',
   noticeNoFacts: 'No profile facts are ready for this letter yet — add them before sending.',
 };
@@ -611,9 +608,8 @@ function buildAtsCoverLetter(
   stack: string,
   closing: string,
 ): string {
-  const companyLine = vacancy.company ? vacancy.company : copy.companyFallback;
   return [
-    copy.ats.to(companyLine),
+    copy.ats.to(vacancy.company),
     `${copy.ats.position}: ${vacancy.title}`,
     `${copy.ats.candidate}: ${candidateName}`,
     '',

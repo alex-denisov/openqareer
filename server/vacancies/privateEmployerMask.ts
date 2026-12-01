@@ -33,3 +33,15 @@ export function maskPrivateEmployers<T extends { readonly cluster: EmployerClust
       : item;
   });
 }
+
+/**
+ * B815: компания в отклике. Снимок вакансии с площадки мог сохранить ФИО частного работодателя;
+ * запись, внесённую кандидатом руками (без вакансии подборки и адреса), показываем как есть.
+ */
+export function maskPrivateVacancyCompany<
+  T extends { readonly company: string; readonly url: string },
+>(vacancy: T, clusterId: string | null): T {
+  if (!clusterId && !vacancy.url) return vacancy;
+  const company = publicEmployerName(vacancy.company);
+  return company === vacancy.company ? vacancy : { ...vacancy, company };
+}

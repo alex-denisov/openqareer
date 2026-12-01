@@ -1,3 +1,4 @@
+import { namedEmployerOrNone, publicEmployerName } from '../../shared/privateEmployer';
 import { residenceForVacancy, type ResidenceVacancy } from '../../shared/residenceForVacancy';
 import { candidateGenderFromName } from '../../shared/candidateGender';
 import { preferredApplySource } from '../../shared/hhVacancySource';
@@ -132,7 +133,11 @@ export function resolvePitchVacancy(
   return {
     id: vacancyId,
     title: body?.vacancy?.title ?? cluster?.canonicalTitle ?? poolVacancy?.title,
-    company: body?.vacancy?.company ?? cluster?.canonicalCompany ?? poolVacancy?.company,
+    // B815: ФИО частного работодателя в письмо не идёт — ни из клиента, ни из пула.
+    company: namedEmployerOrNone(
+      body?.vacancy?.company ?? cluster?.canonicalCompany ?? poolVacancy?.company,
+      cluster?.employerIsPerson ?? poolVacancy?.employerIsPerson,
+    ),
     description:
       body?.vacancy?.description ?? cluster?.descriptionSummary ?? poolVacancy?.description,
     // Письмо модели пишется по полному тексту из пула: экран письма присылает в description сводку (B601).
@@ -695,7 +700,7 @@ function letterVacancySnapshot(deps: RouteDeps, vacancyId: string, cluster: Vaca
   const route = preferredApplySource(cluster);
   return snapshotWithDescription(deps.multiSourceEngine, vacancyId, {
     title: cluster.canonicalTitle,
-    company: cluster.canonicalCompany,
+    company: publicEmployerName(cluster.canonicalCompany, cluster.employerIsPerson),
     url: route.url,
     source: route.source ?? cluster.sources[0]?.sourceType ?? 'Источник не указан',
   });

@@ -1,3 +1,4 @@
+import { publicEmployerName } from '../../shared/privateEmployer';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -552,7 +553,7 @@ function ensureSavedApplication(
       draft: true,
       manualVacancy: snapshotWithDescription(deps.multiSourceEngine, cluster.id, {
         title: cluster.canonicalTitle,
-        company: cluster.canonicalCompany,
+        company: publicEmployerName(cluster.canonicalCompany, cluster.employerIsPerson),
         url: cluster.primaryUrl,
         source: platform === 'hh' ? 'hh.ru' : 'LinkedIn',
       }),
