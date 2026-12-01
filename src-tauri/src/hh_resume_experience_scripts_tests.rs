@@ -713,12 +713,23 @@ p.insertAdjacentHTML('beforeend', '<div id=\"err\" data-qa=\"form-helper-error\"
     let Some(out) = run(&list(""), PATH, &setup, &scripts) else {
         return;
     };
+    let state = out["results"]
+        .as_array()
+        .and_then(|r| r.last())
+        .cloned()
+        .unwrap_or_default();
+    let notes = form_state_notes(&state);
     assert_eq!(
-        last_code(&out),
-        "empty=-;errors=form-helper-error;invalid=0;save=on",
-        "{:?}",
-        codes(&out)
+        notes,
+        vec![
+            ("form_empty", "none".to_string()),
+            ("form_errors", "form-helper-error".to_string()),
+            ("form_invalid", "0".to_string()),
+            ("form_save", "on".to_string()),
+        ],
+        "{state}"
     );
+    notes.iter().for_each(|(_, code)| assert_log_code(code));
 }
 
 #[test]
@@ -727,4 +738,37 @@ fn says_the_form_is_gone_when_hh_left_it() {
         return;
     };
     assert_eq!(last_code(&out), "form_gone");
+}
+
+/// The connector log drops a whole line whose code is not `[a-z0-9_-]{1,60}`.
+fn assert_log_code(code: &str) {
+    assert!(
+        !code.is_empty()
+            && code.len() <= 60
+            && code
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-'),
+        "not a log code: {code}"
+    );
+}
+
+#[test]
+fn form_state_codes_stay_inside_the_log_alphabet() {
+    let state = json!({
+        "code": "state",
+        "empty": ["company", "sm"],
+        "errors": ["Magritte_Field Error!", "alert", "x".repeat(80)],
+        "invalid": 2,
+        "save": "locked"
+    });
+    let notes = form_state_notes(&state);
+    notes.iter().for_each(|(_, code)| assert_log_code(code));
+    assert_eq!(notes[0].1, "company_sm");
+    assert!(notes[1].1.starts_with("magritte-field-error-_alert_"));
+    assert_eq!(notes[2].1, "2");
+    assert_eq!(notes[3].1, "locked");
+    assert_eq!(
+        form_state_notes(&json!({"code": "form_gone"})),
+        vec![("form_state", "form_gone".to_string())]
+    );
 }
