@@ -45,8 +45,11 @@ describe('письмо называет только места кандидат
     'Готов обсудить, чем могу быть полезен.',
   ])('пропускает: %s', (body) => expect(flagged(body)).toBe(false));
 
-  it('город контактов профиля письмо называет местом жительства', () => {
-    expect(flagged('I am based in Dubai.', { residence: 'Дубай' })).toBe(false);
+  it('B641: место жительства письмо не утверждает, даже город из контактов профиля', () => {
+    expect(flagged('I am based in Dubai.', { residence: 'Дубай' })).toBe(true);
+    expect(
+      flagged('I am a Dubai-based executive.', { residence: 'Dubai, United Arab Emirates' }),
+    ).toBe(true);
   });
 
   it('город в названии компании — не место кандидата', () => {
@@ -88,11 +91,11 @@ describe('B641: где живёт кандидат и право на работ
     );
   });
 
-  it('город из контактов профиля назвать можно', () => {
+  it('город из контактов профиля статусом резидента тоже не называется', () => {
     expect(
       flags('I am a Moscow-based technology executive.', { residence: 'Москва, Россия' }),
-    ).toBe(false);
-    expect(flags('Я живу в Москве.', { residence: 'Москва, Россия', language: 'ru' })).toBe(false);
+    ).toBe(true);
+    expect(flags('Я живу в Москве.', { residence: 'Москва, Россия', language: 'ru' })).toBe(true);
   });
 
   it('право на работу и визу письмо не утверждает', () => {
