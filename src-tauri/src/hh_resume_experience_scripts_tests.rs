@@ -528,3 +528,136 @@ fn counts_the_place_as_saved_when_hh_returns_to_the_list() {
     assert_eq!(last_code(&out), "item_saved", "{:?}", codes(&out));
     assert_eq!(count(&out, "profile-layout-save-button"), 1);
 }
+
+/// A place with this company, these dates and this text already on hh.ru (an
+/// earlier run saved it): the list as hh.ru shows it after that save.
+fn list_with_saved(text: &str, checked: bool) -> String {
+    list(&group(
+        "ООО «Ромашка»",
+        &card("c3", "Руководитель отдела продаж", text, checked)
+            .replace(">3 года<", ">Март 2019 — Май 2023 (4 года)<"),
+    ))
+}
+
+#[test]
+fn finds_no_saved_place_when_hh_has_none_and_clicks_nothing() {
+    let script = existing_place_script(&fields(), NOW, false);
+    let Some(out) = run(&list(""), PATH, PAGE, &[script]) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["absent"]);
+    assert!(clicks(&out).is_empty());
+}
+
+#[test]
+fn finds_the_place_an_earlier_run_saved_and_ticks_it_here_once() {
+    let html = list_with_saved(NOW, false);
+    let Some(out) = run(
+        &html,
+        PATH,
+        PAGE,
+        &[existing_place_script(&fields(), NOW, false)],
+    ) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["present"]);
+    assert!(clicks(&out).is_empty());
+    let Some(out) = run(
+        &html,
+        PATH,
+        PAGE,
+        &polled(existing_place_script(&fields(), NOW, true), 3),
+    ) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "ticked");
+    assert_eq!(
+        count(&out, "resume-profile-experience-checkable-item-checkbox"),
+        1
+    );
+    no_resume_tick_clicked(&out);
+}
+
+#[test]
+fn a_saved_place_already_ticked_here_is_not_clicked() {
+    let html = list_with_saved(NOW, true);
+    let Some(out) = run(
+        &html,
+        PATH,
+        PAGE,
+        &[existing_place_script(&fields(), NOW, true)],
+    ) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["ticked"]);
+    assert!(clicks(&out).is_empty());
+}
+
+#[test]
+fn other_dates_or_text_are_not_the_saved_place() {
+    let other_text = list_with_saved("Совсем другой текст про другое", false);
+    let other_dates =
+        list_with_saved(NOW, false).replace("Март 2019 — Май 2023", "Март 2018 — Май 2023");
+    for html in [other_text, other_dates] {
+        let Some(out) = run(
+            &html,
+            PATH,
+            PAGE,
+            &[existing_place_script(&fields(), NOW, true)],
+        ) else {
+            return;
+        };
+        assert_eq!(codes(&out), ["absent"]);
+        assert!(clicks(&out).is_empty());
+    }
+}
+
+#[test]
+fn another_resumes_place_with_the_same_start_of_text_is_not_taken() {
+    let theirs = format!("{NOW} и ещё абзац, которого нет в письме");
+    let html = list_with_saved(&theirs, false);
+    let Some(out) = run(
+        &html,
+        PATH,
+        PAGE,
+        &[existing_place_script(&fields(), NOW, true)],
+    ) else {
+        return;
+    };
+    assert_eq!(codes(&out), ["absent"]);
+    assert!(clicks(&out).is_empty());
+}
+
+#[test]
+fn of_several_saved_places_the_exact_text_wins() {
+    let near = format!("{} и ещё абзац, которого нет в письме", NOW);
+    let html = list(&group(
+        "ООО «Ромашка»",
+        &[
+            card("c3", "Руководитель отдела продаж", &near, false),
+            card("c4", "Руководитель отдела продаж", NOW, false),
+        ]
+        .join("")
+        .replace(">3 года<", ">Март 2019 — Май 2023<"),
+    ));
+    let Some(out) = run(
+        &html,
+        PATH,
+        PAGE,
+        &polled(existing_place_script(&fields(), NOW, true), 2),
+    ) else {
+        return;
+    };
+    assert_eq!(last_code(&out), "ticked");
+    let probe = run(
+        &html,
+        PATH,
+        PAGE,
+        &[
+            existing_place_script(&fields(), NOW, true),
+            "(function(){return {code:String(document.querySelector('#c4 input').checked)+','+String(document.querySelector('#c3 input').checked)};})()".to_string(),
+        ],
+    );
+    let Some(probe) = probe else { return };
+    assert_eq!(codes(&probe), ["waiting", "true,false"]);
+}

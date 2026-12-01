@@ -243,6 +243,33 @@ st.itemSaved=1;b.click();}}return {{code:'waiting'}};",
     ))
 }
 
+/// Polled on this resume's freshly loaded list: is a place with this company,
+/// these dates and this text already on hh.ru (saved by an earlier run)? Answers
+/// `absent` or `present`; with `tick` it ticks that place here once and answers
+/// `ticked`. Only the exact text counts: another resume's place with the same
+/// company and dates but other words is never taken.
+pub fn existing_place_script(fields: &PlaceFields, text: &str, tick: bool) -> String {
+    wrap(&format!(
+        "{helpers}var V={fields},T=norm({text}),TICK={tick};\
+if(!onList())return {{code:'editor_missing'}};if(cards().length===0)return {{code:'waiting'}};\
+var emp=norm(V.company);var from=norm(V.startMonth+' '+V.startYear);\
+var to=V.now?'настоящ':norm(V.endMonth+' '+V.endYear);\
+var here=cards().filter(function(c){{var e=companyOf(c);if(!e||!(e.indexOf(emp)>=0||emp.indexOf(e)>=0))return false;\
+var p=inCard(c,'position-period-subtitle');return p.indexOf(from)>=0&&p.indexOf(to)>0;}});\
+var exact=here.filter(function(c){{return inCard(c,'position-description')===T;}});\
+var pool=exact;if(pool.length===0)return {{code:'absent'}};\
+var on=pool.filter(function(c){{var b=cardBox(c);return !!(b&&b.checked);}});\
+var m=on.length?on[0]:pool[0];var b=cardBox(m);if(!b)return {{code:'place_not_found'}};\
+if(!TICK)return {{code:'present'}};if(b.checked)return {{code:'ticked'}};\
+if(st.ticked)return {{code:'waiting'}};if(locked(m)||locked(b))return {{code:'place_locked'}};\
+st.ticked=1;b.click();return {{code:'waiting'}};",
+        helpers = helpers(),
+        fields = object(fields),
+        text = literal(text),
+        tick = tick,
+    ))
+}
+
 /// Polled on this resume's freshly loaded list: unticks the original once. The
 /// box's `checked` does not follow the click, so the read back decides.
 pub fn untick_script(place: &PlaceKey) -> String {
