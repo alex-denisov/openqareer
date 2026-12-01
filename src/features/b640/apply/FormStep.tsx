@@ -156,6 +156,7 @@ interface AnswerFieldProps {
   readonly value: string;
   readonly state: QuestionnaireState;
   readonly invalid: boolean;
+  readonly hint?: string;
 }
 
 function isChoice(question: QuestionnaireQuestion): boolean {
@@ -163,7 +164,7 @@ function isChoice(question: QuestionnaireQuestion): boolean {
 }
 
 /** Поле ответа: у вопроса с вариантами — выбор из них, иначе свободный текст. */
-function AnswerField({ fieldId, question, value, state, invalid }: AnswerFieldProps) {
+function AnswerField({ fieldId, question, value, state, invalid, hint }: AnswerFieldProps) {
   if (isChoice(question)) {
     const pick = (next: string) => {
       state.setAnswer(question.id, next);
@@ -173,7 +174,7 @@ function AnswerField({ fieldId, question, value, state, invalid }: AnswerFieldPr
   }
   const shared = {
     id: fieldId,
-    placeholder: 'Ваш ответ',
+    placeholder: hint ?? 'Ваш ответ',
     maxLength: QUESTIONNAIRE_ANSWER_MAX_LENGTH,
     value,
     'aria-invalid': invalid || undefined,
@@ -192,11 +193,12 @@ function AnswerField({ fieldId, question, value, state, invalid }: AnswerFieldPr
 interface QuestionProps {
   readonly question: QuestionnaireQuestion;
   readonly suggestion: QuestionnaireSuggestion | undefined;
+  readonly hint?: string;
   readonly state: QuestionnaireState;
   readonly rejected: FormStepProps['rejected'];
 }
 
-function Question({ question, suggestion, state, rejected }: QuestionProps) {
+function Question({ question, suggestion, hint, state, rejected }: QuestionProps) {
   const fieldId = `qa-${question.id}`;
   const value = answerOf(state.draft, question.id);
   const badNumber = isBadNumber(question, value);
@@ -209,6 +211,7 @@ function Question({ question, suggestion, state, rejected }: QuestionProps) {
         {suggestion && value === suggestion.text ? (
           <InfoTip label="Откуда ответ" text={`${suggestion.source}: ${suggestion.text}`} />
         ) : null}
+        {hint && !value.trim() ? <span className="tag part">нужно ответить</span> : null}
         {question.required ? null : <span className="tag src">необязательный</span>}
       </div>
       <div className="field">
@@ -224,6 +227,7 @@ function Question({ question, suggestion, state, rejected }: QuestionProps) {
           value={value}
           state={state}
           invalid={invalid}
+          hint={hint}
         />
         {invalid ? (
           <div id={`${fieldId}-err`}>
@@ -411,6 +415,7 @@ export function FormStep({ state, form, visibility, viaApp, rejected, onSend }: 
   const asked = hhInApp && visibility.value !== null;
   const ready = readinessOf(form, state, asked ? visibility : null);
   const suggestions = new Map(form.suggestions.map((item) => [item.questionId, item]));
+  const hints = new Map((form.hints ?? []).map((item) => [item.questionId, item.text]));
   const declined = (asked && !visibility.agreed) || viaApp === 'locked';
   const actions = (
     <FormActions form={form} ready={ready} state={state} onSend={send} declined={declined} />
@@ -428,6 +433,7 @@ export function FormStep({ state, form, visibility, viaApp, rejected, onSend }: 
                 key={question.id}
                 question={question}
                 suggestion={suggestions.get(question.id)}
+                hint={hints.get(question.id)}
                 state={state}
                 rejected={rejected}
               />
