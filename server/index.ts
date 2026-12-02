@@ -198,6 +198,7 @@ const searchConsentRepo = new SqliteSearchConsentRepository({
 });
 const companyDirectoryRepo = new SqliteCompanyDirectoryRepository({
   databasePath: config.databasePath,
+  encryptionKey: config.dataEncryptionKey,
 });
 const linkedinPool = new SqliteLinkedinPoolRepository({
   databasePath: config.databasePath,

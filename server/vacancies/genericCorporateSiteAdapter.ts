@@ -12,7 +12,11 @@ import {
   resolveUrl,
   type ExtractedRawJob,
 } from './corporateHtmlWidgets';
-import { corporateQualityError, gateCorporateVacancies } from './corporateSourceQuality';
+import {
+  corporateQualityError,
+  gateCorporateVacancies,
+  type CorporateQualityVerdict,
+} from './corporateSourceQuality';
 import { hasScriptPageSigns } from './scriptPageSigns';
 import type { RenderScriptPage } from './scriptPageRenderer';
 
@@ -246,6 +250,7 @@ export {
   type DetectedAtsProvider,
 } from './embeddedAtsDetector';
 import { detectEmbeddedAts, type DetectedAts } from './embeddedAtsDetector';
+import { fetchPageText } from '../companyDirectory/curation/adminUrl';
 import { fetchEmbeddedAtsBoard } from './embeddedAtsBoardFetch';
 
 async function fetchWorkdayAts(
@@ -590,6 +595,18 @@ async function fetchFromAtsProvider(
   }
 }
 
+/** B817: an address typed by an admin is re-checked on every read (public hosts on every hop, no stealth fallback). */
+async function fetchAdminAddress(targetUrl: string): Promise<string> {
+  try {
+    const page = await withRequestTimeout(CORPORATE_FETCH_TIMEOUT_MS, (signal) =>
+      fetchPageText(new URL(targetUrl), { signal }),
+    );
+    return 'html' in page && page.status < 400 ? page.html : '';
+  } catch {
+    return '';
+  }
+}
+
 async function fetchCorporateHtml(
   targetUrl: string,
   fetchStealth?: typeof fetchWithStealthFallback,
@@ -657,10 +674,31 @@ export async function fetchGenericCorporateVacancies(
   return [...verdict.kept];
 }
 
+/**
+ * B817: «Проверить сейчас» читает адрес администратора тем же разбором, но без
+ * записи в пул и со своей загрузкой страницы (проверенной на публичность).
+ */
+export async function checkGenericCorporateSite(
+  source: VacancySourceConfig,
+  fetchHtml: (url: string) => Promise<string>,
+): Promise<{ vacancies: UnifiedVacancy[]; quality: CorporateQualityVerdict; scriptPage: boolean }> {
+  let page = '';
+  const read = await readGenericCorporateVacancies(source, undefined, undefined, async (url) => {
+    page = await fetchHtml(url);
+    return page;
+  });
+  return {
+    vacancies: read,
+    quality: gateCorporateVacancies(read, [source.targetUrl], source.name),
+    scriptPage: page !== '' && hasScriptPageSigns(page),
+  };
+}
+
 async function readGenericCorporateVacancies(
   source: VacancySourceConfig,
   fetchStealth?: typeof fetchWithStealthFallback,
   renderPage?: RenderScriptPage,
+  fetchHtml?: (url: string) => Promise<string>,
 ): Promise<UnifiedVacancy[]> {
   const targetUrl = source.targetUrl;
   const observedAt = new Date().toISOString();
@@ -675,7 +713,11 @@ async function readGenericCorporateVacancies(
     }
   }
 
-  const html = await fetchCorporateHtml(targetUrl, fetchStealth);
+  const html = fetchHtml
+    ? await fetchHtml(targetUrl)
+    : source.id.startsWith('src-admin-')
+      ? await fetchAdminAddress(targetUrl)
+      : await fetchCorporateHtml(targetUrl, fetchStealth);
   if (!html) return [];
 
   const fromHtml = await readVacanciesFromHtml(html, source, observedAt);

@@ -14,6 +14,7 @@ import {
 import { requireAdmin } from './adminAuth';
 import { registerAdminCoverageRoutes } from './adminCoverageRoutes';
 import { registerAdminCompaniesRoutes } from './adminCompaniesRoutes';
+import { registerAdminCompanyEditRoutes } from './adminCompanyEditRoutes';
 import { registerAdminPermissionRoutes } from './adminPermissions';
 import { registerAdminPartnerRoutes } from './adminPartnerRoutes';
 import { toAdminSourceSchedule } from '../vacancies/adminSourceSchedule';
@@ -262,10 +263,18 @@ async function toggleSource(deps: RouteDeps, request: FastifyRequest, reply: Fas
   if (!principal) return;
   const { sourceId } = request.params as { sourceId: string };
   const body = adminVacancySourceToggleSchema.parse(request.body ?? {});
-  return {
-    data: deps.multiSourceEngine.toggleSource(sourceId, body.enabled),
-    meta: { requestId: request.id },
-  };
+  // Unknown ids fail here, before anything is stored.
+  const source = deps.multiSourceEngine.toggleSource(sourceId, body.enabled);
+  // B817: the switch is stored in the database, the maintenance worker has its own engine.
+  deps.companyDirectoryRepo
+    ?.curation()
+    .setSourceSwitch(sourceId, body.enabled, { id: principal.userId, name: principal.username });
+  deps.authService.recordAdminAction?.({
+    actor: principal,
+    action: body.enabled ? 'vacancy_source.enable' : 'vacancy_source.disable',
+    subjectUsername: sourceId,
+  });
+  return { data: source, meta: { requestId: request.id } };
 }
 
 /** Ход консультанта идёт по цепочке из кода (28.10): отчёт берёт её у самой маршрутизации. */
@@ -462,6 +471,7 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: RouteDeps)
   registerVacancyList(app, deps);
   registerAdminCoverageRoutes(app, deps);
   registerAdminCompaniesRoutes(app, deps);
+  registerAdminCompanyEditRoutes(app, deps);
   app.get('/api/v1/admin/vacancy-sources', withDeps(deps, handleListSources));
   app.get('/api/v1/admin/vacancy-sources/audit', withDeps(deps, handleSourceOwnershipAudit));
   app.post('/api/v1/admin/vacancy-sources/:sourceId/test', withDeps(deps, testSource));

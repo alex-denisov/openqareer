@@ -1,0 +1,91 @@
+import type { B640TabSet, NodeRow } from './types';
+
+/** Узлы раздела «account»: правит только карточка этого раздела. */
+export const ACCOUNT_ROWS: readonly NodeRow[] = [
+  [
+    'n00',
+    'n00-akkaunt-razdely',
+    'account',
+    'settings',
+    '/app/account',
+    'Аккаунт',
+    'list',
+    { parent: 's03' },
+  ],
+  [
+    'n03',
+    'n03-akkaunt',
+    'account',
+    'settings',
+    '/app/account/connections',
+    'Подключения',
+    'settings',
+    { parent: 'n00', tabs: 'account' },
+  ],
+  [
+    'n02',
+    'n02-nastrojki-uvedomlenij',
+    'account',
+    'settings',
+    '/app/account/notifications',
+    'Уведомления',
+    'settings',
+    { parent: 'n00', tabs: 'account' },
+  ],
+  [
+    'n04',
+    'n04-vhod-i-bezopasnost',
+    'account',
+    'settings',
+    '/app/account/security',
+    'Вход и безопасность',
+    'settings',
+    { parent: 'n00', tabs: 'account' },
+  ],
+  [
+    'n05',
+    'n05-soglasiya-i-dannye',
+    'account',
+    'settings',
+    '/app/account/data',
+    'Согласия и данные',
+    'settings',
+    { parent: 'n00', tabs: 'account', crumb: 'Согласия и данные' },
+  ],
+  [
+    't03',
+    't03-podpiska-i-oplata',
+    'account',
+    'tariffs',
+    '/app/account/billing',
+    'Подписка',
+    'settings',
+    { parent: 'n00', tabs: 'account', crumb: 'Подписка и оплата' },
+  ],
+  [
+    'n06',
+    'n06-prilozhenie',
+    'account',
+    'settings',
+    '/app/account/app',
+    'Приложение',
+    'settings',
+    { parent: 'n00', tabs: 'account' },
+  ],
+  ['t01', 't01-tarify', 'account', 'tariffs', '/app/tariffs', 'Тарифы', 'focus'],
+];
+
+/** Вкладки раздела над страницей. */
+export const ACCOUNT_TABS: B640TabSet = {
+  label: 'Разделы аккаунта',
+  className: 'tabs acct-tabs',
+  mobileHub: 'n00',
+  tabs: [
+    { label: 'Подключения', code: 'n03' },
+    { label: 'Уведомления', code: 'n02' },
+    { label: 'Вход и безопасность', code: 'n04' },
+    { label: 'Согласия и данные', code: 'n05' },
+    { label: 'Подписка', code: 't03' },
+    { label: 'Приложение', code: 'n06' },
+  ],
+};

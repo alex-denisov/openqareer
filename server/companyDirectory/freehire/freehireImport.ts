@@ -117,7 +117,20 @@ export function loadDirectoryIndex(database: DatabaseSync): DirectoryIndex {
   }[];
   const index: DirectoryIndex = { byKey: new Map(), byName: new Map(), byDomain: new Map(), byBoard: new Map(), rows: new Map() };
   for (const row of rows) remember(index, row.company_key, row.company_name, row.website_url, row.ats_provider, row.ats_slug, row.source_type);
+  // B817: «другие названия» компании тоже находят её, иначе повторный импорт заводит дубль под старым именем.
+  for (const alias of readAliases(database)) {
+    const byName = nameKey(alias.alias);
+    if (byName && index.byKey.has(alias.company_key) && !index.byName.has(byName)) index.byName.set(byName, alias.company_key);
+  }
   return index;
+}
+
+function readAliases(database: DatabaseSync): { alias: string; company_key: string }[] {
+  try {
+    return database.prepare('SELECT alias, company_key FROM company_alias').all() as unknown as { alias: string; company_key: string }[];
+  } catch {
+    return [];
+  }
 }
 
 function remember(

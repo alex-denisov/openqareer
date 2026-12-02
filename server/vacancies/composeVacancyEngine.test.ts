@@ -2,7 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import { composeVacancyEngine } from './composeVacancyEngine';
+import { detectLink } from '../companyDirectory/curation/adminUrl';
+import { SqliteCompanyDirectoryRepository } from '../data/sqliteCompanyDirectoryRepository';
+import { PLACEMENT_TABLES } from '../companyDirectory/placement/placementSchema';
 
 /**
  * B230: HTTP-процесс и обслуживатель собирают движок из одной фабрики. Если
@@ -66,5 +70,41 @@ describe('composeVacancyEngine (B230)', () => {
     });
     expect(second.engine.poolSize).toBe(0);
     second.close();
+  });
+
+  it('B817: the worker picks up a link the admin added later, and drops it when switched off, without a restart', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'compose-engine-'));
+    directories.push(directory);
+    const databasePath = join(directory, 'db.sqlite');
+    const maintenance = composeVacancyEngine({
+      databasePath,
+      registerRequestedAts: true,
+      fetchRobots: offline,
+      fetcher: async () => [],
+      recluster: { mode: 'off' },
+    });
+    expect(maintenance.engine.getRequestedSourceSyncs()).toEqual([]);
+    const db = new DatabaseSync(databasePath);
+    db.exec(PLACEMENT_TABLES);
+    const repo = new SqliteCompanyDirectoryRepository(db);
+    db.prepare(
+      `INSERT INTO company_directory (company_key, company_name, source_type, created_at, updated_at) VALUES ('acme', 'Acme', 'x', 'x', 'x')`,
+    ).run();
+    const curation = repo.curation();
+    const url = 'https://acme.com/careers';
+    const ref = curation.addLink(
+      'acme',
+      { type: 'site', url, detected: detectLink(new URL(url)), polled: true, comment: null },
+      { id: 'u', name: 'admin' },
+    );
+    const queue = maintenance.engine.getRequestedSourceSyncs();
+    expect(queue.map((r) => r.sourceId)).toEqual([ref.sourceId]);
+    expect(maintenance.engine.getSource(ref.sourceId as string)).toMatchObject({ name: 'Acme', targetUrl: url });
+    curation.setLink('acme', ref.placementId, { polled: false }, { id: 'u', name: 'admin' });
+    const idle = composeVacancyEngine({ databasePath, registerRequestedAts: true, fetchRobots: offline, fetcher: async () => [] });
+    expect(idle.engine.getSource(ref.sourceId as string)).toBeUndefined();
+    idle.close();
+    db.close();
+    maintenance.close();
   });
 });

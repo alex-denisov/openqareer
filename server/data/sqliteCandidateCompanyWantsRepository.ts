@@ -34,6 +34,11 @@ function parseStage(value: string | null): CandidateCompanyWantStage | null {
   return value === 'want' || value === 'path' || value === 'waiting' ? value : null;
 }
 
+/** Associated data of the sealed next step; the company key is part of it (B817 re-seals on rename). */
+export function wantAssociatedData(candidateId: string, companyKey: string): string {
+  return `candidate-company-want:v1:${candidateId}:${companyKey}`;
+}
+
 type RepositoryOptions = DatabaseSync | { databasePath: string; encryptionKey: Buffer };
 
 export class SqliteCandidateCompanyWantsRepository {
@@ -225,6 +230,6 @@ export class SqliteCandidateCompanyWantsRepository {
   }
 
   private associatedData(candidateId: string, companyKey: string): string {
-    return `candidate-company-want:v1:${candidateId}:${companyKey}`;
+    return wantAssociatedData(candidateId, companyKey);
   }
 }
