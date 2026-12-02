@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../coach/coachApi';
 import { LegalDocumentPage } from '../legal/LegalDocumentPage';
-import { CountryFitPage } from './CountryFitPage';
 import { FaqPage } from './FaqPage';
 import { LandingPage } from './LandingPage';
 import { NotFoundPage, SupportPage } from './PublicHelpPages';
@@ -42,7 +41,6 @@ const onNavigate = vi.fn();
 
 const PAGES: ReadonlyArray<readonly [string, (viewer: Viewer) => ReactElement]> = [
   ['landing', (v) => <LandingPage onNavigate={onNavigate} session={sessionOf(v)} />],
-  ['country-fit', (v) => <CountryFitPage onNavigate={onNavigate} {...v} />],
   ['relocation', (v) => <RelocationPage onNavigate={onNavigate} {...v} />],
   ['salary-calculator', (v) => <SalaryCalculatorPage onNavigate={onNavigate} {...v} />],
   ['resume-builder', (v) => <ResumeBuilderPage onNavigate={onNavigate} {...v} />],

@@ -275,9 +275,7 @@ export function refresh2026MarketReports(database: DatabaseSync, now: Date): num
 
 function tableNameExists(database: DatabaseSync, name: string): boolean {
   return Boolean(
-    database
-      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
-      .get(name),
+    database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name),
   );
 }
 
@@ -348,7 +346,8 @@ export async function readMarketDashboardExtras(
   const { activePoolVacancies, sourceGroups, topSources } = summarizeSourceGroups(sources);
   const topSalaryRoles = [...salaryIndex]
     .sort(
-      (a, b) => Number(Boolean(b.indexable)) - Number(Boolean(a.indexable)) || b.sampleSize - a.sampleSize,
+      (a, b) =>
+        Number(Boolean(b.indexable)) - Number(Boolean(a.indexable)) || b.sampleSize - a.sampleSize,
     )
     .slice(0, 10)
     .map((entry) => ({

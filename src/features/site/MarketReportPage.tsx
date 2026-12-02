@@ -44,7 +44,8 @@ function date(iso: string): string {
 function percent(part: number, whole: number): string {
   if (whole <= 0) return '0 %';
   const value = (part / whole) * 100;
-  const text = value < 10 && value > 0 ? value.toFixed(1).replace('.', ',') : String(Math.round(value));
+  const text =
+    value < 10 && value > 0 ? value.toFixed(1).replace('.', ',') : String(Math.round(value));
   return `${text} %`;
 }
 
@@ -72,7 +73,13 @@ function MonthlyBarsSvg({
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="mr-svg" role="img" aria-label={label}>
       <title>{label}</title>
-      <line x1="0" y1={height - padBottom} x2={width} y2={height - padBottom} className="mr-bar-axis" />
+      <line
+        x1="0"
+        y1={height - padBottom}
+        x2={width}
+        y2={height - padBottom}
+        className="mr-bar-axis"
+      />
       {items.map((item, idx) => {
         const h = Math.max(4, Math.round((item.value / max) * plotH));
         const x = Math.round(idx * step + (step - barW) / 2);
@@ -115,7 +122,13 @@ function RemoteGaugeSvg({
     >
       <title>{`Доля удалённых вакансий ${pctLabel}`}</title>
       <g transform="rotate(135 58 58)">
-        <circle cx="58" cy="58" r={radius} className="mr-gauge-track" strokeDasharray={`${arc} ${circ}`} />
+        <circle
+          cx="58"
+          cy="58"
+          r={radius}
+          className="mr-gauge-track"
+          strokeDasharray={`${arc} ${circ}`}
+        />
         <circle
           cx="58"
           cy="58"
@@ -181,7 +194,8 @@ function SalariesPanel({
       </div>
       {report.salaryGroups.length === 0 ? (
         <p>
-          Ни в одной валюте и периоде оплаты не набралось {MIN_REPORT_SAMPLE} вилок с явным периодом.
+          Ни в одной валюте и периоде оплаты не набралось {MIN_REPORT_SAMPLE} вилок с явным
+          периодом.
         </p>
       ) : (
         <table className="sp-table">
@@ -230,14 +244,22 @@ function SourcesPanel({ extras }: { readonly extras: MarketDashboardExtras | nul
               </span>
             </div>
             <div className="mr-track">
-              <div className="mr-fill" style={{ width: `${Math.max(4, Math.round((group.count / max) * 100))}%` }} />
+              <div
+                className="mr-fill"
+                style={{ width: `${Math.max(4, Math.round((group.count / max) * 100))}%` }}
+              />
             </div>
           </li>
         ))}
       </ul>
       {extras.topSources.length > 0 ? (
         <p className="mr-meta">
-          Крупнейшие: {extras.topSources.slice(0, 4).map((s) => `${s.name} (${num(s.count)})`).join(', ')}.
+          Крупнейшие:{' '}
+          {extras.topSources
+            .slice(0, 4)
+            .map((s) => `${s.name} (${num(s.count)})`)
+            .join(', ')}
+          .
         </p>
       ) : null}
     </section>
@@ -273,13 +295,20 @@ function RolesPanel({
         {roles.slice(0, 8).map((role) => (
           <li key={role.slug}>
             <div className="mr-bars-top">
-              {role.linkable ? <a href={salaryRolePath(role.slug)}>{role.label}</a> : <span>{role.label}</span>}
+              {role.linkable ? (
+                <a href={salaryRolePath(role.slug)}>{role.label}</a>
+              ) : (
+                <span>{role.label}</span>
+              )}
               <span className="mr-bars-num">
                 {num(role.count)} ({percent(role.count, totalVacancies)})
               </span>
             </div>
             <div className="mr-track">
-              <div className="mr-fill" style={{ width: `${Math.max(4, Math.round((role.count / max) * 100))}%` }} />
+              <div
+                className="mr-fill"
+                style={{ width: `${Math.max(4, Math.round((role.count / max) * 100))}%` }}
+              />
             </div>
           </li>
         ))}
@@ -319,7 +348,11 @@ function RolesAndSkillsBand({
   const hasSkills = Boolean(skills && skills.length > 0);
   return (
     <>
-      <RolesPanel roles={roles} totalVacancies={totalVacancies} spanClass={hasSkills ? 'mr-span-7' : 'mr-span-12'} />
+      <RolesPanel
+        roles={roles}
+        totalVacancies={totalVacancies}
+        spanClass={hasSkills ? 'mr-span-7' : 'mr-span-12'}
+      />
       {hasSkills && skills ? <SkillsPanel skills={skills} /> : null}
     </>
   );
@@ -392,16 +425,16 @@ export function MarketReportPage({ report }: { readonly report: MarketReport }) 
             <span className="mr-kpi-big">{num(report.vacancies)}</span>
             <span className="mr-kpi-sub">уникальных вакансий за {report.month}</span>
           </div>
-          <MonthlyBarsSvg items={barItems} label={`Распределение вакансий по ролям за ${report.month}`} />
+          <MonthlyBarsSvg
+            items={barItems}
+            label={`Распределение вакансий по ролям за ${report.month}`}
+          />
         </section>
         {report.remote !== undefined ? (
           <RemoteGaugePanel remoteCount={report.remote} totalCount={report.vacancies} />
         ) : null}
         <SalariesPanel report={report} spanClass="mr-span-12" />
-        <RolesAndSkillsBand
-          roles={report.topRoles}
-          totalVacancies={report.vacancies}
-        />
+        <RolesAndSkillsBand roles={report.topRoles} totalVacancies={report.vacancies} />
         <MethodSection report={report} />
       </div>
     </main>
@@ -458,7 +491,9 @@ function MonthCardsSection({ reports }: { readonly reports: readonly MarketRepor
               <b>{marketReportTitle(report.month)}</b>
               <span>
                 Вакансий: {num(report.vacancies)} · Удалённых:{' '}
-                {report.remote !== undefined ? percent(report.remote, report.vacancies) : 'нет данных'}
+                {report.remote !== undefined
+                  ? percent(report.remote, report.vacancies)
+                  : 'нет данных'}
               </span>
             </a>
           </li>
@@ -468,39 +503,17 @@ function MonthCardsSection({ reports }: { readonly reports: readonly MarketRepor
   );
 }
 
-function MarketCtaBand() {
-  return (
-    <section className="mr-panel mr-span-12 mr-cta-inline" aria-label="Дальнейшие действия">
-      <div>
-        <h2>Сверьте свою зарплату и резюме с рынком</h2>
-        <p className="mr-meta">
-          Зарплатные вилки по вашей должности, налоги в 13 странах и проверка резюме на ATS.
-        </p>
-      </div>
-      <div className="sm-groups">
-        <a href="/salaries" className="ps-btn is-primary">
-          Зарплаты по профессиям
-        </a>
-        <a href="/tools/salary-calculator" className="ps-btn">
-          Калькулятор на руки
-        </a>
-        <a href="/tools/resume" className="ps-btn">
-          Проверить резюме на ATS
-        </a>
-      </div>
-    </section>
-  );
-}
-
-function summarizeHub(
-  reports: readonly MarketReport[],
-  extras: MarketDashboardExtras | null,
-) {
+function summarizeHub(reports: readonly MarketReport[], extras: MarketDashboardExtras | null) {
   const ordered = [...reports].sort((a, b) => a.month.localeCompare(b.month));
   const latest = reports[0]!;
   const rolesForBars =
     extras && extras.topSalaryRoles.length > 0
-      ? extras.topSalaryRoles.map((r) => ({ slug: r.role, label: r.label, count: r.sampleSize, linkable: true }))
+      ? extras.topSalaryRoles.map((r) => ({
+          slug: r.role,
+          label: r.label,
+          count: r.sampleSize,
+          linkable: true,
+        }))
       : latest.topRoles;
   return {
     ordered,
@@ -516,17 +529,9 @@ function summarizeHub(
   };
 }
 
-export function MarketReportsHub({
-  reports,
-  extras = null,
-}: {
-  readonly reports: readonly MarketReport[];
-  readonly extras?: MarketDashboardExtras | null;
-}) {
-  const hub = summarizeHub(reports, extras);
-  const { ordered, latest } = hub;
+function HubHeader({ updatedAt }: { readonly updatedAt: string }) {
   return (
-    <main id="main" tabIndex={-1} className="ps-wrap ps-page mr-dash">
+    <>
       <nav className="ps-crumbs" aria-label="Навигационная цепочка">
         <a href="/">Главная</a>
         <span>/</span>
@@ -540,8 +545,24 @@ export function MarketReportsHub({
             медианы вилок с подтверждённым периодом оплаты.
           </p>
         </div>
-        <span className="mr-meta">Обновлено {date(extras?.updatedAt ?? latest.generatedAt)}</span>
+        <span className="mr-meta">Обновлено {date(updatedAt)}</span>
       </header>
+    </>
+  );
+}
+
+export function MarketReportsHub({
+  reports,
+  extras = null,
+}: {
+  readonly reports: readonly MarketReport[];
+  readonly extras?: MarketDashboardExtras | null;
+}) {
+  const hub = summarizeHub(reports, extras);
+  const { ordered, latest } = hub;
+  return (
+    <main id="main" tabIndex={-1} className="ps-wrap ps-page mr-dash">
+      <HubHeader updatedAt={extras?.updatedAt ?? latest.generatedAt} />
       <div className="mr-grid">
         <HubHeroPanel
           ordered={ordered}
@@ -549,12 +570,22 @@ export function MarketReportsHub({
           total2026={hub.total2026}
           totalSources2026={hub.totalSources2026}
         />
-        <RemoteGaugePanel remoteCount={hub.totalRemote} totalCount={hub.total2026} sourcesCount={extras?.sourcesCount} />
-        <SalariesPanel report={latest} spanClass={extras?.sourceGroups.length ? 'mr-span-7' : 'mr-span-12'} />
+        <RemoteGaugePanel
+          remoteCount={hub.totalRemote}
+          totalCount={hub.total2026}
+          sourcesCount={extras?.sourcesCount}
+        />
+        <SalariesPanel
+          report={latest}
+          spanClass={extras?.sourceGroups.length ? 'mr-span-7' : 'mr-span-12'}
+        />
         <SourcesPanel extras={extras} />
-        <RolesAndSkillsBand roles={hub.rolesForBars} totalVacancies={hub.rolesDenom} skills={extras?.topSkills} />
+        <RolesAndSkillsBand
+          roles={hub.rolesForBars}
+          totalVacancies={hub.rolesDenom}
+          skills={extras?.topSkills}
+        />
         <MonthCardsSection reports={reports} />
-        <MarketCtaBand />
         <MethodSection report={latest} />
       </div>
     </main>

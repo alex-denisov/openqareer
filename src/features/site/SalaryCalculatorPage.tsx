@@ -286,7 +286,10 @@ function useCalcQuerySync(
   }, [setCountry, setMode, setAmount, setShowAllCountries]);
 }
 
-function copyShareUrl(next: { country: CalcCountry; mode: CalcMode; amount: number }, setCopied: (b: boolean) => void) {
+function copyShareUrl(
+  next: { country: CalcCountry; mode: CalcMode; amount: number },
+  setCopied: (b: boolean) => void,
+) {
   writeCalcUrl(next);
   const done = () => {
     setCopied(true);
@@ -296,32 +299,62 @@ function copyShareUrl(next: { country: CalcCountry; mode: CalcMode; amount: numb
   else done();
 }
 
+function useBudgetAndCompare(netMonthly: number) {
+  const [expenses, setExpenses] = useState<readonly string[]>(['', '', '']);
+  const [compareCountry, setCompareCountry] = useState<CalcCountry>('DE');
+  const [compareAmount, setCompareAmount] = useState(5000);
+  const compareResult = useMemo(
+    () => calculateSalary(compareCountry, compareAmount, 'gross'),
+    [compareCountry, compareAmount],
+  );
+  const budget = useMemo(
+    () =>
+      calculateMonthlyBudget(
+        netMonthly,
+        expenses.map((v) => digits(v)),
+      ),
+    [netMonthly, expenses],
+  );
+  return {
+    expenses,
+    budget,
+    compareCountry,
+    compareAmount,
+    setCompareAmount,
+    compareResult,
+    resetExpenses: () => setExpenses(['', '', '']),
+    setExpenseAt: (i: number, value: string) =>
+      setExpenses((prev) => prev.map((item, at) => (at === i ? value : item))),
+    pickCompareCountry: (next: CalcCountry) => {
+      setCompareCountry(next);
+      setCompareAmount(calcCountry(next)!.defaultGross);
+    },
+  };
+}
+
 function useCalculator() {
   const [country, setCountry] = useState<CalcCountry>('RU');
   const [mode, setMode] = useState<CalcMode>('gross');
   const [amount, setAmount] = useState(300000);
   const [showAllCountries, setShowAllCountries] = useState(false);
-  const [expenses, setExpenses] = useState<readonly string[]>(['', '', '']);
-  const [compareCountry, setCompareCountry] = useState<CalcCountry>('DE');
-  const [compareAmount, setCompareAmount] = useState(5000);
   const [copied, setCopied] = useState(false);
   useCalcQuerySync(setCountry, setMode, setAmount, setShowAllCountries);
   const result = useMemo(() => calculateSalary(country, amount, mode), [country, amount, mode]);
-  const compareResult = useMemo(() => calculateSalary(compareCountry, compareAmount, 'gross'), [compareCountry, compareAmount]);
-  const budget = useMemo(() => calculateMonthlyBudget(result.netMonthly, expenses.map((v) => digits(v))), [result.netMonthly, expenses]);
+  const side = useBudgetAndCompare(result.netMonthly);
   return {
-    country, mode, amount, showAllCountries, setShowAllCountries, expenses, budget,
-    compareCountry, compareAmount, setCompareAmount, compareResult, result, copied,
-    setExpenseAt: (i: number, value: string) => setExpenses((prev) => prev.map((item, at) => (at === i ? value : item))),
-    pickCompareCountry: (next: CalcCountry) => {
-      setCompareCountry(next);
-      setCompareAmount(calcCountry(next)!.defaultGross);
-    },
+    ...side,
+    country,
+    mode,
+    amount,
+    showAllCountries,
+    setShowAllCountries,
+    result,
+    copied,
     pickCountry: (next: CalcCountry) => {
       const value = calcCountry(next)!.defaultGross;
       setCountry(next);
       setAmount(value);
-      setExpenses(['', '', '']);
+      side.resetExpenses();
       writeCalcUrl({ country: next, mode, amount: value });
     },
     pickMode: (next: CalcMode) => {
@@ -355,7 +388,12 @@ function CountryPickerField({ calc }: { readonly calc: ReturnType<typeof useCalc
           {showAllCountries ? 'Основные 6' : 'Все 13 стран'}
         </button>
       </div>
-      <Segmented labelId="sc-cc" items={countries.map((c) => ({ id: c.code, label: c.label }))} value={country} onPick={pickCountry} />
+      <Segmented
+        labelId="sc-cc"
+        items={countries.map((c) => ({ id: c.code, label: c.label }))}
+        value={country}
+        onPick={pickCountry}
+      />
     </div>
   );
 }
@@ -391,13 +429,7 @@ function CalcForm({ calc }: { readonly calc: ReturnType<typeof useCalculator> })
   );
 }
 
-function UnderLinks({
-  result,
-  onNavigate,
-}: {
-  readonly result: CalcResult;
-  readonly onNavigate: (path: string) => void;
-}) {
+function UnderLinks({ result }: { readonly result: CalcResult }) {
   const source = result.sources[0];
   return (
     <div className="sc-under">
@@ -405,17 +437,6 @@ function UnderLinks({
         {source
           ? `Ставки ${source.dataYear} года: ${source.title}. Расчёт ориентировочный для найма (ИП и digital nomad не считаются).`
           : 'Расчёт ориентировочный для найма.'}
-      </p>
-      <p>
-        <SiteLink to="/salaries" onNavigate={onNavigate} className="sc-link">
-          Сравните с рынком своей профессии
-        </SiteLink>
-        <SiteLink to="/tools/relocation" onNavigate={onNavigate} className="sc-link">
-          Пути переезда по странам
-        </SiteLink>
-        <SiteLink to="/tariffs?from=calc" onNavigate={onNavigate} className="sc-link">
-          Подготовка к торгу о зарплате
-        </SiteLink>
       </p>
     </div>
   );
@@ -577,7 +598,7 @@ function Calculator({
               copied={calc.copied}
             />
           </div>
-          <UnderLinks result={result} onNavigate={onNavigate} />
+          <UnderLinks result={result} />
         </div>
       </section>
       {country === 'RU' ? (
@@ -587,10 +608,6 @@ function Calculator({
               <h2 className="sc-h3">По месяцам</h2>
               <MonthsTable result={result} />
             </div>
-            <p className="sc-answer">
-              <b>Коротко:</b> со 150 000 ₽ до налогов на руки 130 500 ₽, с 300 000 ₽ — в среднем 259
-              000 ₽ в месяц (ставки НДФЛ ФНС России на 2026 год).
-            </p>
           </div>
         </section>
       ) : null}
@@ -650,10 +667,7 @@ function NextSection({ onNavigate }: { readonly onNavigate: (path: string) => vo
   return (
     <section className="sc-s">
       <div className="sc-wrap">
-        <Sh
-          title="Куда перейти после расчёта"
-          one
-        />
+        <Sh title="Куда перейти после расчёта" one />
         <div className="sc-hint">
           {CALC_NEXT.map((item) => (
             <SiteLink key={item.href} to={item.href} onNavigate={onNavigate}>

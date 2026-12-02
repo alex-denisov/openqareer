@@ -648,27 +648,6 @@ function DirectoryPages({
     </>
   );
 }
-function SalaryToolsSection() {
-  return (
-    <section className="sm-skills" aria-labelledby="salary-tools-title">
-      <h2 id="salary-tools-title">Калькулятор и отчёты</h2>
-      <ul className="sm-role-list">
-        <li>
-          <a href="/tools/salary-calculator">
-            <b>Калькулятор зарплаты на руки</b>
-            <span>НДФЛ РФ по месяцам, налоги в 12 странах, личный бюджет</span>
-          </a>
-        </li>
-        <li>
-          <a href="/reports">
-            <b>Рынок вакансий по месяцам</b>
-            <span>Срезы 2026 года, источники, доля удалёнки, медианы вилок</span>
-          </a>
-        </li>
-      </ul>
-    </section>
-  );
-}
 export function SalaryMarketDirectory({
   roles,
   page = 1,
@@ -712,8 +691,6 @@ export function SalaryMarketDirectory({
             </div>
           )}
         </section>
-        <SalaryToolsSection />
-        <CompareResumeCta snapshot={null} />
       </main>
     </>
   );
