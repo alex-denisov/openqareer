@@ -68,7 +68,7 @@
     --career-tip-width: 300px;
     --career-focus-offset: 2px;
     --career-topbar-height: 64px;
-    --career-page-max: 1160px;
+    --career-page-max: 1120px;
     --career-measure: 34rem;
     --career-motion-quick: 180ms cubic-bezier(0.16, 1, 0.3, 1);
     --career-backdrop: oklch(8% 0.01 var(--hue) / 0.6);
