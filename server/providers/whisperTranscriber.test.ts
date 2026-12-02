@@ -33,7 +33,8 @@ describe('createWhisperTranscriber', () => {
       input_audio: { data: Buffer.from('xyz').toString('base64'), format: 'm4a' },
       response_format: 'verbose_json',
       timestamp_granularities: ['segment'],
-      provider: { zdr: true, data_collection: 'deny' },
+      // 01.12 (круг 5): три хоста модели по цене, отказ одного ведёт к следующему.
+      provider: { zdr: true, data_collection: 'deny', order: ['deepinfra', 'together', 'groq'], allow_fallbacks: true },
     });
   });
 

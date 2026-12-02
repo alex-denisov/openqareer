@@ -95,6 +95,19 @@ describe('one bad entry does not lose the whole answer (04.11)', () => {
   });
 });
 
+describe('the fit lane (01.12)', () => {
+  const requirements = [{ id: 'r', text: 'TypeScript', sourceQuote: 'TypeScript', origin: 'explicit' as const, kind: 'experience' as const, importance: 'high' as const, hard: true, stopFactor: false }];
+  it('asks DeepSeek 1017 on the price-and-latency pool first', async () => {
+    let lane: string | undefined;
+    const assessor = createVacancyFitAssessor({ complete: async (input) => {
+      lane = input.firstLane;
+      return { content: '{}' };
+    } }, 'run');
+    await assessor.assess({ requirements, facts: [] }).catch(() => undefined);
+    expect(lane).toBe('deepseek/deepseek-v4.1-flash-1017');
+  });
+});
+
 describe('the journal says why a call failed (04.11)', () => {
   it('names the failure and never prints the answer a JSON error quotes', () => {
     let error: unknown;

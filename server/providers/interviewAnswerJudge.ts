@@ -1,3 +1,4 @@
+import type { OpenRouterPoolSort } from './openRouterPools';
 import { createHash } from 'node:crypto';
 import OpenAI from 'openai';
 import {
@@ -44,6 +45,8 @@ interface LlmOptions {
   readonly client?: ChatCompletionClient;
   readonly baseUrl?: string;
   readonly provider?: ProviderId;
+  /** Пул fp8 ступени (`MODEL_CHAINS`, 02.12). */
+  readonly pool?: OpenRouterPoolSort;
 }
 
 export class LlmInterviewAnswerJudge implements InterviewAnswerJudge {
@@ -77,7 +80,7 @@ export class LlmInterviewAnswerJudge implements InterviewAnswerJudge {
         : { max_completion_tokens: OUTPUT_TOKENS }),
       response_format: { type: 'json_schema', json_schema: judgeJsonSchema(input.type) },
       ...(openRouter ? { reasoning: openRouterReasoning(this.options.model) } : {}),
-      ...openRouterRouting({ personal: openRouter }),
+      ...openRouterRouting({ personal: openRouter, model: this.options.model, pool: this.options.pool }),
     });
     try {
       return acceptJudgement(JSON.parse(response.choices[0]?.message.content ?? ''), input);
@@ -162,13 +165,13 @@ export class CachedInterviewAnswerJudge implements InterviewAnswerJudge {
   }
 }
 
-/** Цепочка письма (`MODEL_CHAINS.coverLetters`) без Vertex; без ключей — пустая, решают правила. */
+/** Своя цепочка (`MODEL_CHAINS.interviewAnswerJudges`, 02.12): модели письма на пуле fp8; без Vertex; без ключей — пустая, решают правила. */
 export function buildInterviewAnswerJudge(
   config: CoverLetterWriterConfig,
   onStageError?: (error: unknown) => void,
 ): InterviewAnswerJudge {
   const stages = resolveChain(
-    MODEL_CHAINS.coverLetters,
+    MODEL_CHAINS.interviewAnswerJudges,
     config.providerCredentials ?? {},
     config.vertex,
   );
@@ -181,6 +184,7 @@ export function buildInterviewAnswerJudge(
         model: route.model,
         provider: route.provider,
         baseUrl: route.provider === 'openai' ? undefined : modelRegistry[route.provider].baseUrl,
+        ...(route.pool ? { pool: route.pool } : {}),
       }),
     ];
   });

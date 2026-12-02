@@ -58,6 +58,31 @@ export interface BulkLlmChannelEvent {
   kind: 'fallback' | 'balance_exhausted' | 'channel_down';
   reason: string;
 }
+/** Pinned hosts in order, or (01.12) a price-and-latency pool over every host of the quantization. */
+function routing(lane: BulkOpenRouterLane, providers: readonly string[], first: number) {
+  const common = {
+    require_parameters: true,
+    data_collection: 'deny',
+    quantizations: [lane.quantization],
+    max_price: { prompt: lane.inputPerMillionUsd, completion: lane.outputPerMillionUsd },
+  } as const;
+  if (lane.pool) {
+    return {
+      sort: 'price',
+      preferred_max_latency: { p90: lane.pool.maxLatencyP90Seconds },
+      allow_fallbacks: true,
+      ...common,
+    } as const;
+  }
+  return {
+    // Список закреплённых провайдеров по порядку: цена или лимит одного не останавливают работу.
+    order: [...providers.slice(first), ...providers.slice(0, first)],
+    only: providers,
+    allow_fallbacks: providers.length > 1,
+    ...common,
+  };
+}
+
 export interface BulkLlmClientOptions {
   now?: () => number;
   /** [0, 1): the jitter of a repeat's pause; tests fix it. */
@@ -261,19 +286,7 @@ export class BulkLlmClient {
       temperature: 0,
       reasoning: openRouterReasoning(lane.model),
       usage: { include: true },
-      provider: {
-        // Список закреплённых провайдеров по порядку: цена или лимит одного не останавливают работу.
-        order: [...providers.slice(first), ...providers.slice(0, first)],
-        only: providers,
-        allow_fallbacks: providers.length > 1,
-        require_parameters: true,
-        data_collection: 'deny',
-        quantizations: [lane.quantization],
-        max_price: {
-          prompt: lane.inputPerMillionUsd,
-          completion: lane.outputPerMillionUsd,
-        },
-      },
+      provider: routing(lane, providers, first),
     };
   }
   private async request(path: string, body?: unknown): Promise<Response> {
