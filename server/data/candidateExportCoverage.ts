@@ -154,6 +154,7 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   candidate_draft_topic_decisions: { export: 'content' },
   candidate_draft_workflow: { export: 'content' },
   candidate_feed_posts: { export: 'content' },
+  candidate_linkedin_strategy: { export: 'content' },
   text_variants: { export: 'content' },
   text_variant_stale: { internal: 'отметка «ждёт пересборки»: сами варианты — в text_variants' },
   candidate_fact_corrections: { internal: 'журнал для отмены правки: сами записи — в профиле, письмах и правках резюме' },
