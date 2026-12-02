@@ -4,6 +4,7 @@ import {
   modelRegistry,
   type ProviderId,
 } from './modelRegistry';
+import { coachSchemaOnceEnabled } from './coachSchemaOnce';
 import { NativeCoachProvider } from './nativeCoachProvider';
 import {
   OpenAICoachProvider,
@@ -51,6 +52,7 @@ function buildGeminiProvider(
     model,
     extraHeaders: cloudflareGatewayHeaders(options.cloudflareGateway),
     ...(thinkingLevel ? { thinkingLevel } : {}),
+    schemaOnce: coachSchemaOnceEnabled('gemini'),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
   });
 }
@@ -67,14 +69,14 @@ export function buildCoachProvider(
   }
   if (options.provider === 'openai') {
     // Реестр уже проверил модель; список из одной строки запрещал её сменить (B183).
-    const openAI = { apiKey: options.apiKey, timeoutMs: options.timeoutMs };
+    const openAI = { apiKey: options.apiKey, timeoutMs: options.timeoutMs, schemaOnce: coachSchemaOnceEnabled('openai') };
     return new OpenAICoachProvider({ ...openAI, model: model as OpenAICoachModel });
   }
   if (options.provider === 'openrouter') {
     return new OpenRouterCoachProvider({
       apiKey: options.apiKey,
       model,
-      structuredOutput: modelDefinition.structuredOutput,
+      structuredOutput: modelDefinition.structuredOutput, schemaOnce: coachSchemaOnceEnabled('openrouter'),
       ...(modelDefinition.thinkingLevel ? { reasoningEffort: modelDefinition.thinkingLevel } : {}),
       timeoutMs: options.timeoutMs,
     });
@@ -85,7 +87,7 @@ export function buildCoachProvider(
       apiKey: options.apiKey,
       baseUrl: definition.baseUrl,
       model,
-      structuredOutput: modelDefinition.structuredOutput,
+      structuredOutput: modelDefinition.structuredOutput, schemaOnce: coachSchemaOnceEnabled(options.provider),
       reasoningEffort:
         options.provider === 'groq' || options.provider === 'cerebras'
           ? 'high'

@@ -31,6 +31,8 @@ interface NativeCoachProviderOptions {
    * Не задан — поле не отправляется вовсе: модели до 3.x его отвергают.
    */
   thinkingLevel?: 'low' | 'high';
+  /** B-H1: схема Gemini идёт только как `responseJsonSchema`, во входе её нет. */
+  schemaOnce?: boolean;
 }
 
 interface NativeResponse {
@@ -64,6 +66,10 @@ export function geminiOutputBudget(
   if (thinkingLevel === 'low') return answer * 2;
   return answer;
 }
+
+/** B-H1: схему Gemini получает как `responseJsonSchema`, повтор текстом во входе не нужен. */
+const geminiUserText = (input: CoachTurnInput, schemaOnce: boolean | undefined) =>
+  serializeCoachInput(input, { outputContract: !schemaOnce });
 
 export class NativeCoachProvider implements CoachProvider {
   private readonly options: NativeCoachProviderOptions;
@@ -179,7 +185,7 @@ export class NativeCoachProvider implements CoachProvider {
       {
         systemInstruction: { parts: [{ text: careerInstructionsForRole(input.activeRole, input.internalPurpose) }] },
         contents: [
-          { role: 'user', parts: [{ text: serializeCoachInput(input) }] },
+          { role: 'user', parts: [{ text: geminiUserText(input, this.options.schemaOnce) }] },
         ],
         generationConfig: {
           maxOutputTokens: geminiOutputBudget(this.options.thinkingLevel, input.activeRole),

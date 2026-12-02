@@ -32,6 +32,8 @@ export type OpenAICoachModel = 'gpt-5.6' | 'gpt-5.6-sol' | 'gpt-5.6-luna';
 export interface OpenAICoachProviderOptions {
   apiKey: string;
   model: OpenAICoachModel;
+  /** B-H1: схема только как `text.format`, во входе её нет. */
+  schemaOnce?: boolean;
   timeoutMs?: number;
   client?: OpenAI;
 }
@@ -54,8 +56,10 @@ export class OpenAICoachProvider implements CoachProvider {
   private readonly client: OpenAI;
   private readonly model: OpenAICoachProviderOptions['model'];
   private readonly timeoutMs: number;
+  private readonly schemaOnce: boolean;
 
   constructor(options: OpenAICoachProviderOptions) {
+    this.schemaOnce = options.schemaOnce ?? false;
     this.timeoutMs = options.timeoutMs ?? PROVIDER_STAGE_TIMEOUT_MS;
     this.client =
       options.client ??
@@ -77,7 +81,7 @@ export class OpenAICoachProvider implements CoachProvider {
         model: this.model,
         store: false,
         instructions: careerInstructionsForRole(input.activeRole, input.internalPurpose),
-        input: serializeCoachInput(input),
+        input: serializeCoachInput(input, { outputContract: !this.schemaOnce }),
         reasoning: {
           effort: reasoningEffortForRole(input.activeRole),
           context: 'all_turns',

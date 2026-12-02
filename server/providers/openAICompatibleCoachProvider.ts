@@ -44,6 +44,8 @@ export interface OpenAICompatibleCoachProviderOptions {
   model: string;
   structuredOutput: boolean;
   reasoningEffort?: 'low' | 'medium' | 'high';
+  /** B-H1: схема только как `response_format`; нужен `structuredOutput`. */
+  schemaOnce?: boolean;
   timeoutMs?: number;
   client?: OpenAI;
 }
@@ -53,12 +55,14 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
   private readonly provider: OpenAICompatibleProviderId;
   private readonly model: string;
   private readonly structuredOutput: boolean;
+  private readonly schemaOnce: boolean;
   private readonly reasoningEffort?: 'low' | 'medium' | 'high';
 
   constructor(options: OpenAICompatibleCoachProviderOptions) {
     this.provider = options.provider;
     this.model = options.model;
     this.structuredOutput = options.structuredOutput;
+    this.schemaOnce = (options.schemaOnce ?? false) && options.structuredOutput;
     this.reasoningEffort = options.reasoningEffort;
     this.client =
       options.client ??
@@ -79,7 +83,7 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
         model: this.model,
         messages: [
           { role: 'system', content: careerInstructionsForRole(input.activeRole, input.internalPurpose) },
-          { role: 'user', content: serializeCoachInput(input) },
+          { role: 'user', content: serializeCoachInput(input, { outputContract: !this.schemaOnce }) },
         ],
         // Место под ответ по роли и под рассуждение — как у OpenAI: 2 400 резали стратега (28.10).
         max_completion_tokens: outputBudgetForRole(input.activeRole, this.reasoningEffort ?? 'medium'),

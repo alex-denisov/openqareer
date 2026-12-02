@@ -46,6 +46,8 @@ export interface OpenRouterCoachProviderOptions {
   structuredOutput?: boolean;
   /** `reasoning_effort` запроса; `high`, пока модель в реестре не названа иначе (B580). */
   reasoningEffort?: 'low' | 'high';
+  /** B-H1: схема идёт только как `response_format`, во входе её нет; нужен `structuredOutput`. */
+  schemaOnce?: boolean;
   timeoutMs?: number;
   client?: OpenAI;
   /** Закрепления хостов за беседами; по умолчанию общее хранилище процесса. */
@@ -58,6 +60,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
   private readonly model: string;
   private readonly structuredOutput: boolean;
   private readonly reasoningEffort: 'low' | 'high';
+  private readonly schemaOnce: boolean;
   private readonly timeoutMs: number;
   private readonly hostPins: OpenRouterHostPins;
   private readonly log: (line: string) => void;
@@ -69,6 +72,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
     this.model = options.model ?? OPENROUTER_MODEL;
     this.structuredOutput = options.structuredOutput ?? false;
     this.reasoningEffort = options.reasoningEffort ?? 'high';
+    this.schemaOnce = (options.schemaOnce ?? false) && this.structuredOutput;
     this.client =
       options.client ??
       new OpenAI({
@@ -106,7 +110,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
           },
           {
             role: 'user',
-            content: serializeCoachInput(input),
+            content: serializeCoachInput(input, { outputContract: !this.schemaOnce }),
           },
         ],
         reasoning_effort: this.reasoningEffort,
