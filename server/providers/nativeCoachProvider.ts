@@ -99,6 +99,14 @@ export class NativeCoachProvider implements CoachProvider {
         provider: this.options.provider,
         model: response.model,
         responseId: response.responseId,
+        ...(this.options.provider === 'gemini'
+          ? {
+              requestShape: {
+                contractInInput: !this.options.schemaOnce,
+                schemaName: 'career_coach_turn',
+              },
+            }
+          : {}),
         usage: {
           inputTokens: response.inputTokens,
           outputTokens: response.outputTokens,

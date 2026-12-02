@@ -50,11 +50,15 @@ describe('serializeCoachInput without the output contract (B-H1)', () => {
 });
 
 describe('coachSchemaOnceEnabled (B-H1)', () => {
-  it('is on for every schema provider by default and off with the flag', () => {
-    expect(coachSchemaOnceEnabled('openrouter', {})).toBe(true);
+  it('is off by default and with the flag off', () => {
+    expect(coachSchemaOnceEnabled('openrouter', {})).toBe(false);
+    expect(coachSchemaOnceEnabled('openrouter', { OPENQAREER_COACH_SCHEMA_ONCE: ' ' })).toBe(false);
     expect(coachSchemaOnceEnabled('openrouter', { OPENQAREER_COACH_SCHEMA_ONCE: 'off' })).toBe(
       false,
     );
+  });
+
+  it('is on for every schema provider with `on`', () => {
     expect(coachSchemaOnceEnabled('openrouter', { OPENQAREER_COACH_SCHEMA_ONCE: 'on' })).toBe(true);
   });
 

@@ -15,6 +15,7 @@ import {
   OpenAICompatibleCoachProvider,
 } from './openAICompatibleCoachProvider';
 import { OpenRouterCoachProvider } from './openRouterCoachProvider';
+import type { OpenRouterPoolSort } from './openRouterPools';
 import {
   cloudflareGatewayHeaders,
   geminiGatewayBaseUrl,
@@ -30,6 +31,10 @@ export interface CoachProviderFactoryOptions {
   cloudflareGateway?: CloudflareGatewayConfig;
   /** Потолок ступени очереди; без него — общий `PROVIDER_STAGE_TIMEOUT_MS`. */
   timeoutMs?: number;
+  /** Пул fp8 OpenRouter вместо выбора по умолчанию (`openRouterPools.ts`). */
+  pool?: OpenRouterPoolSort;
+  /** Рассуждение вместо принятого в реестре для модели. */
+  reasoningEffort?: 'low';
 }
 
 /**
@@ -57,6 +62,23 @@ function buildGeminiProvider(
   });
 }
 
+function buildOpenRouterProvider(
+  options: CoachProviderFactoryOptions,
+  model: string,
+  modelDefinition: { structuredOutput: boolean; thinkingLevel?: 'low' | 'high' },
+): CoachProvider {
+  const reasoningEffort = options.reasoningEffort ?? modelDefinition.thinkingLevel;
+  return new OpenRouterCoachProvider({
+    apiKey: options.apiKey,
+    model,
+    structuredOutput: modelDefinition.structuredOutput,
+    schemaOnce: coachSchemaOnceEnabled('openrouter'),
+    ...(reasoningEffort ? { reasoningEffort } : {}),
+    ...(options.pool ? { pool: options.pool } : {}),
+    timeoutMs: options.timeoutMs,
+  });
+}
+
 export function buildCoachProvider(
   options: CoachProviderFactoryOptions,
 ): CoachProvider {
@@ -69,25 +91,19 @@ export function buildCoachProvider(
   }
   if (options.provider === 'openai') {
     // Реестр уже проверил модель; список из одной строки запрещал её сменить (B183).
-    const openAI = { apiKey: options.apiKey, timeoutMs: options.timeoutMs, schemaOnce: coachSchemaOnceEnabled('openai') };
+    const schemaOnce = coachSchemaOnceEnabled('openai');
+    const openAI = { apiKey: options.apiKey, timeoutMs: options.timeoutMs, schemaOnce };
     return new OpenAICoachProvider({ ...openAI, model: model as OpenAICoachModel });
   }
-  if (options.provider === 'openrouter') {
-    return new OpenRouterCoachProvider({
-      apiKey: options.apiKey,
-      model,
-      structuredOutput: modelDefinition.structuredOutput, schemaOnce: coachSchemaOnceEnabled('openrouter'),
-      ...(modelDefinition.thinkingLevel ? { reasoningEffort: modelDefinition.thinkingLevel } : {}),
-      timeoutMs: options.timeoutMs,
-    });
-  }
+  if (options.provider === 'openrouter') return buildOpenRouterProvider(options, model, modelDefinition);
   if (isOpenAICompatibleProvider(options.provider)) {
     return new OpenAICompatibleCoachProvider({
       provider: options.provider,
       apiKey: options.apiKey,
       baseUrl: definition.baseUrl,
       model,
-      structuredOutput: modelDefinition.structuredOutput, schemaOnce: coachSchemaOnceEnabled(options.provider),
+      structuredOutput: modelDefinition.structuredOutput,
+      schemaOnce: coachSchemaOnceEnabled(options.provider),
       reasoningEffort:
         options.provider === 'groq' || options.provider === 'cerebras'
           ? 'high'

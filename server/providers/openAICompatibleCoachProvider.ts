@@ -116,6 +116,7 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
         provider: this.provider,
         model: response.model,
         responseId: response.id,
+        requestShape: { contractInInput: !this.schemaOnce, schemaName: 'career_coach_turn' },
         usage: {
           inputTokens: response.usage?.prompt_tokens ?? 0,
           outputTokens: response.usage?.completion_tokens ?? 0,
