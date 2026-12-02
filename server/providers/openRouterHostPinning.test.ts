@@ -1,5 +1,5 @@
 import type OpenAI from 'openai';
-import { APIError } from 'openai/error';
+import { APIConnectionError, APIConnectionTimeoutError, APIError } from 'openai/error';
 import { describe, expect, it } from 'vitest';
 import type { CoachTurnInput } from '../domain/coach';
 import { OpenRouterHostPins } from './openRouterHostPins';
@@ -33,7 +33,10 @@ const input = (
 const routing = (body: Record<string, unknown> | undefined) =>
   body?.provider as { order?: string[] } | undefined;
 
-function harness(replies: Array<{ host?: string; error?: unknown; cached?: number }>) {
+function harness(
+  replies: Array<{ host?: string; error?: unknown; cached?: number; content?: string }>,
+  logOverride?: (line: string) => void,
+) {
   const bodies: Array<Record<string, unknown>> = [];
   const logs: string[] = [];
   let clock = 0;
@@ -49,7 +52,7 @@ function harness(replies: Array<{ host?: string; error?: unknown; cached?: numbe
             id: `r${bodies.length}`,
             model: body.model,
             provider: reply.host,
-            choices: [{ message: { content: JSON.stringify(validOutput) } }],
+            choices: [{ message: { content: reply.content ?? JSON.stringify(validOutput) } }],
             usage: {
               prompt_tokens: 1000,
               completion_tokens: 50,
@@ -67,7 +70,7 @@ function harness(replies: Array<{ host?: string; error?: unknown; cached?: numbe
       model,
       client,
       hostPins: pins,
-      log: (line) => logs.push(line),
+      log: logOverride ?? ((line) => logs.push(line)),
     });
   return { bodies, logs, pins, make, advance: (ms: number) => (clock += ms) };
 }
@@ -155,6 +158,78 @@ describe('закрепление хоста OpenRouter за беседой', () 
       cachedTokens: 600,
       cachedShare: 0.6,
     });
+  });
+
+  it.each([
+    ['5xx', () => new APIError(503, undefined, 'down', undefined), true],
+    ['сеть', () => new APIConnectionError({ message: 'net' }), true],
+    ['таймаут ответа', () => new APIConnectionTimeoutError(), false],
+    ['402 бюджет', () => new APIError(402, undefined, 'credits', undefined), false],
+  ])('отказ «%s»: закрепление %s', async (_name, makeError, cleared) => {
+    const h = harness([{ host: 'DeepInfra' }, { error: makeError() }, {}]);
+    const provider = h.make();
+    await provider.createTurn(input('conv-1'), 'k1');
+    await expect(provider.createTurn(input('conv-1'), 'k2')).rejects.toBeDefined();
+    await provider.createTurn(input('conv-1'), 'k3');
+    expect(routing(h.bodies[2])?.order).toEqual(cleared ? undefined : ['DeepInfra']);
+  });
+
+  it('невалидный ответ модели закрепление не снимает', async () => {
+    const h = harness([{ host: 'DeepInfra' }, { content: 'не json' }, {}]);
+    const provider = h.make();
+    await provider.createTurn(input('conv-1'), 'k1');
+    await expect(provider.createTurn(input('conv-1'), 'k2')).rejects.toMatchObject({
+      code: 'provider_output_invalid',
+    });
+    await provider.createTurn(input('conv-1'), 'k3');
+    expect(routing(h.bodies[2])?.order).toEqual(['DeepInfra']);
+  });
+
+  it('сбой журнала не превращает успешный ход в ошибку, закрепление остаётся', async () => {
+    const h = harness([{ host: 'DeepInfra' }, {}], () => {
+      throw new Error('disk full');
+    });
+    const provider = h.make();
+    await expect(provider.createTurn(input('conv-1'), 'k1')).resolves.toMatchObject({
+      provider: 'openrouter',
+    });
+    await provider.createTurn(input('conv-1'), 'k2');
+    expect(routing(h.bodies[1])?.order).toEqual(['DeepInfra']);
+  });
+
+  it('стрим: хост берётся из чанков и закрепляется', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const json = JSON.stringify(validOutput);
+    const stream = (host: string) => ({
+      async *[Symbol.asyncIterator]() {
+        yield { id: 'g', model: 'm', provider: host, choices: [{ delta: { content: json } }] };
+        yield {
+          id: 'g',
+          model: 'm',
+          provider: host,
+          choices: [],
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+        };
+      },
+    });
+    const client = {
+      chat: {
+        completions: {
+          create: async (body: Record<string, unknown>) => (bodies.push(body), stream('Novita')),
+        },
+      },
+    } as unknown as OpenAI;
+    const provider = new OpenRouterCoachProvider({
+      apiKey: 'k',
+      model: 'deepseek/deepseek-v4.1-flash',
+      client,
+      hostPins: new OpenRouterHostPins(),
+      log: () => undefined,
+    });
+    const options = { onMessageText: () => undefined };
+    await provider.createTurn(input('conv-1'), 'k1', options);
+    await provider.createTurn(input('conv-1'), 'k2', options);
+    expect(routing(bodies[1])?.order).toEqual(['Novita']);
   });
 
   it('ограничивает число закреплений, вытесняя самые старые', () => {
