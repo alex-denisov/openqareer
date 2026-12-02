@@ -28,7 +28,7 @@ const CHIPS: readonly Chip[] = [
   { id: 'all', label: 'Все', count: (page) => page.counts.all },
   { id: 'new', label: 'Новые вакансии', count: (page) => page.counts.new },
   { id: 'waiting', label: 'Жду вакансию', count: (page) => page.counts.waiting },
-  { id: 'path', label: 'Ищу путь', count: (page) => page.counts.path },
+  { id: 'path', label: 'Ищу связи', count: (page) => page.counts.path },
 ];
 
 export interface CompanyWantFace {
@@ -98,7 +98,7 @@ function faceAction(
   }
   const hasVacancies = company.hasNewVacancies || (!pending && company.vacancyCount > 0);
   return {
-    actionLabel: hasVacancies ? 'Смотреть вакансии' : (nextStepLabel(company) ?? 'Найти путь'),
+    actionLabel: hasVacancies ? 'Смотреть вакансии' : (nextStepLabel(company) ?? 'Найти связи'),
     actionPath: companyPath(company),
   };
 }
@@ -106,7 +106,7 @@ function faceAction(
 function faceTag(company: CandidateCompanyOpportunity): CompanyWantFace['tag'] {
   if (company.hasNewVacancies) return { tone: 'ok', label: 'новые вакансии' };
   if (company.wantStage === 'waiting') return { tone: 'part', label: 'жду вакансию' };
-  if (company.wantStage === 'path') return { tone: 'miss', label: 'ищу путь' };
+  if (company.wantStage === 'path') return { tone: 'miss', label: 'ищу связи' };
   return { tone: '', label: 'хочу' };
 }
 

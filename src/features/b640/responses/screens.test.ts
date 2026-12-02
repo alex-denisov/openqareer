@@ -57,7 +57,7 @@ describe('B656: «Хочу в компанию»', () => {
       actionPath: CARD,
     });
     expect(companyWantFace(company({ wantStage: 'want' }))).toMatchObject({
-      actionLabel: 'Найти путь',
+      actionLabel: 'Найти связи',
       actionPath: CARD,
     });
   });
@@ -106,7 +106,7 @@ describe('B656: «Хочу в компанию»', () => {
 
   it('без списка знакомых число знакомых не выдумывается', () => {
     expect(companyWantFace(company({ wantStage: 'path' }))).toMatchObject({
-      tag: { tone: 'miss', label: 'ищу путь' },
+      tag: { tone: 'miss', label: 'ищу связи' },
       brief: 'нет вакансий',
     });
     expect(companyWantFace(company({ wantStage: 'waiting', contactsCount: 0 })).brief).toBe(
