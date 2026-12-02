@@ -518,7 +518,7 @@ test.describe('B654: раздел «Вакансии», подборка и со
     await expect(page.getByText('Нет такой даты')).toBeVisible();
     await date.fill('05.11');
     await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
-    await expect(page.locator(ROWS).first().locator('.va-tag.ok')).toBeVisible();
+    await expect(page.locator(ROWS).first().locator('.va-tag.ok:visible').first()).toBeVisible();
   });
 
   test('☆ сохраняет вакансию, она видна в «Сохранённых»', async ({ page }) => {
