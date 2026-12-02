@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { applyCurationLayer } from './curationSchema';
+import { refreshRenamedAliases } from './renamedAliases';
 import { renameStep } from './renameApply';
 import { visibilityStep, type VisibilityOps } from './visibilityJobs';
 
@@ -15,7 +16,11 @@ export interface CurationTickReport {
   readonly visibility: number;
 }
 
+const ALIASES_REFRESH_MS = 5 * 60_000;
+
 export class CurationJobsTicker {
+  private aliasesAt = Number.NEGATIVE_INFINITY;
+
   constructor(
     private readonly db: DatabaseSync,
     private readonly ops: VisibilityOps,
@@ -27,6 +32,10 @@ export class CurationJobsTicker {
   /** Portions of both queues until the budget is used; `undefined` when there was nothing to do. */
   tick(): CurationTickReport | undefined {
     const startedAt = this.now();
+    if (startedAt - this.aliasesAt >= ALIASES_REFRESH_MS) {
+      refreshRenamedAliases(this.db);
+      this.aliasesAt = startedAt;
+    }
     let renamed = 0;
     let visibility = 0;
     let idle = false;

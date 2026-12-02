@@ -190,3 +190,15 @@ describe('B817 scripts/company_directory/sync_remote.cjs', () => {
     expect(result.n).toBe('Orion');
   });
 });
+
+describe('B817 other names find the company', () => {
+  it('a re-import under the old name matches the renamed company instead of adding a duplicate', () => {
+    const d = db();
+    d.prepare(
+      `INSERT INTO company_alias (alias_key, company_key, alias, origin, created_at) VALUES ('old-name', 'acme', 'Old Name Ltd', 'rename', 1)`,
+    ).run();
+    expect(loadDirectoryIndex(d).byName.get('old-name')).toBe('acme');
+    const totals = importRepoChunk(d, parseRepoBoards('lever\told-name\tOld Name Ltd'), 0, 10, NOW);
+    expect(totals).toMatchObject({ added: 0, matched: 1 });
+  });
+});

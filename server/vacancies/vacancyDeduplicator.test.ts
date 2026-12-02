@@ -537,3 +537,18 @@ describe('B205: Cross-source deduplication across five platforms into one card',
     });
   });
 });
+
+describe('B817 renamed company in clustering', () => {
+  it('compares names after the rename alias is resolved', async () => {
+    const { setRenamedCompanyAliases } = await import('../domain/companyAliases');
+    const { companyMatchName } = await import('./vacancyDeduplicator');
+    const before = companyMatchName('12jlkfsk');
+    setRenamedCompanyAliases(new Map([['12jlkfsk', 'Orion Global Solutions']]));
+    try {
+      expect(companyMatchName('12jlkfsk')).toBe(companyMatchName('Orion Global Solutions'));
+      expect(before).not.toBe(companyMatchName('Orion Global Solutions'));
+    } finally {
+      setRenamedCompanyAliases(new Map());
+    }
+  });
+});

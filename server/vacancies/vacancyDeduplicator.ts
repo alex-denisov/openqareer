@@ -1,3 +1,4 @@
+import { resolveRenamedCompany } from '../domain/companyAliases';
 import { UNKNOWN_PUBLISHED_AT } from './jsonVacancyRecord';
 import { isAtsBoardSourceId } from './atsSourceId';
 import { sourceKind } from './poolLiveness';
@@ -106,7 +107,7 @@ function jaccardSimilarity(setA: Set<string>, setB: Set<string>): number {
 }
 
 function cleanCompanyName(company: string): string {
-  return normalizeTextForComparison(company)
+  return normalizeTextForComparison(resolveRenamedCompany(company))
     .replace(/\b(llc|ltd|inc|corp|gmbh|ооо|зао|пао|ип)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
