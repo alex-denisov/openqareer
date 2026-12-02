@@ -47,6 +47,18 @@ export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'm
   },
 };
 
+/** Фоновая линия подбора: единственная, где пул берёт хосты любого квантования (fp4 и ниже), решение владельца 02.12. */
+export const ANY_QUANTIZATION_TASKS: ReadonlySet<string> = new Set(['vacancy-fit']);
+
+/**
+ * `quantizations` запроса: `undefined` — без ограничения. Только пулы и только линия подбора:
+ * на 200 эталонных парах fp4 даёт 79 % против 80 % и около −30 % цены, у интерактива и прочих
+ * фоновых задач качество на fp4 ниже, у них остаётся fp8. Закреплённые хосты не меняются.
+ */
+export function bulkQuantizations(lane: BulkOpenRouterLane, task: string): string[] | undefined {
+  return lane.pool && ANY_QUANTIZATION_TASKS.has(task) ? undefined : [lane.quantization];
+}
+
 /**
  * 02.12 measure: a normal host gives its first token in 0.3-2.5 s, a bad one in 12-20 s. A call with
  * no token by then is cut and goes to the next host. `OPENQAREER_BULK_LLM_FIRST_TOKEN_MS` overrides it.
