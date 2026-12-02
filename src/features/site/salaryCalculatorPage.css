@@ -441,7 +441,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 64px;
-  margin-bottom: 48px;
+  margin-bottom: 28px;
   align-items: end;
 }
 .sc-sh.is-one {

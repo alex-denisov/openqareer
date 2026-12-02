@@ -47,7 +47,7 @@
 .mr-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--ps-space-5);
+  gap: var(--ps-space-6);
 }
 .mr-span-8 {
   grid-column: span 8;
@@ -135,10 +135,14 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.mr-panel:has(> .mr-gauge-wrap) {
+  grid-template-rows: auto 1fr;
+}
 .mr-gauge-wrap {
+  align-self: center;
   display: flex;
   align-items: center;
-  gap: var(--ps-space-5);
+  gap: var(--ps-space-6);
 }
 .mr-gauge-svg {
   width: 116px;
@@ -284,7 +288,7 @@
 }
 .mr-method ul {
   margin: 0;
-  padding: 0 0 var(--ps-space-5) 18px;
+  padding: 0 0 var(--ps-space-6) 18px;
   display: grid;
   gap: 8px;
   font-size: 14px;
