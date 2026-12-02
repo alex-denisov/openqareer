@@ -74,6 +74,8 @@ const hint = (page: Page) => page.getByRole('dialog').filter({ hasText: /Шаг 
 
 /** Окно целиком между шапкой и нижним меню (на 390). */
 async function expectInsideFirstScreen(page: Page): Promise<void> {
+  await expect(page.locator('[data-rw-hint]')).toBeVisible();
+  await page.waitForTimeout(100);
   const frame = await page.evaluate(() => {
     const window_ = document.querySelector('[data-rw-hint]')!.getBoundingClientRect();
     const top = document.querySelector('.b640 .topbar')?.getBoundingClientRect().bottom ?? 0;
@@ -249,4 +251,24 @@ test.describe('B594: остальные разделы', () => {
       expect(server.marks).toEqual([section]);
     });
   }
+});
+
+test.describe('B594: плавная прокрутка к цели', () => {
+  test.use({ reducedMotion: 'no-preference' });
+  test('«Профиль»: окно встаёт после прокрутки, цель и окно видны вместе', async ({ page }) => {
+    await mockHints(page);
+    await openSection(page, '/app/profile');
+    await expect(hint(page)).toBeVisible({ timeout: 15_000 });
+    for (;;) {
+      await expectInsideFirstScreen(page);
+      const together = await page.evaluate(() => {
+        const target = document.querySelector('.rw-target')!.getBoundingClientRect();
+        return target.bottom > 0 && target.top < innerHeight;
+      });
+      expect(together).toBe(true);
+      const next = hint(page).getByRole('button', { name: 'Далее' });
+      if ((await next.count()) === 0) break;
+      await next.click();
+    }
+  });
 });

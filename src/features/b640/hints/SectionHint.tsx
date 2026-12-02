@@ -28,17 +28,15 @@ function usePlacement(
   skip: () => void,
 ): HintPlacement | null {
   const [placed, setPlaced] = useState<HintPlacement | null>(null);
-  const place = useCallback(
-    (reveal: boolean) => {
-      const target = resolveTarget(step);
-      const node = box.current;
-      if (!target || !node) return;
-      if (reveal) bringIntoView(target);
-      const size = { width: node.offsetWidth, height: node.offsetHeight };
-      setPlaced(placeHint(target.getBoundingClientRect(), size, viewportOf()));
-    },
-    [box, step],
-  );
+  /** Пока идёт прокрутка к цели, окно не двигается за ней. */
+  const settled = useRef(false);
+  const place = useCallback(() => {
+    const target = resolveTarget(step);
+    const node = box.current;
+    if (!target || !node) return;
+    const size = { width: node.offsetWidth, height: node.offsetHeight };
+    setPlaced(placeHint(target.getBoundingClientRect(), size, viewportOf()));
+  }, [box, step]);
   useLayoutEffect(() => {
     const target = resolveTarget(step);
     if (!target) {
@@ -46,11 +44,22 @@ function usePlacement(
       return undefined;
     }
     target.classList.add(TARGET_CLASS);
-    place(true);
-    return () => target.classList.remove(TARGET_CLASS);
+    // Окно прячется на время прокрутки и встаёт, когда цель на месте.
+    setPlaced(null);
+    settled.current = false;
+    let alive = true;
+    void bringIntoView(target).then(() => {
+      if (!alive) return;
+      settled.current = true;
+      place();
+    });
+    return () => {
+      alive = false;
+      target.classList.remove(TARGET_CLASS);
+    };
   }, [step, skip, place]);
   useEffect(() => {
-    const again = () => place(false);
+    const again = () => settled.current && place();
     window.addEventListener('resize', again);
     window.addEventListener('scroll', again, true);
     return () => {

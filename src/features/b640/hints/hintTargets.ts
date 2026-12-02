@@ -30,22 +30,42 @@ export function viewportOf(root: ParentNode = document): HintViewport {
   };
 }
 
+const SCROLL_WAIT_MS = 700;
+/** Над целью остаётся место под окно: цель не прижимается к шапке вплотную. */
+const TARGET_LEAD = 24;
+
+function scrollDone(scroller: HTMLElement | Document): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, SCROLL_WAIT_MS);
+    function done() {
+      clearTimeout(timer);
+      scroller.removeEventListener('scrollend', done);
+      resolve();
+    }
+    scroller.addEventListener('scrollend', done, { once: true });
+  });
+}
+
 /**
- * Правило B594: сначала цель в видимой области (прокрутка к ней), потом окно.
- * Прокрутка мгновенная — окно не должно ждать анимацию.
+ * Правило B594: сначала плавная прокрутка к цели (до `scrollend` или 700 мс), потом окно.
+ * Цель встаёт под шапкой с запасом, чтобы окно поместилось рядом с ней; не докручивается
+ * страница — окно встанет над целью.
  */
-export function bringIntoView(target: HTMLElement): void {
+export async function bringIntoView(target: HTMLElement): Promise<void> {
   const view = viewportOf();
-  if (isFullyVisible(target.getBoundingClientRect(), view)) return;
   const box = target.getBoundingClientRect();
+  if (isFullyVisible(box, view)) return;
   const free = view.height - view.top - view.bottom;
-  // Высокая цель: к её началу; остальные — на середину свободной области.
-  const wanted = box.height > free ? view.top + EDGE_PADDING : view.top + (free - box.height) / 2;
-  const scroller = scrollParentOf(target);
+  const wanted = box.height > free ? view.top + EDGE_PADDING : view.top + TARGET_LEAD;
   const delta = box.top - wanted;
-  if (scroller === document.scrollingElement || scroller === document.body)
-    window.scrollBy(0, delta);
-  else scroller.scrollTop += delta;
+  const scroller = scrollParentOf(target);
+  const root = scroller === document.scrollingElement || scroller === document.body;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const behavior: ScrollBehavior = reduced ? 'auto' : 'smooth';
+  const finished = reduced ? Promise.resolve() : scrollDone(root ? document : scroller);
+  if (root) window.scrollBy({ top: delta, behavior });
+  else scroller.scrollBy({ top: delta, behavior });
+  await finished;
 }
 
 function scrollParentOf(element: HTMLElement): HTMLElement {
