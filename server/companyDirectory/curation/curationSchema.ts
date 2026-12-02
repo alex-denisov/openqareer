@@ -78,6 +78,12 @@ CREATE TABLE IF NOT EXISTS company_link_admin (
   updated_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS company_link_admin_company ON company_link_admin(company_key);
+CREATE TABLE IF NOT EXISTS vacancy_source_switch (
+  source_id TEXT PRIMARY KEY,
+  polled INTEGER NOT NULL,
+  actor TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+) STRICT;
 `;
 
 const overrideOf = (column: string, key: string): string =>

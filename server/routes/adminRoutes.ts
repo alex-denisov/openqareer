@@ -263,6 +263,15 @@ async function toggleSource(deps: RouteDeps, request: FastifyRequest, reply: Fas
   if (!principal) return;
   const { sourceId } = request.params as { sourceId: string };
   const body = adminVacancySourceToggleSchema.parse(request.body ?? {});
+  // B817: the switch is stored in the database, the maintenance worker has its own engine.
+  deps.companyDirectoryRepo
+    ?.curation()
+    .setSourceSwitch(sourceId, body.enabled, { id: principal.userId, name: principal.username });
+  deps.authService.recordAdminAction?.({
+    actor: principal,
+    action: body.enabled ? 'vacancy_source.enable' : 'vacancy_source.disable',
+    subjectUsername: sourceId,
+  });
   return {
     data: deps.multiSourceEngine.toggleSource(sourceId, body.enabled),
     meta: { requestId: request.id },

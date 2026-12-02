@@ -58,6 +58,18 @@ export class CompanyCuration {
     return editId;
   }
 
+  /** Persistent on/off of one source (the admin's «выключить»): the worker reads it from the database. */
+  setSourceSwitch(sourceId: string, enabled: boolean, actor: Actor): void {
+    this.db
+      .prepare(
+        `INSERT INTO vacancy_source_switch (source_id, polled, actor, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(source_id) DO UPDATE SET polled = excluded.polled, actor = excluded.actor, updated_at = excluded.updated_at`,
+      )
+      .run(sourceId, enabled ? 1 : 0, actor.name, this.now());
+    this.hooks.visibilityChanged?.('', sourceId);
+    if (enabled) this.hooks.linkChanged?.('', { placementId: '', sourceId }, true);
+  }
+
   revert(key: string, editId: number, actor: Actor): void {
     const row = this.db.prepare('SELECT company_key, kind FROM company_edit_log WHERE edit_id = ?').get(editId) as
       | { company_key: string; kind: string }

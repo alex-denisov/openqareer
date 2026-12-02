@@ -256,8 +256,10 @@ export function loadCompanyLinks(
   const records = db
     .prepare(
       `SELECT p.company_key, p.placement_id, p.type, p.provider, p.slug, p.url, p.source_id, p.health,
-              p.last_full_read_at, p.last_checked_at, a.added_by, a.polled, a.comment
+              p.last_full_read_at, p.last_checked_at, a.added_by,
+              CASE WHEN w.polled = 0 THEN 0 ELSE a.polled END AS polled, a.comment
        FROM company_placement p LEFT JOIN company_link_admin a ON a.placement_id = p.placement_id
+         LEFT JOIN vacancy_source_switch w ON w.source_id = p.source_id
        WHERE p.company_key IN (${IN(keys.length)})
        ORDER BY p.company_key, p.priority, p.placement_id`,
     )
