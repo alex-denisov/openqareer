@@ -119,4 +119,22 @@ test.describe('B819: поле ввода консультанта', () => {
       await shot(page, `${code}-pole-${count}`, form);
     });
   }
+
+  test('обводка поля только с клавиатуры, мышь и касание её не включают', async ({ page }) => {
+    const form = await openConsultant(page);
+    const field = form.locator('.cmp-field');
+    const area = form.getByLabel('Ваш вопрос ИИ-консультанту');
+    const ring = () => field.evaluate((el) => getComputedStyle(el).boxShadow);
+    const plain = await ring();
+    await area.click();
+    await expect(area).toBeFocused();
+    expect(await ring()).toBe(plain);
+    await area.blur();
+    await page.keyboard.press('Tab');
+    await area.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(field).toHaveClass(/is-ring/u);
+    expect(await ring()).not.toBe(plain);
+  });
 });

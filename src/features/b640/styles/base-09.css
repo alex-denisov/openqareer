@@ -188,7 +188,7 @@
   }
   .b640 .cmp-row { display: flex; align-items: flex-end; gap: var(--career-space-1); min-inline-size: 0; }
   .b640 .cmp-field { position: relative; flex: 1 1 0; display: flex; align-items: flex-end; min-inline-size: 0; border-radius: var(--career-radius-ctl); background: var(--career-bg); box-shadow: inset 0 0 0 var(--career-border-width) var(--career-line-strong); }
-  .b640 .cmp-field:focus-within { box-shadow: inset 0 0 0 2px var(--career-accent); }
+  .b640 .cmp-field.is-ring { box-shadow: inset 0 0 0 2px var(--career-accent); }
   .b640 .compose.cmp .cmp-in {
     flex: 1 1 0; display: block; min-inline-size: 0; box-sizing: border-box; margin: 0;
     block-size: var(--career-target-min); min-block-size: var(--career-target-min);

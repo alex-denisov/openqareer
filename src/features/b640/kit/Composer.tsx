@@ -116,6 +116,28 @@ function useComposerText(text: string | undefined, onText: ((text: string) => vo
   return { area, value, setValue: text === undefined ? setOwn : (onText ?? setOwn) };
 }
 
+/**
+ * Обводка поля только при переходе с клавиатуры: мышь и касание её не включают (решение владельца 02.12).
+ * Текстовое поле всегда подходит под `:focus-visible`, поэтому способ фокуса ведём сами.
+ */
+function useKeyboardRing() {
+  const pointer = useRef(false);
+  const [ring, setRing] = useState(false);
+  return {
+    ring,
+    handlers: {
+      onPointerDown: () => {
+        pointer.current = true;
+      },
+      onFocus: () => setRing(!pointer.current),
+      onBlur: () => {
+        pointer.current = false;
+        setRing(false);
+      },
+    },
+  };
+}
+
 function formClass(hasText: boolean, off: boolean): string {
   return ['compose', 'cmp', hasText ? 'has-text' : '', off ? 'is-off' : '']
     .filter(Boolean)
@@ -130,6 +152,7 @@ export function Composer(props: ComposerProps) {
   const { label, placeholder, onSubmit, busy = false, closed, dictation } = props;
   const id = useId();
   const { area, value, setValue } = useComposerText(props.text, props.onText);
+  const { ring, handlers } = useKeyboardRing();
   const off = closed !== undefined && closed !== null && closed !== false;
   const recording = dictation?.recording ?? false;
 
@@ -154,7 +177,7 @@ export function Composer(props: ComposerProps) {
         {label}
       </label>
       <div className="cmp-row">
-        <div className="cmp-field">
+        <div className={ring ? 'cmp-field is-ring' : 'cmp-field'} {...handlers}>
           <textarea
             ref={area}
             className="cmp-in"

@@ -162,4 +162,17 @@ describe('Composer', () => {
     );
     expect(view.container.querySelector('.cmp-toast')?.textContent).toBe('Нет доступа к микрофону');
   });
+  it('обводка поля только с клавиатуры: касание и мышь её не включают', () => {
+    view = mount(<Composer label="Вопрос" placeholder="…" onSubmit={() => undefined} />);
+    const field = view.container.querySelector('.cmp-field') as HTMLElement;
+    const area = field.querySelector('textarea') as HTMLTextAreaElement;
+    const focus = () => act(() => area.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
+    const blur = () => act(() => area.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    act(() => area.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    focus();
+    expect(field.classList.contains('is-ring')).toBe(false);
+    blur();
+    focus();
+    expect(field.classList.contains('is-ring')).toBe(true);
+  });
 });
