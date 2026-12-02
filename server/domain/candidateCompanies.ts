@@ -42,12 +42,19 @@ export function candidateCompanyKey(name: string): string {
   return createHash('sha256').update(normalized).digest('hex').slice(0, 24);
 }
 
+/** B817 stage 3: a brand's candidate key → the group (the directory company) it belongs to. */
+export type CompanyGroupLookup = ReadonlyMap<
+  string,
+  { readonly key: string; readonly name: string }
+>;
+
 export function buildCandidateCompanyRows(input: {
   readonly vacancies: readonly CandidateCompanyVacancyInput[];
   readonly wants: readonly CandidateCompanyWantSummary[];
   readonly recruiters: readonly CandidateCompanyRecruiter[];
   readonly jobs: readonly CandidateCompanyJobInput[];
   readonly networkContactCounts?: ReadonlyMap<string, CandidateNetworkContactCount>;
+  readonly groups?: CompanyGroupLookup;
   readonly now?: number;
 }): CandidateCompanyOpportunity[] {
   const newSince = (input.now ?? Date.now()) - NEW_VACANCY_WINDOW_MS;
@@ -56,6 +63,7 @@ export function buildCandidateCompanyRows(input: {
   for (const want of input.wants) addWant(companies, want);
   for (const recruiter of input.recruiters) addRecruiter(companies, recruiter);
   for (const job of input.jobs) addRecruiterJob(companies, input.vacancies, job);
+  if (input.groups && input.groups.size > 0) applyGroups(companies, input.groups);
 
   return Array.from(companies.values(), (company) =>
     finishCompany(company, input.networkContactCounts?.get(company.key), newSince),
@@ -97,6 +105,7 @@ export function filterCandidateCompanyRows<T extends CandidateCompanyOpportunity
     if (!query) return true;
     return [
       company.name,
+      company.groupName ?? '',
       company.location ?? '',
       ...company.recruiters.map((recruiter) => recruiter.fullName),
     ].some((value) => value.toLocaleLowerCase('ru-RU').includes(query));
@@ -121,6 +130,7 @@ interface CompanyAccumulator {
   location: string | null;
   industry: string | null;
   want: boolean;
+  groupName?: string;
   manualStage: CandidateCompanyWant['stage'];
   wantedAt: string | null;
   nextStep: CandidateCompanyOpportunity['nextStep'];
@@ -188,6 +198,28 @@ function addWant(
   company.nextStep = want.nextStep ? { text: want.nextStep, dueAt: want.nextStepDueAt } : null;
 }
 
+/**
+ * A candidate sees a brand under its own name («Пятерочка»). «Хочу» on the group («X5»)
+ * covers every brand, and the group's row counts the brands' vacancies.
+ */
+function applyGroups(companies: Map<string, CompanyAccumulator>, groups: CompanyGroupLookup): void {
+  for (const brand of [...companies.values()]) {
+    const group = groups.get(brand.key);
+    if (!group || group.key === brand.key) continue;
+    brand.groupName = group.name;
+    const parent = companies.get(group.key);
+    if (!parent) continue;
+    if (parent.want && !brand.want) {
+      brand.want = true;
+      brand.wantedAt = parent.wantedAt;
+    }
+    for (const [id, vacancy] of brand.vacancies) parent.vacancies.set(id, vacancy);
+    for (const [id, source] of brand.sources) parent.sources.set(id, source);
+    if (!parent.location && brand.location) parent.location = brand.location;
+    if (!parent.industry && brand.industry) parent.industry = brand.industry;
+  }
+}
+
 function addRecruiter(
   companies: Map<string, CompanyAccumulator>,
   recruiter: CandidateCompanyRecruiter,
@@ -239,6 +271,7 @@ function finishCompany(
     contactsCount: contactCount?.count ?? null,
     contactsImportedAt: contactCount?.importedAt ?? null,
     want: company.want,
+    ...(company.groupName ? { groupName: company.groupName } : {}),
     wantStage: company.want
       ? (company.manualStage ?? derivedWantStage(company.vacancies.size, recruiterSearchStatus))
       : null,
