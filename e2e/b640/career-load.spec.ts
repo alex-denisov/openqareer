@@ -85,9 +85,9 @@ test.describe('B792: «Карьера» частями', () => {
     });
     await expect(s09.getByRole('status', { name: 'Считаем вакансии' })).toBeVisible();
     await expect(s09.getByRole('status', { name: 'Подбираем роли' })).toBeVisible();
-    await expect(s09.locator('.c9-table, .c9-acc')).toHaveCount(0);
+    await expect(s09.locator('.cr-rt, .c9-acc')).toHaveCount(0);
     // Роли пришли — скелетон ролей уходит, число вакансий ещё считается.
-    await expect(s09.getByRole('heading', { name: /Роли по вашему профилю/u })).toBeVisible({
+    await expect(s09.getByRole('heading', { name: /Роли по вашему опыту/u })).toBeVisible({
       timeout: 10_000,
     });
     await expect(s09.getByRole('status', { name: 'Подбираем роли' })).toHaveCount(0);
@@ -100,12 +100,12 @@ test.describe('B792: «Карьера» частями', () => {
     await openSlowCareer(page, { ...PROD_DELAYS, status: 3_000, campaign: 3_000 });
     await page.goto('/app/career');
     const s09 = screen(page);
-    await expect(s09.getByRole('status', { name: 'Роль поиска' })).toBeVisible({ timeout: 4_000 });
+    await expect(s09.getByRole('status', { name: 'Ваши роли' })).toBeVisible({ timeout: 4_000 });
     await expect(s09.getByRole('status', { name: 'Подбираем роли' })).toBeVisible();
     await expect(s09.locator('#role-title')).toHaveText('Руководитель разработки и ещё 10', {
       timeout: 6_000,
     });
-    await expect(s09.getByRole('status', { name: 'Роль поиска' })).toHaveCount(0);
+    await expect(s09.getByRole('status', { name: 'Ваши роли' })).toHaveCount(0);
   });
 });
 
@@ -115,7 +115,7 @@ const MARKS = {
   shell: '.b640',
   skeleton: '[data-b640-node="s09"] [aria-busy="true"]',
   role: '[data-b640-node="s09"] #role-title',
-  roles: '[data-b640-node="s09"] .c9-table, [data-b640-node="s09"] .c9-acc',
+  roles: '[data-b640-node="s09"] .cr-rt, [data-b640-node="s09"] .c9-acc',
 } as const;
 
 async function watchMarks(page: Page): Promise<void> {
@@ -130,7 +130,7 @@ async function watchMarks(page: Page): Promise<void> {
       if (
         seen.count === undefined &&
         /\d+ ваканси/u.test(
-          document.querySelector('[data-b640-node="s09"] .role-strip-n')?.textContent ?? '',
+          document.querySelector('[data-b640-node="s09"] .cr-count')?.textContent ?? '',
         )
       )
         seen.count = Math.round(performance.now());
