@@ -5,6 +5,7 @@ import {
   buildPrepRows,
   formatInterviewWhen,
   paragraphsFromStory,
+  pickLatestHeldResponse,
   pickNextResponse,
   prepHeadline,
   prepVacancy,
@@ -184,5 +185,21 @@ describe('salaryAnswer: строка «Ожидания по зарплате» 
 
   it('вакансию не прочитали — о вилке не пишем', () => {
     expect(salaryAnswer('от 500 000 ₽', null)).toBe('Ответ готов · от 500 000 ₽ на руки');
+  });
+});
+
+describe('pickLatestHeldResponse (B817)', () => {
+  it('takes the response with the most recent past interview', () => {
+    const apps = [
+      app('a', 'interview', '2026-11-01T12:00:00Z'),
+      app('b', 'interview', '2026-11-09T12:00:00Z'),
+      app('c', 'interview', '2026-11-20T12:00:00Z'),
+    ];
+    expect(pickLatestHeldResponse(apps, NOW)?.id).toBe('b');
+  });
+  it('falls back to the next response when nothing is held yet', () => {
+    expect(pickLatestHeldResponse([app('c', 'interview', '2026-11-20T12:00:00Z')], NOW)?.id).toBe(
+      'c',
+    );
   });
 });

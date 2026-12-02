@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { CANDIDATE_NOTIFICATIONS_TABLE } from './notificationSchema';
 
 /** Вид, которого нет в CHECK баз, созданных до B695. */
-const NEWEST_KIND = 'post_reminder';
+const NEWEST_KIND = 'interview_debrief';
 const TABLE = 'candidate_notifications';
 const HOLD = 'candidate_notifications_b695';
 const COLUMNS = 'id, candidate_id, event_kind, source_type, source_id, idempotency_key, created_at, expires_at, read_at';
@@ -44,7 +44,7 @@ function rebuild(database: DatabaseSync): void {
 }
 
 /**
- * B695: в CHECK `event_kind` старых баз нет `post_reminder`. SQLite не меняет CHECK на месте,
+ * B695/B817: в CHECK `event_kind` старых баз нет `post_reminder` и `interview_debrief`. SQLite не меняет CHECK на месте,
  * поэтому таблица пересобирается одной транзакцией: те же столбцы, индексы и триггеры, все строки.
  * Внешние ключи выключаются до BEGIN (внутри транзакции PRAGMA не действует), иначе DROP
  * снёс бы каскадом доставки и отметки приглашений. Возвращает `true`, если пересобрала.

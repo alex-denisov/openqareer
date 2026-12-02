@@ -53,7 +53,7 @@ async function setup() {
         .prepare(
           `SELECT d.channel, d.status, d.next_attempt_at FROM candidate_notification_deliveries d
            JOIN candidate_notifications n ON n.id = d.notification_id
-           WHERE n.source_type = 'interview' AND n.source_id = ? ORDER BY d.next_attempt_at`,
+           WHERE n.source_type = 'interview' AND n.event_kind = 'interview_reminder' AND n.source_id = ? ORDER BY d.next_attempt_at`,
         )
         .all(interviewId) as unknown as DeliveryRow[];
     } finally {
@@ -69,7 +69,12 @@ async function setup() {
     try {
       return repository
         .claimDueDeliveries(now, 100)
-        .filter((row) => row.source.type === 'interview' && row.source.id === interviewId);
+        .filter(
+          (row) =>
+            row.source.type === 'interview' &&
+            row.source.id === interviewId &&
+            row.notification.kind === 'interview_reminder',
+        );
     } finally {
       repository.close();
     }

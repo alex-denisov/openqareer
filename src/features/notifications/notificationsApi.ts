@@ -11,7 +11,8 @@ export type NotificationEventKind =
   | 'import_completed'
   | 'employer_reply'
   | 'delivery_error'
-  | 'post_reminder';
+  | 'post_reminder'
+  | 'interview_debrief';
 
 export interface CandidateNotification {
   readonly id: string;
@@ -43,8 +44,13 @@ export async function listNotifications(options: {
   return readData<CandidateNotificationPage>(response);
 }
 
-export async function markNotificationRead(notificationId: string): Promise<{ readonly id: string; readonly readAt: string }> {
-  const response = await apiFetch(`${NOTIFICATIONS_API}/${encodeURIComponent(notificationId)}/read`, { method: 'PUT' });
+export async function markNotificationRead(
+  notificationId: string,
+): Promise<{ readonly id: string; readonly readAt: string }> {
+  const response = await apiFetch(
+    `${NOTIFICATIONS_API}/${encodeURIComponent(notificationId)}/read`,
+    { method: 'PUT' },
+  );
   return readData<{ readonly id: string; readonly readAt: string }>(response);
 }
 

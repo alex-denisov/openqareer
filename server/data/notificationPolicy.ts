@@ -10,7 +10,9 @@ export type NotificationEventKind =
   | 'employer_reply'
   | 'delivery_error'
   /** B695: наступило время поста из очереди LinkedIn. */
-  | 'post_reminder';
+  | 'post_reminder'
+  /** B817: через несколько часов после интервью — «Как прошло?» и разбор. */
+  | 'interview_debrief';
 
 export type NotificationPreferenceKey =
   | 'ev-reply'
@@ -83,6 +85,7 @@ const EVENT_PRESENTATION: Record<NotificationEventKind, { title: string; action:
   employer_reply: { title: 'Есть ответ работодателя', action: 'Напомнить рекрутеру', view: 'responses' },
   delivery_error: { title: 'Отклик не доставлен', action: 'Открыть отклик', view: 'responses' },
   post_reminder: { title: 'Пора опубликовать пост', action: 'Открыть пост', view: 'profile' },
+  interview_debrief: { title: 'Как прошло интервью?', action: 'Разобрать', view: 'responses' },
 };
 
 const EVENT_PREFERENCE: Record<NotificationEventKind, NotificationPreferenceKey | null> = {
@@ -97,6 +100,7 @@ const EVENT_PREFERENCE: Record<NotificationEventKind, NotificationPreferenceKey 
   employer_reply: 'ev-reply',
   delivery_error: 'ev-delivery-error',
   post_reminder: 'ev-reminder',
+  interview_debrief: 'ev-reminder',
 };
 
 export function notificationPreferenceKey(kind: NotificationEventKind): NotificationPreferenceKey | null {
