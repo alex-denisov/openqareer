@@ -61,7 +61,7 @@ function Comparison(props: {
       : `Это на ${range} ${shift.kind === 'lower' ? 'меньше' : 'больше'}, чем сейчас: ${now} на руки`;
   return (
     <>
-      <p className="mod-text">
+      <p className="cr-sum">
         {text}
         <InfoTip label="Откуда доход" text="Текущий доход — из профиля." />
       </p>
@@ -82,20 +82,22 @@ export function ProfessionMoney(props: {
       ? `Вилка — по ${wage.sampleSize} вакансиям с указанной зарплатой за 30 дней.`
       : 'Вилку показываем, когда вакансий с указанной зарплатой хватает для расчёта.';
   return (
-    <section className="mod" aria-labelledby="money-title">
-      <h3 className="mod-title" id="money-title">
-        Доход при переходе
-        <InfoTip label="Как посчитано" text={tip} />
-      </h3>
+    <section className="card cr-card" aria-labelledby="money-title">
+      <div className="cr-sec-h">
+        <h2 id="money-title">
+          Доход при переходе
+          <InfoTip label="Как посчитано" text={tip} />
+        </h2>
+      </div>
       {wage.state === 'ready' ? (
         <>
-          <p className="s11-metric num">{formatFork(wage.min, wage.max)}</p>
+          <p className="cr-money s11-metric num">{formatFork(wage.min, wage.max)}</p>
           {props.current ? (
             <Comparison wage={wage} current={props.current} answer={props.answer} />
           ) : null}
         </>
       ) : (
-        <p className="mod-text">Мало данных: вакансий с зарплатой {wage.sampleSize}</p>
+        <p className="cr-sum">Мало данных: вакансий с зарплатой {wage.sampleSize}</p>
       )}
     </section>
   );

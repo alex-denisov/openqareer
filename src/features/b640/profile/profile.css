@@ -9,10 +9,12 @@
   /* G8h на 1440: карточка с рамкой; заголовок только для чтения с экрана, счётчик в строке с подсказкой;
      правка слева (название 14/600, под ним 13), «Отменить» справа в строке. */
   @media (min-width: 768px) {
-    .b640 .lead.hx {
+    .b640 .lead.hx,
+    .b640 .lead.ln-card {
       gap: var(--career-space-3);
       padding: var(--career-space-6);
       border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
     }
     .b640 .hx .hx-head {
       display: flex;
