@@ -27,13 +27,16 @@ export interface BulkOpenRouterLane {
  */
 export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'model'>>> = {
   ...Object.fromEntries(
-    Object.entries(OPENROUTER_POOLS).map(([model, pool]) => [model, {
-      provider: `pool/${pool.quantization}`,
-      quantization: pool.quantization,
-      inputPerMillionUsd: pool.inputPerMillionUsd,
-      outputPerMillionUsd: pool.outputPerMillionUsd,
-      pool: { maxLatencyP90Seconds: pool.maxLatencyP90Seconds },
-    }]),
+    Object.entries(OPENROUTER_POOLS).map(([model, pool]) => [
+      model,
+      {
+        provider: `pool/${pool.quantization}`,
+        quantization: pool.quantization,
+        inputPerMillionUsd: pool.inputPerMillionUsd,
+        outputPerMillionUsd: pool.outputPerMillionUsd,
+        pool: { maxLatencyP90Seconds: pool.maxLatencyP90Seconds },
+      },
+    ]),
   ),
   // Голова фона — хосты и потолок, с которыми фон работал на проде с 19.10 (B580); её скорость и цена не меняются.
   'deepseek/deepseek-v4-flash': {
@@ -43,6 +46,18 @@ export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'm
     outputPerMillionUsd: 0.3,
   },
 };
+
+/** Фоновая линия подбора: единственная, где пул берёт хосты любого квантования (fp4 и ниже), решение владельца 02.12. */
+export const ANY_QUANTIZATION_TASKS: ReadonlySet<string> = new Set(['vacancy-fit']);
+
+/**
+ * `quantizations` запроса: `undefined` — без ограничения. Только пулы и только линия подбора:
+ * на 200 эталонных парах fp4 даёт 79 % против 80 % и около −30 % цены, у интерактива и прочих
+ * фоновых задач качество на fp4 ниже, у них остаётся fp8. Закреплённые хосты не меняются.
+ */
+export function bulkQuantizations(lane: BulkOpenRouterLane, task: string): string[] | undefined {
+  return lane.pool && ANY_QUANTIZATION_TASKS.has(task) ? undefined : [lane.quantization];
+}
 
 /** OpenRouter lanes in the order of the bulk chain (`MODEL_CHAINS.bulk`); Vertex is not one of them. */
 export function bulkOpenRouterLanes(): BulkOpenRouterLane[] {
