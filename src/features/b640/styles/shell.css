@@ -49,6 +49,8 @@
     .b640 .skip { font-size: var(--career-text-sm); font-weight: 400; }
     /* Вторичные кнопки: 44 px и 14 px по всему кабинету. */
     .b640 .btn.is-sm { min-block-size: var(--career-target-min); font-size: var(--career-text-sm); }
+    /* Ряд действий черновика hh.ru: рядом иконки 36 px, кнопка того же роста. */
+    .b640 .hh2-acts .btn.is-sm { min-block-size: var(--career-control-md); font-size: var(--career-text-xs); }
     .b640 .row-act { font-size: var(--career-text-sm); }
     /* Вкладки LinkedIn «Профиль · Публикации» и фильтр «Все · Посты · Комментарии». */
     .b640 .li-seg a,
