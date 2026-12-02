@@ -39,16 +39,17 @@ async function app() {
 afterEach(() => resetMarketReports());
 
 describe('market report routes', () => {
-  it('parses only rynok-vakansiy-YYYY-MM slugs', () => {
-    expect(monthFromSlug('rynok-vakansiy-2026-10')).toBe('2026-10');
-    expect(monthFromSlug('rynok-vakansiy-2026-13')).toBeUndefined();
+  it('parses only job-market-YYYY-MM slugs and redirects legacy translit slugs with 301', () => {
+    expect(monthFromSlug('job-market-2026-10')).toBe('2026-10');
+    expect(monthFromSlug('job-market-2026-13')).toBeUndefined();
+    expect(monthFromSlug('rynok-vakansiy-2026-10')).toBeUndefined();
     expect(monthFromSlug('2026-10')).toBeUndefined();
   });
 
   it('renders the report with sample, source, date and Dataset markup', async () => {
     setMarketReports([REPORT]);
     const server = await app();
-    const page = await server.inject('/reports/rynok-vakansiy-2026-10');
+    const page = await server.inject('/reports/job-market-2026-10');
     expect(page.statusCode).toBe(200);
     expect(page.body).toContain('"@type":"Dataset"');
     expect(page.body).toContain('"temporalCoverage":"2026-10-01/2026-10-31"');
@@ -56,14 +57,17 @@ describe('market report routes', () => {
     expect(page.body).toContain('выборка 140');
     expect(page.body).toContain('Как считали');
     expect(page.body).toContain('120 000');
+    const legacy = await server.inject('/reports/rynok-vakansiy-2026-10');
+    expect(legacy.statusCode).toBe(301);
+    expect(legacy.headers.location).toBe('/reports/job-market-2026-10');
     const hub = await server.inject('/reports');
     expect(hub.statusCode).toBe(200);
-    expect(hub.body).toContain('/reports/rynok-vakansiy-2026-10');
+    expect(hub.body).toContain('/reports/job-market-2026-10');
   });
 
   it('answers 404 noindex for an unknown month and an empty hub', async () => {
     const server = await app();
-    const missing = await server.inject('/reports/rynok-vakansiy-2026-09');
+    const missing = await server.inject('/reports/job-market-2026-09');
     expect(missing.statusCode).toBe(404);
     expect(missing.headers['x-robots-tag']).toBe('noindex');
     expect((await server.inject('/reports')).statusCode).toBe(404);

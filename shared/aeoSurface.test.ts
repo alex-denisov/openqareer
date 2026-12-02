@@ -82,11 +82,13 @@ describe('B545: dated pool evidence', () => {
   });
 });
 
-describe('Country Fit public discovery', () => {
-  it('publishes the calculator with its actual payroll and expense boundaries', () => {
-    expect(AEO_PUBLISHED_PATHS).toContain('/tools/country-fit');
-    expect(buildLlmsTxt()).toContain('/tools/country-fit');
-    expect(buildLlmsFullTxt()).toContain('которые вводит пользователь');
-    expect(buildLlmsFullTxt()).toContain('не содержит рыночных данных Numbeo');
+describe('Salary calculator & product discovery', () => {
+  it('publishes the unified 13-country calculator with its actual payroll and expense boundaries', () => {
+    expect(AEO_PUBLISHED_PATHS).toContain('/tools/salary-calculator');
+    expect(AEO_PUBLISHED_PATHS).toContain('/reports');
+    expect(buildLlmsTxt()).toContain('/tools/salary-calculator');
+    expect(buildLlmsFullTxt()).toContain('вводит пользователь');
+    expect(buildLlmsFullTxt()).toContain('без данных Numbeo');
+    expect(buildLlmsFullTxt()).toContain('Путь к компании по трём кругам');
   });
 });

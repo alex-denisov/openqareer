@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, PaperPlaneTilt } from '@phosphor-icons/react';
+import { PaperPlaneTilt } from '@phosphor-icons/react';
 import {
   CALC_COUNTRIES,
   CALC_PATH,
@@ -8,6 +8,7 @@ import {
   calcCatalogHref,
   calcCountry,
   calcQueryString,
+  calculateMonthlyBudget,
   calculateSalary,
   formatCalcMoney,
   parseCalcQuery,
@@ -15,6 +16,7 @@ import {
   type CalcMode,
   type CalcResult,
 } from '../../../shared/salaryCalculator';
+import { saveCountryFitScenario } from './countryFitScenario';
 import { SiteLink } from './SiteLink';
 import { PublicFooter, PublicHeader } from './PublicSiteChrome';
 import { ToolCrumbs } from './ToolCrumbs';
@@ -120,9 +122,17 @@ function OutputRows({ result }: { readonly result: CalcResult }) {
   return (
     <>
       <div className="sc-r2">
-        <span>{ru ? 'НДФЛ за год' : 'Налоги и взносы за год'}</span>
+        <span>
+          {ru ? 'НДФЛ за год' : 'Налоги и взносы за год'} ({result.taxRatePct}&nbsp;%)
+        </span>
         <b>{formatCalcMoney(result.annualTax, country.symbol)}</b>
       </div>
+      {result.contributions > 0 ? (
+        <div className="sc-r2 sc-hide-m">
+          <span>Из них социальные взносы</span>
+          <b>{formatCalcMoney(result.contributions, country.symbol)}</b>
+        </div>
+      ) : null}
       <div className="sc-r2 sc-hide-m">
         <span>На руки за год</span>
         <b>{formatCalcMoney(result.netYear, country.symbol)}</b>
@@ -255,63 +265,106 @@ function QuickTable() {
   );
 }
 
+function writeCalcUrl(next: { country: CalcCountry; mode: CalcMode; amount: number }) {
+  window.history.replaceState(window.history.state, '', `${CALC_PATH}${calcQueryString(next)}`);
+}
+
+function useCalcQuerySync(
+  setCountry: (c: CalcCountry) => void,
+  setMode: (m: CalcMode) => void,
+  setAmount: (n: number) => void,
+  setShowAllCountries: (b: boolean) => void,
+) {
+  useEffect(() => {
+    const query = parseCalcQuery(window.location.search);
+    if (query.country) {
+      setCountry(query.country);
+      if (!calcCountry(query.country)?.primary) setShowAllCountries(true);
+    }
+    if (query.mode) setMode(query.mode);
+    setAmount(query.amount ?? (query.country ? calcCountry(query.country)!.defaultGross : 300000));
+  }, [setCountry, setMode, setAmount, setShowAllCountries]);
+}
+
+function copyShareUrl(next: { country: CalcCountry; mode: CalcMode; amount: number }, setCopied: (b: boolean) => void) {
+  writeCalcUrl(next);
+  const done = () => {
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).then(done, done);
+  else done();
+}
+
 function useCalculator() {
   const [country, setCountry] = useState<CalcCountry>('RU');
   const [mode, setMode] = useState<CalcMode>('gross');
   const [amount, setAmount] = useState(300000);
+  const [showAllCountries, setShowAllCountries] = useState(false);
+  const [expenses, setExpenses] = useState<readonly string[]>(['', '', '']);
+  const [compareCountry, setCompareCountry] = useState<CalcCountry>('DE');
+  const [compareAmount, setCompareAmount] = useState(5000);
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    const query = parseCalcQuery(window.location.search);
-    if (query.country) setCountry(query.country);
-    if (query.mode) setMode(query.mode);
-    setAmount(query.amount ?? (query.country ? calcCountry(query.country)!.defaultGross : 300000));
-  }, []);
+  useCalcQuerySync(setCountry, setMode, setAmount, setShowAllCountries);
   const result = useMemo(() => calculateSalary(country, amount, mode), [country, amount, mode]);
-  const remember = (next: { country: CalcCountry; mode: CalcMode; amount: number }) => {
-    window.history.replaceState(window.history.state, '', `${CALC_PATH}${calcQueryString(next)}`);
+  const compareResult = useMemo(() => calculateSalary(compareCountry, compareAmount, 'gross'), [compareCountry, compareAmount]);
+  const budget = useMemo(() => calculateMonthlyBudget(result.netMonthly, expenses.map((v) => digits(v))), [result.netMonthly, expenses]);
+  return {
+    country, mode, amount, showAllCountries, setShowAllCountries, expenses, budget,
+    compareCountry, compareAmount, setCompareAmount, compareResult, result, copied,
+    setExpenseAt: (i: number, value: string) => setExpenses((prev) => prev.map((item, at) => (at === i ? value : item))),
+    pickCompareCountry: (next: CalcCountry) => {
+      setCompareCountry(next);
+      setCompareAmount(calcCountry(next)!.defaultGross);
+    },
+    pickCountry: (next: CalcCountry) => {
+      const value = calcCountry(next)!.defaultGross;
+      setCountry(next);
+      setAmount(value);
+      setExpenses(['', '', '']);
+      writeCalcUrl({ country: next, mode, amount: value });
+    },
+    pickMode: (next: CalcMode) => {
+      setMode(next);
+      writeCalcUrl({ country, mode: next, amount });
+    },
+    typeAmount: (value: string) => {
+      const next = digits(value);
+      setAmount(next);
+      writeCalcUrl({ country, mode, amount: next });
+    },
+    share: () => copyShareUrl({ country, mode, amount }, setCopied),
   };
-  const pickCountry = (next: CalcCountry) => {
-    const value = calcCountry(next)!.defaultGross;
-    setCountry(next);
-    setAmount(value);
-    remember({ country: next, mode, amount: value });
-  };
-  const pickMode = (next: CalcMode) => {
-    setMode(next);
-    remember({ country, mode: next, amount });
-  };
-  const typeAmount = (value: string) => {
-    const next = digits(value);
-    setAmount(next);
-    remember({ country, mode, amount: next });
-  };
-  const share = () => {
-    remember({ country, mode, amount });
-    const done = () => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    };
-    if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).then(done, done);
-    else done();
-  };
-  return { country, mode, amount, result, copied, pickCountry, pickMode, typeAmount, share };
 }
 
-function CalcForm({ calc }: { readonly calc: ReturnType<typeof useCalculator> }) {
-  const { mode, country } = calc;
+function CountryPickerField({ calc }: { readonly calc: ReturnType<typeof useCalculator> }) {
+  const { country, showAllCountries, setShowAllCountries, pickCountry } = calc;
+  const countries = showAllCountries ? CALC_COUNTRIES : CALC_COUNTRIES.filter((c) => c.primary);
   return (
-    <form className="sc-in" onSubmit={(event) => event.preventDefault()}>
-      <div className="sc-field">
+    <div className="sc-field">
+      <div className="sc-field-head">
         <span className="sc-lab" id="sc-cc">
           Страна
         </span>
-        <Segmented
-          labelId="sc-cc"
-          items={CALC_COUNTRIES.map((c) => ({ id: c.code, label: c.label }))}
-          value={country}
-          onPick={calc.pickCountry}
-        />
+        <button
+          type="button"
+          className="sc-toggle-countries"
+          aria-expanded={showAllCountries}
+          onClick={() => setShowAllCountries(!showAllCountries)}
+        >
+          {showAllCountries ? 'Основные 6' : 'Все 13 стран'}
+        </button>
       </div>
+      <Segmented labelId="sc-cc" items={countries.map((c) => ({ id: c.code, label: c.label }))} value={country} onPick={pickCountry} />
+    </div>
+  );
+}
+
+function CalcForm({ calc }: { readonly calc: ReturnType<typeof useCalculator> }) {
+  const { mode } = calc;
+  return (
+    <form className="sc-in" onSubmit={(event) => event.preventDefault()}>
+      <CountryPickerField calc={calc} />
       <div className="sc-field">
         <span className="sc-lab" id="sc-dir">
           Считать от
@@ -320,7 +373,7 @@ function CalcForm({ calc }: { readonly calc: ReturnType<typeof useCalculator> })
       </div>
       <div className="sc-field">
         <label htmlFor="sc-g">
-          {mode === 'gross' ? 'Зарплата до налогов в месяц' : 'Сколько хотите на руки в месяц'}
+          {mode === 'gross' ? 'Зарплата до налогов в месяц' : 'Сумма на руки в месяц'}
         </label>
         <div className="sc-money">
           <input
@@ -338,26 +391,176 @@ function CalcForm({ calc }: { readonly calc: ReturnType<typeof useCalculator> })
   );
 }
 
-function UnderLinks({ onNavigate }: { readonly onNavigate: (path: string) => void }) {
+function UnderLinks({
+  result,
+  onNavigate,
+}: {
+  readonly result: CalcResult;
+  readonly onNavigate: (path: string) => void;
+}) {
+  const source = result.sources[0];
   return (
     <div className="sc-under">
       <p className="sc-small">
-        Ставки: ФНС России, 2026 год. Расчёт не заменяет консультацию бухгалтера.
+        {source
+          ? `Ставки ${source.dataYear} года: ${source.title}. Расчёт ориентировочный для найма (ИП и digital nomad не считаются).`
+          : 'Расчёт ориентировочный для найма.'}
       </p>
       <p>
         <SiteLink to="/salaries" onNavigate={onNavigate} className="sc-link">
-          Сравните с рынком своей профессии <ArrowRight size={16} aria-hidden="true" />
+          Сравните с рынком своей профессии
+        </SiteLink>
+        <SiteLink to="/tools/relocation" onNavigate={onNavigate} className="sc-link">
+          Пути переезда по странам
         </SiteLink>
         <SiteLink to="/tariffs?from=calc" onNavigate={onNavigate} className="sc-link">
-          Какую сумму назвать на собеседовании — подготовка к торгу в Pro{' '}
-          <ArrowRight size={16} aria-hidden="true" />
+          Подготовка к торгу о зарплате
         </SiteLink>
       </p>
     </div>
   );
 }
 
-function Calculator({ onNavigate }: { readonly onNavigate: (path: string) => void }) {
+function PersonalBudgetCard({
+  calc,
+  onSave,
+}: {
+  readonly calc: ReturnType<typeof useCalculator>;
+  readonly onSave: () => void;
+}) {
+  const { result, expenses, setExpenseAt, budget } = calc;
+  const sym = result.country.symbol;
+  return (
+    <div className="sc-card sc-extra-panel">
+      <div className="sc-extra-head">
+        <h2 id="sc-budget-title" className="sc-h3">
+          Личные расходы и остаток
+        </h2>
+        <span className="sc-budget-total">
+          Остаток: <b>{formatCalcMoney(Math.max(0, budget.remainder), sym)}</b>
+          {budget.remainder < 0 ? ' (дефицит)' : ''}
+        </span>
+      </div>
+      <div className="sc-budget-inputs">
+        {['Аренда', 'Страховка', 'Прочее'].map((label, index) => (
+          <label key={label} className="sc-mini-field">
+            <span>
+              {label}, {sym}
+            </span>
+            <input
+              className="sc-mini-input"
+              inputMode="numeric"
+              placeholder="0"
+              value={expenses[index]}
+              onChange={(event) => setExpenseAt(index, event.target.value)}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="sc-card-f sc-extra-foot">
+        <span>Индексы Numbeo не используются: учитываются только ваши суммы.</span>
+        <button type="button" className="sc-link-btn" onClick={onSave}>
+          Сохранить страну для подбора вакансий
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CountrySourcesList({ result }: { readonly result: CalcResult }) {
+  return (
+    <div className="sc-sources-list">
+      <span className="sc-lab">Источники для страны «{result.country.label}»</span>
+      <ul>
+        {result.sources.map((src) => (
+          <li key={src.url}>
+            <a href={src.url} target="_blank" rel="noopener noreferrer">
+              {src.title}
+            </a>{' '}
+            ({src.dataYear}, проверено {src.retrievedAt})
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CountryCompareDetails({ calc }: { readonly calc: ReturnType<typeof useCalculator> }) {
+  const { result, compareCountry, compareAmount, compareResult } = calc;
+  return (
+    <details className="sc-card sc-extra-details">
+      <summary>Сравнить со второй страной и посмотреть источники ставок</summary>
+      <div className="sc-compare-body">
+        <div className="sc-field">
+          <span className="sc-lab" id="sc-cc2">
+            Вторая страна
+          </span>
+          <Segmented
+            labelId="sc-cc2"
+            items={CALC_COUNTRIES.map((c) => ({ id: c.code, label: c.label }))}
+            value={compareCountry}
+            onPick={calc.pickCompareCountry}
+          />
+        </div>
+        <div className="sc-compare-row">
+          <label className="sc-mini-field" htmlFor="sc-g2">
+            <span>Зарплата до налогов, {compareResult.country.symbol}/мес</span>
+            <input
+              id="sc-g2"
+              className="sc-mini-input"
+              inputMode="numeric"
+              value={group(compareAmount)}
+              onChange={(event) => calc.setCompareAmount(digits(event.target.value))}
+            />
+          </label>
+          <div className="sc-compare-stat">
+            <span>На руки в месяц</span>
+            <b>{formatCalcMoney(compareResult.netMonthly, compareResult.country.symbol)}</b>
+            <small>Нагрузка: {compareResult.taxRatePct} %</small>
+          </div>
+        </div>
+        <CountrySourcesList result={result} />
+      </div>
+    </details>
+  );
+}
+
+function BudgetAndCompareSection({
+  calc,
+  signedIn,
+  onNavigate,
+}: {
+  readonly calc: ReturnType<typeof useCalculator>;
+  readonly signedIn: boolean;
+  readonly onNavigate: (path: string) => void;
+}) {
+  const saveAndContinue = () => {
+    saveCountryFitScenario({
+      countryCode: calc.result.country.code,
+      grossAnnualIncome: calc.result.gross * 12,
+      currency: calc.result.country.currency,
+    });
+    onNavigate(signedIn ? '/app' : '/signup?from=calc');
+  };
+  return (
+    <section className="sc-s" aria-labelledby="sc-budget-title">
+      <div className="sc-wrap">
+        <div className="sc-extras-grid">
+          <PersonalBudgetCard calc={calc} onSave={saveAndContinue} />
+          <CountryCompareDetails calc={calc} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Calculator({
+  onNavigate,
+  signedIn,
+}: {
+  readonly onNavigate: (path: string) => void;
+  readonly signedIn: boolean;
+}) {
   const calc = useCalculator();
   const { result, mode, country } = calc;
   return (
@@ -374,34 +577,33 @@ function Calculator({ onNavigate }: { readonly onNavigate: (path: string) => voi
               copied={calc.copied}
             />
           </div>
-          <UnderLinks onNavigate={onNavigate} />
+          <UnderLinks result={result} onNavigate={onNavigate} />
         </div>
       </section>
-      <section className="sc-s">
-        <div className="sc-wrap">
-          {country === 'RU' ? (
+      {country === 'RU' ? (
+        <section className="sc-s">
+          <div className="sc-wrap">
             <div className="sc-months" id="months">
               <h2 className="sc-h3">По месяцам</h2>
               <MonthsTable result={result} />
             </div>
-          ) : null}
-          <p className="sc-answer">
-            <b>Коротко:</b> со 150 000 ₽ до налогов на руки 130 500 ₽, с 300 000 ₽ — в среднем 259
-            000 ₽ в месяц (ставки НДФЛ ФНС России на 2026 год).
-          </p>
-        </div>
-      </section>
+            <p className="sc-answer">
+              <b>Коротко:</b> со 150 000 ₽ до налогов на руки 130 500 ₽, с 300 000 ₽ — в среднем 259
+              000 ₽ в месяц (ставки НДФЛ ФНС России на 2026 год).
+            </p>
+          </div>
+        </section>
+      ) : null}
+      <BudgetAndCompareSection calc={calc} signedIn={signedIn} onNavigate={onNavigate} />
     </>
   );
 }
 
 function Sh({
-  label,
   title,
   text,
   one = false,
 }: {
-  readonly label: string;
   readonly title: string;
   readonly text?: string;
   readonly one?: boolean;
@@ -409,7 +611,6 @@ function Sh({
   return (
     <div className={`sc-sh${one ? ' is-one' : ''}`}>
       <div>
-        <span className="sc-label">{label}</span>
         <h2>{title}</h2>
       </div>
       {text ? <p>{text}</p> : null}
@@ -422,9 +623,8 @@ function ScaleSection() {
     <section className="sc-s">
       <div className="sc-wrap">
         <Sh
-          label="Шкала НДФЛ 2026"
-          title="Пять ставок, и каждая — только на свою часть дохода"
-          text={`Доход за год делится на части. С 3 млн ₽ за год 13 % берут с первых ${(RU_HIGH_RATE_FROM / 1e6).toLocaleString('ru-RU')} млн ₽ и 15 % — с оставшихся 600 тыс. ₽.`}
+          title="Пять ставок НДФЛ 2026: каждая только на свою часть дохода"
+          text={`С 3 млн ₽ за год 13 % берут с первых ${(RU_HIGH_RATE_FROM / 1e6).toLocaleString('ru-RU')} млн ₽, а 15 % с оставшихся 600 тыс. ₽.`}
         />
         <div className="sc-scale">
           {CALC_SCALE.map((band, index) => (
@@ -451,8 +651,7 @@ function NextSection({ onNavigate }: { readonly onNavigate: (path: string) => vo
     <section className="sc-s">
       <div className="sc-wrap">
         <Sh
-          label="Что дальше"
-          title="Знаете, сколько хотите на руки? Найдите, где столько платят"
+          title="Куда перейти после расчёта"
           one
         />
         <div className="sc-hint">
@@ -472,9 +671,9 @@ function FaqSection() {
   return (
     <section className="sc-s">
       <div className="sc-wrap">
-        <Sh label="Вопросы" title="Про НДФЛ и зарплату на руки" />
+        <Sh title="Вопросы про НДФЛ и налоги" />
         <div className="sc-faq">
-          {[CALC_FAQ.slice(0, 2), CALC_FAQ.slice(2)].map((column) => (
+          {[CALC_FAQ.slice(0, 3), CALC_FAQ.slice(3)].map((column) => (
             <div key={column[0].q}>
               {column.map((item) => (
                 <details key={item.q} className="sc-q" open={item === CALC_FAQ[0]}>
@@ -496,9 +695,8 @@ function Lower({ onNavigate }: { readonly onNavigate: (path: string) => void }) 
       <section className="sc-s">
         <div className="sc-wrap">
           <Sh
-            label="Готовые ответы"
-            title="Сколько на руки с популярных зарплат"
-            text="Налоговый резидент РФ, без вычетов. Ставки 2026 года, проверено 26.10.2026."
+            title="Сколько на руки с популярных зарплат в РФ"
+            text="Налоговый резидент РФ, без вычетов, ставки 2026 года."
           />
           <QuickTable />
         </div>
@@ -514,11 +712,10 @@ function Hero() {
   return (
     <section className="sc-hero">
       <div className="sc-wrap">
-        <span className="sc-eyebrow">Ставки 2026 года · 6 стран</span>
-        <h1>Калькулятор зарплаты на руки и НДФЛ на 2026 год</h1>
+        <h1>Калькулятор зарплаты на руки и НДФЛ в 13 странах</h1>
         <p className="sc-lead">
-          Введите зарплату до налогов — увидите сумму на руки по месяцам. Калькулятор учитывает
-          прогрессивную шкалу: после 2,4 млн ₽ за год ставка растёт только на превышение.
+          Налог по прогрессивной шкале РФ по месяцам, взносы в 12 странах, личные расходы и
+          сравнение двух стран по официальным ставкам 2026 года.
         </p>
       </div>
     </section>
@@ -550,7 +747,7 @@ export function SalaryCalculatorPage({ onNavigate, signedIn = false, isAdmin = f
       <main id="main">
         <ToolCrumbs trail={[{ label: 'Калькулятор зарплаты на руки' }]} />
         <Hero />
-        <Calculator onNavigate={onNavigate} />
+        <Calculator onNavigate={onNavigate} signedIn={signedIn} />
         <Lower onNavigate={onNavigate} />
       </main>
       <PublicFooter onNavigate={onNavigate} onLanding={false} signedIn={signedIn} planBar />

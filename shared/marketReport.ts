@@ -1,7 +1,9 @@
 /** GEO 09.11: monthly vacancy market report — shared shape and addresses. */
 
 export const MARKET_REPORTS_ROOT = '/reports';
-export const MARKET_REPORT_PREFIX = 'rynok-vakansiy-';
+export const MARKET_REPORT_PREFIX = 'job-market-';
+/** Предыдущий транслитный префикс для 301-редиректа на канонический адрес. */
+export const LEGACY_MARKET_REPORT_PREFIX = 'rynok-vakansiy-';
 /** A figure from fewer observations is an anecdote; it is not printed. */
 export const MIN_REPORT_SAMPLE = 5;
 
@@ -17,6 +19,39 @@ export interface MarketReportRole {
   readonly slug: string;
   readonly label: string;
   readonly count: number;
+}
+
+export interface MarketSourceGroup {
+  readonly category: string;
+  readonly count: number;
+  readonly sources: number;
+}
+
+export interface MarketNamedSource {
+  readonly name: string;
+  readonly count: number;
+}
+
+export interface MarketDashboardRoleLink {
+  readonly role: string;
+  readonly label: string;
+  readonly sampleSize: number;
+  readonly indexable: boolean;
+}
+
+export interface MarketSkillAggregate {
+  readonly name: string;
+  readonly mentions: number;
+}
+
+export interface MarketDashboardExtras {
+  readonly updatedAt: string;
+  readonly activePoolVacancies: number;
+  readonly sourcesCount: number;
+  readonly sourceGroups: readonly MarketSourceGroup[];
+  readonly topSources: readonly MarketNamedSource[];
+  readonly topSalaryRoles: readonly MarketDashboardRoleLink[];
+  readonly topSkills: readonly MarketSkillAggregate[];
 }
 
 export interface MarketReport {

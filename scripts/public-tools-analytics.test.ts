@@ -21,6 +21,9 @@ function run(path: string, consent: boolean) {
 describe('consented public-tool analytics privacy', () => {
   it.each([
     '/tools/country-fit?income=60000',
+    '/tools/salary-calculator?income=60000',
+    '/tools/resume?income=60000',
+    '/tools/interview-questions/backend-engineer?income=60000',
     '/salaries/software-engineer?income=60000',
     '/salaries?income=60000',
   ])('loads only after consent and strips input-like query from pageview: %s', (path) => {
@@ -44,7 +47,15 @@ describe('consented public-tool analytics privacy', () => {
       dom.window.close();
     },
   );
-  it.each(['/app', '/admin', '/salaries/private/path'])(
+  it.each(['/blog/where-to-find-a-job', '/vacancies/remote', '/reports/job-market-2026-10', '/tariffs'])(
+    'loads counters after consent on public content and catalog routes: %s',
+    (path) => {
+      const dom = run(path, true);
+      expect(dom.window.document.querySelectorAll('script').length).toBeGreaterThan(0);
+      dom.window.close();
+    },
+  );
+  it.each(['/app', '/admin', '/login', '/signup', '/salaries/private/path'])(
     'does not expand private or unknown surfaces: %s',
     (path) => {
       const dom = run(path, true);

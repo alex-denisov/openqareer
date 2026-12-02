@@ -29,7 +29,7 @@ import type {
 
 export const SALARY_MARKET_TITLE = 'Зарплаты и навыки по профессиям | openqareer';
 export const SALARY_MARKET_DESCRIPTION =
-  'Вилки и навыки из каталога вакансий: валюта, период, размер и дата выборки.';
+  'Зарплаты и навыки по профессиям из каталога: медиана вилок по валютам и периодам оплаты и частота навыков за 90 дней.';
 export const SALARY_MARKET_TEMPLATE = 'salary-market.html';
 
 type SalaryGroup = Extract<
@@ -96,7 +96,6 @@ function MarketHeading({ snapshot }: Pick<SalaryMarketPageProps, 'snapshot'>) {
         <span>/</span>
         <span>{snapshot ? salaryRoleLabel(snapshot) : 'Нет данных'}</span>
       </nav>
-      <p className="ps-label">Данные публичного каталога</p>
       <h1>
         {snapshot ? (
           <>
@@ -282,8 +281,8 @@ function MarketMethodology({ snapshot }: Pick<SalaryMarketPageProps, 'snapshot'>
         <div>
           <h3>Сопоставимость</h3>
           <p>
-            Валюты, периоды и налоги отдельно. Ближайший ранг; P50 — медиана. Неполные вилки и суммы
-            без периода исключены. До {MAX_SALARY_MARKET_GROUPS} групп.
+            Валюты, периоды и налоги раздельно; P50 — медиана. Неполные вилки и суммы без периода
+            исключены (до {MAX_SALARY_MARKET_GROUPS} групп).
           </p>
         </div>
         <div>
@@ -293,18 +292,15 @@ function MarketMethodology({ snapshot }: Pick<SalaryMarketPageProps, 'snapshot'>
               : 'Категории и ограничения'}
           </h3>
           <p>
-            Individual contributor не означает junior. Словарь openqareer: технические — инструменты
-            и инфраструктура; профильные — управление, продукт, комплаенс. Неизвестные не
-            классифицируем. Не оцениваем важность и владение. Нет в срезе — не значит нет в
-            вакансии.
+            Individual contributor не означает junior. Неизвестные навыки не классифицируем. Не
+            оцениваем важность и владение. Нет в срезе — не значит нет в вакансии.
           </p>
         </div>
       </div>
       {snapshot?.skillEvidence && (
         <p className="ps-note">
-          Карточек со скрытыми навыками: {snapshot.skillEvidence.withheldClusterCount}. Himalayas
-          передаёт категории должностей. В карточках из нескольких источников происхождение навыков
-          неизвестно.
+          Карточек со скрытыми навыками: {snapshot.skillEvidence.withheldClusterCount} (источник
+          передаёт категории должностей).
         </p>
       )}
       <MarketExclusions snapshot={snapshot} />
@@ -587,7 +583,6 @@ function DirectoryHeading() {
         <span>/</span>
         <span>Зарплаты и навыки</span>
       </nav>
-      <p className="ps-label">Публичный инструмент</p>
       <h1>Зарплаты и навыки по профессиям</h1>
       <p className="ps-intro">
         Выберите профессию или название вакансии из текущего среза каталога. Мы показываем
@@ -653,6 +648,27 @@ function DirectoryPages({
     </>
   );
 }
+function SalaryToolsSection() {
+  return (
+    <section className="sm-skills" aria-labelledby="salary-tools-title">
+      <h2 id="salary-tools-title">Калькулятор и отчёты</h2>
+      <ul className="sm-role-list">
+        <li>
+          <a href="/tools/salary-calculator">
+            <b>Калькулятор зарплаты на руки</b>
+            <span>НДФЛ РФ по месяцам, налоги в 12 странах, личный бюджет</span>
+          </a>
+        </li>
+        <li>
+          <a href="/reports">
+            <b>Рынок вакансий по месяцам</b>
+            <span>Срезы 2026 года, источники, доля удалёнки, медианы вилок</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+  );
+}
 export function SalaryMarketDirectory({
   roles,
   page = 1,
@@ -696,6 +712,7 @@ export function SalaryMarketDirectory({
             </div>
           )}
         </section>
+        <SalaryToolsSection />
         <CompareResumeCta snapshot={null} />
       </main>
     </>

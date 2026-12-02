@@ -8,7 +8,10 @@
  * sample of at least MIN_REPORT_SAMPLE, otherwise it is not published.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { catalogSourceView } from '../../shared/catalogSources';
 import { parseSalaryRangeEvidence } from '../salaryMarket/salaryMarketRanges';
+import { readCatalogSources } from '../vacancies/catalogSources';
+import { readSalaryMarketIndex } from '../salaryMarket/salaryMarketSnapshot';
 import { VACANCY_CLUSTERS_TABLE } from '../data/sqliteSchema';
 import type { PublicPage } from '../../shared/publicPages';
 import {
@@ -16,6 +19,7 @@ import {
   MIN_REPORT_SAMPLE,
   marketReportPath,
   marketReportTitle,
+  type MarketDashboardExtras,
   type MarketReport,
   type MarketReportSalaryGroup,
 } from '../../shared/marketReport';
@@ -234,4 +238,132 @@ export function ensureMarketReport(database: DatabaseSync, now: Date): boolean {
   if (exists) return false;
   writeMarketReport(database, computeMarketReport(database, month, now));
   return true;
+}
+
+/**
+ * 2026 dashboard refresh: ensures every 2026 month present in `catalog_entries`
+ * up to the current month is built when it meets MIN_REPORT_SAMPLE, and keeps
+ * the active current month up to date on maintenance ticks.
+ */
+export function refresh2026MarketReports(database: DatabaseSync, now: Date): number {
+  database.exec(MARKET_REPORTS_TABLE_SQL);
+  database.exec(VACANCY_CLUSTERS_TABLE);
+  const currentMonth = now.toISOString().slice(0, 7);
+  const jan2026 = Date.UTC(2026, 0, 1);
+  const rows = database
+    .prepare(
+      `SELECT DISTINCT strftime('%Y-%m', published_ms / 1000, 'unixepoch') AS month
+         FROM catalog_entries
+        WHERE published_ms >= ?
+        ORDER BY month DESC`,
+    )
+    .all(jan2026) as Array<{ month: string | null }>;
+  let written = 0;
+  for (const row of rows) {
+    if (!row.month || row.month > currentMonth) continue;
+    const isCurrent = row.month === currentMonth;
+    const exists = database.prepare('SELECT 1 FROM market_reports WHERE month = ?').get(row.month);
+    if (exists && !isCurrent) continue;
+    const computed = computeMarketReport(database, row.month, now);
+    if (computed.vacancies >= MIN_REPORT_SAMPLE || !isCurrent) {
+      writeMarketReport(database, computed);
+      written += 1;
+    }
+  }
+  return written;
+}
+
+function tableNameExists(database: DatabaseSync, name: string): boolean {
+  return Boolean(
+    database
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
+      .get(name),
+  );
+}
+
+function collectSkills90d(database: DatabaseSync): Array<{ name: string; mentions: number }> {
+  if (!tableNameExists(database, 'salary_market_snapshots')) return [];
+  const snaps = database
+    .prepare('SELECT payload FROM salary_market_snapshots LIMIT 30')
+    .all() as Array<{ payload: string }>;
+  const totals = new Map<string, number>();
+  for (const row of snaps) {
+    try {
+      const parsed = JSON.parse(row.payload) as {
+        skills?: Array<{ name?: string; count?: number }>;
+      };
+      if (!Array.isArray(parsed.skills)) continue;
+      for (const skill of parsed.skills.slice(0, 10)) {
+        if (typeof skill.name === 'string' && typeof skill.count === 'number' && skill.count > 0) {
+          totals.set(skill.name, (totals.get(skill.name) ?? 0) + skill.count);
+        }
+      }
+    } catch {
+      /* Skip malformed snapshot row cleanly. */
+    }
+  }
+  return [...totals.entries()]
+    .map(([name, mentions]) => ({ name, mentions }))
+    .sort((a, b) => b.mentions - a.mentions)
+    .slice(0, 12);
+}
+
+function summarizeSourceGroups(
+  sources: ReadonlyArray<{ readonly sourceId: string; readonly count: number }>,
+) {
+  const groupMap = new Map<string, { count: number; sources: number }>();
+  let activePoolVacancies = 0;
+  for (const row of sources) {
+    activePoolVacancies += row.count;
+    const view = catalogSourceView(row.sourceId, row.count);
+    const category =
+      view.category ??
+      (row.sourceId.includes('hh')
+        ? 'hh.ru'
+        : row.sourceId.includes('linkedin')
+          ? 'LinkedIn'
+          : 'Открытые ленты и доски');
+    const prev = groupMap.get(category) ?? { count: 0, sources: 0 };
+    groupMap.set(category, { count: prev.count + row.count, sources: prev.sources + 1 });
+  }
+  const sourceGroups = [...groupMap.entries()]
+    .map(([category, info]) => ({ category, ...info }))
+    .sort((a, b) => b.count - a.count);
+  const topSources = sources.slice(0, 8).map((row) => ({
+    name: catalogSourceView(row.sourceId, row.count).name,
+    count: row.count,
+  }));
+  return { activePoolVacancies, sourceGroups, topSources };
+}
+
+/** Lightweight read of prepared analytics tables for the 2026 dashboard. */
+export async function readMarketDashboardExtras(
+  database: DatabaseSync,
+  now: Date = new Date(),
+): Promise<MarketDashboardExtras | null> {
+  const sources = await readCatalogSources(database);
+  const salaryIndex = readSalaryMarketIndex(database);
+  const topSkills = collectSkills90d(database);
+  if (sources.length === 0 && salaryIndex.length === 0 && topSkills.length === 0) return null;
+  const { activePoolVacancies, sourceGroups, topSources } = summarizeSourceGroups(sources);
+  const topSalaryRoles = [...salaryIndex]
+    .sort(
+      (a, b) => Number(Boolean(b.indexable)) - Number(Boolean(a.indexable)) || b.sampleSize - a.sampleSize,
+    )
+    .slice(0, 10)
+    .map((entry) => ({
+      role: entry.role,
+      label: entry.roleLabel,
+      sampleSize: entry.sampleSize,
+      indexable: Boolean(entry.indexable),
+    }));
+  return {
+    updatedAt: now.toISOString().slice(0, 10),
+    activePoolVacancies,
+    sourcesCount: sources.length,
+    sourceGroups,
+    topSources,
+    topSalaryRoles,
+    topSkills,
+  };
 }

@@ -64,7 +64,7 @@ function MoneyRow({
       <div className="rl-money">
         <span>
           Сумма указана в {answers.netCurrency}, зарплата здесь в {money.currency}: курс без
-          источника не берём. <a href="/tools/country-fit">Посчитать в {money.currency}</a>
+          источника не берём. <a href="/tools/salary-calculator">Посчитать в {money.currency}</a>
         </span>
       </div>
     );

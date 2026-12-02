@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LANDING_TITLE } from '../src/features/site/siteTitles';
-import { COUNTRY_FIT_TITLE, COUNTRY_FIT_DESCRIPTION } from '../src/features/site/CountryFitPage';
+import { CALC_TITLE, CALC_DESCRIPTION } from '../src/features/site/salaryCalculatorData';
 import { legalDocumentTitle } from '../src/features/legal/LegalDocumentPage';
 import { LEGAL_DOCS } from '../shared/legalRegistry';
 import { buildLlmsTxt } from '../shared/aeoSurface';
@@ -11,7 +11,7 @@ import { BLOG_POSTS } from '../shared/blog';
 describe('public discovery metadata', () => {
   it('keeps public tool and legal discovery copy within the approved length budgets', () => {
     for (const title of [
-      COUNTRY_FIT_TITLE,
+      CALC_TITLE,
       ...LEGAL_DOCS.map((doc) => legalDocumentTitle(doc.slug)),
       ...GUIDES.map((guide) => guide.title),
       ...BLOG_POSTS.map((post) => post.title),
@@ -20,7 +20,7 @@ describe('public discovery metadata', () => {
       expect(title.length, title).toBeLessThanOrEqual(65);
     }
     for (const description of [
-      COUNTRY_FIT_DESCRIPTION,
+      CALC_DESCRIPTION,
       ...LEGAL_DOCS.map((doc) => doc.description),
       ...GUIDES.map((guide) => guide.description),
       ...BLOG_POSTS.map((post) => post.description),

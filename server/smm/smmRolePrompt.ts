@@ -225,12 +225,7 @@ export const SMM_LINKS: readonly SmmLink[] = [
   },
   {
     url: 'https://openqareer.com/tools/salary-calculator',
-    title: 'Калькулятор НДФЛ и зарплаты на руки',
-    cluster: 'зарплаты и переговоры',
-  },
-  {
-    url: 'https://openqareer.com/tools/country-fit',
-    title: 'Налоги и чистая зарплата по странам',
+    title: 'Калькулятор НДФЛ и зарплаты на руки в 13 странах',
     cluster: 'зарплаты и переговоры',
   },
   {

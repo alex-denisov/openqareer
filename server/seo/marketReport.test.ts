@@ -6,7 +6,9 @@ import {
   ensureMarketReport,
   marketReportPages,
   previousMonth,
+  readMarketDashboardExtras,
   readMarketReports,
+  refresh2026MarketReports,
 } from './marketReport';
 import { getMarketReportPages, resetMarketReports, setMarketReports } from './marketReportSnapshot';
 import { buildSitemapFiles } from './sitemapXml';
@@ -103,15 +105,15 @@ describe('computeMarketReport', () => {
     expect(ensureMarketReport(database, now)).toBe(true);
     expect(ensureMarketReport(database, now)).toBe(false);
     const pages = marketReportPages(database);
-    expect(pages.map((page) => page.path)).toEqual(['/reports', '/reports/rynok-vakansiy-2026-10']);
+    expect(pages.map((page) => page.path)).toEqual(['/reports', '/reports/job-market-2026-10']);
     expect(pages.every((page) => page.description.length > 0)).toBe(true);
 
     const [staticFile] = buildSitemapFiles({ listings: [], jobs: [], extraPages: pages });
-    expect(staticFile!.xml).toContain('https://openqareer.com/reports/rynok-vakansiy-2026-10');
+    expect(staticFile!.xml).toContain('https://openqareer.com/reports/job-market-2026-10');
 
     setMarketReports(readMarketReports(database));
     const llms = buildLlmsTxt(undefined, getMarketReportPages());
-    expect(llms).toContain('(https://openqareer.com/reports/rynok-vakansiy-2026-10)');
+    expect(llms).toContain('(https://openqareer.com/reports/job-market-2026-10)');
   });
 
   it('gives no page to a month below the sample floor', () => {
@@ -122,5 +124,31 @@ describe('computeMarketReport', () => {
     );
     ensureMarketReport(database, new Date('2026-11-01T03:00:00Z'));
     expect(marketReportPages(database)).toEqual([]);
+  });
+
+  it('refreshes qualified 2026 months and reads prepared source groups cleanly', async () => {
+    const database = db();
+    database.exec(
+      `CREATE TABLE IF NOT EXISTS catalog_sources (
+        source_id TEXT PRIMARY KEY,
+        vacancy_count INTEGER NOT NULL,
+        computed_at TEXT NOT NULL
+      ) STRICT`,
+    );
+    database.exec(
+      `INSERT INTO catalog_sources VALUES ('ats-greenhouse-stripe', 42, '2026-11-27'), ('hh', 120, '2026-11-27')`,
+    );
+    seed(database, [
+      ...Array.from({ length: 6 }, () => ({ role: 'dev', ms: Date.UTC(2026, 8, 10) })),
+      ...Array.from({ length: 6 }, () => ({ role: 'qa', ms: Date.UTC(2026, 10, 5) })),
+    ]);
+    const written = refresh2026MarketReports(database, new Date('2026-11-27T08:00:00Z'));
+    expect(written).toBe(2);
+    const months = readMarketReports(database).map((r) => r.month);
+    expect(months).toEqual(['2026-11', '2026-09']);
+    const extras = await readMarketDashboardExtras(database, new Date('2026-11-27T08:00:00Z'));
+    expect(extras?.sourcesCount).toBe(2);
+    expect(extras?.activePoolVacancies).toBe(162);
+    expect(extras?.topSources[0]?.name).toBe('hh.ru');
   });
 });

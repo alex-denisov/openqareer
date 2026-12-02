@@ -48,9 +48,9 @@ export const PUBLIC_TOOLS: readonly ChromeLink[] = [
 export const TOOLS_MENU_IDS = { nav: 'ps-tooldrop-menu', menu: 'ps-menu-tools' } as const;
 
 export const FOOTER_ABOUT =
-  'Поиск работы с ИИ: резюме, вакансии со всего рынка и отклики в одном месте.';
+  'Вакансии с прямых досок компаний без дублей, проверка ролей, адаптация резюме по фактам, умные отклики и подготовка к офферу.';
 
-/** Footer columns of mockup `FOOTER`; every link answers 200 (B574 returned relocation). */
+/** Footer columns of mockup `FOOTER`; balanced links without dead or duplicate items. */
 export const PUBLIC_FOOTER_COLUMNS: readonly ChromeColumn[] = [
   {
     title: 'Поиск',
@@ -58,6 +58,7 @@ export const PUBLIC_FOOTER_COLUMNS: readonly ChromeColumn[] = [
       { label: 'Все вакансии', href: '/vacancies' },
       { label: 'Удалённая работа', href: '/vacancies/remote' },
       { label: 'Вакансии с релокацией', href: '/vacancies/relocation' },
+      { label: 'Отчёты о рынке', href: '/reports' },
       { label: 'Тарифы', href: '/tariffs' },
     ],
   },
@@ -74,8 +75,9 @@ export const PUBLIC_FOOTER_COLUMNS: readonly ChromeColumn[] = [
   {
     title: 'Помощь',
     links: [
-      { label: 'Вопросы и ответы', href: '/faq' },
+      { label: 'Блог', href: '/blog' },
       { label: 'Материалы для кандидата', href: '/guides' },
+      { label: 'Вопросы и ответы', href: '/faq' },
       { label: 'Поддержка', href: '/support' },
       { label: 'Telegram-бот', href: 'https://t.me/openqareer_bot', external: true },
       { label: 'Приложение для Mac', href: '/downloads/openqareer-macos.dmg' },

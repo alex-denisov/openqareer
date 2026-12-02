@@ -37,8 +37,8 @@ export function northAmericanCountryOf(segment: string): 'United States' | 'Cana
  */
 const TRAILING_POSTAL =
   /\s+(?:[A-Z]{1,2}\d[A-Z\d]?(?:\s?\d[A-Z]{2})?|[A-Z]\d[A-Z]\s?\d[A-Z]\d|\d{3,}(?:-\d{2,})?)$/u;
-/** Японский индекс впереди: «〒100-6324 東京都». */
-const LEADING_POSTAL = /^〒?\s*\d{3}-\d{4}\s+/u;
+/** Ведущие индексы: японский («〒100-6324 東京都») и европейские 4–5-значные («08005 Barcelona», «10178 Berlin»). */
+const LEADING_POSTAL = /^(?:〒?\s*\d{3}-\d{4}|\d{4,5})\s+(?=\p{L})/u;
 
 export function stripPostalCode(label: string): string {
   const stripped = label.trim().replace(LEADING_POSTAL, '').replace(TRAILING_POSTAL, '').trim();

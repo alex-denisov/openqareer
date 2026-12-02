@@ -4,15 +4,19 @@
  * of countries, defaults, month-by-month Russian withholding and formatting.
  */
 import { calculateAnnualPayroll } from './taxCalculators';
+import { getCountryTaxData, payrollSources } from './taxData';
+import type { CountryCode, TaxDataSource } from './taxData/types';
 
-export type CalcCountry = 'RU' | 'DE' | 'CY' | 'RS' | 'AE' | 'GE';
+export type CalcCountry = CountryCode;
 export type CalcMode = 'gross' | 'net';
 
 export interface CalcCountryInfo {
   readonly code: CalcCountry;
   readonly label: string;
+  readonly currency: string;
   readonly symbol: string;
   readonly defaultGross: number;
+  readonly primary: boolean;
   readonly note: string;
 }
 
@@ -20,44 +24,119 @@ export const CALC_COUNTRIES: readonly CalcCountryInfo[] = [
   {
     code: 'RU',
     label: 'Россия',
+    currency: 'RUB',
     symbol: '₽',
     defaultGross: 300000,
+    primary: true,
     note: 'Налоговый резидент РФ, без вычетов.',
   },
   {
     code: 'DE',
     label: 'Германия',
+    currency: 'EUR',
     symbol: '€',
     defaultGross: 5000,
-    note: 'I налоговый класс, без церковного налога, государственная медстраховка со средней надбавкой 2,9%, без детей.',
+    primary: true,
+    note: 'I налоговый класс, без церковного налога, медстраховка со средней надбавкой 2,9 %, без детей.',
   },
   {
     code: 'CY',
     label: 'Кипр',
+    currency: 'EUR',
     symbol: '€',
     defaultGross: 4000,
+    primary: true,
     note: 'Соцстрахование вычтено из базы, GeSY не вычитается, без индивидуальных вычетов.',
   },
   {
     code: 'RS',
     label: 'Сербия',
+    currency: 'RSD',
     symbol: 'RSD',
     defaultGross: 300000,
+    primary: true,
     note: 'Штатный работник, без годового налога на высокий доход.',
   },
   {
     code: 'AE',
     label: 'ОАЭ',
+    currency: 'AED',
     symbol: 'AED',
     defaultGross: 25000,
-    note: 'Иностранный работник: налога на доход и взносов нет.',
+    primary: true,
+    note: 'Иностранный работник: подоходного налога и обязательных взносов нет.',
   },
   {
     code: 'GE',
     label: 'Грузия',
+    currency: 'GEL',
     symbol: '₾',
     defaultGross: 5000,
+    primary: true,
     note: 'Без накопительной пенсии.',
+  },
+  {
+    code: 'GB',
+    label: 'Великобритания',
+    currency: 'GBP',
+    symbol: '£',
+    defaultGross: 4500,
+    primary: false,
+    note: 'Англия, Уэльс и Северная Ирландия (2026–27), National Insurance категории A.',
+  },
+  {
+    code: 'AM',
+    label: 'Армения',
+    currency: 'AMD',
+    symbol: '֏',
+    defaultGross: 600000,
+    primary: false,
+    note: 'ВНЖ по работе: подоходный налог, накопительная пенсия и военный взнос.',
+  },
+  {
+    code: 'KZ',
+    label: 'Казахстан',
+    currency: 'KZT',
+    symbol: '₸',
+    defaultGross: 750000,
+    primary: false,
+    note: 'Налоговый резидент: ОПВ, ОСМС и базовый вычет 30 МРП в месяц.',
+  },
+  {
+    code: 'TR',
+    label: 'Турция',
+    currency: 'TRY',
+    symbol: '₺',
+    defaultGross: 85000,
+    primary: false,
+    note: 'Наёмный работник: SGK, страхование от безработицы и гербовый сбор.',
+  },
+  {
+    code: 'UZ',
+    label: 'Узбекистан',
+    currency: 'UZS',
+    symbol: 'сум',
+    defaultGross: 12000000,
+    primary: false,
+    note: 'Налоговый резидент: ставка 12 %, пенсионный взнос включён в налог.',
+  },
+  {
+    code: 'BY',
+    label: 'Беларусь',
+    currency: 'BYN',
+    symbol: 'Br',
+    defaultGross: 4500,
+    primary: false,
+    note: 'Без вычетов на детей, ФСЗН 1 % в пределах лимита по Белстату.',
+  },
+  {
+    code: 'ME',
+    label: 'Черногория',
+    currency: 'EUR',
+    symbol: '€',
+    defaultGross: 2500,
+    primary: false,
+    note: 'Подгорица, надбавка к налогу 15 %, предел пенсионного взноса за 2025 г.',
   },
 ];
 
@@ -122,11 +201,16 @@ export interface CalcResult {
   readonly country: CalcCountryInfo;
   readonly gross: number;
   readonly netMonthly: number;
+  readonly incomeTax: number;
+  readonly contributions: number;
   readonly annualTax: number;
+  readonly taxRatePct: number;
   readonly netYear: number;
   /** Russia only: the month the withholding rate first exceeded 13 %. */
   readonly raisedFrom: string | undefined;
   readonly months: readonly MonthRow[];
+  readonly assumptions: readonly string[];
+  readonly sources: readonly TaxDataSource[];
 }
 
 function russianMonths(gross: number): readonly MonthRow[] {
@@ -147,15 +231,30 @@ export function calculateSalary(code: CalcCountry, amount: number, mode: CalcMod
   const result = payroll(country.code, gross * 12);
   const months = country.code === 'RU' ? russianMonths(gross) : [];
   const annualTax = gross * 12 - result.netAnnualIncome;
+  const taxRatePct =
+    gross > 0 ? Math.round((annualTax / (gross * 12)) * 1000) / 10 : 0;
   return {
     country,
     gross,
     netMonthly: result.netMonthlyIncome,
+    incomeTax: result.incomeTax.amount + result.solidaritySurcharge,
+    contributions: result.employeeContributions.total,
     annualTax,
+    taxRatePct,
     netYear: result.netAnnualIncome,
     raisedFrom: months.find((row) => row.raised)?.month,
     months,
+    assumptions: result.assumptions,
+    sources: payrollSources(getCountryTaxData(country.code)),
   };
+}
+
+export function calculateMonthlyBudget(
+  netMonthly: number,
+  expenses: readonly number[],
+): { readonly totalExpenses: number; readonly remainder: number } {
+  const totalExpenses = expenses.reduce((sum, v) => sum + (Number.isFinite(v) && v > 0 ? v : 0), 0);
+  return { totalExpenses, remainder: Math.round(netMonthly - totalExpenses) };
 }
 
 export const CALC_QUICK_AMOUNTS: readonly number[] = [100000, 150000, 250000, 300000];

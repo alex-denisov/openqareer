@@ -7,17 +7,19 @@ import { SITE_ORIGIN } from '../../shared/aeoSurface';
 import { authorReference } from '../../shared/author';
 import { legalPath } from '../../shared/legalRegistry';
 import {
+  LEGACY_MARKET_REPORT_PREFIX,
   MARKET_REPORTS_ROOT,
   MARKET_REPORT_PREFIX,
   isReportMonth,
   marketReportPath,
   marketReportTitle,
   monthRange,
+  type MarketDashboardExtras,
   type MarketReport,
 } from '../../shared/marketReport';
 import { MarketReportPage, MarketReportsHub } from '../../src/features/site/MarketReportPage';
 import { SALARY_MARKET_TEMPLATE } from '../../src/features/site/SalaryMarketPage';
-import { getMarketReports } from '../seo/marketReportSnapshot';
+import { getMarketDashboardExtras, getMarketReports } from '../seo/marketReportSnapshot';
 import { renderGuideDocument } from './guideRoutes';
 
 /** GEO 09.11: `/reports` and `/reports/rynok-vakansiy-<yyyy-mm>` from the in-memory snapshot. */
@@ -92,7 +94,11 @@ export function renderMarketReport(template: string, report: MarketReport): stri
   );
 }
 
-export function renderMarketReportsHub(template: string, reports: readonly MarketReport[]): string {
+export function renderMarketReportsHub(
+  template: string,
+  reports: readonly MarketReport[],
+  extras: MarketDashboardExtras | null = null,
+): string {
   return renderGuideDocument(
     template,
     {
@@ -101,14 +107,20 @@ export function renderMarketReportsHub(template: string, reports: readonly Marke
       path: MARKET_REPORTS_ROOT,
       structured: [breadcrumbs()],
     },
-    renderToStaticMarkup(React.createElement(MarketReportsHub, { reports })),
+    renderToStaticMarkup(React.createElement(MarketReportsHub, { reports, extras })),
   );
 }
 
-/** `rynok-vakansiy-2026-10` → `2026-10`; anything else → undefined. */
+/** `job-market-2026-10` → `2026-10`; anything else → undefined. */
 export function monthFromSlug(slug: string): string | undefined {
   if (!slug.startsWith(MARKET_REPORT_PREFIX)) return undefined;
   const month = slug.slice(MARKET_REPORT_PREFIX.length);
+  return isReportMonth(month) ? month : undefined;
+}
+
+function legacyMonthFromSlug(slug: string): string | undefined {
+  if (!slug.startsWith(LEGACY_MARKET_REPORT_PREFIX)) return undefined;
+  const month = slug.slice(LEGACY_MARKET_REPORT_PREFIX.length);
   return isReportMonth(month) ? month : undefined;
 }
 
@@ -130,9 +142,11 @@ export function registerMarketReportRoutes(
       return reply.code(404).header('X-Robots-Tag', 'noindex').send('Отчётов пока нет');
     if (!template)
       return reply.code(503).header('X-Robots-Tag', 'noindex').send('Страница временно недоступна');
-    return sendHtml(reply, renderMarketReportsHub(template, reports));
+    return sendHtml(reply, renderMarketReportsHub(template, reports, getMarketDashboardExtras()));
   });
   app.get<{ Params: { slug: string } }>(`${MARKET_REPORTS_ROOT}/:slug`, (request, reply) => {
+    const legacyMonth = legacyMonthFromSlug(request.params.slug);
+    if (legacyMonth) return reply.redirect(marketReportPath(legacyMonth), 301);
     const month = monthFromSlug(request.params.slug);
     const report = month ? getMarketReports().find((row) => row.month === month) : undefined;
     if (!report) return reply.code(404).header('X-Robots-Tag', 'noindex').send('Отчёт не найден');
