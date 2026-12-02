@@ -1,4 +1,5 @@
 import type { CoachTurnInput, CoachTurnResult, CoachTurnStage } from '../domain/coach';
+import type { DialogSummaryTask } from './store/consultantDialogSummaryStore';
 import type { CoachProviderResult } from '../providers/coachProvider';
 import type {
   ConsultantConversationDetail,
@@ -41,6 +42,9 @@ export interface ConsultantHistoryMethods {
     task: ConsultantSummaryTask,
     result: CoachProviderResult,
   ): boolean;
+  /** Что свернуть в скользящую сводку после хода `key`; `null` — рано или ход вне бесед консультанта. */
+  planConsultantDialogSummary(candidateId: string, key: string, keptCount: number): DialogSummaryTask | null;
+  saveConsultantDialogSummary(candidateId: string, task: DialogSummaryTask, text: string): boolean;
   claimConsultantSummary(candidateId: string, task: ConsultantSummaryTask): boolean;
   releaseConsultantSummaryClaim(candidateId: string, task: ConsultantSummaryTask): void;
 }

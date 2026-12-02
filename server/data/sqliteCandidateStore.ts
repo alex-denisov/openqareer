@@ -282,9 +282,8 @@ export class SqliteCandidateStore implements CandidateStore {
         transaction: (operation) => this.transaction(operation),
       }),
     );
-    this.consultantHistory = new ConsultantHistoryStore(this.database, this.sealedText);
     this.consultantMethods = createSqliteCandidateStoreConsultantMethods({
-      history: this.consultantHistory,
+      history: (this.consultantHistory = new ConsultantHistoryStore(this.database, this.sealedText)),
       conversations: this.conversations,
       requireCandidate: (candidateId) => this.requireCandidate(candidateId),
       transaction: (operation) => this.transaction(operation),
@@ -454,6 +453,8 @@ export class SqliteCandidateStore implements CandidateStore {
   declare listPendingConsultantSummaries: CandidateStore['listPendingConsultantSummaries'];
   declare getConsultantSummaryInput: CandidateStore['getConsultantSummaryInput'];
   declare saveConsultantSummary: CandidateStore['saveConsultantSummary'];
+  declare planConsultantDialogSummary: CandidateStore['planConsultantDialogSummary'];
+  declare saveConsultantDialogSummary: CandidateStore['saveConsultantDialogSummary'];
   declare claimConsultantSummary: CandidateStore['claimConsultantSummary'];
   declare releaseConsultantSummaryClaim: CandidateStore['releaseConsultantSummaryClaim'];
 

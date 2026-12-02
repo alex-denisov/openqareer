@@ -12,6 +12,7 @@ import type {
   TurnRequest,
 } from '../candidateStore';
 import { SealedText } from '../sealedText';
+import { ConsultantDialogSummaryStore } from './consultantDialogSummaryStore';
 import { messageAssociatedData } from './shared';
 import {
   CONSULTANT_FTS_RESULT_LIMIT,
@@ -68,10 +69,15 @@ interface LegacyTurnRow {
 }
 
 export class ConsultantHistoryStore {
+  /** Скользящая сводка открытой беседы; живёт рядом с историей и читает её реплики. */
+  readonly dialogSummaries: ConsultantDialogSummaryStore;
+
   constructor(
     private readonly database: DatabaseSync,
     private readonly sealedText: SealedText,
-  ) {}
+  ) {
+    this.dialogSummaries = new ConsultantDialogSummaryStore(database, sealedText, this);
+  }
 
   ensureLegacyHistory(candidateId: string): void {
     const complete = this.database
@@ -523,6 +529,18 @@ export class ConsultantHistoryStore {
         SUMMARY_ASSOCIATED_DATA(candidateId, conversationId, row.message_count, row.version)),
       createdAt: row.created_at,
     };
+  }
+
+  /** Беседа, к которой отнесён ход; `null` — ход вне бесед консультанта (например, разговор о вакансии). */
+  conversationOfTurn(candidateId: string, idempotencyKey: string): string | null {
+    const row = this.database
+      .prepare('SELECT conversation_id FROM consultant_conversation_turns WHERE candidate_id = ? AND idempotency_key = ?')
+      .get(candidateId, idempotencyKey) as { conversation_id: string } | undefined;
+    return row?.conversation_id ?? null;
+  }
+
+  conversationMessages(candidateId: string, conversationId: string): CoachMessage[] {
+    return this.readMessages(candidateId, conversationId).map(({ id, role, content }) => ({ id, role, content }));
   }
 
   private readMessages(candidateId: string, conversationId: string): ConsultantConversationMessage[] {

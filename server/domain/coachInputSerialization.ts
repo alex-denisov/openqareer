@@ -20,9 +20,11 @@ export function serializeCoachInput(input: CoachTurnInput): string {
     task:
       input.internalPurpose === 'consultant-summary'
         ? 'Summarize the closed candidate conversation'
-        : input.internalPurpose === 'structured-stage'
-          ? 'Do the stageContext task and return its JSON result as message'
-          : 'Continue the candidate discovery interview',
+        : input.internalPurpose === 'dialog-summary'
+          ? 'Update the running summary of this candidate conversation'
+          : input.internalPurpose === 'structured-stage'
+            ? 'Do the stageContext task and return its JSON result as message'
+            : 'Continue the candidate discovery interview',
     outputContract: COACH_TURN_JSON_SCHEMA,
     dataClass: input.dataClass,
     locale: input.locale,
@@ -41,6 +43,7 @@ export function serializeCoachInput(input: CoachTurnInput): string {
     ...(history?.messageSnippets.length ? { pastMessageMatches: history.messageSnippets } : {}),
     ...(input.correctionCards?.length ? { correctionCards: input.correctionCards } : {}),
     ...(input.resumeEditCard ? { resumeEditCard: input.resumeEditCard } : {}),
+    ...(input.dialogSummary?.applied ? { earlierDialogSummary: input.dialogSummary.text } : {}),
     conversation: input.messages,
   });
 }
