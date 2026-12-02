@@ -52,7 +52,7 @@ function journal(
   db: DatabaseSync,
   editId: number,
   kind: string,
-  candidateId: string,
+  candidateId: string | null,
   snapshot: unknown,
   now: number,
 ): void {
