@@ -1,3 +1,4 @@
+import { CurationJobsTicker } from './companyDirectory/curation/curationJobs';
 import {
   CLUSTER_SPLIT_START_DELAY_MS,
   readClusterSplitConfig,
@@ -204,6 +205,15 @@ semanticDatabase.exec('PRAGMA journal_mode = WAL;');
 // B649-3: a checkpoint that resets the WAL truncates the file back to 256 MB (872 MB on 12.11).
 semanticDatabase.exec('PRAGMA journal_size_limit = 268435456;');
 applySqliteBusyTimeout(semanticDatabase);
+// B817: новое название и показ/скрытие вакансий по правкам админа; откат — OPENQAREER_COMPANY_CURATION_OFF=1.
+const curationJobs =
+  process.env.OPENQAREER_COMPANY_CURATION_OFF === '1'
+    ? undefined
+    : new CurationJobsTicker(semanticDatabase, {
+        retire: (refs) => composed.engine.retireVacancies(refs),
+        reinstate: (ids) => composed.engine.reinstateVacancies(ids),
+        renameSources: (ids, name) => composed.engine.renameSourceCompany(ids, name),
+      });
 // Роли кандидатов идут первыми в опросы LinkedIn и Indeed (27.10): новые первыми.
 const MAX_DEMAND_TERMS = 40;
 const vacancyDemand = new SqliteVacancyDemandStore(semanticDatabase);
@@ -318,6 +328,7 @@ const worker = new MaintenanceWorker({
                   onError: (error) =>
                     log.error({ reason: describeFailure(error) }, 'company-admin-summary-failed'),
                 },
+                curationJobs,
               ),
       }),
   // B643-8: компания для строк агрегаторов по точному имени; откат — OPENQAREER_AGGREGATOR_COMPANY_OFF=1.

@@ -788,6 +788,8 @@ test.describe('B676: своя вакансия', () => {
     await expect(first.locator('.vt-fitc')).toContainText('3 из 5');
     await expect(first.locator('.vt-fitc')).not.toContainText('%');
     expect(bodies).toEqual([{ text: 'Руководитель группы бэкенда\n\nТребования:\n- Go\n- Kafka' }]);
+    // Указатель остался там, где была «Добавить»: под ним строка с подчёркнутой при наведении ссылкой.
+    await page.mouse.move(0, 0);
     await expectGates(page);
   });
 

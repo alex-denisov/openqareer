@@ -27,7 +27,10 @@ export interface CompanyLink {
   readonly lastCheckedAt: number | null;
   readonly lastSuccessAt: number | null;
   readonly nextCheckAt: number | null;
-  readonly addedBy: 'auto';
+  readonly addedBy: 'auto' | 'admin';
+  /** Admin switch: does the crawler read this link (default yes). */
+  readonly polled: boolean;
+  readonly comment: string | null;
 }
 
 export interface DirectoryFields {
@@ -56,6 +59,9 @@ interface PlacementRecord {
   health: string | null;
   last_full_read_at: number | null;
   last_checked_at: number | null;
+  added_by: string | null;
+  polled: number | null;
+  comment: string | null;
 }
 
 interface StateRecord {
@@ -127,6 +133,7 @@ function linkTypeOf(record: PlacementRecord): LinkType | null {
   if (record.type === 'employer_site') return 'site';
   if (record.type === 'ats') return 'ats';
   if (record.type === 'linkedin') return 'linkedin';
+  if (record.type === 'other') return 'other';
   const id = record.source_id ?? '';
   if (record.type === 'aggregator' && (id === 'hh' || id.startsWith('src-hh-'))) return 'hh';
   return null;
@@ -173,7 +180,7 @@ function buildLink(
   const status = state?.last_status;
   const input: LinkStateInput = {
     sourceId: polled ? record.source_id : null,
-    enabled: true,
+    enabled: record.polled !== 0,
     lastStatus: status === 'healthy' || status === 'degraded' || status === 'error' ? status : null,
     lastErrorMessage: state?.last_error_message ?? null,
     lastSyncAt: state?.last_sync_at ?? null,
@@ -195,7 +202,9 @@ function buildLink(
     lastCheckedAt: record.last_checked_at ?? null,
     lastSuccessAt: record.last_full_read_at ?? null,
     nextCheckAt: nextCheckOf(observations, now),
-    addedBy: 'auto',
+    addedBy: record.added_by === 'admin' ? 'admin' : 'auto',
+    polled: record.polled !== 0,
+    comment: record.comment ?? null,
   };
 }
 
@@ -231,6 +240,8 @@ function referenceLinkedin(dir: DirectoryFields, now: number): CompanyLink {
     lastSuccessAt: null,
     nextCheckAt: null,
     addedBy: 'auto',
+    polled: true,
+    comment: null,
   };
 }
 
@@ -244,10 +255,13 @@ export function loadCompanyLinks(
   if (keys.length === 0) return result;
   const records = db
     .prepare(
-      `SELECT company_key, placement_id, type, provider, slug, url, source_id, health,
-              last_full_read_at, last_checked_at
-       FROM company_placement WHERE company_key IN (${IN(keys.length)})
-       ORDER BY company_key, priority, placement_id`,
+      `SELECT p.company_key, p.placement_id, p.type, p.provider, p.slug, p.url, p.source_id, p.health,
+              p.last_full_read_at, p.last_checked_at, a.added_by,
+              CASE WHEN w.polled = 0 THEN 0 ELSE a.polled END AS polled, a.comment
+       FROM company_placement p LEFT JOIN company_link_admin a ON a.placement_id = p.placement_id
+         LEFT JOIN vacancy_source_switch w ON w.source_id = p.source_id
+       WHERE p.company_key IN (${IN(keys.length)})
+       ORDER BY p.company_key, p.priority, p.placement_id`,
     )
     .all(...keys) as unknown as PlacementRecord[];
   const sourceIds = records.flatMap((r) =>

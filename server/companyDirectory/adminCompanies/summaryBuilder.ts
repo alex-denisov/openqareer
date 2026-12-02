@@ -254,6 +254,8 @@ export class PlacementWithSummaryTicker extends PlacementBackfillTicker {
       onPass: (report: SummaryStepReport) => void;
       onError: (error: unknown) => void;
     },
+    /** B817: the admin's rename and show/hide jobs ride on the same tick, with their own budget. */
+    private readonly curation?: { tick(): unknown },
   ) {
     super(backfill);
   }
@@ -263,6 +265,7 @@ export class PlacementWithSummaryTicker extends PlacementBackfillTicker {
     try {
       const pass = this.summary.tick();
       if (pass) this.report.onPass(pass);
+      this.curation?.tick();
     } catch (error: unknown) {
       this.report.onError(error);
     }

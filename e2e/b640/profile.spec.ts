@@ -63,6 +63,8 @@ interface Mocks {
   readonly statusSaveFailures?: number;
   /** Профиль не загрузился с первого раза. */
   readonly resumeFailures?: number;
+  /** Чтение резюме падает, пока тест не вернёт `calls.resume.down = false`. */
+  readonly resumeDown?: boolean;
   /** Правая колонка s01: условия, связи и резюме под вакансии. */
   readonly aside?: boolean;
 }
@@ -132,10 +134,17 @@ interface Calls {
   readonly statusPuts: unknown[];
   readonly resumePuts: Array<{ experience: Array<Record<string, unknown>> }>;
   readonly confirmed: string[];
+  /** Пока `down`, каждое чтение резюме отдаёт сбой: другие читатели не «съедают» его вместо экрана. */
+  readonly resume: { down: boolean };
 }
 
 async function openCabinet(page: Page, path: string, mocks: Mocks = {}): Promise<Calls> {
-  const calls: Calls = { statusPuts: [], resumePuts: [], confirmed: [] };
+  const calls: Calls = {
+    statusPuts: [],
+    resumePuts: [],
+    confirmed: [],
+    resume: { down: mocks.resumeDown ?? false },
+  };
   let saveFailures = mocks.statusSaveFailures ?? 0;
   let resumeFailures = mocks.resumeFailures ?? 0;
   await mockSignedInCabinet(page, { cabinetB640: true });
@@ -172,8 +181,8 @@ async function openCabinet(page: Page, path: string, mocks: Mocks = {}): Promise
         },
       });
     }
-    if (resumeFailures > 0) {
-      resumeFailures -= 1;
+    if (calls.resume.down || resumeFailures > 0) {
+      if (!calls.resume.down) resumeFailures -= 1;
       return route.fulfill({
         status: 500,
         json: { error: { code: 'internal', message: 'Сбой.' } },
@@ -422,9 +431,10 @@ test.describe('B651: «Профиль» (s01)', () => {
   });
 
   test('профиль не загрузился: строка на месте и «Повторить»', async ({ page }) => {
-    await openCabinet(page, '/app/profile', { resumeFailures: 1 });
+    const calls = await openCabinet(page, '/app/profile', { resumeDown: true });
     const screen = node(page, 's01');
     await expect(screen.getByRole('alert')).toContainText('Профиль не загрузился');
+    calls.resume.down = false;
     await screen.getByRole('button', { name: 'Повторить' }).click();
     await expect(screen.locator('.phead-name')).toBeVisible();
   });
