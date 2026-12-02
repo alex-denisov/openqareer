@@ -74,7 +74,7 @@ describe('reading the table out of a document that does not carry one', () => {
     expect(publishedRetentionRows([])).toEqual([]);
     expect(
       publishedRetentionRows([
-        { heading: '9. Сроки хранения', blocks: [{ kind: 'paragraph', text: 'без таблицы' }] },
+        { heading: '10. Сроки хранения', blocks: [{ kind: 'paragraph', text: 'без таблицы' }] },
       ]),
     ).toEqual([]);
   });

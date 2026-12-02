@@ -10,8 +10,8 @@
  * Stored records keep the version they accepted; only registration reads this
  * value, there is no re-acceptance flow and login does not check it.
  */
-export const LEGAL_PACK_VERSION = '1.5';
-export const LEGAL_PACK_PUBLISHED_AT = '2026-11-24';
+export const LEGAL_PACK_VERSION = '1.6';
+export const LEGAL_PACK_PUBLISHED_AT = '2026-12-01';
 
 /** What a consent record stores, so a record always names the exact text. */
 export const LEGAL_PACK_VERSION_ID = `legal-v${LEGAL_PACK_VERSION}-${LEGAL_PACK_PUBLISHED_AT}`;
@@ -48,14 +48,14 @@ export const LEGAL_DOCS: readonly LegalDocMeta[] = [
     title: 'Политика обработки персональных данных',
     navLabel: 'Персональные данные',
     description:
-      'Какие данные кандидата обрабатывает openqareer, зачем, как долго они хранятся и как субъект данных может воспользоваться своими правами.',
+      'Какие данные кандидата обрабатывает openqareer, на каком основании, куда передаёт, как долго хранит и как субъект данных может воспользоваться правами.',
   },
   {
     slug: 'consent',
     title: 'Согласие на обработку персональных данных',
     navLabel: 'Согласие',
     description:
-      'Текст согласия, которое кандидат принимает при регистрации в openqareer: состав данных, цели, срок действия и порядок отзыва.',
+      'Текст согласия, которое кандидат даёт при регистрации в openqareer: состав данных, цели, передача получателям и за границу, срок действия и порядок отзыва.',
   },
   {
     slug: 'disclaimer',
