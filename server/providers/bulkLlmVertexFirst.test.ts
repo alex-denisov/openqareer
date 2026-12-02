@@ -272,7 +272,7 @@ describe('Vertex first stage of the bulk channel', () => {
   it('an ordinary error of body() on an OpenRouter stage after a Vertex refusal behaves as before', async () => {
     const h = harness({ vertex: () => new Response('boom', { status: 500 }) });
     await expect(
-      h.runtime.client!.complete({ ...req, input: 'x'.repeat(400_000) }),
+      h.runtime.client!.complete({ ...req, input: 'x'.repeat(499_000) }),
     ).rejects.toThrow('Request exceeds reserved budget');
     expect(h.vertexCalls).toHaveLength(1);
     h.runtime.close();
@@ -382,7 +382,7 @@ describe('Vertex first stage of the bulk channel', () => {
     it('on no stage is a final refusal: no OpenRouter call, no outage, the channel stays open', async () => {
       const h = harness({});
       const error = await h.runtime
-        .client!.complete({ ...req, withoutVertex: true, input: 'x'.repeat(400_000) })
+        .client!.complete({ ...req, withoutVertex: true, input: 'x'.repeat(700_000) })
         .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(BulkInputTooLarge);
       expect(error).not.toBeInstanceOf(BulkChannelUnavailable);

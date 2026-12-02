@@ -212,7 +212,7 @@ export class LlmExperienceFactRewriter implements ExperienceFactRewriter {
             },
           }
         : { response_format: { type: 'json_object' as const } }),
-      ...openRouterRouting({ personal: this.openRouter }),
+      ...openRouterRouting({ personal: this.openRouter, model: this.options.model }),
       // Thinking and the answer share the cap: a capped thought leaves room for the
       // answer (glm 29.10: 4 535 of 6 000 thinking, then 12 bullets).
       ...(this.openRouter ? { reasoning: { max_tokens: 6_000 } } : {}),

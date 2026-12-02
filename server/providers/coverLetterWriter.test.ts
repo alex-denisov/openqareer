@@ -362,13 +362,14 @@ describe('QueuedCoverLetterWriter: пустых писем нет (B640, реш�
 });
 
 describe('цепочка письма (решение владельца, B601)', () => {
-  it('DeepSeek один раз, затем GLM через OpenRouter (B640)', () => {
+  it('DeepSeek, затем GLM, затем 1017 через OpenRouter, по одному вызову (B640)', () => {
     const writer = buildCoverLetterWriter({ providerCredentials: { openrouter: 'o', gemini: 'g', openai: 'k' } }) as unknown as {
       descriptors: readonly string[];
     };
     expect(writer.descriptors).toEqual([
       'openrouter:deepseek/deepseek-v4.1-flash',
       'openrouter:z-ai/glm-5.3-flash',
+      'openrouter:deepseek/deepseek-v4.1-flash-1017',
     ]);
   });
 });
@@ -378,9 +379,13 @@ describe('B753: цепочка сообщения знакомому и рекр
     providerCredentials: { openrouter: 'o', gemini: 'g', openai: 'k' },
     vertex: { projectId: 'p', location: 'l', clientEmail: 'e', privateKey: 'k', model: 'gemini' },
   } as unknown as Parameters<typeof buildContactMessageWriter>[0];
-  it('GLM первым, затем DeepSeek, без Vertex; письмо по-прежнему с DeepSeek', () => {
+  it('GLM первым, затем две DeepSeek, без Vertex; письмо по-прежнему с DeepSeek', () => {
     const contact = buildContactMessageWriter(config, true) as unknown as { descriptors: readonly string[] };
-    expect(contact.descriptors).toEqual(['openrouter:z-ai/glm-5.3-flash', 'openrouter:deepseek/deepseek-v4.1-flash']);
+    expect(contact.descriptors).toEqual([
+      'openrouter:z-ai/glm-5.3-flash',
+      'openrouter:deepseek/deepseek-v4.1-flash',
+      'openrouter:deepseek/deepseek-v4.1-flash-1017',
+    ]);
     expect(coverLetterStages(config)[0]?.label).toBe('openrouter:deepseek/deepseek-v4.1-flash');
   });
   it('модель письма выключена — писателя сообщений нет', () => {
@@ -399,10 +404,10 @@ describe('сроки письма (B601)', () => {
 describe('ступень DeepSeek уступает GLM за 8 с (B730)', () => {
   const OPENROUTER = 'https://openrouter.ai/api/v1';
 
-  it('цепочка ставит DeepSeek срок 8 с, GLM — 15 с', () => {
+  it('цепочка ставит DeepSeek срок 8 с, GLM — 15 с, 1017 — 8 с', () => {
     const stages = coverLetterStages({ providerCredentials: { openrouter: 'o' } });
     const limits = stages.map((stage) => (stage.writer as unknown as { timeoutMs: number }).timeoutMs);
-    expect(limits).toEqual([8_000, 15_000]);
+    expect(limits).toEqual([8_000, 15_000, 8_000]);
   });
 
   it('зависший DeepSeek через 8 с отдаёт письмо GLM', async () => {

@@ -43,7 +43,7 @@ describe('просьба к модели ролей (этап 1, 04.11)', () => 
 });
 
 describe('цепочка ролей кампании (28.10)', () => {
-  it('deepseek-v4-flash дважды → glm-5.3-flash, Vertex не ставится и когда настроен (20.11)', () => {
+  it('deepseek-v4-flash ×2 → glm-5.3-flash, Vertex не ставится и когда настроен (20.11)', () => {
     const model = buildCampaignRoleModel({
       providerCredentials: { openrouter: 'sk-or-test', openai: 'sk-openai-test' },
       vertex,
