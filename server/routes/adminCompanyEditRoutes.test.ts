@@ -143,4 +143,21 @@ describe('admin company edit routes (B817 stage 2)', () => {
     const r = await app.inject({ method: 'POST', url: `${URL_BASE}/links`, headers, payload: { type: 'ats', url: 'https://orion.example.com/careers' } });
     expect(r.statusCode).toBe(400);
   });
+
+  it('check-now refuses internal addresses, is gated and rate limited', async () => {
+    const { app } = await createApp();
+    const anon = await app.inject({ method: 'POST', url: '/api/v1/admin/directory/links/check', payload: { url: 'https://acme.com' } });
+    expect(anon.statusCode).toBe(401);
+    const headers = { cookie: await signIn(app, ADMIN), ...ORIGIN };
+    for (const url of ['http://127.0.0.1/', 'http://169.254.169.254/', 'file:///etc/passwd', 'http://[::1]/']) {
+      const r = await app.inject({ method: 'POST', url: '/api/v1/admin/directory/links/check', headers, payload: { url } });
+      expect(r.statusCode, url).toBe(400);
+    }
+    const statuses: number[] = [];
+    for (let i = 0; i < 8; i += 1) {
+      statuses.push((await app.inject({ method: 'POST', url: '/api/v1/admin/directory/links/check', headers, payload: { url: 'https://hh.ru/employer/1', type: 'hh' } })).statusCode);
+    }
+    expect(statuses).toContain(429);
+    expect(statuses[0]).toBe(200);
+  });
 });

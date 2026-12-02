@@ -12,7 +12,11 @@ import {
   resolveUrl,
   type ExtractedRawJob,
 } from './corporateHtmlWidgets';
-import { corporateQualityError, gateCorporateVacancies } from './corporateSourceQuality';
+import {
+  corporateQualityError,
+  gateCorporateVacancies,
+  type CorporateQualityVerdict,
+} from './corporateSourceQuality';
 import { hasScriptPageSigns } from './scriptPageSigns';
 import type { RenderScriptPage } from './scriptPageRenderer';
 
@@ -657,10 +661,31 @@ export async function fetchGenericCorporateVacancies(
   return [...verdict.kept];
 }
 
+/**
+ * B817: «Проверить сейчас» читает адрес администратора тем же разбором, но без
+ * записи в пул и со своей загрузкой страницы (проверенной на публичность).
+ */
+export async function checkGenericCorporateSite(
+  source: VacancySourceConfig,
+  fetchHtml: (url: string) => Promise<string>,
+): Promise<{ vacancies: UnifiedVacancy[]; quality: CorporateQualityVerdict; scriptPage: boolean }> {
+  let page = '';
+  const read = await readGenericCorporateVacancies(source, undefined, undefined, async (url) => {
+    page = await fetchHtml(url);
+    return page;
+  });
+  return {
+    vacancies: read,
+    quality: gateCorporateVacancies(read, [source.targetUrl], source.name),
+    scriptPage: page !== '' && hasScriptPageSigns(page),
+  };
+}
+
 async function readGenericCorporateVacancies(
   source: VacancySourceConfig,
   fetchStealth?: typeof fetchWithStealthFallback,
   renderPage?: RenderScriptPage,
+  fetchHtml?: (url: string) => Promise<string>,
 ): Promise<UnifiedVacancy[]> {
   const targetUrl = source.targetUrl;
   const observedAt = new Date().toISOString();
@@ -675,7 +700,7 @@ async function readGenericCorporateVacancies(
     }
   }
 
-  const html = await fetchCorporateHtml(targetUrl, fetchStealth);
+  const html = fetchHtml ? await fetchHtml(targetUrl) : await fetchCorporateHtml(targetUrl, fetchStealth);
   if (!html) return [];
 
   const fromHtml = await readVacanciesFromHtml(html, source, observedAt);

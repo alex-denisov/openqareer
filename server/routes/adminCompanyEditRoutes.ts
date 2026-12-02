@@ -5,6 +5,7 @@ import type { CompanyCuration } from '../companyDirectory/curation/companyCurati
 import { CurationError, type Actor, type CompanyPatch } from '../companyDirectory/curation/companyFields';
 import type { NewLink } from '../companyDirectory/curation/linkEdits';
 import type { LinkType } from '../companyDirectory/adminCompanies/companyLinks';
+import { CheckRateLimiter, checkLinkNow } from '../companyDirectory/curation/linkCheck';
 import { requireAdminMutation } from './adminAuth';
 import { sendError, withDeps } from './helpers';
 import type { RouteDeps } from './deps';
@@ -15,6 +16,7 @@ import {
   adminCompanyLinkParamsSchema,
   adminCompanyLinkPatchSchema,
   adminCompanyPatchSchema,
+  adminLinkCheckSchema,
 } from './schemas';
 
 /**
@@ -166,6 +168,28 @@ async function handleRevert(deps: RouteDeps, request: FastifyRequest, reply: Fas
   }
 }
 
+const checkLimiter = new CheckRateLimiter();
+const MAX_PARALLEL_CHECKS = 2;
+let checksRunning = 0;
+
+/** «Проверить сейчас»: reads the address, writes nothing, works before the link is saved. */
+async function handleLinkCheck(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) {
+  const principal = requireAdminMutation(deps, request, reply);
+  if (!principal) return;
+  const body = adminLinkCheckSchema.parse(request.body ?? {});
+  if (!checkLimiter.allow(principal.userId) || checksRunning >= MAX_PARALLEL_CHECKS) {
+    return sendError(reply, request, 429, 'rate_limited', 'Слишком много проверок подряд. Подождите минуту.', true);
+  }
+  checksRunning += 1;
+  try {
+    const outcome = await checkLinkNow(body.url, body.type, { resolve: deps.hostResolver });
+    if ('rejected' in outcome) return sendError(reply, request, 400, 'bad_request', outcome.rejected, false, { url: outcome.rejected });
+    return { data: outcome, meta: { requestId: request.id } };
+  } finally {
+    checksRunning -= 1;
+  }
+}
+
 export function registerAdminCompanyEditRoutes(app: FastifyInstance, deps: RouteDeps): void {
   const config = { rateLimit: { max: 30, timeWindow: '1 minute' } };
   const base = '/api/v1/admin/directory/companies/:companyKey';
@@ -173,5 +197,6 @@ export function registerAdminCompanyEditRoutes(app: FastifyInstance, deps: Route
   app.post(`${base}/links`, { config }, withDeps(deps, handleLinkAdd));
   app.patch(`${base}/links/:placementId`, { config }, withDeps(deps, handleLinkPatch));
   app.delete(`${base}/links/:placementId`, { config }, withDeps(deps, handleLinkDelete));
+  app.post('/api/v1/admin/directory/links/check', { config }, withDeps(deps, handleLinkCheck));
   app.post(`${base}/edits/:editId/revert`, { config }, withDeps(deps, handleRevert));
 }
