@@ -304,10 +304,9 @@ export interface DecisionResult {
 
 export async function getCleanupReport(
   afterKey: string,
-  kind?: CleanupKind,
+  countOnly = false,
 ): Promise<CleanupReportPage> {
-  const params = new URLSearchParams({ afterKey, limit: '100' });
-  if (kind) params.set('kind', kind);
+  const params = new URLSearchParams({ afterKey, limit: '50', countOnly: countOnly ? '1' : '0' });
   return readData<CleanupReportPage>(await apiFetch(`${BASE}/cleanup/report?${params.toString()}`));
 }
 
