@@ -27,13 +27,16 @@ export interface BulkOpenRouterLane {
  */
 export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'model'>>> = {
   ...Object.fromEntries(
-    Object.entries(OPENROUTER_POOLS).map(([model, pool]) => [model, {
-      provider: `pool/${pool.quantization}`,
-      quantization: pool.quantization,
-      inputPerMillionUsd: pool.inputPerMillionUsd,
-      outputPerMillionUsd: pool.outputPerMillionUsd,
-      pool: { maxLatencyP90Seconds: pool.maxLatencyP90Seconds },
-    }]),
+    Object.entries(OPENROUTER_POOLS).map(([model, pool]) => [
+      model,
+      {
+        provider: `pool/${pool.quantization}`,
+        quantization: pool.quantization,
+        inputPerMillionUsd: pool.inputPerMillionUsd,
+        outputPerMillionUsd: pool.outputPerMillionUsd,
+        pool: { maxLatencyP90Seconds: pool.maxLatencyP90Seconds },
+      },
+    ]),
   ),
   // Голова фона — хосты и потолок, с которыми фон работал на проде с 19.10 (B580); её скорость и цена не меняются.
   'deepseek/deepseek-v4-flash': {
@@ -43,6 +46,12 @@ export const BULK_LANE_PINS: Readonly<Record<string, Omit<BulkOpenRouterLane, 'm
     outputPerMillionUsd: 0.3,
   },
 };
+
+/**
+ * 02.12 measure: a normal host gives its first token in 0.3-2.5 s, a bad one in 12-20 s. A call with
+ * no token by then is cut and goes to the next host. `OPENQAREER_BULK_LLM_FIRST_TOKEN_MS` overrides it.
+ */
+export const BULK_FIRST_TOKEN_TIMEOUT_MS = 8_000;
 
 /** OpenRouter lanes in the order of the bulk chain (`MODEL_CHAINS.bulk`); Vertex is not one of them. */
 export function bulkOpenRouterLanes(): BulkOpenRouterLane[] {
@@ -66,6 +75,8 @@ export interface BulkLlmConfig {
   monthUsd: number;
   perRequestUsd: number;
   batchEnabled: boolean;
+  /** A streamed call with no first token by then is cut and goes to the next host. */
+  firstTokenTimeoutMs: number;
 }
 /**
  * The env holds the switch and the spend caps. The chain (29.10: deepseek-v4-flash → glm-5.3-flash
@@ -98,5 +109,8 @@ export function readBulkLlmConfig(env: NodeJS.ProcessEnv = process.env): BulkLlm
     ),
     perRequestUsd: number('OPENQAREER_BULK_LLM_REQUEST_USD'),
     batchEnabled: env.OPENQAREER_BULK_LLM_BATCH_ENABLED === 'true',
+    firstTokenTimeoutMs: env.OPENQAREER_BULK_LLM_FIRST_TOKEN_MS?.trim()
+      ? number('OPENQAREER_BULK_LLM_FIRST_TOKEN_MS')
+      : BULK_FIRST_TOKEN_TIMEOUT_MS,
   };
 }
