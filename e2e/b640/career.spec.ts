@@ -96,9 +96,9 @@ test.describe('B653: «Карьера» — роли и условия поис�
     await dialog.getByLabel(/Руководитель разработки/u).uncheck();
     await expect(dialog.getByRole('button', { name: 'Искать' })).toBeDisabled();
     await dialog.getByRole('link', { name: 'Сравнить роли' }).click();
-    await expect(node(page, 's10').getByRole('heading', { level: 2 })).toHaveText(
-      'Ближе всего — Руководитель разработки',
-    );
+    await expect(
+      node(page, 's10').getByRole('heading', { level: 2, name: /Ближе всего/u }),
+    ).toHaveText('Ближе всего — Руководитель разработки');
   });
 
   test('S10 на корне при «Ищу, кем работать»: сравнение, проверка навыков, свои роли; гейты', async ({
@@ -109,13 +109,13 @@ test.describe('B653: «Карьера» — роли и условия поис�
     const screen = node(page, 's10');
     await expect(screen).toHaveAttribute('data-b640-node', 's09');
     if (desk(page)) {
-      await expect(screen.locator('table.cmp thead .r2-pick')).toHaveCount(3);
-      await expect(screen.locator('table.cmp')).toContainText('пройдена · 3 из 3');
-      await expect(screen.locator('table.cmp')).toContainText('не начата');
-      // B645-2: столбцы ролей равной ширины (WebKit делил их неровно).
+      await expect(screen.locator('.cr-role .r2-pick')).toHaveCount(3);
+      await expect(screen.locator('.cr-roles')).toContainText('пройдена · 3 из 3');
+      await expect(screen.locator('.cr-roles')).toContainText('не начата');
+      // v2: три карточки ролей равной ширины.
       const widths = await screen
-        .locator('table.cmp thead th[scope="col"]')
-        .evaluateAll((cells) => cells.slice(1).map((cell) => cell.getBoundingClientRect().width));
+        .locator('.cr-role')
+        .evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
       expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
     }
     // B645-2: «Как посчитано» на строке последнего слова заголовка, не отдельной строкой
@@ -182,7 +182,7 @@ test.describe('B653: «Карьера» — роли и условия поис�
     const screen = node(page, 's10');
     await expect(screen.getByText(/пройдена для/u)).toHaveCount(0);
     if (desk(page)) {
-      const cell = screen.locator('table.cmp td[data-col="Директор по разработке"] .tag').last();
+      const cell = screen.locator('.cr-role dd[data-col="Директор по разработке"] .tag').last();
       await expect(cell).toHaveText('не начата');
     }
   });
