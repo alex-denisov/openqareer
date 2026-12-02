@@ -501,7 +501,7 @@ test.describe('B656: «Отклики» нового кабинета', () => {
   });
 
   test('хочу в компанию: статусы, фильтр, добавление', async ({ page }) => {
-    const mock = await open(page, '/app/responses/wanted', 'o08');
+    const mock = await open(page, '/app/vacancies/companies/wanted', 'o08');
     await expect(page.locator('.cw-row')).toHaveCount(4);
     await expect(page.locator('.cw-row').first().locator('.tag')).toHaveText('новые вакансии');
     // B801: черновик письма — главное действие, остальное ведёт в карточку этой компании.
@@ -540,7 +540,7 @@ test.describe('B656: «Отклики» нового кабинета', () => {
   });
 
   test('компаний нет: поле добавления с главной кнопкой', async ({ page }) => {
-    await open(page, '/app/responses/wanted', 'o08', { companies: [] });
+    await open(page, '/app/vacancies/companies/wanted', 'o08', { companies: [] });
     await expect(page.getByRole('heading', { name: 'Компаний пока нет' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Добавить компанию' })).toHaveClass(
       /is-primary/u,
@@ -562,7 +562,7 @@ test.describe('B656: «Отклики» нового кабинета', () => {
         ['o01c-otklik-raskryt', '/app/responses/a-interview', 'o01c'],
         ['o01e-voronka', '/app/responses/funnel', 'o01e'],
         ['o07-razbor', '/app/responses/review', 'o07'],
-        ['o08-hochu-v-kompaniyu', '/app/responses/wanted', 'o08'],
+        ['o08-hochu-v-kompaniyu', '/app/vacancies/companies/wanted', 'o08'],
       ] as const) {
         await page.goto(path, { waitUntil: 'domcontentloaded' });
         await expect(page.locator(`[data-b640-node="${node}"]`)).toBeVisible();
