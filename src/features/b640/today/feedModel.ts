@@ -38,6 +38,7 @@ const KIND_ACTION: Record<
   employer_reply: { label: 'Открыть отклик', response: true },
   delivery_error: { label: 'Открыть отклик', response: true },
   post_reminder: { label: 'Открыть пост', path: buildNodePath('a03b') },
+  interview_debrief: { label: 'Разобрать', path: buildNodePath('i04', { responseId: 'latest' }) },
 };
 
 const HH_LOGIN_ACTION: NotificationAction = { label: 'Подключить', path: buildNodePath('n03') };
@@ -116,5 +117,7 @@ export function pinnedAction(item: B640Notification): PinnedAction {
     };
   }
   const action = feedAction(item);
-  return item.kind === 'platform_login_required' || isHhLogin(item) ? { ...action, icon: 'refresh' } : action;
+  return item.kind === 'platform_login_required' || isHhLogin(item)
+    ? { ...action, icon: 'refresh' }
+    : action;
 }

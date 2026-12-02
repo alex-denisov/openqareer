@@ -24,11 +24,15 @@ const KIND_ACTION: Record<NotificationEventKind, NotificationAction> = {
   employer_reply: { label: 'Открыть отклик', path: buildNodePath('o01') },
   delivery_error: { label: 'Открыть отклик', path: buildNodePath('o01') },
   post_reminder: { label: 'Открыть пост', path: buildNodePath('a03b') },
+  interview_debrief: { label: 'Разобрать', path: buildNodePath('i04', { responseId: 'latest' }) },
 };
 
 const HH_LOGIN_ACTION: NotificationAction = { label: 'Войти снова', path: buildNodePath('n03') };
 
-export const COMMENT_ACTION: NotificationAction = { label: 'Открыть комментарий', path: buildNodePath('a05') };
+export const COMMENT_ACTION: NotificationAction = {
+  label: 'Открыть комментарий',
+  path: buildNodePath('a05'),
+};
 
 /** Куда ведёт кнопка события. Ответ работодателя знает свой отклик, истёкший вход hh.ru — «Подключения». */
 export function notificationAction(item: CandidateNotification): NotificationAction {

@@ -127,7 +127,10 @@ function useStart(load: Ready, onSession: (session: InterviewSessionView) => voi
   return { busy, error, start };
 }
 
-function StartError({ error, quota }: {
+function StartError({
+  error,
+  quota,
+}: {
   readonly error: string;
   readonly quota: TariffQuotaStatus | null;
 }) {

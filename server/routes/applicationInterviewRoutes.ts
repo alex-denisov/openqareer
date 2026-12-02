@@ -9,6 +9,7 @@ import {
   withDeps,
 } from './helpers';
 import { registerInterviewRecordingRoutes } from './interviewRecordingRoutes';
+import { INTERVIEW_DEBRIEF_DELAY_MS, INTERVIEW_REMINDER_LEAD_MS } from '../domain/interviewTiming';
 import { isoDateField } from './isoDateField';
 import {
   notificationRepositoryFor,
@@ -34,8 +35,7 @@ const patchInterviewSchema = z.object({
   followUpDueAt: isoDateField.nullable().optional(),
 });
 
-/** B731: напоминание появляется в ленте и уходит за сутки до интервью. */
-const REMINDER_LEAD_MS = 24 * 60 * 60 * 1_000;
+const REMINDER_LEAD_MS = INTERVIEW_REMINDER_LEAD_MS;
 
 /** Сбой уведомлений не ломает правку интервью: оно уже сохранено, ошибка — в журнал. */
 function withdrawInterviewReminder(
@@ -58,6 +58,32 @@ function withdrawInterviewReminder(
   }
 }
 
+/**
+ * B817: «Как прошло интервью?» — через N часов после начала, в ленте и по каналам, как
+ * напоминание. Ключ без даты: одно уведомление на интервью, перенос его не размножает.
+ * Если срок уже прошёл (дату ввели задним числом), человек и так на разборе — не создаём.
+ */
+function recordInterviewDebrief(
+  deps: RouteDeps,
+  request: FastifyRequest,
+  candidateId: string,
+  interview: { readonly id: string; readonly scheduledAt: string },
+  now: string,
+): void {
+  const deliverAt = new Date(
+    Date.parse(interview.scheduledAt) + INTERVIEW_DEBRIEF_DELAY_MS,
+  ).toISOString();
+  if (deliverAt <= now) return;
+  recordNotificationFromSource(deps, request, candidateId, {
+    kind: 'interview_debrief',
+    sourceType: 'interview',
+    sourceId: interview.id,
+    idempotencyKey: `interview-debrief:${interview.id}`,
+    createdAt: deliverAt,
+    deliverAt,
+  });
+}
+
 function recordInterviewReminder(
   deps: RouteDeps,
   request: FastifyRequest,
@@ -68,6 +94,13 @@ function recordInterviewReminder(
   withdrawInterviewReminder(deps, request, candidateId, interview.id);
   if (!interview.scheduledAt) return;
   const now = new Date().toISOString();
+  recordInterviewDebrief(
+    deps,
+    request,
+    candidateId,
+    { id: interview.id, scheduledAt: interview.scheduledAt },
+    now,
+  );
   // Прошедшее интервью записывают для истории: напоминать не о чем.
   if (Date.parse(interview.scheduledAt) <= Date.parse(now)) return;
   const deliverAt = new Date(Date.parse(interview.scheduledAt) - REMINDER_LEAD_MS).toISOString();

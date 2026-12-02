@@ -14,6 +14,7 @@ import { companyFacts, type CompanyFacts } from '../model/companyFacts';
 import { trainingQuota } from './trainingQuota';
 import {
   answeredQuestions,
+  pickLatestHeldResponse,
   pickNextResponse,
   prepVacancy,
   type PrepParagraph,
@@ -107,9 +108,9 @@ export async function findResponse(
   signal: AbortSignal,
 ): Promise<ApplicationView | null> {
   const pool = await listApplicationsPool({}, signal);
-  return responseId === 'next'
-    ? pickNextResponse(pool.items, new Date())
-    : (pool.items.find((item) => item.id === responseId) ?? null);
+  if (responseId === 'next') return pickNextResponse(pool.items, new Date());
+  if (responseId === 'latest') return pickLatestHeldResponse(pool.items, new Date());
+  return pool.items.find((item) => item.id === responseId) ?? null;
 }
 
 /** Подготовка к интервью отклика; `null` — откликов с интервью нет. */
