@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { pluralRu } from '../../../../shared/pluralRu';
 import { Icon, InfoTip, Link } from '../kit';
+import { OwnRole } from './OwnRole';
 import { roleVacanciesPath } from './careerPaths';
 import { ORIGIN_LABEL, type RoleRow } from './rolesModel';
 
-const SHOWN = 3;
+const SHOWN = 5;
 const SOURCE =
   'Вилка — по вакансиям с указанной зарплатой за 30 дней; число вакансий с зарплатой — у каждой роли. Где таких вакансий нет, вилку не показываем.';
 
@@ -31,52 +33,34 @@ function GoLink({ row }: { readonly row: RoleRow }) {
       to={roleVacanciesPath(row.title)}
       aria-label={`Вакансии по роли «${row.label}»`}
     >
-      <Icon name="search" />
-      Вакансии по роли
+      Вакансии
     </Link>
   );
 }
 
 const count = (row: RoleRow): string => (row.vacancies === null ? '—' : String(row.vacancies));
 
+/** v2 (К3): «Роль · Деньги · Вакансии» — вилка с числом вакансий в одной ячейке. */
 function DeskTable({ rows }: { readonly rows: readonly RoleRow[] }) {
   return (
-    <table className="c9-table only-desk-t">
-      <thead>
-        <tr>
-          <th scope="col">Роль</th>
-          <th scope="col">Вилка</th>
-          <th scope="col" aria-sort="descending">
-            <span className="c9-sort">
-              Вакансий
-              <Icon name="down" />
-            </span>
-            <small className="c9-basis">по подборке за 30 дней</small>
-          </th>
-          <th scope="col">Откуда роль</th>
-          <th scope="col">
-            <span className="vh">Дальше</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+    <div className="cr-rt only-desk-t">
+      <div className="cr-rt-h" role="presentation">
+        <span>Роль</span>
+        <span>Деньги</span>
+        <span />
+      </div>
+      <ul className="cr-rt-l">
         {rows.map((row) => (
-          <tr key={row.id}>
-            <th scope="row">{row.label}</th>
-            <td className="num">
-              <Wage row={row} />
-            </td>
-            <td className="num">{count(row)}</td>
-            <td>
-              <Origin row={row} />
-            </td>
-            <td className="c9-act">
+          <li className="cr-rt-r" key={row.id}>
+            <b className="cr-rt-n">{row.label}</b>
+            <span className="cr-rt-pay num">{row.wage ?? 'нет данных о зарплатах'}</span>
+            <span className="cr-rt-act">
               <GoLink row={row} />
-            </td>
-          </tr>
+            </span>
+          </li>
         ))}
-      </tbody>
-    </table>
+      </ul>
+    </div>
   );
 }
 
@@ -109,16 +93,25 @@ function MobileList({ rows }: { readonly rows: readonly RoleRow[] }) {
   );
 }
 
-/** «Роли по вашему профилю»: три строки и «Показать все» (макет s09). */
-export function RoleTable({ rows }: { readonly rows: readonly RoleRow[] }) {
+/** v2 (К3): «Роли по вашему опыту · N» — пять строк, «Ещё N роли» и «Назвать свою роль». */
+export function RoleTable({
+  rows,
+  onOwnRoleAdded,
+}: {
+  readonly rows: readonly RoleRow[];
+  readonly onOwnRoleAdded: () => void;
+}) {
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, SHOWN);
+  const rest = rows.length - shown.length;
   return (
-    <section className="mod c9-near" aria-labelledby="near-title">
-      <h3 className="mod-title" id="near-title">
-        Роли по вашему профилю · {rows.length}
-        <InfoTip label="Как посчитано" text={SOURCE} />
-      </h3>
+    <section className="card cr-card c9-near" aria-labelledby="near-title">
+      <div className="cr-sec-h">
+        <h2 id="near-title">
+          Роли по вашему опыту · {rows.length}
+          <InfoTip label="Как посчитано" text={SOURCE} />
+        </h2>
+      </div>
       {rows.length === 0 ? (
         <p className="mod-text">Ролей пока нет — добавьте опыт в профиль</p>
       ) : (
@@ -127,24 +120,14 @@ export function RoleTable({ rows }: { readonly rows: readonly RoleRow[] }) {
           <MobileList rows={shown} />
         </>
       )}
-      {rows.length > SHOWN ? (
-        <div className="c9-foot">
-          <span className="c9-shown">
-            Показаны {shown.length} из {rows.length}
-          </span>
-          {all ? null : (
-            <button
-              className="btn"
-              type="button"
-              aria-expanded="false"
-              onClick={() => setAll(true)}
-            >
-              <Icon name="down" />
-              Показать все {rows.length}
-            </button>
-          )}
-        </div>
-      ) : null}
+      <div className="cr-form-act">
+        {rest > 0 ? (
+          <button className="btn is-quiet" type="button" onClick={() => setAll(true)}>
+            Ещё {pluralRu(rest, ['роль', 'роли', 'ролей'])}
+          </button>
+        ) : null}
+        <OwnRole onAdded={onOwnRoleAdded} />
+      </div>
     </section>
   );
 }

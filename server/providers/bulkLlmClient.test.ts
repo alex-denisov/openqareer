@@ -281,3 +281,37 @@ it('routes a pooled lane by price and latency across every fp8 host instead of a
   });
   runtime.close();
 });
+it('fp4 (any host quantization) only for the background fit line; other tasks stay on fp8 (02.12)', async () => {
+  const bodies: Array<{ provider: Record<string, unknown> }> = [];
+  const runtime = createBulkLlmRuntime(
+    options((async (_u, init) => {
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      return Response.json({
+        model: body.model,
+        provider: 'Pearl Research',
+        choices: [{ message: { content: '{}' } }],
+        usage: { cost: 0.0004, prompt_tokens: 100, completion_tokens: 10 },
+      });
+    }) as typeof fetch),
+  );
+  for (const task of ['vacancy-fit', 'requirements', 'facts']) {
+    await runtime.client!.complete({
+      ...req,
+      task,
+      dataClass: 'candidate',
+      firstLane: 'deepseek/deepseek-v4.1-flash-1017',
+    });
+  }
+  const [fit, requirements, facts] = bodies.map((b) => b.provider);
+  expect(fit).not.toHaveProperty('quantizations');
+  expect(fit).toMatchObject({
+    sort: 'price',
+    data_collection: 'deny',
+    allow_fallbacks: true,
+    max_price: { prompt: 0.12, completion: 0.5 },
+  });
+  expect(requirements.quantizations).toEqual(['fp8']);
+  expect(facts.quantizations).toEqual(['fp8']);
+  runtime.close();
+});

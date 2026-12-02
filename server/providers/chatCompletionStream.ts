@@ -8,10 +8,13 @@ export interface CollectedCompletion {
   readonly model: string;
   readonly content: string | null | undefined;
   readonly usage: (OpenAI.Completions.CompletionUsage & { cost?: number }) | undefined;
+  /** Хост OpenRouter, ответивший на запрос (поле `provider` ответа). */
+  readonly provider?: string;
 }
 
 type StreamChunk = OpenAI.Chat.Completions.ChatCompletionChunk & {
   usage?: CollectedCompletion['usage'] | null;
+  provider?: string;
 };
 
 /**
@@ -37,6 +40,7 @@ export async function streamChatCompletion(
   let content = '';
   let message: string | undefined;
   let usage: CollectedCompletion['usage'];
+  let provider: string | undefined;
   try {
     const stream = await client.chat.completions.create(
       { ...request, stream: true, stream_options: { include_usage: true } },
@@ -45,6 +49,7 @@ export async function streamChatCompletion(
     for await (const chunk of stream as AsyncIterable<StreamChunk>) {
       id ||= chunk.id;
       model = chunk.model || model;
+      provider ||= chunk.provider;
       if (chunk.usage) usage = chunk.usage;
       const delta = chunk.choices[0]?.delta?.content;
       if (!delta) continue;
@@ -63,7 +68,7 @@ export async function streamChatCompletion(
   } finally {
     clearTimeout(timer);
   }
-  return { id, model, content, usage };
+  return { id, model, content, usage, ...(provider ? { provider } : {}) };
 }
 
 export function collectedCompletion(
@@ -74,9 +79,16 @@ export function collectedCompletion(
     model: response.model,
     content: response.choices[0]?.message.content,
     usage: response.usage,
+    ...openRouterHost(response),
   };
 }
 
 function stageTimeout(): CoachProviderError {
   return new CoachProviderError('provider_timeout', 504, true);
+}
+
+/** OpenRouter добавляет к ответу `provider` — имя хоста; в типах OpenAI SDK поля нет. */
+function openRouterHost(response: object): { provider?: string } {
+  const host = (response as { provider?: unknown }).provider;
+  return typeof host === 'string' && host ? { provider: host } : {};
 }

@@ -90,7 +90,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/history',
     'Профиль',
     'list',
-    { tabs: 'profile', crumb: 'История изменений' },
+    { tabs: 'profile', crumb: 'История' },
   ],
   [
     'p11',
@@ -98,9 +98,9 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     'profile',
     'profile',
     '/app/profile/connections',
-    'Связи',
+    'Профиль',
     'list',
-    { parent: 's01' },
+    { tabs: 'profile', crumb: 'Мои связи' },
   ],
   [
     'p02',
@@ -110,7 +110,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/footprint',
     'Профиль',
     'list',
-    { tabs: 'profile', parent: 's01', crumb: 'Цифровой след' },
+    { tabs: 'profile', parent: 's01', crumb: 'Что о вас в сети' },
   ],
   [
     'f01',
@@ -120,7 +120,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/footprint/start',
     'Профиль',
     'list',
-    { tabs: 'profile', crumb: 'Цифровой след', tabOf: 'p02' },
+    { tabs: 'profile', crumb: 'Что о вас в сети', tabOf: 'p02' },
   ],
   [
     'f03',
@@ -190,7 +190,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/hh',
     'Профиль',
     'desk',
-    { tabs: 'profile', crumb: 'hh.ru' },
+    { tabs: 'profile', crumb: 'hh.ru', tabOf: 's01' },
   ],
   [
     'a02',
@@ -200,7 +200,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/contacts',
     'Профиль',
     'list',
-    { tabs: 'profile', crumb: 'Мои связи' },
+    { tabs: 'profile', crumb: 'Мои связи', tabOf: 'p11' },
   ],
   [
     'a05c',
@@ -210,7 +210,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/journal',
     'Профиль',
     'focus',
-    { tabs: 'profile', crumb: 'Журнал' },
+    { tabs: 'profile', crumb: 'Журнал', tabOf: 'a03' },
   ],
 ];
 
@@ -219,11 +219,8 @@ export const PROFILE_TABS: B640TabSet = {
   label: 'Разделы профиля',
   tabs: [
     { label: 'Мой опыт', code: 's01' },
-    { label: 'Цифровой след', code: 'p02' },
-    { label: 'LinkedIn', code: 'a03' },
-    { label: 'hh.ru', code: 'a11' },
-    { label: 'Мои связи', code: 'a02' },
-    { label: 'Журнал', code: 'a05c' },
-    { label: 'История изменений', code: 'p10' },
+    { label: 'Мои связи', code: 'p11' },
+    { label: 'Что о вас в сети', code: 'p02' },
+    { label: 'История', code: 'p10' },
   ],
 };
