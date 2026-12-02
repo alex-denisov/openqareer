@@ -38,6 +38,7 @@ function model(patch: Partial<AdminCompaniesModel> = {}): AdminCompaniesModel {
     onMore: vi.fn(),
     onRetry: vi.fn(),
     onOpen: vi.fn(),
+    onChanged: vi.fn(),
     ...patch,
   };
 }
@@ -59,6 +60,14 @@ describe('AdminCompaniesSection', () => {
       companyKey: 'aksioma-soft',
       card: {
         computedAt: NOW,
+        curation: {
+          notes: null,
+          aliases: [],
+          parentKey: null,
+          edits: [],
+          rename: null,
+          visibility: { open: 0, hiddenTotal: 0 },
+        },
         company: {
           companyKey: 'aksioma-soft',
           name: 'Аксиома-Софт Careers',
@@ -91,6 +100,8 @@ describe('AdminCompaniesSection', () => {
             lastSuccessAt: null,
             nextCheckAt: null,
             addedBy: 'auto',
+            polled: true,
+            comment: null,
             samples: [],
           },
         ],

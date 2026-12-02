@@ -1,5 +1,7 @@
 import { ArrowSquareOut } from '@phosphor-icons/react';
 import type { CardLink, CompanyCardData } from './companiesApi';
+import { CompanyEditPanel } from './CompanyEditPanel';
+import { AddLinkForm, LinkActions } from './CompanyLinkActions';
 import {
   LINK_STATE_ICON,
   LINK_TYPE_LABEL,
@@ -9,7 +11,7 @@ import {
   whenLabel,
 } from './companiesModel';
 
-/** B817 stage 1: a company's fields and its links with states. Read-only. */
+/** B817: a company's fields and its links with states; stage 2 adds the editing controls. */
 /** Addresses come from discovery data: only http(s) may become a link. */
 function safeHref(url: string | null): string | undefined {
   return url && /^https?:\/\//i.test(url) ? url : undefined;
@@ -61,7 +63,7 @@ function LinkMore({ link }: { link: CardLink }) {
   );
 }
 
-function LinkRow({ link, now }: { link: CardLink; now: number }) {
+function LinkRow({ link, now, companyKey, onChanged }: { link: CardLink; now: number; companyKey: string; onChanged: () => void }) {
   const where = [link.platform, link.boardId].filter(Boolean).join(' · ');
   return (
     <li className="admin-companies-link">
@@ -88,14 +90,16 @@ function LinkRow({ link, now }: { link: CardLink; now: number }) {
       ) : null}
       <p className="admin-note">
         Проверка: {whenLabel(link.lastCheckedAt, now)} · успех: {whenLabel(link.lastSuccessAt, now)}{' '}
-        · следующая: {whenAheadLabel(link.nextCheckAt, now)} · добавлена: нашли сами
+        · следующая: {whenAheadLabel(link.nextCheckAt, now)} · добавлена:{' '}
+        {link.addedBy === 'admin' ? 'вы' : 'нашли сами'}
       </p>
       <LinkMore link={link} />
+      <LinkActions companyKey={companyKey} link={link} onChanged={onChanged} />
     </li>
   );
 }
 
-export function CompanyCardPanel({ data, now }: { data: CompanyCardData; now: number }) {
+export function CompanyCardPanel({ data, now, onChanged }: { data: CompanyCardData; now: number; onChanged: () => void }) {
   const c = data.company;
   return (
     <div className="admin-companies-card">
@@ -120,10 +124,12 @@ export function CompanyCardPanel({ data, now }: { data: CompanyCardData; now: nu
       ) : (
         <ul className="admin-companies-links">
           {data.links.map((link) => (
-            <LinkRow key={link.placementId} link={link} now={now} />
+            <LinkRow key={link.placementId} link={link} now={now} companyKey={c.companyKey} onChanged={onChanged} />
           ))}
         </ul>
       )}
+      <AddLinkForm companyKey={c.companyKey} onChanged={onChanged} />
+      <CompanyEditPanel key={`${c.companyKey}:${data.computedAt}`} data={data} onChanged={onChanged} />
     </div>
   );
 }
