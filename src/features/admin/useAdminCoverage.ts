@@ -43,7 +43,8 @@ function useCoverageTotals(onLoaded: (at: number) => void) {
 }
 
 /** B643-11: итоги и постраничный список; ответ устаревшего запроса не пишется. */
-export function useAdminCoverage(): AdminCoverageViewProps {
+export function useAdminCoverage(options: { withList?: boolean } = {}): AdminCoverageViewProps {
+  const withList = options.withList ?? true;
   const [now, setNow] = useState(() => Date.now());
   const { totals, loadTotals, abortTotals } = useCoverageTotals(setNow);
   const [list, setList] = useState<CoverageListState>(EMPTY_LIST);
@@ -68,19 +69,19 @@ export function useAdminCoverage(): AdminCoverageViewProps {
 
   useEffect(() => {
     loadTotals();
-    loadPage('all', null);
+    if (withList) loadPage('all', null);
     const tick = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
     return () => {
       window.clearInterval(tick);
       abortTotals();
       listRequest.current?.abort();
     };
-  }, [loadTotals, loadPage, abortTotals]);
+  }, [loadTotals, loadPage, abortTotals, withList]);
 
   const onRefresh = useCallback(() => {
     loadTotals();
-    loadPage(list.filter, null);
-  }, [list.filter, loadPage, loadTotals]);
+    if (withList) loadPage(list.filter, null);
+  }, [withList, list.filter, loadPage, loadTotals]);
 
   const onFilter = useCallback((filter: CoverageFilter) => loadPage(filter, null), [loadPage]);
   const onMore = useCallback(() => loadPage(list.filter, list), [list, loadPage]);

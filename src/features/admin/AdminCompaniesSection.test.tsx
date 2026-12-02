@@ -1,0 +1,131 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { AdminCompaniesSection } from './AdminCompaniesSection';
+import { EMPTY_FILTERS, type CompanyListItem } from './companiesApi';
+import type { AdminCompaniesModel } from './useAdminCompanies';
+
+const NOW = Date.UTC(2026, 11, 1, 12);
+const ITEM: CompanyListItem = {
+  companyKey: 'aksioma-soft',
+  name: 'Аксиома-Софт Careers',
+  aliases: [],
+  vacancies: 0,
+  demand: 2,
+  linkTypes: ['site'],
+  linkStates: ['site:unparsed'],
+  worstState: 'unparsed',
+  bestState: 'unparsed',
+  emptyFields: ['industry'],
+  suspicious: ['careers_tail'],
+  possibleDuplicate: true,
+  lastCheckedAt: NOW - 3_600_000,
+  computedAt: NOW,
+};
+
+function model(patch: Partial<AdminCompaniesModel> = {}): AdminCompaniesModel {
+  return {
+    filters: EMPTY_FILTERS,
+    list: {
+      items: [ITEM],
+      nextCursor: 'c',
+      total: 84_000,
+      computedAt: NOW - 600_000,
+      status: 'ready',
+    },
+    card: { status: 'closed' },
+    now: NOW,
+    onFilters: vi.fn(),
+    onMore: vi.fn(),
+    onRetry: vi.fn(),
+    onOpen: vi.fn(),
+    ...patch,
+  };
+}
+
+describe('AdminCompaniesSection', () => {
+  it('shows state as text with the type, flags and empty fields', () => {
+    const html = renderToStaticMarkup(<AdminCompaniesSection model={model()} />);
+    expect(html).toContain('Страница вакансий: Не разобрана');
+    expect(html).toContain('в конце Careers/Jobs');
+    expect(html).toContain('возможный дубль');
+    expect(html).toContain('Нет: отрасль');
+    expect(html).toContain('Показано 1 из 84000');
+    expect(html).not.toContain('corporate_source_quality_failed');
+  });
+
+  it('keeps raw codes inside "Подробнее" of an open card', () => {
+    const card = {
+      status: 'ready' as const,
+      companyKey: 'aksioma-soft',
+      card: {
+        computedAt: NOW,
+        company: {
+          companyKey: 'aksioma-soft',
+          name: 'Аксиома-Софт Careers',
+          status: 'active',
+          websiteUrl: 'https://aksioma.ru',
+          careersUrl: null,
+          linkedinUrl: null,
+          linkedinOrgId: null,
+          industry: null,
+          geo: null,
+          domainGroup: null,
+          suspicious: ['careers_tail'],
+        },
+        links: [
+          {
+            type: 'site' as const,
+            placementId: 'site:aksioma.ru',
+            sourceId: 'src-company-site-aksioma-soft',
+            url: 'https://aksioma.ru/careers',
+            platform: null,
+            boardId: null,
+            state: {
+              code: 'unparsed' as const,
+              label: 'Не разобрана',
+              reason: 'Страница открылась, но вакансии не извлеклись.',
+              detail: 'corporate_source_quality_failed: kept 0',
+            },
+            vacancies: 0,
+            lastCheckedAt: null,
+            lastSuccessAt: null,
+            nextCheckAt: null,
+            addedBy: 'auto',
+            samples: [],
+          },
+        ],
+      },
+    };
+    const html = renderToStaticMarkup(<AdminCompaniesSection model={model({ card })} />);
+    expect(html).toContain('Не разобрана');
+    expect(html).toMatch(/<summary>Подробнее<\/summary><code>corporate_source_quality_failed/);
+    expect(html).toContain('не заполнено');
+  });
+
+  it('empty and error states', () => {
+    const empty = renderToStaticMarkup(
+      <AdminCompaniesSection
+        model={model({
+          list: { items: [], nextCursor: null, total: 0, computedAt: null, status: 'ready' },
+        })}
+      />,
+    );
+    expect(empty).toContain('Под эти фильтры компаний нет');
+    const all = renderToStaticMarkup(
+      <AdminCompaniesSection
+        model={model({
+          list: { items: [ITEM], nextCursor: null, total: 1, computedAt: null, status: 'ready' },
+        })}
+      />,
+    );
+    expect(all).toContain('Показаны все: 1 компания');
+    const failed = renderToStaticMarkup(
+      <AdminCompaniesSection
+        model={model({
+          list: { items: [ITEM], nextCursor: null, total: 1, computedAt: null, status: 'error' },
+        })}
+      />,
+    );
+    expect(failed).toContain('Список не пришёл');
+  });
+});

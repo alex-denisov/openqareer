@@ -1,4 +1,11 @@
-import { ArrowsClockwise, Check, CheckCircle, MinusCircle, Warning, XCircle } from '@phosphor-icons/react';
+import {
+  ArrowsClockwise,
+  Check,
+  CheckCircle,
+  MinusCircle,
+  Warning,
+  XCircle,
+} from '@phosphor-icons/react';
 import { pluralRu } from '../../../shared/pluralRu';
 import {
   COVERAGE_CLASS_ORDER,
@@ -29,7 +36,10 @@ const COMPANY_FORMS: [string, string, string] = ['компания', 'компа
 function PlacementChip({ placement, now }: { placement: CoveragePlacement; now: number }) {
   const health = healthView(placement.health);
   const Icon = HEALTH_ICON[health.tone];
-  const when = placement.health !== null && placement.lastCheckedAt ? ` · ${agoLabel(placement.lastCheckedAt, now)}` : '';
+  const when =
+    placement.health !== null && placement.lastCheckedAt
+      ? ` · ${agoLabel(placement.lastCheckedAt, now)}`
+      : '';
   return (
     <span className={`admin-coverage-place is-${health.tone}`}>
       <b>{placementName(placement)}</b>
@@ -71,10 +81,19 @@ function CompanyRow({ company, now }: { company: CoverageCompany; now: number })
   );
 }
 
-export function CoverageFilterChips({ filter, onFilter }: { filter: CoverageFilter; onFilter: (f: CoverageFilter) => void }) {
+export function CoverageFilterChips({
+  filter,
+  onFilter,
+}: {
+  filter: CoverageFilter;
+  onFilter: (f: CoverageFilter) => void;
+}) {
   const options: readonly [CoverageFilter, string][] = [
     ['all', 'Все'],
-    ...COVERAGE_CLASS_ORDER.map((cls): [CoverageFilter, string] => [cls, COVERAGE_CLASS_LABELS[cls]]),
+    ...COVERAGE_CLASS_ORDER.map((cls): [CoverageFilter, string] => [
+      cls,
+      COVERAGE_CLASS_LABELS[cls],
+    ]),
   ];
   return (
     <div className="admin-coverage-chips" role="group" aria-label="Способ размещения">
@@ -116,7 +135,13 @@ function ListFoot({ list, total, onMore, onRetryList }: ListFootProps) {
       <span>
         Показано {formatCount(list.items.length)} из {formatCount(total)}
       </span>
-      <button type="button" className="admin-btn is-secondary" onClick={onMore} disabled={busy} aria-busy={busy}>
+      <button
+        type="button"
+        className="admin-btn is-secondary"
+        onClick={onMore}
+        disabled={busy}
+        aria-busy={busy}
+      >
         Показать ещё {COVERAGE_PAGE_SIZE}
       </button>
     </>
@@ -128,13 +153,21 @@ interface CompanyListProps extends ListFootProps {
   onShowAll: () => void;
 }
 
-export function CoverageCompanyList({ list, total, now, onMore, onRetryList, onShowAll }: CompanyListProps) {
+export function CoverageCompanyList({
+  list,
+  total,
+  now,
+  onMore,
+  onRetryList,
+  onShowAll,
+}: CompanyListProps) {
   const firstLoad = list.status === 'loading' && list.items.length === 0;
   if (!firstLoad && list.status === 'ready' && list.items.length === 0 && list.filter !== 'all') {
     return (
       <section className="admin-coverage-panel admin-coverage-empty">
         <p>
-          Ни одна компания пока не попала в «{COVERAGE_CLASS_LABELS[list.filter]}». Выберите другой способ или «Все».
+          Ни одна компания пока не попала в «{COVERAGE_CLASS_LABELS[list.filter]}». Выберите другой
+          способ или «Все».
         </p>
         <button type="button" className="admin-btn is-secondary" onClick={onShowAll}>
           Показать все
@@ -143,7 +176,12 @@ export function CoverageCompanyList({ list, total, now, onMore, onRetryList, onS
     );
   }
   return (
-    <section className="admin-coverage-panel admin-coverage-list" role="table" aria-label="Компании" aria-busy={list.status === 'loading'}>
+    <section
+      className="admin-coverage-panel admin-coverage-list"
+      role="table"
+      aria-label="Компании"
+      aria-busy={list.status === 'loading'}
+    >
       <div className="admin-coverage-list-head" role="row">
         <span role="columnheader">Компания</span>
         <span role="columnheader">Способ</span>

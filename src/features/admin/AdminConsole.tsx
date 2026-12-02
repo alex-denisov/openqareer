@@ -28,6 +28,8 @@ import {
 import { AdminVacancySourcesView } from './AdminVacancySourcesView';
 import { AdminCoverageView } from './AdminCoverageView';
 import { useAdminCoverage } from './useAdminCoverage';
+import { useAdminCompanies } from './useAdminCompanies';
+import { AdminCompaniesSection } from './AdminCompaniesSection';
 import { HhCrawlFilterView } from './HhCrawlFilterView';
 import { getHhCrawlFilter, type HhCrawlFilter } from './adminApi';
 import {
@@ -187,7 +189,9 @@ function AdminVacancySourcesTab() {
 }
 
 function AdminCoverageTab() {
-  return <AdminCoverageView {...useAdminCoverage()} />;
+  const coverage = useAdminCoverage({ withList: false });
+  const companies = useAdminCompanies();
+  return <AdminCoverageView {...coverage} companies={<AdminCompaniesSection model={companies} />} />;
 }
 
 function getInitialAdminTab(): 'users' | 'vacancies' | 'sources' | 'coverage' | 'audit' | 'linkedin' | 'seo' {
