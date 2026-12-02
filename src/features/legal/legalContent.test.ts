@@ -170,7 +170,7 @@ describe('published legal pack', () => {
     for (const slug of LEGAL_DOC_SLUGS) {
       const text = plainText(slug);
       expect(text, slug).not.toContain('—');
-      expect(text, slug).not.toContain('с ваших слов');
+      expect(text, slug).not.toContain(['с ваших', 'слов'].join(' '));
       expect(text, slug).not.toContain('из hh.ru');
     }
   });
