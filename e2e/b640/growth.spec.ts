@@ -110,7 +110,7 @@ test.describe('B670: «Карьера» при «Работаю» (S12)', () => 
     page,
   }) => {
     await openCareer(page, '/app/career/growth', WORKING);
-    const actions = node(page, 's12').locator('section.lead .actions');
+    const actions = node(page, 's12').locator('.cr-next .cr-form-act');
     await expect(actions.locator('.btn')).toHaveText(['Подготовить разговор о повышении']);
     await expect(node(page, 's12').getByRole('button', { name: 'Сменить цель' })).toHaveCount(0);
   });
