@@ -85,8 +85,7 @@ function SummaryLead({ data, reload }: ViewProps) {
       {summary.items.length > 0 ? (
         <div className="actions">
           <Link className="btn is-primary" to={buildNodePath('f03')}>
-            <Icon name="list" />
-            Разобрать по одной
+            {`Разобрать ${findingsWord(summary.items.length)}`}
           </Link>
         </div>
       ) : null}

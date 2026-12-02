@@ -217,6 +217,93 @@ test.describe('B643-11 company coverage', () => {
     await expectNoSideScroll(page);
   });
 
+  test('name clean-up: the report only reads, applying needs a tick, proposals are decided in a batch', async ({
+    page,
+  }) => {
+    await stubCoverage(page);
+    const writes: string[] = [];
+    await page.route('**/api/v1/admin/directory/cleanup/report*', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            items: [
+              {
+                companyKey: 'axioma',
+                before: '«Аксиома-Софт» Careers',
+                after: 'Аксиома-Софт',
+                kind: 'safe',
+                rules: ['careers_tail'],
+                alternatives: [],
+              },
+              {
+                companyKey: '12jlkfsk',
+                before: '12jlkfsk',
+                after: 'Orion Global Solutions',
+                kind: 'slug_agree',
+                rules: [],
+                alternatives: [],
+              },
+            ],
+            counts: { safe: 1, slug_agree: 1, slug_single: 0, slug_conflict: 0 },
+            nextKey: null,
+            scanned: 2,
+            written: false,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/admin/directory/cleanup/apply-safe', (route) => {
+      writes.push('apply');
+      return route.fulfill({ json: { data: { applied: 2, failed: 0, nextKey: null } } });
+    });
+    await page.route('**/api/v1/admin/directory/cleanup/proposals/decide', (route) => {
+      writes.push('decide');
+      return route.fulfill({
+        json: { data: { results: [{ id: 1, outcome: 'accepted' }] } },
+      });
+    });
+    await page.route('**/api/v1/admin/directory/cleanup/proposals?*', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            items: [
+              {
+                id: 1,
+                kind: 'group',
+                companyKey: 'x5',
+                targetKey: '',
+                before: 'Пятерочка',
+                after: 'X5',
+                detail: { divisions: ['Пятерочка', 'Перекрёсток'] },
+              },
+            ],
+            total: 1,
+            counts: { rename: 0, merge: 0, group: 1 },
+          },
+        },
+      }),
+    );
+    await page.goto('/admin?tab=coverage', { waitUntil: 'domcontentloaded' });
+    await page.getByText('Автоочистка названий и дубли').click();
+    await page.getByRole('button', { name: 'Показать, что изменится' }).click();
+    await expect(page.getByText('Аксиома-Софт', { exact: true })).toBeVisible();
+    await expect(page.getByText('Orion Global Solutions', { exact: true })).toBeVisible();
+    expect(writes).toEqual([]);
+
+    const applyButton = page.getByRole('button', { name: 'Применить безопасные' });
+    await expect(applyButton).toBeDisabled();
+    await page.getByLabel(/Я просмотрел отчёт/).check();
+    await applyButton.click();
+    await expect(page.getByText('Исправлено названий: 2.')).toBeVisible();
+    expect(writes).toEqual(['apply']);
+
+    await page.getByRole('button', { name: 'Показать список' }).click();
+    await page.getByLabel(/станет группой «X5»/).check();
+    await page.getByRole('button', { name: 'Принять выбранные' }).click();
+    await expect(page.getByText('Готово: 1.')).toBeVisible();
+    expect(writes).toEqual(['apply', 'decide']);
+  });
+
   test('a 403 shows the no-access state', async ({ page }) => {
     await stubCoverage(page);
     await page.route('**/api/v1/admin/directory/coverage', (route) =>

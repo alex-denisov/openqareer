@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { BULK_LANE_PINS, type BulkLlmConfig, type BulkOpenRouterLane } from './bulkLlmConfig';
+import {
+  BULK_LANE_PINS,
+  bulkQuantizations,
+  type BulkLlmConfig,
+  type BulkOpenRouterLane,
+} from './bulkLlmConfig';
 import { MODEL_CHAINS } from './modelChains';
 import type { SqliteBulkLlmLedger } from '../data/sqliteBulkLlmLedger';
 import { maskFailureText, providerFailureText } from './failureReason';
@@ -65,11 +70,17 @@ export interface BulkLlmChannelEvent {
   reason: string;
 }
 /** Pinned hosts in order, or (01.12) a price-and-latency pool over every host of the quantization. */
-function routing(lane: BulkOpenRouterLane, providers: readonly string[], first: number) {
+function routing(
+  lane: BulkOpenRouterLane,
+  providers: readonly string[],
+  first: number,
+  task: string,
+) {
+  const quantizations = bulkQuantizations(lane, task);
   const common = {
     require_parameters: true,
     data_collection: 'deny',
-    quantizations: [lane.quantization],
+    ...(quantizations ? { quantizations } : {}),
     max_price: { prompt: lane.inputPerMillionUsd, completion: lane.outputPerMillionUsd },
   } as const;
   if (lane.pool) {
@@ -295,7 +306,7 @@ export class BulkLlmClient {
       temperature: 0,
       reasoning: openRouterReasoning(lane.model),
       usage: { include: true },
-      provider: routing(lane, providers, first),
+      provider: routing(lane, providers, first, input.task),
     };
   }
   /** `guard` (a streamed call): its abort cuts a slow start, and a 429 is not waited out here. */

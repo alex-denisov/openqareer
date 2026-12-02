@@ -40,7 +40,7 @@ export function SearchState({ data, onStarted }: StartPanelProps) {
       <p className="li-err" role="alert">
         <Icon name="warn" />
         {repeat.error ?? uncheckedLine(failed)}
-        <Button size="sm" icon="repeat" busy={repeat.busy}
+        <Button icon="repeat" busy={repeat.busy}
           onClick={() => void repeat.start(repeatIds(data))}>
           Повторить
         </Button>
@@ -134,7 +134,7 @@ export function StartPanel({ data, onStarted }: StartPanelProps) {
       </div>
       {search.error ? <StatusLine state="err" text={search.error} /> : null}
       <div className="actions fp-go">
-        <Button variant="primary" icon="search" busy={search.busy || checking}
+        <Button variant="primary" busy={search.busy || checking}
           disabled={!agreed || checking}
           onClick={() => void search.start(selectedIds(groups, selected))}>
           Начать поиск

@@ -47,7 +47,9 @@ function buildVertexStage(
     try {
       vertex = readVertexConfig(env) ?? null;
     } catch (error) {
-      console.error(`bulk-llm vertex-config-invalid ${error instanceof Error ? error.name : 'unknown'}`);
+      console.error(
+        `bulk-llm vertex-config-invalid ${error instanceof Error ? error.name : 'unknown'}`,
+      );
       vertex = null;
     }
   }

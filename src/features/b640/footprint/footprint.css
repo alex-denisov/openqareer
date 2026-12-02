@@ -1,23 +1,96 @@
 /* «Цифровой след»: только то, чего нет в стилях макета. */
 @layer b640.sections {
   /* f01: «Убрать» у ссылки справа от подписи; длинный адрес переносится (B668). */
-  .b640 .fp-fields .check > label { overflow-wrap: anywhere; }
-  .b640 .fp-fields .check > .row-act { margin-inline: 0; }
+  .b640 .fp-fields .check > label {
+    overflow-wrap: anywhere;
+  }
+  .b640 .fp-fields .check > .row-act {
+    margin-inline: 0;
+  }
   /* f03b: строка «Удалено · проверено» стоит там же, где состояние макета (.st-in:target). */
-  .b640 .pf > .fp-state { margin-block: var(--career-space-2); }
+  .b640 .pf > .fp-state {
+    margin-block: var(--career-space-2);
+  }
   /* В макете главную кнопку находки до 44 вытягивает соседняя «Это не проблема». У находки
      без неё (расхождение с резюме вне находок следа) кнопка оставалась 36 (B645 p02). */
-  .b640 .fp-acts > .btn:not(.is-quiet) { min-block-size: var(--career-target-min); }
+  .b640 .fp-acts > .btn:not(.is-quiet) {
+    min-block-size: var(--career-target-min);
+  }
   /* f03b по нику: три действия. «Это не моё» переносится строкой, а не выходит за колонку (B645). */
-  .b640 .fp-owner-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--career-space-2); }
-  .b640 .fp-owner-row > .btn { min-block-size: var(--career-target-min); white-space: nowrap; }
-  .b640 .fp-owner-row > .btn .ico { inline-size: var(--career-icon-sm); block-size: var(--career-icon-sm); }
-  .b640 .fp-owner-row > .row-act { min-block-size: var(--career-target-min); margin-inline: 0; }
+  .b640 .fp-owner-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--career-space-2);
+  }
+  .b640 .fp-owner-row > .btn {
+    min-block-size: var(--career-target-min);
+    white-space: nowrap;
+  }
+  .b640 .fp-owner-row > .btn .ico {
+    inline-size: var(--career-icon-sm);
+    block-size: var(--career-icon-sm);
+  }
+  .b640 .fp-owner-row > .row-act {
+    min-block-size: var(--career-target-min);
+    margin-inline: 0;
+  }
+  /* G8b на 1440: находки слева, проверка работодателя справа; заголовки блоков 20/700. */
+  @media (min-width: 1100px) {
+    .b640 .pf .lead:has(> .fp-cats) {
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      column-gap: var(--career-space-6);
+      align-items: start;
+    }
+    .b640 .pf .lead:has(> .fp-cats) > .lead-head,
+    .b640 .pf .lead:has(> .fp-cats) > .actions {
+      grid-column: 1 / -1;
+    }
+    .b640 .pf .lead:has(> .fp-cats) > .pf-sub:not(#fp-sum-t) {
+      grid-column: 1;
+      grid-row: 3;
+    }
+    .b640 .pf .lead:has(> .fp-cats) > .fp-finds {
+      grid-column: 1;
+      grid-row: 4;
+    }
+    .b640 .pf .lead:has(> .fp-cats) > #fp-sum-t {
+      grid-column: 2;
+      grid-row: 3;
+    }
+    .b640 .pf .lead:has(> .fp-cats) > .fp-cats {
+      grid-column: 2;
+      grid-row: 4;
+    }
+  }
+  @media (min-width: 768px) {
+    .b640 .pf .lead > .pf-sub {
+      margin: 0;
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+      color: var(--career-text);
+    }
+  }
   @media (max-width: 767px) {
     /* Закреплённая главная кнопка стоит над нижней навигацией: отступ на обе полосы,
        иначе последний блок (согласие) остаётся под ними. */
-    div.b640:has(main :is([data-b640-node="p02"], [data-b640-node="f01"], [data-b640-node="f03"], [data-b640-node="f04"]) .lead > .actions > .is-primary) #career-main {
-      padding-block-end: calc(var(--career-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--career-target-min) + var(--career-space-8));
+    div.b640:has(
+        main
+          :is(
+            [data-b640-node='p02'],
+            [data-b640-node='f01'],
+            [data-b640-node='f03'],
+            [data-b640-node='f04']
+          )
+          .lead
+          > .actions
+          > .is-primary
+      )
+      #career-main {
+      padding-block-end: calc(
+        var(--career-mobile-nav-height) + env(safe-area-inset-bottom, 0px) +
+          var(--career-target-min) + var(--career-space-8)
+      );
     }
   }
 }

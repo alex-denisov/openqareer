@@ -43,6 +43,10 @@ export interface CardCuration {
   readonly notes: string | null;
   readonly aliases: readonly string[];
   readonly parentKey: string | null;
+  /** B817 stage 3: brand names of this group (shown to candidates under their own name). */
+  readonly divisions: readonly string[];
+  /** Child companies linked to this one, with their vacancies. */
+  readonly children: readonly { readonly key: string; readonly name: string }[];
   readonly edits: readonly CardEdit[];
 }
 
@@ -90,13 +94,48 @@ function cut(value: string | null): string | null {
   return value === null ? null : value.slice(0, SHORT);
 }
 
+/** B817 stage 3: the brand names of a group and the companies linked under it. */
+function readGroup(
+  db: DatabaseSync,
+  key: string,
+): { divisions: string[]; children: { key: string; name: string }[] } {
+  const divisions = (
+    db
+      .prepare(
+        "SELECT alias FROM company_alias WHERE company_key = ? AND origin = 'division' ORDER BY alias",
+      )
+      .all(key) as unknown as { alias: string }[]
+  ).map((r) => r.alias);
+  const children = db
+    .prepare(
+      'SELECT cp.company_key AS key, d.company_name AS name FROM company_parent cp JOIN company_directory d ON d.company_key = cp.company_key WHERE cp.parent_key = ? ORDER BY d.company_name LIMIT 50',
+    )
+    .all(key) as unknown as { key: string; name: string }[];
+  return { divisions, children };
+}
+
 /** Notes, aliases, parent and the latest edits; link rows carry JSON snapshots, so they are cut. */
 export function readCuration(db: DatabaseSync, key: string): CardCuration {
-  const notes = (db.prepare('SELECT notes AS v FROM company_directory WHERE company_key = ?').get(key) as { v: string | null } | undefined)?.v ?? null;
-  const aliases = (db.prepare('SELECT alias FROM company_alias WHERE company_key = ? ORDER BY alias').all(key) as unknown as { alias: string }[]).map((r) => r.alias);
-  const parent = (db.prepare('SELECT parent_key AS v FROM company_parent WHERE company_key = ?').get(key) as { v: string } | undefined)?.v ?? null;
+  const notes =
+    (
+      db.prepare('SELECT notes AS v FROM company_directory WHERE company_key = ?').get(key) as
+        { v: string | null } | undefined
+    )?.v ?? null;
+  const aliases = (
+    db
+      .prepare('SELECT alias FROM company_alias WHERE company_key = ? ORDER BY alias')
+      .all(key) as unknown as { alias: string }[]
+  ).map((r) => r.alias);
+  const parent =
+    (
+      db.prepare('SELECT parent_key AS v FROM company_parent WHERE company_key = ?').get(key) as
+        { v: string } | undefined
+    )?.v ?? null;
+  const { divisions, children } = readGroup(db, key);
   const rows = db
-    .prepare('SELECT edit_id, kind, field, before_value, after_value, actor, created_at, reverted_at FROM company_edit_log WHERE company_key = ? ORDER BY edit_id DESC LIMIT ?')
+    .prepare(
+      'SELECT edit_id, kind, field, before_value, after_value, actor, created_at, reverted_at FROM company_edit_log WHERE company_key = ? ORDER BY edit_id DESC LIMIT ?',
+    )
     .all(key, EDIT_LOG_LIMIT) as unknown as Record<string, string | number | null>[];
   const edits = rows.map((r) => ({
     editId: Number(r.edit_id),
@@ -112,6 +151,8 @@ export function readCuration(db: DatabaseSync, key: string): CardCuration {
     notes,
     aliases,
     parentKey: parent,
+    divisions,
+    children,
     edits,
     rename: renameProgress(db, key),
     visibility: visibilityProgress(db, key),
