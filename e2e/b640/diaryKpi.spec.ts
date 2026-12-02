@@ -79,13 +79,14 @@ test.describe('B686: «Дневник» — загрузка и проверка
       if (testInfo.project.name === 'desktop-1440') {
         // B645: таблица с x 438, правый край 1094 в макете (за край формы на 16 px); у нас «руководитель»
         // длиннее макетного «директора» — край 1098, в поле страницы. Строки с y 262.
+        // B822: страница 1120 вместо 1160 (v2: содержимое 1040), край формы на 20 px левее — поле 24.
         const geometry = await review.evaluate((root) => {
           const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
           return { table: box('.kp-tbl'), row: box('.kp-tbl tbody tr'), form: box('form') };
         });
         expect(geometry.table.left).toBe(438);
         expect(Math.round(geometry.table.right)).toBeLessThanOrEqual(
-          Math.round(geometry.form.right) + 20,
+          Math.round(geometry.form.right) + 24,
         );
         // Шрифты Linux-раннера сдвигают строку на 1 px — допуск 2 px.
         expect(Math.abs(geometry.table.top - 198)).toBeLessThanOrEqual(2);
