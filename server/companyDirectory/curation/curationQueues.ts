@@ -10,7 +10,9 @@ import { enqueueVisibility } from './visibilityJobs';
  * separate engines and share nothing else.
  */
 function tableExists(db: DatabaseSync, name: string): boolean {
-  return Boolean(db.prepare("SELECT 1 AS hit FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+  return Boolean(
+    db.prepare("SELECT 1 AS hit FROM sqlite_master WHERE type = 'table' AND name = ?").get(name),
+  );
 }
 
 /** The existing manual-read queue: the worker reads the source on its next pass, outside the daily batches. */
@@ -32,7 +34,8 @@ export function curationQueues(db: DatabaseSync, options: QueueOptions = {}): Cu
   const now = options.now ?? Date.now;
   return {
     linkChanged: (_key, link, polled) => {
-      if (polled && link.sourceId) requestSourceRead(db, link.sourceId, new Date(now()).toISOString());
+      if (polled && link.sourceId)
+        requestSourceRead(db, link.sourceId, new Date(now()).toISOString());
     },
     visibilityChanged: (key, sourceId) => enqueueVisibility(db, key, sourceId, now()),
     renamed: (key, change) => {

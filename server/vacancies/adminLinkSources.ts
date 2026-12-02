@@ -72,12 +72,16 @@ function tablesExist(db: DatabaseSync): boolean {
 }
 
 /** One admin link by source id; `undefined` for anything else. */
-export function readAdminRequestedSource(path: string, sourceId: string): RegisteredVacancySource | undefined {
+export function readAdminRequestedSource(
+  path: string,
+  sourceId: string,
+): RegisteredVacancySource | undefined {
   if (!sourceId.startsWith('ats-') && !sourceId.startsWith('src-admin-')) return undefined;
   const database = new DatabaseSync(path, { readOnly: true });
   try {
     if (!tablesExist(database)) return undefined;
-    const row = database.prepare(`${SELECT} AND p.source_id = ?`).get(sourceId) as unknown as AdminLinkRow | undefined;
+    const row = database.prepare(`${SELECT} AND p.source_id = ?`).get(sourceId) as unknown as
+      AdminLinkRow | undefined;
     return row ? toSource(row) : undefined;
   } finally {
     database.close();
@@ -87,6 +91,8 @@ export function readAdminRequestedSource(path: string, sourceId: string): Regist
 /** All enabled admin links, for the registry built at start. */
 export function readAdminSources(database: DatabaseSync): readonly RegisteredVacancySource[] {
   if (!tablesExist(database)) return [];
-  const rows = database.prepare(`${SELECT} ORDER BY p.source_id LIMIT 5000`).all() as unknown as AdminLinkRow[];
+  const rows = database
+    .prepare(`${SELECT} ORDER BY p.source_id LIMIT 5000`)
+    .all() as unknown as AdminLinkRow[];
   return rows.flatMap((row) => toSource(row) ?? []);
 }

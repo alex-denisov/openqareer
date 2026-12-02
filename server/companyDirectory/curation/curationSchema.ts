@@ -129,10 +129,12 @@ const hasOverride = (column: string, key: string): string =>
 
 function restoreTrigger(event: 'INSERT' | 'UPDATE'): string {
   const differs = OVERRIDABLE_COLUMNS.map(
-    (c) => `(${hasOverride(c, 'NEW.company_key')} AND NEW.${c} IS NOT ${overrideOf(c, 'NEW.company_key')})`,
+    (c) =>
+      `(${hasOverride(c, 'NEW.company_key')} AND NEW.${c} IS NOT ${overrideOf(c, 'NEW.company_key')})`,
   ).join(' OR ');
   const sets = OVERRIDABLE_COLUMNS.map(
-    (c) => `${c} = CASE WHEN ${hasOverride(c, 'NEW.company_key')} THEN ${overrideOf(c, 'NEW.company_key')} ELSE ${c} END`,
+    (c) =>
+      `${c} = CASE WHEN ${hasOverride(c, 'NEW.company_key')} THEN ${overrideOf(c, 'NEW.company_key')} ELSE ${c} END`,
   ).join(',\n    ');
   return `CREATE TRIGGER IF NOT EXISTS company_directory_keep_overrides_${event.toLowerCase()}
 AFTER ${event} ON company_directory
@@ -145,9 +147,15 @@ END;`;
 }
 
 /** Same normalisation as `urlKeyOf` in TypeScript: lower case, no trailing slash. */
-const REJECTED = (key: string, url: string, provider: string, slug: string, placementId: string): string =>
+const REJECTED = (
+  key: string,
+  url: string,
+  provider: string,
+  slug: string,
+  placementId: string,
+): string =>
   `EXISTS (SELECT 1 FROM company_link_rejection r WHERE r.company_key = ${key} AND (
-     (r.url_key <> '' AND r.url_key = lower(rtrim(coalesce(${url}, ''), '/')))
+     (r.url_key <> '' AND r.url_key = lower(rtrim(trim(coalesce(${url}, '')), '/')))
      OR (r.provider <> '' AND r.provider = coalesce(${provider}, '') AND r.slug = coalesce(${slug}, ''))
      OR (r.placement_id <> '' AND r.placement_id = ${placementId})))`;
 

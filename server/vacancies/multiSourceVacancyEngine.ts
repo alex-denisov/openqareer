@@ -1669,6 +1669,14 @@ export class MultiSourceVacancyEngine {
     return buried;
   }
 
+  /** B817: новое название компании у источников движка — иначе следующее чтение вернёт старое. */
+  public renameSourceCompany(sourceIds: readonly string[], name: string): void {
+    for (const id of sourceIds) {
+      const source = this.sources.get(id);
+      if (source) source.name = name;
+    }
+  }
+
   /** B817: обратное действие — записи возвращаются в пул и кластеры. */
   public reinstateVacancies(ids: readonly string[]): number {
     const restore = this.pool.reinstateExpired?.bind(this.pool);

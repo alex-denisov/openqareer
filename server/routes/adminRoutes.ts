@@ -263,6 +263,8 @@ async function toggleSource(deps: RouteDeps, request: FastifyRequest, reply: Fas
   if (!principal) return;
   const { sourceId } = request.params as { sourceId: string };
   const body = adminVacancySourceToggleSchema.parse(request.body ?? {});
+  // Unknown ids fail here, before anything is stored.
+  const source = deps.multiSourceEngine.toggleSource(sourceId, body.enabled);
   // B817: the switch is stored in the database, the maintenance worker has its own engine.
   deps.companyDirectoryRepo
     ?.curation()
@@ -272,10 +274,7 @@ async function toggleSource(deps: RouteDeps, request: FastifyRequest, reply: Fas
     action: body.enabled ? 'vacancy_source.enable' : 'vacancy_source.disable',
     subjectUsername: sourceId,
   });
-  return {
-    data: deps.multiSourceEngine.toggleSource(sourceId, body.enabled),
-    meta: { requestId: request.id },
-  };
+  return { data: source, meta: { requestId: request.id } };
 }
 
 /** Ход консультанта идёт по цепочке из кода (28.10): отчёт берёт её у самой маршрутизации. */

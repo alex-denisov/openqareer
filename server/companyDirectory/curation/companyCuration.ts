@@ -1,6 +1,22 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { CurationError, editCompanyFields, revertFieldEdit, type Actor, type CompanyPatch, type FieldChange, type RevertedEdit } from './companyFields';
-import { addLink, removeLink, revertLinkEdit, updateLinkFlags, type LinkRef, type NewLink } from './linkEdits';
+import {
+  CurationError,
+  editCompanyFields,
+  revertFieldEdit,
+  type Actor,
+  type CompanyPatch,
+  type FieldChange,
+  type RevertedEdit,
+} from './companyFields';
+import {
+  addLink,
+  removeLink,
+  revertLinkEdit,
+  transaction,
+  updateLinkFlags,
+  type LinkRef,
+  type NewLink,
+} from './linkEdits';
 import { applyCurationLayer } from './curationSchema';
 
 /**
@@ -29,7 +45,9 @@ export class CompanyCuration {
   }
 
   editFields(key: string, patch: CompanyPatch, actor: Actor): FieldChange[] {
-    const changes = editCompanyFields(this.db, key, patch, actor, this.now(), (c) => this.hooks.renamed?.(key, c));
+    const changes = editCompanyFields(this.db, key, patch, actor, this.now(), (c) =>
+      this.hooks.renamed?.(key, c),
+    );
     if (changes.some((c) => c.field === 'status')) this.hooks.visibilityChanged?.(key, null);
     return changes;
   }
@@ -40,18 +58,40 @@ export class CompanyCuration {
     return ref;
   }
 
-  setLink(key: string, placementId: string, change: { polled?: boolean; comment?: string | null }, actor: Actor): number {
-    const { editId, sourceId } = updateLinkFlags(this.db, key, placementId, change, actor, this.now());
+  setLink(
+    key: string,
+    placementId: string,
+    change: { polled?: boolean; comment?: string | null },
+    actor: Actor,
+  ): number {
+    const { editId, sourceId } = updateLinkFlags(
+      this.db,
+      key,
+      placementId,
+      change,
+      actor,
+      this.now(),
+    );
     if (change.polled === true) this.hooks.linkChanged?.(key, { placementId, sourceId }, true);
     if (change.polled !== undefined) this.hooks.visibilityChanged?.(key, sourceId);
     return editId;
   }
 
   /** New address for an existing link: the old one is rejected, the new one starts a fresh read. */
-  replaceLink(key: string, placementId: string, link: NewLink, actor: Actor): LinkRef & { editId: number } {
-    const removed = removeLink(this.db, key, placementId, actor, this.now());
+  replaceLink(
+    key: string,
+    placementId: string,
+    link: NewLink,
+    actor: Actor,
+  ): LinkRef & { editId: number } {
+    // One transaction: a refused new address must not cost the admin the working link.
+    const { removed, ref } = transaction(this.db, () => ({
+      removed: removeLink(this.db, key, placementId, actor, this.now()),
+      ref: addLink(this.db, key, link, actor, this.now()),
+    }));
     this.hooks.visibilityChanged?.(key, removed.sourceId);
-    return this.addLink(key, link, actor);
+    this.hooks.linkChanged?.(key, ref, link.polled);
+    return ref;
   }
 
   removeLink(key: string, placementId: string, actor: Actor): number {
@@ -73,9 +113,9 @@ export class CompanyCuration {
   }
 
   revert(key: string, editId: number, actor: Actor): void {
-    const row = this.db.prepare('SELECT company_key, kind FROM company_edit_log WHERE edit_id = ?').get(editId) as
-      | { company_key: string; kind: string }
-      | undefined;
+    const row = this.db
+      .prepare('SELECT company_key, kind FROM company_edit_log WHERE edit_id = ?')
+      .get(editId) as { company_key: string; kind: string } | undefined;
     if (!row || row.company_key !== key) throw new CurationError('not_found', 'Правка не найдена.');
     if (row.kind.startsWith('link_')) {
       revertLinkEdit(this.db, editId, actor, this.now());

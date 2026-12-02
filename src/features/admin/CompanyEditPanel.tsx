@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { patchCompany, revertCompanyEdit, type CompanyCardData, type CompanyPatch } from './companiesApi';
+import {
+  patchCompany,
+  revertCompanyEdit,
+  type CompanyCardData,
+  type CompanyPatch,
+} from './companiesApi';
+import { Btn, ErrorLine } from './cardControls';
 import { useCardAction } from './useCardAction';
 
 /** B817 stage 2: edit the company's fields, see what applying them is doing, undo a change. */
@@ -56,20 +62,34 @@ export function patchOf(data: CompanyCardData, draft: Draft): CompanyPatch {
   if (draft.industry !== was.industry) patch.industry = nullable(draft.industry);
   if (draft.domainGroup !== was.domainGroup) patch.domainGroup = nullable(draft.domainGroup);
   if (draft.geo !== was.geo) patch.geo = nullable(draft.geo);
-  if (draft.linkedinOrgId !== was.linkedinOrgId) patch.linkedinOrgId = nullable(draft.linkedinOrgId);
+  if (draft.linkedinOrgId !== was.linkedinOrgId)
+    patch.linkedinOrgId = nullable(draft.linkedinOrgId);
   if (draft.notes !== was.notes) patch.notes = nullable(draft.notes);
   if (draft.parentKey !== was.parentKey) patch.parentKey = nullable(draft.parentKey);
-  const aliases = draft.aliases.split(/[\n;]/).map((a) => a.trim()).filter(Boolean);
+  const aliases = draft.aliases
+    .split(/[\n;]/)
+    .map((a) => a.trim())
+    .filter(Boolean);
   if (aliases.length > 0) patch.aliases = aliases;
   return patch as CompanyPatch;
 }
 
-function TextField(props: { label: string; value: string; onChange: (v: string) => void; wide?: boolean; area?: boolean }) {
+function TextField(props: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  wide?: boolean;
+  area?: boolean;
+}) {
   const Tag = props.area ? 'textarea' : 'input';
   return (
     <label className={`admin-companies-field${props.wide ? ' is-wide' : ''}`}>
       <span>{props.label}</span>
-      <Tag className="admin-input" value={props.value} onChange={(e) => props.onChange(e.target.value)} />
+      <Tag
+        className="admin-input"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+      />
     </label>
   );
 }
@@ -78,11 +98,16 @@ export function ApplyProgress({ data }: { data: CompanyCardData }) {
   const { rename, visibility } = data.curation;
   const lines: string[] = [];
   if (rename && rename.status !== 'done') {
-    lines.push(`Название «${rename.newName}» применяется к собранным вакансиям: обработано записей — ${rename.rowsDone}.`);
+    lines.push(
+      `Название «${rename.newName}» применяется к собранным вакансиям: обработано записей — ${rename.rowsDone}.`,
+    );
   }
-  if (rename && rename.status === 'done') lines.push(`Название «${rename.newName}» применено к собранным вакансиям.`);
-  if (visibility.open > 0) lines.push('Вакансии убираются из списков или возвращаются в них: задача идёт.');
-  else if (visibility.hiddenTotal > 0) lines.push(`Убрано из списков: ${visibility.hiddenTotal} вакансий. Отклики и «Хочу» остаются.`);
+  if (rename && rename.status === 'done')
+    lines.push(`Название «${rename.newName}» применено к собранным вакансиям.`);
+  if (visibility.open > 0)
+    lines.push('Вакансии убираются из списков или возвращаются в них: задача идёт.');
+  else if (visibility.hiddenTotal > 0)
+    lines.push(`Убрано из списков: ${visibility.hiddenTotal} вакансий. Отклики и «Хочу» остаются.`);
   if (lines.length === 0) return null;
   return (
     <div className="admin-companies-progress" role="status">
@@ -95,7 +120,15 @@ export function ApplyProgress({ data }: { data: CompanyCardData }) {
   );
 }
 
-export function EditHistory({ data, onRevert, busy }: { data: CompanyCardData; onRevert: (id: number) => void; busy: boolean }) {
+export function EditHistory({
+  data,
+  onRevert,
+  busy,
+}: {
+  data: CompanyCardData;
+  onRevert: (id: number) => void;
+  busy: boolean;
+}) {
   const edits = data.curation.edits.filter((e) => e.kind !== 'revert');
   if (edits.length === 0) return null;
   return (
@@ -104,13 +137,22 @@ export function EditHistory({ data, onRevert, busy }: { data: CompanyCardData; o
       <ul className="admin-companies-samples">
         {edits.map((e) => (
           <li key={e.editId}>
-            <strong>{FIELD_LABEL[e.field ?? ''] ?? (e.kind.startsWith('link_') ? 'Ссылка' : e.kind)}</strong>
-            {e.before !== null || e.after !== null ? `: ${e.before ?? 'пусто'} → ${e.after ?? 'пусто'}` : ''}{' '}
+            <strong>
+              {FIELD_LABEL[e.field ?? ''] ?? (e.kind.startsWith('link_') ? 'Ссылка' : e.kind)}
+            </strong>
+            {e.before !== null || e.after !== null
+              ? `: ${e.before ?? 'пусто'} → ${e.after ?? 'пусто'}`
+              : ''}{' '}
             <span className="admin-note">{e.actor}</span>{' '}
             {e.reverted ? (
               <span className="admin-note">отменена</span>
             ) : (
-              <button type="button" className="admin-btn is-secondary" disabled={busy} onClick={() => onRevert(e.editId)}>
+              <button
+                type="button"
+                className="admin-btn is-secondary"
+                disabled={busy}
+                onClick={() => onRevert(e.editId)}
+              >
                 Отменить правку
               </button>
             )}
@@ -121,52 +163,80 @@ export function EditHistory({ data, onRevert, busy }: { data: CompanyCardData; o
   );
 }
 
-export function CompanyEditPanel({ data, onChanged }: { data: CompanyCardData; onChanged: () => void }) {
+const FIELDS: readonly { key: keyof Draft; label: string; wide?: boolean }[] = [
+  { key: 'name', label: 'Название' },
+  { key: 'websiteUrl', label: 'Сайт' },
+  { key: 'industry', label: 'Отрасль' },
+  { key: 'domainGroup', label: 'Группа отраслей' },
+  { key: 'geo', label: 'Страны' },
+  { key: 'linkedinOrgId', label: 'LinkedIn ID (число)' },
+  { key: 'parentKey', label: 'Головная компания (ключ)' },
+  { key: 'aliases', label: 'Добавить другие названия (через «;»)' },
+  { key: 'notes', label: 'Заметка', wide: true },
+];
+
+function EditFields(props: { draft: Draft; set: (field: keyof Draft) => (value: string) => void }) {
+  return (
+    <div className="admin-companies-filters">
+      {FIELDS.map((f) => (
+        <TextField
+          key={f.key}
+          label={f.label}
+          value={props.draft[f.key]}
+          onChange={props.set(f.key)}
+          wide={f.wide}
+          area={f.key === 'notes'}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function CompanyEditPanel({
+  data,
+  onChanged,
+}: {
+  data: CompanyCardData;
+  onChanged: () => void;
+}) {
   const key = data.company.companyKey;
   const [draft, setDraft] = useState<Draft>(() => draftOf(data));
   const { busy, error, run } = useCardAction(onChanged);
-  const set = (field: keyof Draft) => (value: string) => setDraft((d) => ({ ...d, [field]: value }));
+  const set = (field: keyof Draft) => (value: string) =>
+    setDraft((d) => ({ ...d, [field]: value }));
   const patch = patchOf(data, draft);
-  const dirty = Object.keys(patch).length > 0;
   const hidden = data.company.status === 'hidden';
+  const toggle = { status: hidden ? 'active' : 'hidden' } as const;
   return (
     <section className="admin-companies-edit" aria-label="Правка компании">
       <h3>Правка компании</h3>
-      <div className="admin-companies-filters">
-        <TextField label="Название" value={draft.name} onChange={set('name')} />
-        <TextField label="Сайт" value={draft.websiteUrl} onChange={set('websiteUrl')} />
-        <TextField label="Отрасль" value={draft.industry} onChange={set('industry')} />
-        <TextField label="Группа отраслей" value={draft.domainGroup} onChange={set('domainGroup')} />
-        <TextField label="Страны" value={draft.geo} onChange={set('geo')} />
-        <TextField label="LinkedIn ID (число)" value={draft.linkedinOrgId} onChange={set('linkedinOrgId')} />
-        <TextField label="Головная компания (ключ)" value={draft.parentKey} onChange={set('parentKey')} />
-        <TextField label="Добавить другие названия (через «;»)" value={draft.aliases} onChange={set('aliases')} />
-        <TextField label="Заметка" value={draft.notes} onChange={set('notes')} wide area />
-      </div>
+      <EditFields draft={draft} set={set} />
       {data.curation.aliases.length > 0 ? (
         <p className="admin-note">Другие названия: {data.curation.aliases.join(', ')}</p>
       ) : null}
-      {error ? (
-        <p role="alert" className="admin-companies-flag">
-          {error}
-        </p>
-      ) : null}
+      <ErrorLine text={error} />
       <div className="admin-companies-actions">
-        <button type="button" className="admin-btn" disabled={!dirty || busy} onClick={() => run(() => patchCompany(key, patch))}>
-          Сохранить
-        </button>
-        <button
-          type="button"
-          className="admin-btn is-secondary"
+        <Btn
+          primary
+          label="Сохранить"
+          disabled={Object.keys(patch).length === 0 || busy}
+          onClick={() => run(() => patchCompany(key, patch))}
+        />
+        <Btn
+          label={hidden ? 'Показать компанию' : 'Скрыть компанию'}
           disabled={busy}
-          onClick={() => run(() => patchCompany(key, { status: hidden ? 'active' : 'hidden' }))}
-        >
-          {hidden ? 'Показать компанию' : 'Скрыть компанию'}
-        </button>
+          onClick={() => run(() => patchCompany(key, toggle))}
+        />
       </div>
-      {hidden ? <p className="admin-note">Компания скрыта: её вакансии не показываются кандидатам.</p> : null}
+      {hidden ? (
+        <p className="admin-note">Компания скрыта: её вакансии не показываются кандидатам.</p>
+      ) : null}
       <ApplyProgress data={data} />
-      <EditHistory data={data} busy={busy} onRevert={(id) => run(() => revertCompanyEdit(key, id))} />
+      <EditHistory
+        data={data}
+        busy={busy}
+        onRevert={(id) => run(() => revertCompanyEdit(key, id))}
+      />
     </section>
   );
 }

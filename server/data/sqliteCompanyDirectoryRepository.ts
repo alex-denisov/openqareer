@@ -68,7 +68,7 @@ interface RawDirectoryRow {
 
 export type CompanyDirectoryRepoOptions =
   | DatabaseSync
-  | { databasePath: string; autoSeed?: boolean };
+  | { databasePath: string; autoSeed?: boolean; encryptionKey?: Buffer };
 
 const UPSERT_COMPANY_SQL = `
   INSERT INTO ${COMPANY_DIRECTORY_TABLE} (
@@ -179,6 +179,7 @@ export class SqliteCompanyDirectoryRepository {
         mkdirSync(dirname(options.databasePath), { recursive: true });
       }
       this.database = new DatabaseSync(options.databasePath);
+      this.encryptionKey = options.encryptionKey;
       this.ownsDatabase = true;
       this.database.exec('PRAGMA journal_mode = WAL;');
       applySqliteBusyTimeout(this.database);

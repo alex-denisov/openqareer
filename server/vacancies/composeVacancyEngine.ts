@@ -188,10 +188,7 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
         }
       : {}),
     // Во время паузы бюджета LinkedIn-источники не занимают места в волне (B622).
-    holdSource: holdSwitchedOff(
-      options.linkedinBudget ? holdDuringLinkedinPause(options.linkedinBudget) : () => false,
-      new SwitchedOffCache(() => readSwitchedOffSources(options.databasePath)),
-    ),
+    holdSource: holdForWorker(options),
     fetcher: options.fetcher ?? buildFetcher(options, hhCrawlCoordinator, poolJobs.read),
     pool,
     // Право обхода спрашивается у самой площадки, а не берётся из записи,
@@ -206,10 +203,8 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
     ...(options.recluster ? { recluster: options.recluster } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
   });
-  // B817: the admin's switch-off survives a restart and shows in the list.
-  for (const id of readSwitchedOffSources(options.databasePath)) {
-    if (engine.getSource(id)) engine.toggleSource(id, false);
-  }
+  // The worker holds sources dynamically (no restart needed to switch one back on); only the HTTP list is set here.
+  if (!options.registerRequestedAts) applyPersistedSwitches(engine, options.databasePath);
   return {
     engine,
     pool,
@@ -224,6 +219,24 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
 }
 
 const LINKEDIN_GUEST_SOURCE_ID = 'src-linkedin-guest';
+
+/** B817: the admin's switch-off survives a restart and shows in the list. */
+function applyPersistedSwitches(engine: MultiSourceVacancyEngine, databasePath: string): void {
+  try {
+    for (const id of readSwitchedOffSources(databasePath)) {
+      if (engine.getSource(id)) engine.toggleSource(id, false);
+    }
+  } catch {
+    // The list shows the source as on until the next start; the worker's hold does not depend on it.
+  }
+}
+
+function holdForWorker(options: ComposeVacancyEngineOptions) {
+  return holdSwitchedOff(
+    options.linkedinBudget ? holdDuringLinkedinPause(options.linkedinBudget) : () => false,
+    new SwitchedOffCache(() => readSwitchedOffSources(options.databasePath)),
+  );
+}
 
 /** B817: a source the admin switched off (or of a hidden company) is not read, in either process. */
 export function holdSwitchedOff(

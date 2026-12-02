@@ -37,7 +37,8 @@ describe('B817 admin address guard (SSRF)', () => {
     const result = await fetchGuarded(new URL('https://a.example.com/'), {
       signal: new AbortController().signal,
       resolve: async (host) => host !== '169.254.169.254',
-      fetchImpl: async () => new Response(null, { status: 302, headers: { location: hops[(n += 1) % 2] } }),
+      fetchImpl: async () =>
+        new Response(null, { status: 302, headers: { location: hops[(n += 1) % 2] } }),
     });
     expect(result.ok).toBe(false);
   });
@@ -56,9 +57,19 @@ describe('B817 admin address guard (SSRF)', () => {
   });
 
   it('recognises platform and board id from the address', () => {
-    expect(detectLink(new URL('https://boards.greenhouse.io/acme'))).toEqual({ type: 'ats', platform: 'greenhouse', boardId: 'acme' });
-    expect(detectLink(new URL('https://www.linkedin.com/jobs/search/?f_C=1234'))).toMatchObject({ type: 'linkedin', boardId: '1234' });
-    expect(detectLink(new URL('https://hh.ru/employer/555'))).toMatchObject({ type: 'hh', boardId: '555' });
+    expect(detectLink(new URL('https://boards.greenhouse.io/acme'))).toEqual({
+      type: 'ats',
+      platform: 'greenhouse',
+      boardId: 'acme',
+    });
+    expect(detectLink(new URL('https://www.linkedin.com/jobs/search/?f_C=1234'))).toMatchObject({
+      type: 'linkedin',
+      boardId: '1234',
+    });
+    expect(detectLink(new URL('https://hh.ru/employer/555'))).toMatchObject({
+      type: 'hh',
+      boardId: '555',
+    });
     expect(detectLink(new URL('https://acme.com/careers')).type).toBe('site');
   });
 });

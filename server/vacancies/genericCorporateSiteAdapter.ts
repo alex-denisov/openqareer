@@ -250,6 +250,7 @@ export {
   type DetectedAtsProvider,
 } from './embeddedAtsDetector';
 import { detectEmbeddedAts, type DetectedAts } from './embeddedAtsDetector';
+import { fetchPageText } from '../companyDirectory/curation/adminUrl';
 import { fetchEmbeddedAtsBoard } from './embeddedAtsBoardFetch';
 
 async function fetchWorkdayAts(
@@ -594,6 +595,18 @@ async function fetchFromAtsProvider(
   }
 }
 
+/** B817: an address typed by an admin is re-checked on every read (public hosts on every hop, no stealth fallback). */
+async function fetchAdminAddress(targetUrl: string): Promise<string> {
+  try {
+    const page = await withRequestTimeout(CORPORATE_FETCH_TIMEOUT_MS, (signal) =>
+      fetchPageText(new URL(targetUrl), { signal }),
+    );
+    return 'html' in page && page.status < 400 ? page.html : '';
+  } catch {
+    return '';
+  }
+}
+
 async function fetchCorporateHtml(
   targetUrl: string,
   fetchStealth?: typeof fetchWithStealthFallback,
@@ -700,7 +713,11 @@ async function readGenericCorporateVacancies(
     }
   }
 
-  const html = fetchHtml ? await fetchHtml(targetUrl) : await fetchCorporateHtml(targetUrl, fetchStealth);
+  const html = fetchHtml
+    ? await fetchHtml(targetUrl)
+    : source.id.startsWith('src-admin-')
+      ? await fetchAdminAddress(targetUrl)
+      : await fetchCorporateHtml(targetUrl, fetchStealth);
   if (!html) return [];
 
   const fromHtml = await readVacanciesFromHtml(html, source, observedAt);

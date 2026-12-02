@@ -10,9 +10,15 @@ const OLD = '12jlkfsk';
 const NEW = 'Orion Global Solutions';
 const NOW = Date.parse('2026-12-02T10:00:00Z');
 
-function setup(): { db: DatabaseSync; wants: SqliteCandidateCompanyWantsRepository; auto: SqliteCandidateAutomationRepository } {
+function setup(): {
+  db: DatabaseSync;
+  wants: SqliteCandidateCompanyWantsRepository;
+  auto: SqliteCandidateAutomationRepository;
+} {
   const db = new DatabaseSync(':memory:');
-  db.exec("CREATE TABLE candidates (id TEXT PRIMARY KEY); INSERT INTO candidates VALUES ('c1'), ('c2');");
+  db.exec(
+    "CREATE TABLE candidates (id TEXT PRIMARY KEY); INSERT INTO candidates VALUES ('c1'), ('c2');",
+  );
   const wants = new SqliteCandidateCompanyWantsRepository(db, KEY);
   const auto = new SqliteCandidateAutomationRepository(db, KEY);
   return { db, wants, auto };
@@ -34,7 +40,11 @@ describe('B817 candidate data follows a rename', () => {
     wants.setNextStep('c1', oldKey, 'написать рекрутеру', '2026-12-10');
     expect(run(db)).toMatchObject({ wants: 1, merged: 0 });
     expect(wants.get('c1', oldKey)).toBeNull();
-    expect(wants.get('c1', newKey)).toMatchObject({ companyName: NEW, nextStep: 'написать рекрутеру', nextStepDueAt: '2026-12-10' });
+    expect(wants.get('c1', newKey)).toMatchObject({
+      companyName: NEW,
+      nextStep: 'написать рекрутеру',
+      nextStepDueAt: '2026-12-10',
+    });
   });
 
   it('merges two «Хочу» into one holding both next steps and the earlier date', () => {
@@ -47,14 +57,20 @@ describe('B817 candidate data follows a rename', () => {
     wants.setNextStep('c1', newKey, 'шаг Б', '2026-12-05');
     expect(run(db)).toMatchObject({ wants: 1, merged: 1 });
     expect(wants.list('c1')).toHaveLength(1);
-    expect(wants.get('c1', newKey)).toMatchObject({ nextStep: 'шаг А\n\nшаг Б', nextStepDueAt: '2026-12-05' });
+    expect(wants.get('c1', newKey)).toMatchObject({
+      nextStep: 'шаг А\n\nшаг Б',
+      nextStepDueAt: '2026-12-05',
+    });
   });
 
   it('keeps the auto-apply ban: the new name is added and the old one stays', () => {
     const { db, auto } = setup();
     auto.addStopCompany('c1', OLD, 'manual');
     run(db);
-    const names = auto.listStopCompanies('c1').map((s) => s.company).sort();
+    const names = auto
+      .listStopCompanies('c1')
+      .map((s) => s.company)
+      .sort();
     expect(names).toEqual([OLD, NEW].sort());
     expect(auto.listStopCompanyKeys('c1').has('orion global solutions')).toBe(true);
     expect(auto.listStopCompanyKeys('c1').has(OLD)).toBe(true);
@@ -89,10 +105,23 @@ describe('B817 candidate data follows a rename', () => {
     db.exec('BEGIN IMMEDIATE');
     revertCandidateRename(db, 9, NEW);
     db.exec('COMMIT');
-    expect(wants.get('c1', oldKey)).toMatchObject({ companyName: OLD, nextStep: 'шаг А', nextStepDueAt: '2026-12-20' });
-    expect(wants.get('c1', newKey)).toMatchObject({ companyName: NEW, nextStep: 'шаг Б', nextStepDueAt: '2026-12-05' });
+    expect(wants.get('c1', oldKey)).toMatchObject({
+      companyName: OLD,
+      nextStep: 'шаг А',
+      nextStepDueAt: '2026-12-20',
+    });
+    expect(wants.get('c1', newKey)).toMatchObject({
+      companyName: NEW,
+      nextStep: 'шаг Б',
+      nextStepDueAt: '2026-12-05',
+    });
     expect(wants.listDismissedContactProposals('c2').has(newKey)).toBe(false);
-    expect(auto.listStopCompanies('c1').map((s) => s.company)).toEqual([OLD]);
+    expect(
+      auto
+        .listStopCompanies('c1')
+        .map((s) => s.company)
+        .sort(),
+    ).toEqual([OLD, NEW].sort());
   });
 
   it('the journal and the database hold no plain text of a next step', () => {

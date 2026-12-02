@@ -435,7 +435,10 @@ function createCandidateRepositories(options: BuildAppOptions) {
       new SqliteCandidateActionRepository({ databasePath: config.databasePath }),
     companyDirectoryRepo:
       options.companyDirectoryRepo ??
-      new SqliteCompanyDirectoryRepository({ databasePath: config.databasePath }),
+      new SqliteCompanyDirectoryRepository({
+        databasePath: config.databasePath,
+        encryptionKey: config.dataEncryptionKey,
+      }),
   };
 }
 
@@ -494,6 +497,7 @@ function assembleRouteDeps(
     ...(matchedPoolPrecompute ? { matchedPoolPrecompute } : {}),
     ...(options.vacancyDemand ? { vacancyDemand: options.vacancyDemand } : {}), ...(options.smmTelegram ? { smmTelegram: options.smmTelegram } : {}), ...(options.skillNameTranslator ? { skillNameTranslator: options.skillNameTranslator } : {}),
     ...services,
+    hostResolver: options.hostResolver,
   };
 }
 
@@ -680,8 +684,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     titleParseStore: options.titleParseStore,
   });
   const deps = withPrecomputedFit(assembleRouteDeps(options, services));
-  deps.hostResolver = options.hostResolver;
-  deps.companyDirectoryRepo?.useEncryptionKey(config.dataEncryptionKey);
   deps.vacancyMechanics = new VacancyMechanicsRuntime(config.databasePath, config.dataEncryptionKey, currentVacancyFitProfileValidator(candidateStore));
   deps.bulkLlmRuntime =
     options.bulkLlmRuntime ?? createBulkLlmRuntime({ databasePath: config.databasePath });

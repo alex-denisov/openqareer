@@ -18,14 +18,13 @@ const SWITCHED_OFF_SQL = `
   UNION
   SELECT 'src-company-li-' || company_key FROM company_directory WHERE status = 'hidden'`;
 
+/** Throws when the read fails: the caller keeps the last good set instead of treating a lock as «nothing is off». */
 export function readSwitchedOffSources(path: string): ReadonlySet<string> {
   let database: DatabaseSync | undefined;
   try {
     database = new DatabaseSync(path, { readOnly: true });
     const rows = database.prepare(SWITCHED_OFF_SQL).all() as unknown as { source_id: string }[];
     return new Set(rows.map((row) => row.source_id));
-  } catch {
-    return new Set();
   } finally {
     database?.close();
   }
@@ -46,7 +45,11 @@ export class SwitchedOffCache {
   has(sourceId: string): boolean {
     const at = this.now();
     if (at - this.readAt >= SWITCH_CACHE_MS) {
-      this.ids = this.read();
+      try {
+        this.ids = this.read();
+      } catch {
+        // Keep the last good set; retry on the next call after a short pause.
+      }
       this.readAt = at;
     }
     return this.ids.has(sourceId);

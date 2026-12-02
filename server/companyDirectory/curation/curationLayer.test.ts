@@ -9,7 +9,10 @@ import { SqliteCompanyDirectoryRepository } from '../../data/sqliteCompanyDirect
 import { importRepoChunk, parseRepoBoards } from '../freehire/freehireRepoImport';
 import { importCompany, loadDirectoryIndex } from '../freehire/freehireImport';
 import { LinkedinOrgStore } from '../linkedinOrg/linkedinOrgStore';
-import { resolveCompanyFromAggregator, updateCompanySiteFromAggregator } from '../placement/aggregatorCompanyResolve';
+import {
+  resolveCompanyFromAggregator,
+  updateCompanySiteFromAggregator,
+} from '../placement/aggregatorCompanyResolve';
 import { adoptBoardCompany } from '../placement/directoryFromBoards';
 import { recordCompanyPlacements } from '../placement/placementWriter';
 import { PLACEMENT_TABLES } from '../placement/placementSchema';
@@ -39,7 +42,11 @@ function override(d: DatabaseSync, field: string, value: string | null): void {
 }
 
 const field = (d: DatabaseSync, column: string): unknown =>
-  (d.prepare(`SELECT ${column} AS v FROM company_directory WHERE company_key = 'acme'`).get() as { v: unknown }).v;
+  (
+    d.prepare(`SELECT ${column} AS v FROM company_directory WHERE company_key = 'acme'`).get() as {
+      v: unknown;
+    }
+  ).v;
 
 describe('B817 edit layer beats every writer', () => {
   it('upsertCompany and upsertBatch keep the edited name and cleared field', () => {
@@ -47,7 +54,11 @@ describe('B817 edit layer beats every writer', () => {
     override(d, 'company_name', 'Orion Global Solutions');
     override(d, 'careers_url', null);
     const repo = new SqliteCompanyDirectoryRepository(d);
-    const record = { ...repo.getCompany('acme')!, companyName: '12jlkfsk', careersUrl: 'https://x.test/c' };
+    const record = {
+      ...repo.getCompany('acme')!,
+      companyName: '12jlkfsk',
+      careersUrl: 'https://x.test/c',
+    };
     repo.upsertCompany(record);
     expect(field(d, 'company_name')).toBe('Orion Global Solutions');
     expect(field(d, 'careers_url')).toBeNull();
@@ -109,14 +120,24 @@ describe('B817 edit layer beats every writer', () => {
   it('site discovery write and careers prune keep an edited careers page', () => {
     const d = db();
     override(d, 'careers_url', 'https://acme.com/jobs');
-    writeDiscovery(d, { companyKey: 'acme', careersUrl: 'https://acme.com/other', evidence: {} }, NOW.toISOString());
+    writeDiscovery(
+      d,
+      { companyKey: 'acme', careersUrl: 'https://acme.com/other', evidence: {} },
+      NOW.toISOString(),
+    );
     expect(field(d, 'careers_url')).toBe('https://acme.com/jobs');
     d.exec(`CREATE TABLE vacancy_source_state (source_id TEXT PRIMARY KEY, last_status TEXT, last_error_message TEXT,
       items_found_total INTEGER, observations TEXT)`);
     d.prepare(
       `INSERT INTO vacancy_source_state VALUES ('src-company-site-acme', 'error', 'vacancy_source_unreachable: 403', 0, ?)`,
     ).run(
-      JSON.stringify({ firstReadingAt: '2026-11-01T00:00:00Z', lastNonEmptyReadingAt: null, windowReadings: 5, consecutiveEmptyReadings: 0, census: null }),
+      JSON.stringify({
+        firstReadingAt: '2026-11-01T00:00:00Z',
+        lastNonEmptyReadingAt: null,
+        windowReadings: 5,
+        consecutiveEmptyReadings: 0,
+        census: null,
+      }),
     );
     new CareersPrune(d, { now: () => NOW.getTime() }).step();
     expect(field(d, 'careers_url')).toBe('https://acme.com/jobs');
@@ -126,7 +147,11 @@ describe('B817 edit layer beats every writer', () => {
     const d = db();
     override(d, 'linkedin_org_id', null);
     const store = new LinkedinOrgStore(d);
-    store.record('acme', { status: 'resolved', reason: 'ok', slug: 'acme', orgId: '123' } as never, NOW);
+    store.record(
+      'acme',
+      { status: 'resolved', reason: 'ok', slug: 'acme', orgId: '123' } as never,
+      NOW,
+    );
     expect(field(d, 'linkedin_org_id')).toBeNull();
   });
 
@@ -135,8 +160,15 @@ describe('B817 edit layer beats every writer', () => {
     d.prepare(
       `INSERT INTO company_field_override (company_key, field, value, actor, created_at) VALUES ('boardco', 'company_name', 'Orion', 'admin', 1)`,
     ).run();
-    adoptBoardCompany(d, { sourceId: 'src-company-site-boardco', slug: 'boardco', type: 'employer_site' } as never, NOW.toISOString(), 'Slug');
-    const row = d.prepare("SELECT company_name AS n FROM company_directory WHERE company_key LIKE 'boardco%'").get() as { n: string } | undefined;
+    adoptBoardCompany(
+      d,
+      { sourceId: 'src-company-site-boardco', slug: 'boardco', type: 'employer_site' } as never,
+      NOW.toISOString(),
+      'Slug',
+    );
+    const row = d
+      .prepare("SELECT company_name AS n FROM company_directory WHERE company_key LIKE 'boardco%'")
+      .get() as { n: string } | undefined;
     expect(row === undefined || row.n === 'Orion').toBe(true);
   });
 });
@@ -154,9 +186,23 @@ describe('B817 rejected links are not recreated', () => {
     const d = db();
     reject(d, 'https://acme.com/jobs');
     reject(d, '', 'greenhouse', 'acme');
-    recordCompanyPlacements(d, 'acme', { boards: [{ provider: 'greenhouse', slug: 'acme' }], siteUrl: 'https://acme.com/jobs/', discoveredBy: 'freehire' }, 1);
+    recordCompanyPlacements(
+      d,
+      'acme',
+      {
+        boards: [{ provider: 'greenhouse', slug: 'acme' }],
+        siteUrl: 'https://acme.com/jobs/',
+        discoveredBy: 'freehire',
+      },
+      1,
+    );
     expect(count(d)).toBe(0);
-    recordCompanyPlacements(d, 'acme', { boards: [{ provider: 'lever', slug: 'acme' }], discoveredBy: 'freehire' }, 1);
+    recordCompanyPlacements(
+      d,
+      'acme',
+      { boards: [{ provider: 'lever', slug: 'acme' }], discoveredBy: 'freehire' },
+      1,
+    );
     expect(count(d)).toBe(1);
   });
 });
@@ -176,7 +222,13 @@ describe('B817 scripts/company_directory/sync_remote.cjs', () => {
       `INSERT INTO company_field_override (company_key, field, value, actor, created_at) VALUES ('acme', 'company_name', 'Orion', 'admin', 1)`,
     ).run();
     d.close();
-    const row = { companyKey: 'acme', companyName: 'slug', sourceType: 'ats_direct', createdAt: 'x', updatedAt: 'y' };
+    const row = {
+      companyKey: 'acme',
+      companyName: 'slug',
+      sourceType: 'ats_direct',
+      createdAt: 'x',
+      updatedAt: 'y',
+    };
     const run = spawnSync(process.execPath, ['scripts/company_directory/sync_remote.cjs'], {
       input: `${JSON.stringify(row)}\n`,
       env: { ...process.env, DB: file, PRUNE: '1' },
@@ -184,7 +236,9 @@ describe('B817 scripts/company_directory/sync_remote.cjs', () => {
     });
     expect(run.status).toBe(0);
     const after = new DatabaseSync(file);
-    const result = after.prepare("SELECT company_name AS n FROM company_directory WHERE company_key = 'acme'").get() as { n: string };
+    const result = after
+      .prepare("SELECT company_name AS n FROM company_directory WHERE company_key = 'acme'")
+      .get() as { n: string };
     after.close();
     rmSync(dir, { recursive: true, force: true });
     expect(result.n).toBe('Orion');

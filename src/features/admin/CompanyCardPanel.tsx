@@ -63,7 +63,17 @@ function LinkMore({ link }: { link: CardLink }) {
   );
 }
 
-function LinkRow({ link, now, companyKey, onChanged }: { link: CardLink; now: number; companyKey: string; onChanged: () => void }) {
+function LinkRow({
+  link,
+  now,
+  companyKey,
+  onChanged,
+}: {
+  link: CardLink;
+  now: number;
+  companyKey: string;
+  onChanged: () => void;
+}) {
   const where = [link.platform, link.boardId].filter(Boolean).join(' · ');
   return (
     <li className="admin-companies-link">
@@ -99,7 +109,15 @@ function LinkRow({ link, now, companyKey, onChanged }: { link: CardLink; now: nu
   );
 }
 
-export function CompanyCardPanel({ data, now, onChanged }: { data: CompanyCardData; now: number; onChanged: () => void }) {
+export function CompanyCardPanel({
+  data,
+  now,
+  onChanged,
+}: {
+  data: CompanyCardData;
+  now: number;
+  onChanged: () => void;
+}) {
   const c = data.company;
   return (
     <div className="admin-companies-card">
@@ -124,12 +142,22 @@ export function CompanyCardPanel({ data, now, onChanged }: { data: CompanyCardDa
       ) : (
         <ul className="admin-companies-links">
           {data.links.map((link) => (
-            <LinkRow key={link.placementId} link={link} now={now} companyKey={c.companyKey} onChanged={onChanged} />
+            <LinkRow
+              key={link.placementId}
+              link={link}
+              now={now}
+              companyKey={c.companyKey}
+              onChanged={onChanged}
+            />
           ))}
         </ul>
       )}
       <AddLinkForm companyKey={c.companyKey} onChanged={onChanged} />
-      <CompanyEditPanel key={`${c.companyKey}:${data.computedAt}`} data={data} onChanged={onChanged} />
+      <CompanyEditPanel
+        key={`${c.companyKey}:${data.curation.edits.length}`}
+        data={data}
+        onChanged={onChanged}
+      />
     </div>
   );
 }

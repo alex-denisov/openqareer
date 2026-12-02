@@ -1,11 +1,20 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AuthPrincipal } from '../auth/authService';
-import { detectLink, checkAdminUrl, type DetectedLink } from '../companyDirectory/curation/adminUrl';
+import {
+  detectLink,
+  checkAdminUrl,
+  type DetectedLink,
+} from '../companyDirectory/curation/adminUrl';
 import type { CompanyCuration } from '../companyDirectory/curation/companyCuration';
-import { CurationError, type Actor, type CompanyPatch } from '../companyDirectory/curation/companyFields';
+import {
+  CurationError,
+  type Actor,
+  type CompanyPatch,
+} from '../companyDirectory/curation/companyFields';
 import type { NewLink } from '../companyDirectory/curation/linkEdits';
 import type { LinkType } from '../companyDirectory/adminCompanies/companyLinks';
 import { CheckRateLimiter, checkLinkNow } from '../companyDirectory/curation/linkCheck';
+import { isAdminRole } from '../../shared/roleMatrix';
 import { requireAdminMutation } from './adminAuth';
 import { sendError, withDeps } from './helpers';
 import type { RouteDeps } from './deps';
@@ -23,7 +32,26 @@ import {
  * B817 stage 2: edits of a company and its links. Permission and CSRF as for
  * the rest of the pool admin; every edit goes to the admin journal.
  */
-const HTTP_FOR: Readonly<Record<CurationError['code'], number>> = { not_found: 404, bad_request: 400, conflict: 409 };
+const HTTP_FOR: Readonly<Record<CurationError['code'], number>> = {
+  not_found: 404,
+  bad_request: 400,
+  conflict: 409,
+};
+
+/** Career partners may hold the pool permission, but editing companies and candidate data is for administrators. */
+function adminOnly(
+  deps: RouteDeps,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): AuthPrincipal | null {
+  const principal = requireAdminMutation(deps, request, reply);
+  if (!principal) return null;
+  if (!isAdminRole(principal.role)) {
+    sendError(reply, request, 403, 'forbidden', 'Недостаточно прав для этого действия.', false);
+    return null;
+  }
+  return principal;
+}
 
 function curationOf(deps: RouteDeps): CompanyCuration | null {
   return deps.companyDirectoryRepo?.curation() ?? null;
@@ -33,13 +61,27 @@ function actorOf(principal: AuthPrincipal): Actor {
   return { id: principal.userId, name: principal.username };
 }
 
-function audit(deps: RouteDeps, principal: AuthPrincipal, action: string, companyKey: string, detail: Record<string, unknown>): void {
+function audit(
+  deps: RouteDeps,
+  principal: AuthPrincipal,
+  action: string,
+  companyKey: string,
+  detail: Record<string, unknown>,
+): void {
   deps.authService.recordAdminAction?.({
     actor: principal,
     action,
     subjectUsername: companyKey,
     detail: JSON.stringify(detail).slice(0, 1500),
   });
+}
+
+function safeHost(raw: string): string {
+  try {
+    return new URL(/^[a-z]+:/i.test(raw) ? raw : `https://${raw}`).hostname;
+  } catch {
+    return '';
+  }
 }
 
 function fail(reply: FastifyReply, request: FastifyRequest, error: unknown): FastifyReply {
@@ -55,33 +97,57 @@ interface Ready {
 }
 
 function ready(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply): Ready | null {
-  const principal = requireAdminMutation(deps, request, reply);
+  const principal = adminOnly(deps, request, reply);
   if (!principal) return null;
   const curation = curationOf(deps);
   if (!curation) {
-    sendError(reply, request, 503, 'directory_unavailable', 'Справочник компаний недоступен.', true);
+    sendError(
+      reply,
+      request,
+      503,
+      'directory_unavailable',
+      'Справочник компаний недоступен.',
+      true,
+    );
     return null;
   }
   return { principal, curation };
 }
 
-async function validatedWebsite(deps: RouteDeps, patch: CompanyPatch): Promise<string | null> {
-  if (!patch.websiteUrl) return null;
+async function validatedWebsite(
+  deps: RouteDeps,
+  patch: CompanyPatch,
+): Promise<{ error: string } | { patch: CompanyPatch }> {
+  if (!patch.websiteUrl) return { patch };
   const checked = await checkAdminUrl(patch.websiteUrl, deps.hostResolver);
-  return checked.ok ? null : checked.reason;
+  return checked.ok
+    ? { patch: { ...patch, websiteUrl: checked.url.href } }
+    : { error: checked.reason };
 }
 
 async function handlePatch(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) {
   const ctx = ready(deps, request, reply);
   if (!ctx) return;
   const { companyKey } = adminCompanyKeyParamsSchema.parse(request.params ?? {});
-  const patch = adminCompanyPatchSchema.parse(request.body ?? {}) as CompanyPatch;
-  const bad = await validatedWebsite(deps, patch);
-  if (bad) return sendError(reply, request, 400, 'bad_request', bad, false, { websiteUrl: bad });
+  const parsed = adminCompanyPatchSchema.parse(request.body ?? {}) as CompanyPatch;
+  const checked = await validatedWebsite(deps, parsed);
+  if ('error' in checked) {
+    return sendError(reply, request, 400, 'bad_request', checked.error, false, {
+      websiteUrl: checked.error,
+    });
+  }
+  const patch = checked.patch;
   try {
     const changes = ctx.curation.editFields(companyKey, patch, actorOf(ctx.principal));
-    audit(deps, ctx.principal, 'company.edit', companyKey, { fields: changes.map((c) => c.field) });
-    return { data: { changed: changes.map((c) => ({ field: c.field, editId: c.editId })) }, meta: { requestId: request.id } };
+    const rename = changes.find((c) => c.field === 'company_name');
+    audit(deps, ctx.principal, 'company.edit', companyKey, {
+      fields: changes.map((c) => c.field),
+      ...(rename ? { renamedFrom: rename.before, renamedTo: rename.after } : {}),
+    });
+    return {
+      data: { changed: changes.map((c) => ({ field: c.field, editId: c.editId })) },
+      meta: { requestId: request.id },
+    };
   } catch (error) {
     return fail(reply, request, error);
   }
@@ -101,7 +167,13 @@ async function toNewLink(deps: RouteDeps, input: LinkInput): Promise<NewLink | s
   if (input.type === 'ats' && !(detected.type === 'ats' && detected.boardId)) {
     return 'Не удалось распознать платформу найма по этому адресу.';
   }
-  return { type: input.type, url: checked.url.href, detected, polled: input.polled, comment: input.comment };
+  return {
+    type: input.type,
+    url: checked.url.href,
+    detected,
+    polled: input.polled,
+    comment: input.comment,
+  };
 }
 
 async function handleLinkAdd(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) {
@@ -110,10 +182,15 @@ async function handleLinkAdd(deps: RouteDeps, request: FastifyRequest, reply: Fa
   const { companyKey } = adminCompanyKeyParamsSchema.parse(request.params ?? {});
   const body = adminCompanyLinkCreateSchema.parse(request.body ?? {});
   const link = await toNewLink(deps, { ...body, comment: body.comment ?? null });
-  if (typeof link === 'string') return sendError(reply, request, 400, 'bad_request', link, false, { url: link });
+  if (typeof link === 'string')
+    return sendError(reply, request, 400, 'bad_request', link, false, { url: link });
   try {
     const ref = ctx.curation.addLink(companyKey, link, actorOf(ctx.principal));
-    audit(deps, ctx.principal, 'company.link.add', companyKey, { type: link.type, url: link.url, polled: link.polled });
+    audit(deps, ctx.principal, 'company.link.add', companyKey, {
+      type: link.type,
+      url: link.url,
+      polled: link.polled,
+    });
     return reply.code(201).send({ data: ref, meta: { requestId: request.id } });
   } catch (error) {
     return fail(reply, request, error);
@@ -128,14 +205,31 @@ async function handleLinkPatch(deps: RouteDeps, request: FastifyRequest, reply: 
   const actor = actorOf(ctx.principal);
   try {
     if (body.url !== undefined) {
-      const link = await toNewLink(deps, { type: body.type ?? 'site', url: body.url, polled: body.polled ?? true, comment: body.comment ?? null });
-      if (typeof link === 'string') return sendError(reply, request, 400, 'bad_request', link, false, { url: link });
+      const link = await toNewLink(deps, {
+        type: body.type as LinkType,
+        url: body.url,
+        polled: body.polled ?? true,
+        comment: body.comment ?? null,
+      });
+      if (typeof link === 'string')
+        return sendError(reply, request, 400, 'bad_request', link, false, { url: link });
       const ref = ctx.curation.replaceLink(companyKey, placementId, link, actor);
-      audit(deps, ctx.principal, 'company.link.replace', companyKey, { type: link.type, url: link.url });
+      audit(deps, ctx.principal, 'company.link.replace', companyKey, {
+        type: link.type,
+        url: link.url,
+      });
       return { data: ref, meta: { requestId: request.id } };
     }
-    const editId = ctx.curation.setLink(companyKey, placementId, { polled: body.polled, comment: body.comment }, actor);
-    audit(deps, ctx.principal, 'company.link.update', companyKey, { placementId, polled: body.polled });
+    const editId = ctx.curation.setLink(
+      companyKey,
+      placementId,
+      { polled: body.polled, comment: body.comment },
+      actor,
+    );
+    audit(deps, ctx.principal, 'company.link.update', companyKey, {
+      placementId,
+      polled: body.polled,
+    });
     return { data: { editId }, meta: { requestId: request.id } };
   } catch (error) {
     return fail(reply, request, error);
@@ -174,16 +268,30 @@ let checksRunning = 0;
 
 /** «Проверить сейчас»: reads the address, writes nothing, works before the link is saved. */
 async function handleLinkCheck(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) {
-  const principal = requireAdminMutation(deps, request, reply);
+  const principal = adminOnly(deps, request, reply);
   if (!principal) return;
   const body = adminLinkCheckSchema.parse(request.body ?? {});
-  if (!checkLimiter.allow(principal.userId) || checksRunning >= MAX_PARALLEL_CHECKS) {
-    return sendError(reply, request, 429, 'rate_limited', 'Слишком много проверок подряд. Подождите минуту.', true);
+  if (checksRunning >= MAX_PARALLEL_CHECKS || !checkLimiter.allow(principal.userId)) {
+    return sendError(
+      reply,
+      request,
+      429,
+      'rate_limited',
+      'Слишком много проверок подряд. Подождите минуту.',
+      true,
+    );
   }
   checksRunning += 1;
   try {
     const outcome = await checkLinkNow(body.url, body.type, { resolve: deps.hostResolver });
-    if ('rejected' in outcome) return sendError(reply, request, 400, 'bad_request', outcome.rejected, false, { url: outcome.rejected });
+    if ('rejected' in outcome)
+      return sendError(reply, request, 400, 'bad_request', outcome.rejected, false, {
+        url: outcome.rejected,
+      });
+    audit(deps, principal, 'company.link.check', '', {
+      host: safeHost(body.url),
+      verdict: outcome.verdict,
+    });
     return { data: outcome, meta: { requestId: request.id } };
   } finally {
     checksRunning -= 1;

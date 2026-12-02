@@ -726,7 +726,8 @@ export const adminCompanyLinkPatchSchema = z
     comment: z.string().trim().max(1000).nullable().optional(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, 'Нет изменений.');
+  .refine((value) => Object.keys(value).length > 0, 'Нет изменений.')
+  .refine((value) => value.url === undefined || value.type !== undefined, 'Для нового адреса укажите тип ссылки.');
 
 export const adminCompanyLinkParamsSchema = z.object({
   companyKey: z.string().min(1).max(200),

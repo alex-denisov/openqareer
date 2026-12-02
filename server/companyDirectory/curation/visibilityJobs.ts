@@ -22,32 +22,50 @@ interface Job {
   source_id: string;
 }
 
-export function enqueueVisibility(db: DatabaseSync, companyKey: string, sourceId: string | null, now: number): void {
+export function enqueueVisibility(
+  db: DatabaseSync,
+  companyKey: string,
+  sourceId: string | null,
+  now: number,
+): void {
   const source = sourceId ?? '';
   const pending = db
-    .prepare("SELECT job_id FROM vacancy_visibility_job WHERE company_key = ? AND source_id = ? AND status = 'pending'")
+    .prepare(
+      "SELECT job_id FROM vacancy_visibility_job WHERE company_key = ? AND source_id = ? AND status = 'pending'",
+    )
     .get(companyKey, source) as { job_id: number } | undefined;
   if (pending) {
-    db.prepare('UPDATE vacancy_visibility_job SET updated_at = ? WHERE job_id = ?').run(now, pending.job_id);
+    db.prepare('UPDATE vacancy_visibility_job SET updated_at = ? WHERE job_id = ?').run(
+      now,
+      pending.job_id,
+    );
     return;
   }
-  db.prepare('INSERT INTO vacancy_visibility_job (company_key, source_id, created_at, updated_at) VALUES (?, ?, ?, ?)').run(companyKey, source, now, now);
+  db.prepare(
+    'INSERT INTO vacancy_visibility_job (company_key, source_id, created_at, updated_at) VALUES (?, ?, ?, ?)',
+  ).run(companyKey, source, now, now);
 }
 
 function companyHidden(db: DatabaseSync, key: string): boolean {
-  const row = db.prepare('SELECT status FROM company_directory WHERE company_key = ?').get(key) as { status: string } | undefined;
+  const row = db.prepare('SELECT status FROM company_directory WHERE company_key = ?').get(key) as
+    { status: string } | undefined;
   return row?.status === 'hidden';
 }
 
 /** True when the source must not show vacancies right now. */
 export function sourceMustHide(db: DatabaseSync, companyKey: string, sourceId: string): boolean {
   if (companyKey !== '' && companyHidden(db, companyKey)) return true;
-  const off = db.prepare('SELECT 1 AS hit FROM vacancy_source_switch WHERE source_id = ? AND polled = 0').get(sourceId);
+  const off = db
+    .prepare('SELECT 1 AS hit FROM vacancy_source_switch WHERE source_id = ? AND polled = 0')
+    .get(sourceId);
   if (off) return true;
   const placement = db
-    .prepare('SELECT p.company_key, a.polled FROM company_placement p LEFT JOIN company_link_admin a ON a.placement_id = p.placement_id WHERE p.source_id = ?')
+    .prepare(
+      'SELECT p.company_key, a.polled FROM company_placement p LEFT JOIN company_link_admin a ON a.placement_id = p.placement_id WHERE p.source_id = ?',
+    )
     .all(sourceId) as unknown as { company_key: string | null; polled: number | null }[];
-  if (companyKey !== '' && placement.length === 0 && !sourceId.startsWith('src-company-')) return true;
+  if (companyKey !== '' && placement.length === 0 && !sourceId.startsWith('src-company-'))
+    return true;
   return placement.length > 0 && placement.every((row) => row.polled === 0);
 }
 
@@ -56,20 +74,39 @@ const OWN_SOURCE = /^(ats-|src-admin-|src-company-|src-fh-)/;
 
 function sourcesOfCompany(db: DatabaseSync, key: string): string[] {
   const own = db
-    .prepare("SELECT source_id FROM company_placement WHERE company_key = ? AND source_id IS NOT NULL AND type <> 'aggregator'")
+    .prepare(
+      "SELECT source_id FROM company_placement WHERE company_key = ? AND source_id IS NOT NULL AND type <> 'aggregator'",
+    )
     .all(key) as unknown as { source_id: string }[];
-  const hidden = db.prepare('SELECT DISTINCT source_id FROM vacancy_hidden WHERE company_key = ?').all(key) as unknown as { source_id: string }[];
+  const hidden = db
+    .prepare('SELECT DISTINCT source_id FROM vacancy_hidden WHERE company_key = ?')
+    .all(key) as unknown as { source_id: string }[];
   const earlier = hidden.map((r) => r.source_id).filter((id) => OWN_SOURCE.test(id));
-  return [...new Set([...own.map((r) => r.source_id), `src-company-site-${key}`, `src-company-li-${key}`, ...earlier])];
+  return [
+    ...new Set([
+      ...own.map((r) => r.source_id),
+      `src-company-site-${key}`,
+      `src-company-li-${key}`,
+      ...earlier,
+    ]),
+  ];
 }
 
-function hideSource(db: DatabaseSync, ops: VisibilityOps, key: string, sourceId: string, now: number): number {
+function hideSource(
+  db: DatabaseSync,
+  ops: VisibilityOps,
+  key: string,
+  sourceId: string,
+  now: number,
+): number {
   const rows = db
     .prepare('SELECT id, url FROM vacancy_pool_index WHERE source_id = ? AND expired = 0 LIMIT ?')
     .all(sourceId, PORTION) as unknown as { id: string; url: string }[];
   if (rows.length === 0) return 0;
   // Journal first: a crash between the two steps leaves a harmless entry, never an unrecorded hidden vacancy.
-  const mark = db.prepare('INSERT OR REPLACE INTO vacancy_hidden (vacancy_id, company_key, source_id, hidden_at) VALUES (?, ?, ?, ?)');
+  const mark = db.prepare(
+    'INSERT OR REPLACE INTO vacancy_hidden (vacancy_id, company_key, source_id, hidden_at) VALUES (?, ?, ?, ?)',
+  );
   for (const row of rows) mark.run(row.id, key, sourceId, now);
   ops.retire(rows);
   return rows.length;
@@ -84,7 +121,9 @@ function hideLinked(db: DatabaseSync, ops: VisibilityOps, key: string, now: numb
     )
     .all(key, PORTION) as unknown as { id: string; url: string; source_id: string }[];
   if (rows.length === 0) return 0;
-  const mark = db.prepare('INSERT OR REPLACE INTO vacancy_hidden (vacancy_id, company_key, source_id, hidden_at) VALUES (?, ?, ?, ?)');
+  const mark = db.prepare(
+    'INSERT OR REPLACE INTO vacancy_hidden (vacancy_id, company_key, source_id, hidden_at) VALUES (?, ?, ?, ?)',
+  );
   for (const row of rows) mark.run(row.id, key, row.source_id, now);
   ops.retire(rows);
   return rows.length;
@@ -92,7 +131,9 @@ function hideLinked(db: DatabaseSync, ops: VisibilityOps, key: string, now: numb
 
 function showSource(db: DatabaseSync, ops: VisibilityOps, sourceId: string, key: string): number {
   const rows = db
-    .prepare('SELECT vacancy_id FROM vacancy_hidden WHERE source_id = ? AND company_key = ? LIMIT ?')
+    .prepare(
+      'SELECT vacancy_id FROM vacancy_hidden WHERE source_id = ? AND company_key = ? LIMIT ?',
+    )
     .all(sourceId, key, PORTION) as unknown as { vacancy_id: string }[];
   if (rows.length === 0) return 0;
   ops.reinstate(rows.map((r) => r.vacancy_id));
@@ -102,7 +143,12 @@ function showSource(db: DatabaseSync, ops: VisibilityOps, sourceId: string, key:
 }
 
 /** Aggregator vacancies hidden with the company come back when it is shown again. */
-function showLinked(db: DatabaseSync, ops: VisibilityOps, key: string, ownSources: readonly string[]): number {
+function showLinked(
+  db: DatabaseSync,
+  ops: VisibilityOps,
+  key: string,
+  ownSources: readonly string[],
+): number {
   const rows = db
     .prepare(
       `SELECT vacancy_id FROM vacancy_hidden WHERE company_key = ?
@@ -135,22 +181,37 @@ function reconcile(db: DatabaseSync, ops: VisibilityOps, job: Job, now: number):
 }
 
 /** One portion of the oldest open job; `done` when no job is waiting. */
-export function visibilityStep(db: DatabaseSync, ops: VisibilityOps, now: () => number = Date.now): { done: boolean; processed: number } {
-  const hasTables = ['vacancy_pool_index', 'vacancy_company'].every((t) => db.prepare("SELECT 1 AS hit FROM sqlite_master WHERE type='table' AND name = ?").get(t));
+export function visibilityStep(
+  db: DatabaseSync,
+  ops: VisibilityOps,
+  now: () => number = Date.now,
+): { done: boolean; processed: number } {
+  const hasTables = ['vacancy_pool_index', 'vacancy_company'].every((t) =>
+    db.prepare("SELECT 1 AS hit FROM sqlite_master WHERE type='table' AND name = ?").get(t),
+  );
   if (!hasTables) return { done: true, processed: 0 };
-  const job = db.prepare("SELECT job_id, company_key, source_id FROM vacancy_visibility_job WHERE status IN ('pending','running') ORDER BY job_id LIMIT 1").get() as unknown as Job | undefined;
+  const job = db
+    .prepare(
+      "SELECT job_id, company_key, source_id FROM vacancy_visibility_job WHERE status IN ('pending','running') ORDER BY job_id LIMIT 1",
+    )
+    .get() as unknown as Job | undefined;
   if (!job) return { done: true, processed: 0 };
   // No transaction around `ops`: the engine writes through its own connection and would wait for ours.
-  const [hidden, shown] = reconcile(db, ops, job, now());
+  let counts: [number, number];
+  try {
+    counts = reconcile(db, ops, job, now());
+  } catch {
+    // Park the broken job so the others still run.
+    db.prepare(
+      "UPDATE vacancy_visibility_job SET status = 'failed', finished_at = ?1, updated_at = ?1 WHERE job_id = ?2",
+    ).run(now(), job.job_id);
+    return { done: false, processed: 0 };
+  }
+  const [hidden, shown] = counts;
   const finished = hidden + shown === 0;
-  db.prepare('UPDATE vacancy_visibility_job SET status = ?, hidden_done = hidden_done + ?, shown_done = shown_done + ?, updated_at = ?, finished_at = ? WHERE job_id = ?').run(
-    finished ? 'done' : 'running',
-    hidden,
-    shown,
-    now(),
-    finished ? now() : null,
-    job.job_id,
-  );
+  db.prepare(
+    'UPDATE vacancy_visibility_job SET status = ?, hidden_done = hidden_done + ?, shown_done = shown_done + ?, updated_at = ?, finished_at = ? WHERE job_id = ?',
+  ).run(finished ? 'done' : 'running', hidden, shown, now(), finished ? now() : null, job.job_id);
   return { done: false, processed: hidden + shown };
 }
 
@@ -161,7 +222,13 @@ export interface VisibilityProgress {
 
 /** For the card: jobs still open for the company (or its sources) and how many vacancies are hidden by the admin's decision. */
 export function visibilityProgress(db: DatabaseSync, companyKey: string): VisibilityProgress {
-  const open = db.prepare("SELECT COUNT(*) AS n FROM vacancy_visibility_job WHERE company_key = ? AND status IN ('pending','running')").get(companyKey) as { n: number };
-  const hidden = db.prepare('SELECT COUNT(*) AS n FROM vacancy_hidden WHERE company_key = ?').get(companyKey) as { n: number };
+  const open = db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM vacancy_visibility_job WHERE company_key = ? AND status IN ('pending','running')",
+    )
+    .get(companyKey) as { n: number };
+  const hidden = db
+    .prepare('SELECT COUNT(*) AS n FROM vacancy_hidden WHERE company_key = ?')
+    .get(companyKey) as { n: number };
   return { open: open.n, hiddenTotal: hidden.n };
 }

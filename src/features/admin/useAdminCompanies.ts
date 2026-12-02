@@ -105,6 +105,19 @@ function useCompaniesList(filters: CompanyListFilters) {
   return { list, now, onMore, onRetry };
 }
 
+/** While a rename or a show/hide job is running, the card re-reads itself so the progress moves. */
+function useProgressPoll(card: CardState, reload: () => void): void {
+  const busyJob =
+    card.status === 'ready' &&
+    ((card.card.curation.rename !== null && card.card.curation.rename.status !== 'done') ||
+      card.card.curation.visibility.open > 0);
+  useEffect(() => {
+    if (!busyJob) return undefined;
+    const timer = window.setTimeout(reload, PROGRESS_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [busyJob, card, reload]);
+}
+
 function useCompanyCard() {
   const [card, setCard] = useState<CardState>({ status: 'closed' });
   const request = useRef<AbortController | null>(null);
@@ -143,20 +156,12 @@ function useCompanyCard() {
     request.current = controller;
     getCompanyCard(key, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted && openKey.current === key) setCard({ status: 'ready', companyKey: key, card: data });
+        if (!controller.signal.aborted && openKey.current === key)
+          setCard({ status: 'ready', companyKey: key, card: data });
       })
       .catch(() => undefined);
   }, []);
-  // While a rename or a show/hide job is running, the card re-reads itself so the progress moves.
-  const busyJob =
-    card.status === 'ready' &&
-    ((card.card.curation.rename !== null && card.card.curation.rename.status !== 'done') ||
-      card.card.curation.visibility.open > 0);
-  useEffect(() => {
-    if (!busyJob) return undefined;
-    const timer = window.setTimeout(reload, PROGRESS_POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [busyJob, card, reload]);
+  useProgressPoll(card, reload);
   return { card, open, close, reload };
 }
 
