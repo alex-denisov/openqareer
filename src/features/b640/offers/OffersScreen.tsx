@@ -6,7 +6,7 @@ import { useAsync } from '../responses/data/useAsync';
 import { buildNodePath } from '../routes';
 import { useScreenChrome } from '../shell/ShellContext';
 import { loadOffers, type OffersData } from './data/offersApi';
-import { OfferDecision } from './OfferDecision';
+import { OfferDecisions } from './OfferDecision';
 import {
   compareLine,
   conditionRows,
@@ -178,7 +178,7 @@ function OffersLead({ data }: { readonly data: OffersData }) {
         <CurrencySwitch value={choice} rates={data.rates} onChange={setChoice} />
         <CompareTable data={data} choice={choice} />
       </details>
-      <OfferDecision card={data.cards[0]} />
+      <OfferDecisions cards={data.cards} />
       <div className="cons-line">
         <span>
           Разобрать торг с живым консультантом ·{' '}
