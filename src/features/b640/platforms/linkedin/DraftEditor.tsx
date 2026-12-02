@@ -102,7 +102,7 @@ function useDraftActions(
 }
 
 /**
- * Текущий черновик: правка текста, «Одобрить и поставить в план», «Другой вариант · N»
+ * Текущий черновик: правка текста, «Одобрить и поставить в план», «Переписать с ИИ · N»
  * с листанием вариантов (B694), «Не публиковать».
  * В LinkedIn платформа ничего не отправляет: в назначенное время кандидат публикует сам.
  */
@@ -132,10 +132,12 @@ export function DraftEditor({
         <PostTip />
       </h2>
       <Actions variants={variants} dirty={dirty} busy={save === 'busy'} on={on} />
-      <label className="vh" htmlFor="po-text">
-        Текст поста
-      </label>
-      <textarea className="lk-edit" id="po-text" rows={4} value={text} onChange={edit} />
+      <div className="po-field">
+        <label className="po-ai" htmlFor="po-text">
+          Черновик от ИИ
+        </label>
+        <textarea className="lk-edit" id="po-text" rows={4} value={text} onChange={edit} />
+      </div>
       <SaveStatus save={save} dirty={dirty} onRetry={actions.retry} />
     </section>
   );

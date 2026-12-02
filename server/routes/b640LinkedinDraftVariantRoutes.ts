@@ -11,7 +11,13 @@ import {
 import type { CandidateIdentity } from '../data/candidateStore';
 import { normalizeWish, wishInstruction } from '../domain/textVariants';
 import { requireCabinetB640 } from './cabinetB640Flag';
-import { accountContext, type CandidateDraftRouteDeps } from './candidateDraftRoutes';
+import { strategyForWriter } from '../domain/linkedinStrategy';
+import { readStrategy } from './linkedinStrategyRoutes';
+import {
+  accountContext,
+  workflowDatabase,
+  type CandidateDraftRouteDeps,
+} from './candidateDraftRoutes';
 import { sendError } from './helpers';
 import { generationFailed, limitReached, wishSchema } from './textVariantRoutes';
 
@@ -73,6 +79,7 @@ async function writeVariant(
     topic: draft.topic,
     profileHeadline: accountContext(deps, request, candidate).headline,
     facts: collectDraftFacts({ memory: snapshot.memory, resume: snapshot.resume }),
+    strategy: strategyForWriter(readStrategy(workflowDatabase(deps), candidate.id)),
     variant: { instruction: wishInstruction(wish), previousText: draft.text },
   });
   const variant = variants.add({

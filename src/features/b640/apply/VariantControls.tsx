@@ -144,7 +144,7 @@ export function WishPop({ popId, variants }: WishProps) {
           busy={variants.busy}
           onClick={() => variants.create({ chips, text: text.trim() })}
         >
-          Сделать вариант
+          Переписать с ИИ
         </Button>
         <Button onClick={() => variants.setWishOpen(false)}>Отмена</Button>
       </div>
@@ -152,7 +152,7 @@ export function WishPop({ popId, variants }: WishProps) {
   );
 }
 
-/** Кнопка «Другой вариант · N» со всплывашкой пожелания. Вариантов не осталось — кнопки нет. */
+/** Кнопка «Переписать с ИИ · N» со всплывашкой пожелания. Вариантов не осталось — кнопки нет. */
 export function VariantButton({
   variants,
   className = 'btn',
@@ -188,7 +188,7 @@ export function VariantButton({
         onClick={() => variants.setWishOpen(!variants.wishOpen)}
       >
         <Icon name="refresh" />
-        Другой вариант · <span className="num">{variants.remaining}</span>
+        Переписать с ИИ · <span className="num">{variants.remaining}</span>
       </button>
       {pop && root ? createPortal(pop, root) : pop}
     </span>
