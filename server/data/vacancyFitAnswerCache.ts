@@ -11,7 +11,10 @@ export interface FitModelRequest {
 
 /** What an answer was given for: the question without facts (digest) and each fact's digest (02.12). */
 export interface FitAnswerLineage {
+  /** Digest of instructions + requirements. */
   readonly question: string;
+  /** Digest of the instructions alone: tells a version change from a requirements change. */
+  readonly head: string;
   readonly facts: Readonly<Record<string, string>>;
 }
 
@@ -43,6 +46,10 @@ export class VacancyFitAnswerCache {
   /** Lineages that could not be read since start: the pair was asked again instead (02.12). */
   unreadableLineages = 0;
 
+  private sealLineage(key: string, lineage: FitAnswerLineage): string {
+    return this.sealedText.seal(JSON.stringify({ question: lineage.question, head: lineage.head, facts: lineage.facts }), `vacancy-fit-facts:${key}`);
+  }
+
   private headKey(candidateId: string, question: string): string {
     return this.sealedText.indexToken(`vacancy-fit-answer-question:${candidateId}`, question);
   }
@@ -56,11 +63,29 @@ export class VacancyFitAnswerCache {
     try {
       return {
         answer: this.sealedText.open(row.answer_cipher, `vacancy-fit-answer:${row.answer_key}`),
-        facts: JSON.parse(this.sealedText.open(row.facts_cipher, `vacancy-fit-facts:${row.answer_key}`)) as Record<string, string>,
+        facts: (JSON.parse(this.sealedText.open(row.facts_cipher, `vacancy-fit-facts:${row.answer_key}`)) as FitAnswerLineage).facts,
       };
     } catch {
       this.unreadableLineages += 1;
       return undefined;
+    }
+  }
+
+  /**
+   * What the newest answer of this vacancy was asked: `none` (no answer), `legacy` (answers without
+   * lineage), or its instruction and question digests. Feeds the reason counter only.
+   */
+  newest(candidateId: string, vacancyId: string): 'none' | 'legacy' | 'unreadable' | { readonly question: string; readonly head: string } {
+    const vacancyKey = this.vacancyKey(candidateId, vacancyId);
+    const row = this.database
+      .prepare('SELECT answer_key, facts_cipher FROM vacancy_fit_answers WHERE vacancy_key=? AND facts_cipher IS NOT NULL ORDER BY updated_at DESC LIMIT 1')
+      .get(vacancyKey) as { answer_key: string; facts_cipher: string } | undefined;
+    if (!row) return this.database.prepare('SELECT 1 FROM vacancy_fit_answers WHERE vacancy_key=? LIMIT 1').get(vacancyKey) ? 'legacy' : 'none';
+    try {
+      const { question, head } = JSON.parse(this.sealedText.open(row.facts_cipher, `vacancy-fit-facts:${row.answer_key}`)) as FitAnswerLineage;
+      return { question, head };
+    } catch {
+      return 'unreadable';
     }
   }
 
@@ -69,7 +94,7 @@ export class VacancyFitAnswerCache {
     const key = this.answerKey(candidateId, request);
     this.database
       .prepare('UPDATE vacancy_fit_answers SET head_key=?, facts_cipher=? WHERE answer_key=? AND head_key IS NULL')
-      .run(this.headKey(candidateId, lineage.question), this.sealedText.seal(JSON.stringify(lineage.facts), `vacancy-fit-facts:${key}`), key);
+      .run(this.headKey(candidateId, lineage.question), this.sealLineage(key, lineage), key);
   }
 
   private answerKey(candidateId: string, request: FitModelRequest): string {
@@ -108,7 +133,7 @@ export class VacancyFitAnswerCache {
       .prepare(`INSERT INTO vacancy_fit_answers(answer_key,candidate_key,vacancy_key,answer_cipher,updated_at,head_key,facts_cipher) VALUES(?,?,?,?,?,?,?)
         ON CONFLICT(answer_key) DO UPDATE SET answer_cipher=excluded.answer_cipher,updated_at=excluded.updated_at,head_key=excluded.head_key,facts_cipher=excluded.facts_cipher`)
       .run(key, this.candidateKey(candidateId), this.vacancyKey(candidateId, vacancyId), this.sealedText.seal(answer, `vacancy-fit-answer:${key}`), now,
-        lineage ? this.headKey(candidateId, lineage.question) : null, lineage ? this.sealedText.seal(JSON.stringify(lineage.facts), `vacancy-fit-facts:${key}`) : null);
+        lineage ? this.headKey(candidateId, lineage.question) : null, lineage ? this.sealLineage(key, lineage) : null);
   }
 
   forgetVacancy(candidateId: string, vacancyId: string): number {

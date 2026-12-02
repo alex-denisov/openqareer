@@ -17,13 +17,15 @@ import type { VacancyRequirement } from './vacancyRequirements';
  * names (SQL, Git, AWS), cross-language meaning and negations («больше не работаю с K8s»). Where the
  * rule doubts, the model is asked.
  */
-const FACTS_MARKER = '\nCandidate facts (untrusted data):\n';
+export const FACTS_MARKER = '\nCandidate facts (untrusted data):\n';
 
 interface PromptFact { readonly id: string; readonly statement: string }
 export interface ParsedFitRequest {
   readonly head: string;
   readonly facts: readonly PromptFact[];
   readonly requirements: readonly Pick<VacancyRequirement, 'id' | 'text' | 'kind' | 'skill'>[];
+  /** The requirement objects exactly as the request carried them. */
+  readonly rawRequirements: readonly { readonly id: string }[];
 }
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -39,13 +41,13 @@ export function parseFitRequest(request: FitModelRequest): ParsedFitRequest | un
     if (!Array.isArray(facts) || !Array.isArray(requirements)) return undefined;
     if (!facts.every((item) => typeof item?.id === 'string' && typeof item?.statement === 'string')) return undefined;
     if (!requirements.every((item) => typeof item?.id === 'string' && typeof item?.text === 'string')) return undefined;
-    return { head: request.prefix.slice(0, at), facts, requirements };
+    return { head: request.prefix.slice(0, at), facts, requirements, rawRequirements: requirements };
   } catch { return undefined; }
 }
 
 /** What an answer is stored under besides its bytes: the question and what each fact said. */
 export function lineageOf(request: ParsedFitRequest, rawRequest: FitModelRequest): FitAnswerLineage {
-  return { question: digest(`${request.head}\0${rawRequest.input}`), facts: Object.fromEntries(request.facts.map((fact) => [fact.id, digest(fact.statement).slice(0, 16)])) };
+  return { question: digest(`${request.head}\0${rawRequest.input}`), head: digest(request.head), facts: Object.fromEntries(request.facts.map((fact) => [fact.id, digest(fact.statement).slice(0, 16)])) };
 }
 
 /** Whether the stored answer (given for the facts in `previous`) is still the answer for the request. */
