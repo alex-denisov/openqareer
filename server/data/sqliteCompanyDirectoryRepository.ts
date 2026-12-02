@@ -13,6 +13,7 @@ import {
 } from './companyDirectorySchema';
 import { CompanyCuration } from '../companyDirectory/curation/companyCuration';
 import { curationQueues } from '../companyDirectory/curation/curationQueues';
+import { CompanyGroupCache } from '../companyDirectory/curation/companyGroups';
 import { applyCurationLayer } from '../companyDirectory/curation/curationSchema';
 import defaultCompanyDirectorySeed from './companyDirectorySeed.json';
 
@@ -300,6 +301,19 @@ export class SqliteCompanyDirectoryRepository {
       curationQueues(this.database, { ...(this.encryptionKey ? { encryptionKey: this.encryptionKey } : {}) }),
     );
     return this.curationService;
+  }
+
+  private groups: CompanyGroupCache | null = null;
+
+  /** B817 stage 3: brand names that belong to a group; cached for a minute. */
+  groupLookup(): ReadonlyMap<string, { readonly key: string; readonly name: string }> {
+    this.groups ??= new CompanyGroupCache(this.database);
+    return this.groups.lookup();
+  }
+
+  /** B817 stage 3: the clean-up report and proposals read and write through this handle. */
+  cleanupDatabase(): DatabaseSync {
+    return this.database;
   }
 
   /** B817: one company's card with links and their states. */
