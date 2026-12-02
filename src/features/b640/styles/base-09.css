@@ -187,14 +187,23 @@
     .b640 .panel-col > .compose.cmp { padding: var(--career-space-2) var(--career-space-4) var(--career-space-3); }
   }
   .b640 .cmp-row { display: flex; align-items: flex-end; gap: var(--career-space-1); min-inline-size: 0; }
+  .b640 .cmp-field { position: relative; flex: 1 1 0; display: flex; align-items: flex-end; min-inline-size: 0; border-radius: var(--career-radius-ctl); background: var(--career-bg); box-shadow: inset 0 0 0 var(--career-border-width) var(--career-line-strong); }
+  .b640 .cmp-field:focus-within { box-shadow: inset 0 0 0 2px var(--career-accent); }
   .b640 .compose.cmp .cmp-in {
-    flex: 1 1 auto; min-inline-size: 0; box-sizing: border-box;
-    block-size: calc(var(--career-space-5) + var(--career-space-3) * 2); min-block-size: calc(var(--career-space-5) + var(--career-space-3) * 2);
-    max-block-size: calc(var(--career-space-5) * 13 + var(--career-space-3) * 2);
-    padding: calc(var(--career-space-3) - var(--career-border-width)) var(--career-space-3);
-    font: inherit; font-size: var(--career-text-sm); line-height: var(--career-space-5);
-    overflow-y: hidden; resize: none; border-radius: var(--career-radius-ctl);
+    flex: 1 1 0; display: block; min-inline-size: 0; box-sizing: border-box; margin: 0;
+    block-size: var(--career-target-min); min-block-size: var(--career-target-min);
+    max-block-size: calc(var(--career-space-6) * 7 + var(--career-target-min) - var(--career-space-6));
+    padding: calc((var(--career-target-min) - var(--career-space-6)) / 2) var(--career-space-1) calc((var(--career-target-min) - var(--career-space-6)) / 2) var(--career-space-4);
+    border: 0; border-radius: var(--career-radius-ctl) 0 0 var(--career-radius-ctl); background: transparent; box-shadow: none; outline: 0;
+    color: var(--career-text); font: inherit; font-size: var(--career-text-md); line-height: var(--career-space-6);
+    overflow-y: hidden; resize: none; scrollbar-width: thin;
   }
+  .b640 .cmp-mic { flex: none; display: grid; place-items: center; box-sizing: border-box; inline-size: var(--career-target-min); block-size: var(--career-target-min); padding: 0; border: 0; border-radius: var(--career-radius-pill); background: transparent; color: var(--career-text-dim); cursor: pointer; }
+  .b640 .cmp-mic .ico { inline-size: var(--career-icon-lg); block-size: var(--career-icon-lg); }
+  .b640 .cmp-mic:hover { color: var(--career-text); }
+  .b640 .cmp-mic:focus-visible { outline: 2px solid var(--career-accent); outline-offset: -2px; }
+  .b640 .cmp-mic:disabled { opacity: 0.5; cursor: not-allowed; }
+  .b640 .cmp-mic.is-rec { color: var(--career-accent); background: var(--career-accent-soft); }
   .b640 .cmp-send { flex: none; display: grid; place-items: center; inline-size: var(--career-target-min); block-size: var(--career-target-min); padding: 0; border: 0; border-radius: var(--career-radius-pill); background: transparent; color: var(--career-accent); cursor: pointer; }
   .b640 .cmp-dot { display: grid; place-items: center; inline-size: var(--career-space-10); block-size: var(--career-space-10); border-radius: var(--career-radius-pill); background: var(--career-accent-soft); color: var(--career-accent); transition: background var(--career-motion-quick), color var(--career-motion-quick); }
   .b640 .cmp-send:hover .cmp-dot { background: var(--career-accent); color: var(--career-accent-ink); }
@@ -202,25 +211,6 @@
   .b640 .cmp-send:disabled { cursor: not-allowed; opacity: 0.5; }
   .b640 .cmp-send:disabled:hover .cmp-dot { background: var(--career-accent-soft); color: var(--career-accent); }
   .b640 .cmp-dot .ico { inline-size: var(--career-icon-md); block-size: var(--career-icon-md); }
-  .b640 .cmp-dot .cmp-i-mic { display: none; }
-  .b640 .cmp-send.is-rec .cmp-dot { box-shadow: inset 0 0 0 2px var(--career-accent); }
-  .b640 .cmp-mode { position: relative; flex: none; display: inline-flex; }
-  .b640 .cmp-caret { display: grid; place-items: center; inline-size: var(--career-target-min); block-size: var(--career-target-min); padding: 0; border: 0; border-radius: var(--career-radius-pill); background: transparent; color: var(--career-text-dim); cursor: pointer; }
-  .b640 .cmp-caret .ico { inline-size: var(--career-icon-lg); block-size: var(--career-icon-lg); }
-  .b640 .cmp-caret:hover { color: var(--career-text); background: var(--career-surface-raised); }
-  .b640 .cmp-caret:focus-visible { outline: 2px solid var(--career-accent); outline-offset: -2px; }
-  .b640 .cmp-caret:disabled { opacity: 0.5; cursor: not-allowed; }
-  .b640 .cmp-menu { position: absolute; z-index: 5; inset-block-end: calc(100% + var(--career-space-1)); inset-inline-end: 0; display: grid; min-inline-size: 160px; padding: var(--career-space-1); border: var(--career-border-width) solid var(--career-line-strong); border-radius: var(--career-radius-ctl); background: var(--career-surface-raised); box-shadow: var(--career-shadow-pop); }
-  .b640 .cmp-menu[hidden] { display: none; }
-  .b640 .cmp-menu > button { min-block-size: var(--career-target-min); padding-inline: var(--career-space-3); border: 0; border-radius: var(--career-radius-sm); background: transparent; color: var(--career-text); font: inherit; font-size: var(--career-text-sm); text-align: start; cursor: pointer; }
-  .b640 .cmp-menu > button:hover,
-  .b640 .cmp-menu > button:focus-visible { background: var(--career-surface); outline: none; }
-  .b640 .cmp-menu > button[aria-checked="true"] { color: var(--career-accent); font-weight: 600; }
-  @media (min-width: 768px) {
-    .b640 .cmp[data-mode="voice"] .cmp-dot .cmp-i-send { display: none; }
-    .b640 .cmp[data-mode="voice"] .cmp-dot .cmp-i-mic { display: block; }
-  }
-  @media (max-width: 767px) { .b640 .cmp-mode { display: none; } }
   .b640 .cmp-toast-wrap { position: absolute; inset-inline: 0; inset-block-start: 0; block-size: 0; pointer-events: none; }
   .b640 .cmp-toast { position: absolute; inset-inline: var(--career-space-4); inset-block-end: var(--career-space-2); display: flex; align-items: center; gap: var(--career-space-2); margin: 0; padding: var(--career-space-2) var(--career-space-3); border: var(--career-border-width) solid var(--career-line-strong); border-radius: var(--career-radius-ctl); background: var(--career-surface-raised); color: var(--career-text); font-size: var(--career-text-sm); box-shadow: var(--career-shadow-pop); }
   .b640 .cmp-toast[hidden] { display: none; }
