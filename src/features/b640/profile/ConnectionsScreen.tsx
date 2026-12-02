@@ -144,7 +144,7 @@ export function ConnectionsScreen({ node }: { readonly node: B640Node }) {
   return (
     <div className="page" data-b640-node={node.code} data-b640-section={node.section}>
       <div className="col">
-        <section className="lead" aria-labelledby={titleId}>
+        <section className="lead ln-card" aria-labelledby={titleId}>
           <Head id={titleId} list={list} />
           {!list && !feed.failed ? <BlockSkeleton label="Загружаем связи" rows={4} /> : null}
           {!list && feed.failed ? (
