@@ -65,12 +65,14 @@ const IMPORTANT_KINDS: ReadonlySet<B640NotificationKind> = new Set([
   'interview_invitation',
   'offer',
   'interview_reminder',
+  'interview_debrief',
 ]);
 const CATEGORY_BY_KIND: Partial<Record<B640NotificationKind, B640NotificationCategory>> = {
   interview_invitation: 'invitations',
   offer: 'invitations',
   questionnaire: 'invitations',
   interview_reminder: 'invitations',
+  interview_debrief: 'invitations',
   employer_reply: 'responses',
   employer_opened_letter: 'responses',
   delivery_error: 'responses',
@@ -82,6 +84,7 @@ const TITLE_WITH_COMPANY: Partial<Record<B640NotificationKind, (company: string)
   interview_invitation: (company) => `${company} приглашает на интервью`,
   offer: (company) => `${company} прислал оффер`,
   interview_reminder: (company) => `Скоро интервью · ${company}`,
+  interview_debrief: (company) => `Как прошло интервью с ${company}?`,
   questionnaire: (company) => `${company} просит заполнить анкету`,
   platform_login_required: (company) => `Отклик не доставлен · ${company}`,
   delivery_error: (company) => `Отклик не доставлен · ${company}`,

@@ -11,7 +11,7 @@ import { MIGRATION_45 } from './notificationSchema';
 import { SqliteNotificationRepository } from './sqliteNotificationRepository';
 
 /** Схема уведомлений до B695: та же таблица, но CHECK ещё без `post_reminder`. */
-const BEFORE_B695 = MIGRATION_45.replace(", 'post_reminder'", '');
+const BEFORE_B695 = MIGRATION_45.replace(", 'post_reminder', 'interview_debrief'", '');
 const NOW = '2026-11-22T12:00:00.000Z';
 const ROWS = 40;
 

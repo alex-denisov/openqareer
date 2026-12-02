@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS candidate_notifications (
   event_kind TEXT NOT NULL CHECK (event_kind IN (
     'email_approval', 'post_approval', 'interview_reminder', 'new_vacancies_by_role',
     'employer_opened_letter', 'consultant_edits', 'footprint_findings', 'import_completed',
-    'employer_reply', 'delivery_error', 'post_reminder'
+    'employer_reply', 'delivery_error', 'post_reminder', 'interview_debrief'
   )),
   source_type TEXT NOT NULL,
   source_id TEXT NOT NULL,

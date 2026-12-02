@@ -100,7 +100,7 @@ export class LlmLinkedinDraftWriter implements LinkedinDraftWriter {
           ? { max_tokens: 1500 }
           : { max_completion_tokens: 1500 }),
         response_format: { type: 'json_schema', json_schema: LINKEDIN_DRAFT_JSON_SCHEMA },
-        ...openRouterRouting({ personal: openRouter }),
+        ...openRouterRouting({ personal: openRouter, model: this.options.model }),
       });
       return parseText(response.choices[0]?.message.content ?? '', input);
     } catch (error) {

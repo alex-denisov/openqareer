@@ -4,13 +4,13 @@ import {
   voicesAwaitConfirmation,
   type InterviewDebriefView,
 } from '../../../../server/domain/interviewDebriefView';
-import { isTauriEnvironment } from '../../../services/desktop/desktopBridge';
 import { InfoTip, Link, StatusLine } from '../kit';
 import { useScreenChrome } from '../shell/ShellContext';
 import { useAsync } from '../responses/data/useAsync';
 import { buildNodePath } from '../routes';
 import { CtxHead } from '../shell/CtxHead';
 import { AnalysisRetry, Agreements, NextPrep } from './DebriefAside';
+import { DebriefWays } from './DebriefWays';
 import { DebriefNotes } from './DebriefNotes';
 import { DebriefQuestions, ShareLine } from './DebriefQuestions';
 import { DebriefSteps } from './DebriefSteps';
@@ -84,22 +84,9 @@ function useAnalysis(data: DebriefData | null, replace: (next: DebriefData) => v
   return { busy, run };
 }
 
-function NoRecording({ response }: { readonly response: ApplicationView }) {
-  const inApp = isTauriEnvironment();
-  return (
-    <StatusLine
-      state="wait"
-      text="Записи этого интервью ещё нет."
-      action={
-        <Link
-          className="row-act"
-          to={buildNodePath(inApp ? 'i04b' : 'i04c', { responseId: response.id })}
-        >
-          {inApp ? 'Записать интервью' : 'Загрузить запись'}
-        </Link>
-      }
-    />
-  );
+/** Путь к записи — в ряду способов ниже («Загрузить запись» / «Записать в приложении»). */
+function NoRecording() {
+  return <StatusLine state="wait" text="Записи этого интервью ещё нет." />;
 }
 
 function RecordingState({
@@ -110,7 +97,7 @@ function RecordingState({
   readonly response: ApplicationView;
 }) {
   const status = debrief.recording?.status;
-  if (!debrief.recording) return <NoRecording response={response} />;
+  if (!debrief.recording) return <NoRecording />;
   if (status === 'failed') {
     return (
       <StatusLine
@@ -177,6 +164,7 @@ function DebriefLead(props: {
           interviewerName={debrief.interviewerName}
         />
       ) : null}
+      <DebriefWays responseId={response.id} recording />
       <DebriefNotes responseId={response.id} initial={debrief.notes ?? ''} />
     </section>
   );
@@ -231,8 +219,7 @@ function usePolling(data: DebriefData | null, reload: () => void) {
 /** Голоса файла разделены, но не подтверждены: вместо разбора — I4c; «Назад» сюда не возвращает. */
 function useVoicesFirst(data: DebriefData | null): boolean {
   const debrief = data?.debrief;
-  const waiting =
-    voicesAwaitConfirmation(debrief?.voices) && debrief?.analysis.status !== 'ready';
+  const waiting = voicesAwaitConfirmation(debrief?.voices) && debrief?.analysis.status !== 'ready';
   const responseId = data?.response.id;
   useEffect(() => {
     if (!waiting || !responseId) return;

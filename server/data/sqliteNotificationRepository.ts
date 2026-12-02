@@ -99,6 +99,7 @@ const EVENT_PREFERENCE_SQL = `CASE n.event_kind
   WHEN 'employer_reply' THEN 'ev-reply'
   WHEN 'delivery_error' THEN 'ev-delivery-error'
   WHEN 'post_reminder' THEN 'ev-reminder'
+  WHEN 'interview_debrief' THEN 'ev-reminder'
 END`;
 
 export class NotificationCursorError extends Error {

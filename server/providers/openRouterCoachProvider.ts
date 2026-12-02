@@ -119,6 +119,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
         // к модели без схемы. Названной модели это условие ставить нельзя:
         // OpenRouter отвечает `404 No endpoints found` (живая проверка 2026-09-03).
         ...openRouterRouting({
+          model: this.model,
           personal,
           requireParameters: this.structuredOutput && isMutableModelAlias(this.model),
         }),

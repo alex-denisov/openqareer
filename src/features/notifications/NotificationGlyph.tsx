@@ -26,6 +26,7 @@ const ICONS: Record<NotificationEventKind, ElementType> = {
   employer_reply: EnvelopeSimple,
   delivery_error: WarningCircle,
   post_reminder: LinkedinLogo,
+  interview_debrief: CalendarDots,
 };
 
 export function NotificationGlyph({ kind }: { readonly kind: NotificationEventKind }) {

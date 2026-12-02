@@ -1,5 +1,6 @@
 import { NodeStub } from '../shell/NodeStub';
 import type { SectionProps } from '../sections';
+import { DebriefOwnWords } from './DebriefOwnWords';
 import { DebriefScreen } from './DebriefScreen';
 import { MockScreen } from './MockScreen';
 import { PracticeScreen } from './PracticeScreen';
@@ -35,6 +36,10 @@ function DebriefSection({ node, params }: SectionProps) {
   const recording = useInterviewRecording();
   if (recording === null) return null;
   const Screen = DEBRIEF_SCREENS[node.code as keyof typeof DEBRIEF_SCREENS];
+  // Без записи разговоров разбор — заметки своими словами (B817); остальные узлы — заглушка.
+  if (!recording && node.code === 'i04') {
+    return <DebriefOwnWords key={params.responseId} responseId={params.responseId ?? 'next'} />;
+  }
   if (!recording || !Screen) return <NodeStub node={node} />;
   return <Screen key={params.responseId} responseId={params.responseId ?? 'next'} />;
 }

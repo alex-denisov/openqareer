@@ -1,3 +1,5 @@
+import { CompanyCard } from '../companyDirectory/adminCompanies/companyCard';
+import { CompanyListQuery } from '../companyDirectory/adminCompanies/companyListQuery';
 import { CoverageReport } from '../companyDirectory/placementCoverage/coverageReport';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
@@ -265,6 +267,21 @@ export class SqliteCompanyDirectoryRepository {
   coverageReport(): CoverageReport {
     this.coverage ??= new CoverageReport(this.database);
     return this.coverage;
+  }
+
+  private adminList: CompanyListQuery | null = null;
+  private adminCard: CompanyCard | null = null;
+
+  /** B817: admin company list over the precomputed summary. */
+  companyAdminList(): CompanyListQuery {
+    this.adminList ??= new CompanyListQuery(this.database);
+    return this.adminList;
+  }
+
+  /** B817: one company's card with links and their states. */
+  companyAdminCard(): CompanyCard {
+    this.adminCard ??= new CompanyCard(this.database);
+    return this.adminCard;
   }
 
   close(): void {

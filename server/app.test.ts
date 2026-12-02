@@ -149,7 +149,7 @@ describe('OpenQareer API boundary', () => {
         coach: [
           'openrouter:deepseek/deepseek-v4.1-flash-1017',
           'openrouter:deepseek/deepseek-v4.1-flash',
-          'openai:gpt-5.6-luna',
+          'openrouter:z-ai/glm-5.3-flash',
         ],
       },
       qualityFloor: 'gpt-5.6-sol',

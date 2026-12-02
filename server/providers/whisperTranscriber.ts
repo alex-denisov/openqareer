@@ -74,7 +74,8 @@ export function createWhisperTranscriber(
         input_audio: { data: audio.toString('base64'), format },
         response_format: 'verbose_json',
         timestamp_granularities: ['segment'],
-        provider: { zdr: true, data_collection: 'deny' },
+        // 01.12 (круг 5): три хоста модели по цене; отказ одного ведёт к следующему, а не к ошибке записи.
+        provider: { zdr: true, data_collection: 'deny', order: ['deepinfra', 'together', 'groq'], allow_fallbacks: true },
       }),
     });
     if (!response.ok) throw new WhisperHttpError(response.status);

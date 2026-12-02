@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowsClockwise, Clock, LockSimple, Warning, XCircle } from '@phosphor-icons/react';
 import type { CoverageCompany, CoverageFilter, CoverageTotals } from './coverageApi';
 import { agoLabel, computedAtLabel, isStale } from './coverageModel';
@@ -26,6 +27,8 @@ export interface AdminCoverageViewProps {
   onFilter: (filter: CoverageFilter) => void;
   onMore: () => void;
   onRetryList: () => void;
+  /** B817: when given, replaces the coverage-class chips and the old company list. */
+  companies?: ReactNode;
 }
 
 function Freshness({ totals, now }: { totals: CoverageTotalsState; now: number }) {
@@ -106,19 +109,23 @@ function Body(props: AdminCoverageViewProps & { totals: { status: 'ready'; total
     <>
       <CoverageLead totals={totals.totals} />
       <CoverageClassTable totals={totals.totals} filter={filter} onFilter={onFilter} />
-      <div className="admin-coverage-section-title">
-        <h2>Компании</h2>
-        <span className="admin-note">По числу объявлений в пуле, сначала крупные</span>
-      </div>
-      <CoverageFilterChips filter={filter} onFilter={onFilter} />
-      <CoverageCompanyList
-        list={list}
-        total={total}
-        now={now}
-        onMore={onMore}
-        onRetryList={onRetryList}
-        onShowAll={() => onFilter('all')}
-      />
+      {props.companies ?? (
+        <>
+          <div className="admin-coverage-section-title">
+            <h2>Компании</h2>
+            <span className="admin-note">По числу объявлений в пуле, сначала крупные</span>
+          </div>
+          <CoverageFilterChips filter={filter} onFilter={onFilter} />
+          <CoverageCompanyList
+            list={list}
+            total={total}
+            now={now}
+            onMore={onMore}
+            onRetryList={onRetryList}
+            onShowAll={() => onFilter('all')}
+          />
+        </>
+      )}
     </>
   );
 }

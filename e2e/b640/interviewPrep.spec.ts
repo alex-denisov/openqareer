@@ -122,6 +122,26 @@ test.describe('B659: «Подготовка к интервью» (I1)', () => {
     ]);
   });
 
+  test('B817: «Интервью уже было» принимает прошедшую дату и ведёт на разбор своими словами', async ({
+    page,
+  }) => {
+    const mock = await open(page, '/app/responses/r-arka/interview', 'i01d', { noInterview: true });
+    await page.getByLabel('Дата и время').fill('12.11.2026 15:00');
+    await page.getByRole('button', { name: 'Интервью уже было' }).click();
+    await expect(page.getByText('Эта дата ещё не наступила')).toBeVisible();
+    expect(mock.calls).toEqual([]);
+    await page.getByLabel('Дата и время').fill('01.11.2026 15:00');
+    await page.getByRole('button', { name: 'Интервью уже было' }).click();
+    await expect(page).toHaveURL(/\/app\/responses\/r-arka\/debrief$/u);
+    await expect(page.locator('[data-b640-node="i04"]')).toBeVisible();
+    // Запись разговоров выключена: остаются заметки своими словами, ни записи, ни загрузки.
+    await expect(page.getByRole('button', { name: 'Своими словами' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Загрузить запись' })).toHaveCount(0);
+    await expect(page.getByLabel('Как прошло интервью, своими словами')).toBeVisible();
+    expect(mock.calls).toHaveLength(1);
+    expect(mock.calls[0]).toMatch(/^POST interview 2026-11-01T/u);
+  });
+
   test('интервью не записано (I1d): прошедшая дата — ошибка поля, будущая открывает подготовку', async ({
     page,
   }) => {

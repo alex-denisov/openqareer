@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { buildCoverLetterWriter } from './coverLetterWriter';
 import { GeminiCoverLetterWriter } from './geminiCoverLetterWriter';
+import { resolveChain } from './modelChains';
 import { readVertexConfig, VertexTokenProvider, vertexPublisherBaseUrl } from './vertexAi';
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -88,12 +89,20 @@ describe('Vertex AI (B266, решение владельца 25.09)', () => {
     });
   });
 
-  it('цепочка письма ставит Vertex последним (B601, решение владельца)', () => {
+  it('цепочка письма Vertex не содержит и когда он настроен (выключен 20.11, три ступени OpenRouter с 01.12)', () => {
     const writer = buildCoverLetterWriter({
       providerCredentials: { openrouter: 'o' },
       vertex: readVertexConfig({ OPENQAREER_VERTEX_SERVICE_ACCOUNT_B64: encoded }),
     }) as unknown as { descriptors: readonly string[] };
 
-    expect(writer.descriptors.at(-1)).toBe('vertex:gemini-3.8-flash');
+    expect(writer.descriptors.some((label) => label.startsWith('vertex'))).toBe(false);
+    expect(writer.descriptors).toHaveLength(3);
+  });
+
+  it('механизм остаётся: ступень vertex в цепочке строится при настроенном сервисном аккаунте', () => {
+    const vertex = readVertexConfig({ OPENQAREER_VERTEX_SERVICE_ACCOUNT_B64: encoded })!;
+    const stages = resolveChain([{ provider: 'vertex' }], {}, vertex);
+    expect(stages.map((stage) => stage.label)).toEqual(['vertex:gemini-3.8-flash']);
+    expect(resolveChain([{ provider: 'vertex' }], {}, undefined)).toEqual([]);
   });
 });

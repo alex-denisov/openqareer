@@ -30,6 +30,24 @@ interface ResponseLike {
   readonly nearestInterview: { readonly scheduledAt: string | null } | null;
 }
 
+/** B817: разбор без отклика в адресе — отклик с самым недавним уже прошедшим интервью. */
+export function pickLatestHeldResponse<T extends ResponseLike>(
+  apps: readonly T[],
+  now: Date,
+): T | null {
+  const held = apps
+    .filter((item) => {
+      const at = item.nearestInterview?.scheduledAt;
+      return at ? Date.parse(at) <= now.getTime() : false;
+    })
+    .sort(
+      (a, b) =>
+        Date.parse(b.nearestInterview?.scheduledAt ?? '') -
+        Date.parse(a.nearestInterview?.scheduledAt ?? ''),
+    );
+  return held[0] ?? pickNextResponse(apps, now);
+}
+
 /** «Подготовка» без отклика в адресе: ближайшее будущее интервью, иначе первый отклик на этапе интервью. */
 export function pickNextResponse<T extends ResponseLike>(apps: readonly T[], now: Date): T | null {
   const upcoming = apps
