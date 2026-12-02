@@ -340,7 +340,7 @@ function Proposals() {
 
 export function CompanyCleanupPanel() {
   return (
-    <details className="admin-companies-more">
+    <details className="admin-companies-more" open>
       <summary>Автоочистка названий и дубли</summary>
       <section aria-label="Автоочистка названий">
         <h3>Что изменится в названиях</h3>
