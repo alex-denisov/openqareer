@@ -11,17 +11,19 @@ export function LoadErrors({
   pool,
   links,
   poolFailed,
+  poolText = 'Подборка не обновилась',
 }: {
   pool: MatchedPool;
   links: VacancyLinks;
   poolFailed: boolean;
+  poolText?: string;
 }) {
   return (
     <>
       {poolFailed ? (
         <div className="vl-err" role="alert">
           <Icon name="warn" />
-          <span>Подборка не обновилась</span>
+          <span>{poolText}</span>
           <button className="row-act" type="button" onClick={() => pool.refresh?.()}>
             <Icon name="refresh" />
             Повторить

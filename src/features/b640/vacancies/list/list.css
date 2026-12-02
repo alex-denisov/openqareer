@@ -25,6 +25,49 @@
       }
     }
   }
+  /* v2 (g14, 1440): «Совпадение» 116 px, «Дата» 64 px, подписи ячеек 14 px. Узкую область
+     (панель консультанта) не трогаем: там действуют правила выше. */
+  @media (min-width: 768px) {
+    @container main (min-width: 1092px) {
+      .b640 .vt-th.vt-fit {
+        inline-size: 7.25rem;
+      }
+      .b640 .vt-th.vt-date {
+        inline-size: 4rem;
+      }
+      .b640 .vt-row > .vt-money .vt-main {
+        font-size: var(--career-text-sm);
+        font-weight: 600;
+      }
+      .b640 .vt-row > .vt-company,
+      .b640 .vt-row > .vt-geo,
+      .b640 .vt-row > .vt-format,
+      .b640 .vt-row > .vt-date {
+        font-size: var(--career-text-sm);
+      }
+    }
+  }
+  /* «Сохранённые»: пустое состояние карточкой, не строкой (g17z). */
+  .b640 .sv-empty {
+    padding: var(--career-space-5);
+    border: var(--career-border-width) solid var(--career-line-strong);
+    border-radius: var(--career-radius-md);
+    background: var(--career-surface);
+    display: grid;
+    gap: var(--career-space-2);
+    justify-items: start;
+  }
+  .b640 .sv-empty > b {
+    font-size: var(--career-text-md);
+  }
+  .b640 .sv-empty > p {
+    margin: 0;
+    color: var(--career-text-soft);
+    font-size: var(--career-text-sm);
+  }
+  .b640 .sv-empty .btn {
+    margin-block-start: var(--career-space-2);
+  }
   /* Н-А: без числа вакансий (подборка ещё читается) кнопки остаются справа, как в макете s07. */
   .b640 .vl-countbar .vl-acts {
     margin-inline-start: auto;

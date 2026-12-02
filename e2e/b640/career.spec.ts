@@ -9,47 +9,25 @@ const node = (page: Page, code: string) =>
   page.locator(`[data-b640-node="${code}"]:not([data-b640-state]), [data-b640-state="${code}"]`);
 const desk = (page: Page) => page.viewportSize()!.width >= 768;
 
-/** B645 s09: строка источников под зарплатой не выходит за свою ячейку. */
-async function expectWageNotesInsideCells(page: Page): Promise<void> {
-  const overflow = await page.locator('.c9-table td .c9-n').evaluateAll((notes) =>
-    notes
-      .map((note) => {
-        const cell = note.closest('td')!.getBoundingClientRect();
-        // Блок занимает ширину ячейки; вылезает текст — меряем его диапазон.
-        const range = document.createRange();
-        range.selectNodeContents(note);
-        const box = range.getBoundingClientRect();
-        return { text: note.textContent, over: Math.round(box.right - cell.right) };
-      })
-      .filter((row) => row.over > 0),
-  );
-  expect(overflow).toEqual([]);
-}
-
 test.describe('B653: «Карьера» — роли и условия поиска', () => {
-  test('S9: роль поиска, проверка навыков, роли по профилю, «Показать все»; гейты', async ({
+  test('S9: «Ваши роли», роли по опыту, условия и проверка навыков на одной странице; гейты', async ({
     page,
   }) => {
     await openCareer(page, '/app/career');
     const screen = node(page, 's09');
     await expect(screen.locator('#role-title')).toHaveText('Руководитель разработки');
     await expect(screen.getByText('64 вакансии · по подборке за 30 дней')).toBeVisible();
-    await expect(screen.getByText('Проверьте 3 навыка — точнее подбор')).toBeVisible();
-    await expect(
-      screen.getByRole('heading', { name: /Роли по вашему профилю · 5/u }),
-    ).toBeVisible();
-    const list = desk(page) ? screen.locator('.c9-table tbody tr') : screen.locator('.c9-acc');
-    await expect(list).toHaveCount(3);
-    await expect(screen.getByText('Показаны 3 из 5')).toBeVisible();
-    if (desk(page)) await expectWageNotesInsideCells(page);
+    await expect(screen.getByText(/Проверьте 3 навыка — точнее подбор\./u)).toBeVisible();
+    await expect(screen.getByRole('heading', { name: 'Условия поиска' })).toBeVisible();
+    await expect(screen.getByRole('link', { name: 'Релокация' })).toBeVisible();
+    await expect(screen.getByRole('heading', { name: /Роли по вашему опыту · 5/u })).toBeVisible();
+    const list = desk(page) ? screen.locator('.cr-rt-r') : screen.locator('.c9-acc');
+    await expect(list).toHaveCount(5);
     await expectGates(page);
     // Гейты меняют размер окна: курсор мог остаться над ⓘ, и подсказка закрывает строки.
     await page.mouse.move(0, 0);
-    await screen.getByRole('button', { name: 'Показать все 5' }).click();
-    await expect(list).toHaveCount(5);
     if (desk(page)) {
-      await expect(list.first()).toContainText('380–520 тыс. ₽96 вакансий');
-      await expect(list.first()).toContainText('роль поиска');
+      await expect(list.first()).toContainText('380–520 тыс. ₽');
       // B726: ссылка несёт роль и «Дату: 30 дней» в «Подборку» — строки числа роли.
       await expect(
         screen.getByRole('link', { name: 'Вакансии по роли «Руководитель разработки»' }),
@@ -58,8 +36,7 @@ test.describe('B653: «Карьера» — роли и условия поис�
         '/app/vacancies?role=%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D0%B8%D1%82%D0%B5%D0%BB%D1%8C+%D1%80%D0%B0%D0%B7%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BA%D0%B8&date=30',
       );
       await expect(list.last()).toContainText('нет данных о зарплатах');
-      await expect(list.nth(2)).toContainText('31 вакансия');
-      await expectWageNotesInsideCells(page);
+      await expect(list.nth(2)).toContainText('600–750 тыс. ₽');
     }
   });
 
@@ -72,8 +49,8 @@ test.describe('B653: «Карьера» — роли и условия поис�
     });
     const screen = node(page, 's09');
     await expect(screen.locator('#role-title')).toHaveText('Операционный директор (COO)');
-    await screen.getByRole('button', { name: 'Показать все 6' }).click();
-    const rows = desk(page) ? screen.locator('.c9-table tbody tr') : screen.locator('.c9-acc');
+    await screen.getByRole('button', { name: 'Ещё 1 роль' }).click();
+    const rows = desk(page) ? screen.locator('.cr-rt-r') : screen.locator('.c9-acc');
     await expect(rows.last()).toContainText('Операционный директор (COO)');
     await expect(page.getByText('Chief Operating Officer')).toHaveCount(0);
   });
@@ -91,7 +68,7 @@ test.describe('B653: «Карьера» — роли и условия поис�
     page,
   }) => {
     const calls = await openCareer(page, '/app/career');
-    await node(page, 's09').getByRole('button', { name: 'Изменить' }).click();
+    await node(page, 's09').getByRole('button', { name: 'Сменить роли' }).click();
     const dialog = page.getByRole('dialog', { name: 'Роли поиска' });
     await expect(dialog.getByLabel(/Руководитель разработки/u)).toBeChecked();
     await expectGates(page, { only: ['modal_fit'] });
@@ -114,7 +91,7 @@ test.describe('B653: «Карьера» — роли и условия поис�
 
   test('S9c: снять все отметки — искать нечего; «Сравнить роли» ведёт на S10', async ({ page }) => {
     await openCareer(page, '/app/career');
-    await node(page, 's09').getByRole('button', { name: 'Изменить' }).click();
+    await node(page, 's09').getByRole('button', { name: 'Сменить роли' }).click();
     const dialog = page.getByRole('dialog', { name: 'Роли поиска' });
     await dialog.getByLabel(/Руководитель разработки/u).uncheck();
     await expect(dialog.getByRole('button', { name: 'Искать' })).toBeDisabled();
@@ -225,7 +202,7 @@ test.describe('B653: «Карьера» — роли и условия поис�
     page,
   }) => {
     const calls = await openCareer(page, '/app/career');
-    await node(page, 's09').getByRole('link', { name: 'Условия поиска' }).click();
+    await node(page, 's09').getByRole('link', { name: 'Изменить' }).click();
     const screen = node(page, 'c10');
     await expect(screen.getByText('Москва, удалённо из РФ')).toBeVisible();
     await expect(screen.getByText('гибрид, удалённо')).toBeVisible();

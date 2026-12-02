@@ -523,7 +523,7 @@ test.describe('B654: раздел «Вакансии», подборка и со
 
   test('☆ сохраняет вакансию, она видна в «Сохранённых»', async ({ page }) => {
     await openCabinet(page, '/app/vacancies/saved');
-    await expect(page.locator('.st-var-line')).toContainText('Сохранённых вакансий нет');
+    await expect(page.locator('.sv-empty')).toContainText('Сохранённых вакансий нет');
     await page.getByRole('link', { name: 'Перейти в подборку' }).click();
     await expect(page.locator('[data-b640-node="s07"]')).toBeVisible();
     const star = page.locator(ROWS).first().getByRole('button', { name: 'Сохранить вакансию' });
@@ -535,6 +535,10 @@ test.describe('B654: раздел «Вакансии», подборка и со
     await expect(page.locator('[data-b640-node="v06s"]')).toBeVisible();
     await expect(page.locator(ROWS)).toHaveCount(1);
     await expect(page.locator('.vl-count')).toContainText('1 сохранённая вакансия');
+    await page.locator(ROWS).first().getByRole('button', { name: 'Убрать из сохранённых' }).click();
+    await expect(page.getByText('Убрано из сохранённых')).toBeVisible();
+    await page.getByRole('button', { name: 'Отменить', exact: true }).click();
+    await expect(page.locator(ROWS)).toHaveCount(1);
     await expectGates(page);
   });
 

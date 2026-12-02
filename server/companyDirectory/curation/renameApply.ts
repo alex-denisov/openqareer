@@ -45,7 +45,7 @@ export function enqueueRename(
   return Number(result.lastInsertRowid);
 }
 
-function ownSources(db: DatabaseSync, companyKey: string): string[] {
+export function ownSources(db: DatabaseSync, companyKey: string): string[] {
   const rows = db
     .prepare(
       "SELECT source_id FROM company_placement WHERE company_key = ? AND source_id IS NOT NULL AND type <> 'aggregator'",

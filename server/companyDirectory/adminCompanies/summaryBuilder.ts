@@ -148,6 +148,27 @@ export class CompanySummaryBuilder {
       .run(...unique);
   }
 
+  private groupedThisPass = false;
+
+  /**
+   * B817 stage 3: a group's row shows the vacancies of the whole group (its own plus its
+   * child companies'). Runs once per pass, after every row carries its own count again.
+   */
+  private addGroupTotals(): void {
+    const linked = this.database
+      .prepare("SELECT 1 AS hit FROM sqlite_master WHERE type='table' AND name = 'company_parent'")
+      .get();
+    if (!linked) return;
+    this.database
+      .prepare(
+        `UPDATE company_admin_summary SET vacancies = vacancies + COALESCE((
+           SELECT SUM(c.vacancies) FROM company_parent cp JOIN company_admin_summary c ON c.company_key = cp.company_key
+           WHERE cp.parent_key = company_admin_summary.company_key), 0)
+         WHERE computed_at >= ? AND company_key IN (SELECT parent_key FROM company_parent)`,
+      )
+      .run(this.passStartedAt);
+  }
+
   /** One batch of rows that were not seen in this pass (companies that left); returns how many went. */
   private removeStale(): number {
     const stale = this.database
@@ -194,6 +215,10 @@ export class CompanySummaryBuilder {
     try {
       this.write(rows);
       this.refreshDuplicates(rows.map((r) => r.nameKey));
+      if (keys.length === 0 && !this.groupedThisPass) {
+        this.addGroupTotals();
+        this.groupedThisPass = true;
+      }
       if (keys.length === 0) removed = this.removeStale();
       this.database.exec('COMMIT');
     } catch (error) {
@@ -203,7 +228,10 @@ export class CompanySummaryBuilder {
     // After the last key page the pass only drains stale rows, one batch per step.
     const done = keys.length === 0 && removed < DELETE_BATCH;
     this.cursor = keys.length === 0 ? '' : (keys[keys.length - 1] ?? '');
-    if (done) this.passStartedAt = 0;
+    if (done) {
+      this.passStartedAt = 0;
+      this.groupedThisPass = false;
+    }
     return {
       done,
       processed: keys.length,

@@ -39,6 +39,8 @@ export function openRouterRouting(input: {
   readonly model?: string;
   /** Пул fp8 под потолком цены (02.12: только где выиграл замер). */
   readonly pool?: OpenRouterPoolSort;
+  /** Хост, ответивший на прошлый ход беседы: идёт первым, остальные ограничения остаются. */
+  readonly preferredHost?: string;
 }): { provider?: Record<string, unknown> } {
   const pool = input.pool ? openRouterPoolRouting(input.model, input.pool) : undefined;
   const provider = {
@@ -46,6 +48,9 @@ export function openRouterRouting(input: {
     ...(input.requireParameters ? { require_parameters: true as const } : {}),
     ...(input.fastest ? { sort: 'latency' as const } : {}),
     ...(pool ?? {}),
+    ...(input.preferredHost
+      ? { order: [input.preferredHost], allow_fallbacks: true as const }
+      : {}),
   };
   return Object.keys(provider).length ? { provider } : {};
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  mergeCompany,
   patchCompany,
   revertCompanyEdit,
   type CompanyCardData,
@@ -22,6 +23,8 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   notes: 'Заметка',
   alias: 'Другое название',
   parent: 'Головная компания',
+  division: 'Подразделение',
+  merge: 'Объединение',
 };
 
 interface Draft {
@@ -33,6 +36,7 @@ interface Draft {
   readonly linkedinOrgId: string;
   readonly notes: string;
   readonly aliases: string;
+  readonly divisions: string;
   readonly parentKey: string;
 }
 
@@ -47,6 +51,7 @@ export function draftOf(data: CompanyCardData): Draft {
     linkedinOrgId: c.linkedinOrgId ?? '',
     notes: data.curation.notes ?? '',
     aliases: '',
+    divisions: '',
     parentKey: data.curation.parentKey ?? '',
   };
 }
@@ -71,6 +76,11 @@ export function patchOf(data: CompanyCardData, draft: Draft): CompanyPatch {
     .map((a) => a.trim())
     .filter(Boolean);
   if (aliases.length > 0) patch.aliases = aliases;
+  const divisions = draft.divisions
+    .split(/[\n;]/)
+    .map((a) => a.trim())
+    .filter(Boolean);
+  if (divisions.length > 0) patch.divisions = divisions;
   return patch as CompanyPatch;
 }
 
@@ -172,6 +182,7 @@ const FIELDS: readonly { key: keyof Draft; label: string; wide?: boolean }[] = [
   { key: 'linkedinOrgId', label: 'LinkedIn ID (число)' },
   { key: 'parentKey', label: 'Головная компания (ключ)' },
   { key: 'aliases', label: 'Добавить другие названия (через «;»)' },
+  { key: 'divisions', label: 'Подразделения группы, как их видит кандидат (через «;»)' },
   { key: 'notes', label: 'Заметка', wide: true },
 ];
 
@@ -192,6 +203,69 @@ function EditFields(props: { draft: Draft; set: (field: keyof Draft) => (value: 
   );
 }
 
+function NamesNote({ data }: { data: CompanyCardData }) {
+  const { aliases, divisions = [], children = [] } = data.curation;
+  return (
+    <>
+      {divisions.length > 0 ? (
+        <p className="admin-note">Подразделения: {divisions.join(', ')}</p>
+      ) : null}
+      {children.length > 0 ? (
+        <p className="admin-note">Дочерние компании: {children.map((c) => c.name).join(', ')}</p>
+      ) : null}
+      {aliases.length > 0 ? (
+        <p className="admin-note">Другие названия: {aliases.join(', ')}</p>
+      ) : null}
+    </>
+  );
+}
+
+function MergeRow(props: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  onMerge: () => void;
+}) {
+  return (
+    <div className="admin-companies-filters">
+      <TextField
+        label="Объединить эту запись с компанией (ключ)"
+        value={props.value}
+        onChange={props.onChange}
+      />
+      <Btn
+        label="Объединить"
+        disabled={props.disabled || props.value.trim() === ''}
+        onClick={props.onMerge}
+      />
+    </div>
+  );
+}
+
+function SaveRow(props: {
+  busy: boolean;
+  changed: boolean;
+  hidden: boolean;
+  onSave: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="admin-companies-actions">
+      <Btn
+        primary
+        label="Сохранить"
+        disabled={!props.changed || props.busy}
+        onClick={props.onSave}
+      />
+      <Btn
+        label={props.hidden ? 'Показать компанию' : 'Скрыть компанию'}
+        disabled={props.busy}
+        onClick={props.onToggle}
+      />
+    </div>
+  );
+}
+
 export function CompanyEditPanel({
   data,
   onChanged,
@@ -201,6 +275,7 @@ export function CompanyEditPanel({
 }) {
   const key = data.company.companyKey;
   const [draft, setDraft] = useState<Draft>(() => draftOf(data));
+  const [mergeInto, setMergeInto] = useState('');
   const { busy, error, run } = useCardAction(onChanged);
   const set = (field: keyof Draft) => (value: string) =>
     setDraft((d) => ({ ...d, [field]: value }));
@@ -211,23 +286,21 @@ export function CompanyEditPanel({
     <section className="admin-companies-edit" aria-label="Правка компании">
       <h3>Правка компании</h3>
       <EditFields draft={draft} set={set} />
-      {data.curation.aliases.length > 0 ? (
-        <p className="admin-note">Другие названия: {data.curation.aliases.join(', ')}</p>
-      ) : null}
+      <NamesNote data={data} />
       <ErrorLine text={error} />
-      <div className="admin-companies-actions">
-        <Btn
-          primary
-          label="Сохранить"
-          disabled={Object.keys(patch).length === 0 || busy}
-          onClick={() => run(() => patchCompany(key, patch))}
-        />
-        <Btn
-          label={hidden ? 'Показать компанию' : 'Скрыть компанию'}
-          disabled={busy}
-          onClick={() => run(() => patchCompany(key, toggle))}
-        />
-      </div>
+      <SaveRow
+        busy={busy}
+        changed={Object.keys(patch).length > 0}
+        hidden={hidden}
+        onSave={() => run(() => patchCompany(key, patch))}
+        onToggle={() => run(() => patchCompany(key, toggle))}
+      />
+      <MergeRow
+        value={mergeInto}
+        onChange={setMergeInto}
+        disabled={busy}
+        onMerge={() => run(() => mergeCompany(key, mergeInto.trim()))}
+      />
       {hidden ? (
         <p className="admin-note">Компания скрыта: её вакансии не показываются кандидатам.</p>
       ) : null}

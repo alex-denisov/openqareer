@@ -71,9 +71,12 @@ function ConditionsList({ initial }: { readonly initial: ConditionsData }) {
   return (
     <section className="lead cc" aria-labelledby="cc-title">
       <h2 className="lead-title" id="cc-title">
-        Условия и география
+        Условия поиска
         <InfoTip label="Пояснение" text={TIP} />
       </h2>
+      <p className="lead-text">
+        Увидите только вакансии, которые подходят вам по деньгам, городу и формату.
+      </p>
       <ul className="cc-rows" aria-label="Условия поиска">
         {conditionRows(edit.data.conditions).map((row) => (
           <li className={edit.editing === row.field ? 'cc-row is-next' : 'cc-row'} key={row.field}>
@@ -114,7 +117,7 @@ function ConditionsList({ initial }: { readonly initial: ConditionsData }) {
   );
 }
 
-/** C10 «Условия и география»: состояние вкладки «Роли», каждое условие правится на месте. */
+/** C10 «Условия поиска»: состояние страницы «Карьера», каждое условие правится на месте. */
 export function ConditionsScreen({ node }: { readonly node: B640Node }) {
   useScreenChrome(SETTINGS_PAGE);
   const load = useLoad(loadConditions);

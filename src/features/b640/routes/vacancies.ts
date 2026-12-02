@@ -43,6 +43,16 @@ export const VACANCIES_ROWS: readonly NodeRow[] = [
     { tabs: 'vacancies', parent: 's07', crumb: 'Компании и люди' },
   ],
   [
+    'o08',
+    'o08-hochu-v-kompaniyu',
+    'companies',
+    'vacancies',
+    '/app/vacancies/companies/wanted',
+    'Вакансии',
+    'list',
+    { tabs: 'vacancies', parent: 'v10', crumb: 'Хочу в компанию', tabOf: 'v10' },
+  ],
+  [
     'v10b',
     'v10b-kompaniya-ladoga',
     'companies',
