@@ -742,10 +742,10 @@ test.describe('B657: единый экран отклика', () => {
     const letter = page.getByLabel('Текст письма');
     await expect(letter).toHaveValue(/вырастила группу разработки/u);
     await letter.fill('Первое письмо, моя правка');
-    await page.getByRole('button', { name: /Другой вариант · 3/u }).click();
+    await page.getByRole('button', { name: /Переписать с ИИ · 3/u }).click();
     await page
       .getByRole('dialog', { name: 'Что поменять' })
-      .getByRole('button', { name: 'Сделать вариант' })
+      .getByRole('button', { name: 'Переписать с ИИ', exact: true })
       .click();
     await expect(letter).toHaveValue(/Другой вариант письма, короче/u);
     await letter.fill('Вариант, моя правка');
@@ -767,14 +767,14 @@ test.describe('B657: единый экран отклика', () => {
     await expect(letter).toHaveValue(/вырастила группу разработки/u);
     await expect(page.getByRole('group', { name: 'Варианты письма' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Другой вариант · 3/u }).click();
+    await page.getByRole('button', { name: /Переписать с ИИ · 3/u }).click();
     const pop = page.getByRole('dialog', { name: 'Что поменять' });
     await expect(pop).toBeVisible();
     await expectGates(page, { only: ['modal_fit', 'field_height'] });
     await expect(pop.getByLabel('Своё пожелание')).toHaveCSS('padding-left', '12px');
     await pop.getByRole('button', { name: 'Короче' }).click();
     await pop.getByLabel('Своё пожелание').fill('начать с результата');
-    await pop.getByRole('button', { name: 'Сделать вариант' }).click();
+    await pop.getByRole('button', { name: 'Переписать с ИИ', exact: true }).click();
     await expect(pop).toHaveCount(0);
     await expect(letter).toHaveValue(/Другой вариант письма, короче/u);
     expect(mock.calls).toContain('variant shorter начать с результата');
@@ -784,17 +784,19 @@ test.describe('B657: единый экран отклика', () => {
     await pager.getByRole('button', { name: 'Предыдущий вариант' }).click();
     await expect(letter).toHaveValue(/вырастила группу разработки/u);
     await expect(pager).toContainText('1 из 2');
-    await expect(page.getByRole('button', { name: /Другой вариант · 2/u })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Переписать с ИИ · 2/u })).toBeVisible();
 
     for (const left of [2, 1]) {
-      await page.getByRole('button', { name: new RegExp(`Другой вариант · ${left}`, 'u') }).click();
+      await page
+        .getByRole('button', { name: new RegExp(`Переписать с ИИ · ${left}`, 'u') })
+        .click();
       await page
         .getByRole('dialog', { name: 'Что поменять' })
-        .getByRole('button', { name: 'Сделать вариант' })
+        .getByRole('button', { name: 'Переписать с ИИ', exact: true })
         .click();
       await expect(pager).toContainText(`${5 - left} из ${5 - left}`);
     }
-    await expect(page.getByRole('button', { name: /Другой вариант/u })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Переписать с ИИ/u })).toHaveCount(0);
     await expectGates(page);
 
     await page.getByRole('button', { name: 'Одобрить' }).click();
@@ -804,11 +806,11 @@ test.describe('B657: единый экран отклика', () => {
 
   test('«Что поменять» закрывается по Esc и «Отмена»', async ({ page }) => {
     await open(page, '/app/responses/a-draft/letter');
-    await page.getByRole('button', { name: /Другой вариант/u }).click();
+    await page.getByRole('button', { name: /Переписать с ИИ/u }).click();
     await expect(page.getByRole('dialog', { name: 'Что поменять' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Что поменять' })).toHaveCount(0);
-    await page.getByRole('button', { name: /Другой вариант/u }).click();
+    await page.getByRole('button', { name: /Переписать с ИИ/u }).click();
     await page
       .getByRole('dialog', { name: 'Что поменять' })
       .getByRole('button', { name: 'Отмена' })

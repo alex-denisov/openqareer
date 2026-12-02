@@ -141,7 +141,7 @@ test.describe('B664: LinkedIn нового кабинета', () => {
     await expectGates(page);
   });
 
-  test('посты: черновик с «Другой вариант · 3», без публикации', async ({ page }) => {
+  test('посты: черновик с «Переписать с ИИ · 3», без публикации', async ({ page }) => {
     await mock(page, { drafts: publications });
     await page.route('**/api/v1/candidate/text-variants?*', (route) =>
       route.fulfill({ json: { data: { variants: [], remaining: 3 } } }),
@@ -149,7 +149,7 @@ test.describe('B664: LinkedIn нового кабинета', () => {
     await page.goto(POSTS, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#po-text')).toHaveValue('Текст черновика 1', { timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Одобрить и поставить в план' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Другой вариант · 3' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Переписать с ИИ · 3' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Скопировать/ })).toHaveCount(0);
     await expect(page.getByText('не больше 1 поста в неделю')).toBeVisible();
     await expectGates(page);
@@ -179,10 +179,10 @@ test.describe('B664: LinkedIn нового кабинета', () => {
       });
     });
     await page.goto(POSTS, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Другой вариант · 3' }).click({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Переписать с ИИ · 3' }).click({ timeout: 15_000 });
     const pop = page.getByRole('dialog', { name: 'Что поменять' });
     await pop.getByRole('button', { name: 'Короче' }).click();
-    await pop.getByRole('button', { name: 'Сделать вариант' }).click();
+    await pop.getByRole('button', { name: 'Переписать с ИИ', exact: true }).click();
     await expect(page.locator('#po-text')).toHaveValue('Другой текст поста');
     expect(body).toEqual({ wish: { chips: ['shorter'], text: '' } });
     await expect(page.getByRole('group', { name: 'Варианты поста' })).toContainText('2 из 2');
@@ -207,7 +207,7 @@ test.describe('B664: LinkedIn нового кабинета', () => {
     await expectGates(page);
   });
 
-  test('лента: черновик комментария — «Одобрить», «Другой вариант · 3», «Пропустить»', async ({
+  test('лента: черновик комментария — «Одобрить», «Переписать с ИИ · 3», «Пропустить»', async ({
     page,
   }) => {
     await mock(page, { feed: [feedPost(1)] });
@@ -222,7 +222,7 @@ test.describe('B664: LinkedIn нового кабинета', () => {
     await page.goto(FEED, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.lk-card')).toHaveCount(1, { timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Одобрить', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Другой вариант · 3' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Переписать с ИИ · 3' })).toBeVisible();
     await expect(page.getByRole('button', { name: /Скопировать/ })).toHaveCount(0);
     await expect(page.locator('textarea.lk-draft')).toBeEditable();
     await expectGates(page);
