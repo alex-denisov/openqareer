@@ -373,7 +373,7 @@ export type StartedTurn =
         modelTier?: CoachTurnInput['modelTier'];
         stageContext?: string;
         rejectedProposals?: string[];
-      } & Pick<CoachTurnInput, 'dialogSummary'>;
+      } & Pick<CoachTurnInput, 'conversationId' | 'dialogSummary'>;
     }
   | {
       state: 'completed';

@@ -21,6 +21,8 @@ vi.mock('./careerApi', () => ({
   loadSkillStrip: vi.fn().mockResolvedValue(null),
 }));
 
+vi.mock('./conditionsApi', () => ({ loadConditions: vi.fn().mockRejectedValue(new Error('нет')) }));
+
 const campaign = {
   roles: { value: ['Архитектор'], origin: 'user' },
 } as unknown as CampaignMetaView;

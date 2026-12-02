@@ -352,6 +352,8 @@ const selectionSummarySchema = z
 
 export const coachTurnInputSchema = z.object({
   candidateReference: z.string().min(8).max(80),
+  /** Беседа хода: по ней OpenRouter-хост закрепляется ради кэша префикса; в модель не уходит. */
+  conversationId: z.string().min(1).max(80).optional(),
   dataClass: z.enum(['synthetic', 'personal']).default('personal'),
   locale: z.enum(['ru-RU', 'en-US']).default('ru-RU'),
   phase: z.enum(COACH_PHASES).default('discovery'),

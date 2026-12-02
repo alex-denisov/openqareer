@@ -106,7 +106,7 @@ function Row({ row, day, onReverted }: RowProps) {
         <RowDiff row={row} day={day} busy={state === 'busy'} onReapply={reapply} />
         {row.revertable ? (
           <button
-            className="row-act is-neutral hx-undo"
+            className="btn is-quiet hx-undo"
             type="button"
             disabled={state === 'busy'}
             aria-busy={state === 'busy' || undefined}
@@ -152,7 +152,7 @@ function Empty() {
   return (
     <>
       <h2 className="lead-title" id="hx-title">
-        История изменений
+        История
       </h2>
       <div className="vl-empty" role="status">
         <p className="vl-empty-t">Правок пока нет</p>
@@ -173,10 +173,11 @@ function History({ first }: { readonly first: FeedState }) {
   if ((feed.sources?.all ?? feed.total) === 0) return <Empty />;
   return (
     <>
-      <div className="lead-head">
+      <div className="lead-head hx-head">
         <h2 className="lead-title" id="hx-title">
-          {historyHeading(feed.sources?.all ?? feed.total)}
+          История
         </h2>
+        <p className="hx-count">{historyHeading(feed.sources?.all ?? feed.total)}</p>
         <InfoTip label="Как ведётся история" text={HISTORY_TIP} />
       </div>
       <Days
@@ -185,7 +186,7 @@ function History({ first }: { readonly first: FeedState }) {
       />
       {left > 0 ? (
         <div className="actions">
-          <Button variant="quiet" icon="down" busy={busy} onClick={() => more()}>
+          <Button icon="down" busy={busy} onClick={() => more()}>
             {`Показать ещё ${Math.min(20, left)}`}
           </Button>
         </div>
@@ -197,7 +198,7 @@ function History({ first }: { readonly first: FeedState }) {
   );
 }
 
-/** p10 «История изменений»: правки профиля по дням, «Отменить» у каждой, по 20 на порцию. */
+/** p10 «История»: правки профиля по дням, «Отменить» у каждой, по 20 на порцию. */
 export function HistoryScreen({ node }: { readonly node: B640Node }) {
   const first = useLoad(loadFirstPage);
   return (
@@ -207,7 +208,7 @@ export function HistoryScreen({ node }: { readonly node: B640Node }) {
           {first.state === 'loading' ? (
             <>
               <h2 className="lead-title" id="hx-title">
-                История изменений
+                История
               </h2>
               <BlockSkeleton label="Загружаем историю" rows={4} />
             </>
@@ -215,7 +216,7 @@ export function HistoryScreen({ node }: { readonly node: B640Node }) {
           {first.state === 'error' ? (
             <>
               <h2 className="lead-title" id="hx-title">
-                История изменений
+                История
               </h2>
               <BlockError text="Не удалось загрузить историю." onRetry={first.retry} />
             </>

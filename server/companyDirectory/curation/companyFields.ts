@@ -15,6 +15,10 @@ export interface Actor {
 export interface CompanyPatch {
   readonly name?: string;
   readonly aliases?: readonly string[];
+  /** B817 stage 3: names of the company's own brands («Пятерочка» of X5): vacancies under them belong to the group. */
+  readonly divisions?: readonly string[];
+  /** The name is only a label of the group: vacancies and candidate data keep the wording they have. */
+  readonly labelOnly?: boolean;
   readonly parentKey?: string | null;
   readonly websiteUrl?: string | null;
   readonly industry?: string | null;
@@ -52,7 +56,7 @@ export interface FieldChange {
   readonly editId: number;
 }
 
-function currentValue(db: DatabaseSync, key: string, column: string): string | null {
+export function currentValue(db: DatabaseSync, key: string, column: string): string | null {
   const row = db
     .prepare(`SELECT ${column} AS v FROM company_directory WHERE company_key = ?`)
     .get(key) as { v: string | null } | undefined;
@@ -60,7 +64,7 @@ function currentValue(db: DatabaseSync, key: string, column: string): string | n
   return row.v;
 }
 
-function log(
+export function log(
   db: DatabaseSync,
   entry: {
     key: string;
@@ -91,13 +95,14 @@ function log(
   return Number(result.lastInsertRowid);
 }
 
-function setField(
+export function setField(
   db: DatabaseSync,
   key: string,
   column: OverridableColumn,
   value: string | null,
   actor: Actor,
   now: number,
+  kind = 'field',
 ): FieldChange | null {
   const before = currentValue(db, key, column);
   const had = db
@@ -113,7 +118,7 @@ function setField(
   ).run(value, new Date(now).toISOString(), key);
   const editId = log(db, {
     key,
-    kind: 'field',
+    kind,
     field: column,
     before,
     after: value,
@@ -154,6 +159,41 @@ function addAlias(
     now,
   });
   return { field: 'alias', before: null, after: alias, editId };
+}
+
+/** A division is an alias that also marks the name as a brand of the group; the candidate keeps seeing the brand name. */
+function addDivision(
+  db: DatabaseSync,
+  key: string,
+  name: string,
+  actor: Actor,
+  now: number,
+): FieldChange | null {
+  const aliasKey = nameKey(name);
+  if (aliasKey.length < 2) throw new CurationError('bad_request', 'Название слишком короткое.');
+  const taken = db
+    .prepare('SELECT company_key, origin FROM company_alias WHERE alias_key = ?')
+    .get(aliasKey) as { company_key: string; origin: string } | undefined;
+  if (taken && taken.company_key !== key)
+    throw new CurationError('conflict', 'Это название уже закреплено за другой компанией.');
+  if (taken?.origin === 'division') return null;
+  if (taken)
+    db.prepare('UPDATE company_alias SET origin = ? WHERE alias_key = ?').run('division', aliasKey);
+  else
+    db.prepare(
+      'INSERT INTO company_alias (alias_key, company_key, alias, origin, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).run(aliasKey, key, name, 'division', now);
+  const editId = log(db, {
+    key,
+    kind: 'division_add',
+    field: 'division',
+    before: taken?.origin ?? null,
+    after: name,
+    hadOverride: false,
+    actor,
+    now,
+  });
+  return { field: 'division', before: taken?.origin ?? null, after: name, editId };
 }
 
 function setParent(
@@ -228,15 +268,18 @@ export function editCompanyFields(
         throw new CurationError('bad_request', 'Название не может быть пустым.');
       if (column === 'status' && next === null)
         throw new CurationError('bad_request', 'Состояние не может быть пустым.');
-      const change = setField(db, key, column, next, actor, now);
+      const label = column === 'company_name' && patch.labelOnly === true;
+      const change = setField(db, key, column, next, actor, now, label ? 'field_label' : 'field');
       push(change);
-      if (change && column === 'company_name' && change.before) {
+      if (change && column === 'company_name' && change.before && !label) {
         push(addAlias(db, key, change.before, 'rename', actor, now));
         onRename?.(change);
       }
     }
     for (const alias of patch.aliases ?? [])
       push(addAlias(db, key, alias.trim(), 'admin', actor, now));
+    for (const division of patch.divisions ?? [])
+      push(addDivision(db, key, division.trim(), actor, now));
     if (patch.parentKey !== undefined) push(setParent(db, key, patch.parentKey, actor, now));
     db.exec('COMMIT');
   } catch (error) {
@@ -261,8 +304,18 @@ interface LogRow {
 export interface RevertedEdit {
   readonly editId: number;
   readonly field: string | null;
+  readonly kind: string;
   readonly before: string | null;
   readonly after: string | null;
+}
+
+function assertNewest(db: DatabaseSync, row: LogRow): void {
+  const newer = db
+    .prepare(
+      'SELECT 1 AS hit FROM company_edit_log WHERE company_key = ? AND kind = ? AND field IS ? AND edit_id > ? AND reverted_at IS NULL',
+    )
+    .get(row.company_key, row.kind, row.field, row.edit_id);
+  if (newer) throw new CurationError('conflict', 'Сначала отмените более новую правку этого поля.');
 }
 
 export function revertFieldEdit(
@@ -277,16 +330,17 @@ export function revertFieldEdit(
     .get(editId) as unknown as LogRow | undefined;
   if (!row) throw new CurationError('not_found', 'Правка не найдена.');
   if (row.reverted_at !== null) throw new CurationError('conflict', 'Правка уже отменена.');
-  const newer = db
-    .prepare(
-      'SELECT 1 AS hit FROM company_edit_log WHERE company_key = ? AND kind = ? AND field IS ? AND edit_id > ? AND reverted_at IS NULL',
-    )
-    .get(row.company_key, row.kind, row.field, editId);
-  if (newer) throw new CurationError('conflict', 'Сначала отмените более новую правку этого поля.');
+  assertNewest(db, row);
   db.exec('BEGIN IMMEDIATE');
   try {
     undoEdit(db, row, actor, now);
-    onReverted?.({ editId, field: row.field, before: row.before_value, after: row.after_value });
+    onReverted?.({
+      editId,
+      kind: row.kind,
+      field: row.field,
+      before: row.before_value,
+      after: row.after_value,
+    });
     db.prepare('UPDATE company_edit_log SET reverted_at = ? WHERE edit_id = ?').run(now, editId);
     const undoId = log(db, {
       key: row.company_key,
@@ -312,14 +366,37 @@ export function revertFieldEdit(
   }
 }
 
+/** Reverts one field edit inside the caller's transaction (no ordering check: the caller owns the edit). */
+export function undoFieldEditInTransaction(db: DatabaseSync, editId: number, now: number): void {
+  const row = db
+    .prepare('SELECT * FROM company_edit_log WHERE edit_id = ?')
+    .get(editId) as unknown as LogRow | undefined;
+  if (!row || !row.field) throw new CurationError('not_found', 'Правка не найдена.');
+  restoreField(db, row, now);
+  db.prepare('UPDATE company_edit_log SET reverted_at = ? WHERE edit_id = ?').run(now, editId);
+}
+
 function undoEdit(db: DatabaseSync, row: LogRow, actor: Actor, now: number): void {
-  if (row.kind === 'field' && row.field) restoreField(db, row, now);
+  if ((row.kind === 'field' || row.kind === 'field_label') && row.field) restoreField(db, row, now);
   else if (row.kind === 'alias_add')
     db.prepare('DELETE FROM company_alias WHERE alias_key = ? AND company_key = ?').run(
       nameKey(row.after_value ?? ''),
       row.company_key,
     );
-  else if (row.kind === 'parent') restoreParent(db, row, actor, now);
+  else if (row.kind === 'division_add') {
+    const aliasKey = nameKey(row.after_value ?? '');
+    if (row.before_value)
+      db.prepare('UPDATE company_alias SET origin = ? WHERE alias_key = ? AND company_key = ?').run(
+        row.before_value,
+        aliasKey,
+        row.company_key,
+      );
+    else
+      db.prepare('DELETE FROM company_alias WHERE alias_key = ? AND company_key = ?').run(
+        aliasKey,
+        row.company_key,
+      );
+  } else if (row.kind === 'parent') restoreParent(db, row, actor, now);
   else throw new CurationError('bad_request', 'Эту правку отменить нельзя.');
 }
 

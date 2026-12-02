@@ -11,6 +11,7 @@ import { setCandidateCompanyWantByName } from '../../vacancies/candidateCompanie
 import { companyLookupKey } from '../../vacancies/vacancyScreenCollections';
 import { Button, InfoTip, Link, ResultLine, StatusLine } from '../kit';
 import { buildNodePath } from '../routes';
+import { CompanySeg } from '../companies/CompanySeg';
 import { companyNodePath } from '../vacancies/companyPath';
 import { useResponseMarks } from './data/responseSummaryApi';
 import { useAsync, type AsyncState } from './data/useAsync';
@@ -316,7 +317,8 @@ function useCompanyWantsList(): WantsState {
 
 function WantsPending({ wants }: { readonly wants: WantsState }) {
   return (
-    <div className="page two" data-b640-node="o08" data-b640-section="responses">
+    <div className="page two" data-b640-node="o08" data-b640-section="companies">
+      <CompanySeg current="o08" />
       {wants.state.status === 'error' ? (
         <StatusLine
           state="err"
@@ -338,7 +340,8 @@ function WantsPending({ wants }: { readonly wants: WantsState }) {
 
 function WantsEmpty({ onAdded }: { readonly onAdded: (name: string) => void }) {
   return (
-    <div className="page two" data-b640-node="o08" data-b640-section="responses">
+    <div className="page two" data-b640-node="o08" data-b640-section="companies">
+      <CompanySeg current="o08" />
       <div className="col col-wide">
         <section className="lead" aria-labelledby="cw-title">
           <h2 className="lead-title is-long" id="cw-title">
@@ -406,7 +409,8 @@ export function CompanyWantsScreen() {
   if (!page) return <WantsPending wants={wants} />;
   if (page.counts.all === 0) return <WantsEmpty onAdded={wants.onAdded} />;
   return (
-    <div className="page two" data-b640-node="o08" data-b640-section="responses">
+    <div className="page two" data-b640-node="o08" data-b640-section="companies">
+      <CompanySeg current="o08" />
       <div className="col col-wide">
         <section className="lead" aria-labelledby="cw-title">
           <div className="lead-head">

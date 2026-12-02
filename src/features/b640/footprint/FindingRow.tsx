@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FootprintReview } from '../../../../shared/candidateFootprint';
 import type { FootprintRiskItem } from '../../../../shared/footprintRisk';
-import { Button, Icon, Link, ResultLine, StatusLine, useToast } from '../kit';
+import { Button, Link, ResultLine, StatusLine, useToast } from '../kit';
 import { buildNodePath } from '../routes';
 import {
   addFindingToProfile,
@@ -9,7 +9,7 @@ import {
   reviewCandidateFootprintFinding,
   reviewFootprintMismatch,
 } from './footprintApi';
-import { ACTION_ICON, confirmsOwner, levelTag, opensRemovalPath } from './footprintModel';
+import { confirmsOwner, levelTag, opensRemovalPath } from './footprintModel';
 import { reportFailure } from './reportFailure';
 import { announceFootprintChanged } from './useFootprint';
 
@@ -109,7 +109,7 @@ function AddToProfile({ findingId }: { readonly findingId: string }) {
 
   return (
     <>
-      <Button variant="quiet" size="sm" icon="plus" busy={state === 'busy'} onClick={() => void add()}>
+      <Button variant="quiet" icon="plus" busy={state === 'busy'} onClick={() => void add()}>
         В профиль
       </Button>
       {state === 'error' ? <StatusLine state="err" text="Не удалось добавить. Повторите." /> : null}
@@ -139,8 +139,7 @@ function OwnerActions({ item, onChanged }: { readonly item: FootprintRiskItem; r
   if (!action) return null;
   return (
     <div className="fp-acts">
-      <Link className="btn is-sm" to={buildNodePath('f03b', { findingId: item.id })}>
-        <Icon name={ACTION_ICON[action.kind]} />
+      <Link className="btn is-line" to={buildNodePath('f03b', { findingId: item.id })}>
         {action.label}
       </Link>
       <NotMine item={item} onChanged={onChanged} />
@@ -165,8 +164,7 @@ function RowActions({ item, onChanged }: { readonly item: FootprintRiskItem; rea
     <div className="fp-acts">
       {action.kind === 'add_to_profile' && findingId ? <AddToProfile findingId={findingId} /> : null}
       {opensRemovalPath(item) ? (
-        <Link className="btn is-sm" to={buildNodePath('f03b', { findingId: item.id })}>
-          <Icon name={ACTION_ICON[action.kind]} />
+        <Link className="btn is-line" to={buildNodePath('f03b', { findingId: item.id })}>
           {action.label}
         </Link>
       ) : null}

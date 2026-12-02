@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BulkChannelUnavailable, BulkInputTooLarge, type BulkLlmChannelEvent } from './bulkLlmClient';
+import {
+  BulkChannelUnavailable,
+  BulkInputTooLarge,
+  type BulkLlmChannelEvent,
+} from './bulkLlmClient';
 import { createBulkLlmRuntime } from './bulkLlmRuntime';
 import type { VertexConfig } from './vertexAi';
 
@@ -279,7 +283,12 @@ describe('Vertex first stage of the bulk channel', () => {
   });
 
   describe('a task whose answer depends on the model (04.11: one fit input read 33 % on Vertex and 4 % on the fallback)', () => {
-    const steady = { ...req, task: 'vacancy-fit', patientVertex: true, firstLane: 'deepseek/deepseek-v4.1-flash' };
+    const steady = {
+      ...req,
+      task: 'vacancy-fit',
+      patientVertex: true,
+      firstLane: 'deepseek/deepseek-v4.1-flash',
+    };
     const refused = () => new Response('Resource exhausted', { status: 429 });
 
     it('a short refusal is asked again on Vertex before any other model', async () => {
@@ -387,7 +396,9 @@ describe('Vertex first stage of the bulk channel', () => {
       expect(error).toBeInstanceOf(BulkInputTooLarge);
       expect(error).not.toBeInstanceOf(BulkChannelUnavailable);
       expect(h.openRouterCalls).toBe(0);
-      expect(h.events.some((event) => event.kind === 'channel_down' || event.kind === 'fallback')).toBe(false);
+      expect(
+        h.events.some((event) => event.kind === 'channel_down' || event.kind === 'fallback'),
+      ).toBe(false);
       await h.runtime.client!.complete({ ...req, withoutVertex: true });
       expect(h.openRouterCalls).toBe(1);
       h.runtime.close();
