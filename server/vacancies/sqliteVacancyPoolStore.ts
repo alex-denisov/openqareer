@@ -1095,6 +1095,20 @@ export class SqliteVacancyPoolStore implements VacancyPoolStore {
     });
   }
 
+  reinstateExpired(vacancyIds: readonly string[]): number {
+    if (vacancyIds.length === 0) return 0;
+    const pool = this.database.prepare('UPDATE vacancy_pool SET expired_at = NULL WHERE id = ? AND expired_at IS NOT NULL');
+    const index = this.database.prepare('UPDATE vacancy_pool_index SET expired = 0 WHERE id = ? AND expired = 1');
+    let restored = 0;
+    this.inTransaction(() => {
+      for (const id of vacancyIds) {
+        restored += Number(pool.run(id).changes);
+        index.run(id);
+      }
+    });
+    return restored;
+  }
+
   markExpired(vacancyIds: readonly string[], atIso: string): number {
     if (vacancyIds.length === 0) return 0;
     const bury = this.database.prepare(

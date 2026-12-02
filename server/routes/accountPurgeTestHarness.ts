@@ -12,6 +12,7 @@ import { SqliteDiaryPeopleRepository } from '../data/sqliteDiaryPeopleRepository
 import { SqliteGoalTaskSuggestionRepository } from '../data/sqliteGoalTaskSuggestionRepository';
 import { SqliteKpiImportRepository } from '../data/sqliteKpiImportRepository';
 import { SqliteTelegramUsernameStore } from '../notifications/telegramUsernameStore';
+import { renameJournalSql } from '../companyDirectory/curation/candidateRename';
 import { HH_TEXT_PRIORITY_TABLE } from '../vacancies/hhTextPriorityTable';
 import { SqliteInterviewRecordingRepository } from '../data/sqliteInterviewRecordingRepository';
 
@@ -44,6 +45,8 @@ export function openSideTablesForPurgeTest(
   // B796: журнал правок факта создаётся при первой правке; стирается каскадом от кандидата.
   new FactCorrectionCopies(telegram, new SealedText(encryptionKey));
   telegram.exec(HH_TEXT_PRIORITY_TABLE);
+  // B817: журнал переименования компании создаётся при первом переименовании.
+  telegram.exec(renameJournalSql(telegram));
   telegram.close();
   // Таблицу возобновлений разговора хранилище создаёт только при первом возобновлении.
   (

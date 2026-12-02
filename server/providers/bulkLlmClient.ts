@@ -10,6 +10,12 @@ import type { SqliteBulkLlmLedger } from '../data/sqliteBulkLlmLedger';
 import { maskFailureText, providerFailureText } from './failureReason';
 import { openRouterReasoning } from './openRouterReasoning';
 import type { BulkVertexStage } from './bulkVertexStage';
+import {
+  firstTokenGuard,
+  FirstTokenTimeout,
+  readCompletionStream,
+  type FirstTokenGuard,
+} from './bulkLlmStream';
 /** The ledger refused a reservation: a spend limit, not a provider or answer failure (B556). */
 export const BULK_BUDGET_EXCEEDED = 'Bulk budget exceeded';
 
@@ -112,6 +118,8 @@ export const STAGE_ATTEMPTS = 3;
  */
 export const STAGE_PAID_ATTEMPTS = 2;
 const RETRY_BASE_MS = 1_000;
+/** Failures after which the next attempt starts without a pause. */
+const IMMEDIATE_RETRY: ReadonlySet<string> = new Set(['openrouter_429', 'openrouter_first_token']);
 /** 4 096 tokens at ~50 tokens/s (StreamLake 04.11: 58) plus its queue; 60 s cut the long answers. */
 const REQUEST_TIMEOUT_MS = 120_000;
 /** No stage or repeat starts after this: a job's lease is 300 s and must outlive the whole call. */
@@ -167,9 +175,10 @@ function isJsonAnswer(content: string): boolean {
  * again, so it goes to the next stage; any other status repeats itself.
  */
 function isRepeatable(error: BulkStageError): boolean {
-  return /_(network|upstream)$|_5\d\d$/u.test(error.reason);
+  return /_(network|upstream|429|first_token)$|_5\d\d$/u.test(error.reason);
 }
 function bodyFailureReason(error: unknown): string {
+  if (error instanceof FirstTokenTimeout) return 'openrouter_first_token';
   return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
     ? 'openrouter_body_timeout'
     : 'openrouter_network';
@@ -300,7 +309,8 @@ export class BulkLlmClient {
       provider: routing(lane, providers, first, input.task),
     };
   }
-  private async request(path: string, body?: unknown): Promise<Response> {
+  /** `guard` (a streamed call): its abort cuts a slow start, and a 429 is not waited out here. */
+  private async request(path: string, body?: unknown, guard?: FirstTokenGuard): Promise<Response> {
     for (let attempt = 0; attempt < 3; attempt++) {
       const response = await this.transport(`https://openrouter.ai/api/v1${path}`, {
         method: body === undefined ? 'GET' : 'POST',
@@ -309,9 +319,11 @@ export class BulkLlmClient {
           'Content-Type': 'application/json',
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: guard
+          ? AbortSignal.any([AbortSignal.timeout(REQUEST_TIMEOUT_MS), guard.signal])
+          : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-      if (response.status !== 429 || attempt === 2) return response;
+      if (response.status !== 429 || attempt === 2 || guard) return response;
       const seconds = Number(response.headers.get('retry-after'));
       await response.body?.cancel();
       await this.delay(
@@ -383,7 +395,9 @@ export class BulkLlmClient {
     for (let attempt = 0; attempt < STAGE_ATTEMPTS && paid < STAGE_PAID_ATTEMPTS; attempt++) {
       if (attempt > 0) {
         if (this.now() - startedAt > CALL_DEADLINE_MS) break;
-        await this.delay(this.pauseBefore(attempt));
+        // A rate limit or a slow start is the host's: the next one is asked at once.
+        if (!IMMEDIATE_RETRY.has(failure?.reason ?? ''))
+          await this.delay(this.pauseBefore(attempt));
       }
       try {
         const result = await this.completeOpenRouter(lane, input, attempt);
@@ -440,16 +454,26 @@ export class BulkLlmClient {
     );
     if (!id) throw new Error(BULK_BUDGET_EXCEEDED);
     let response: Response;
+    const guard = firstTokenGuard(this.config.firstTokenTimeoutMs);
     try {
-      response = await this.request('/chat/completions', body);
+      response = await this.request('/chat/completions', { ...body, stream: true }, guard);
     } catch (error) {
+      guard.clear();
       // No answer came back: nothing was billed, so the hold is freed at once.
-      const reason = transportReason('openrouter', error);
+      const reason = guard.timedOut
+        ? 'openrouter_first_token'
+        : transportReason('openrouter', error);
       this.ledger.release(id, reason);
       this.ledger.event('completion_failed_or_unknown');
-      throw new BulkStageError(reason, true, error instanceof Error ? error.message : reason);
+      // A slow start is the host's, not the stage's: one such cut does not cool the stage.
+      throw new BulkStageError(
+        reason,
+        reason !== 'openrouter_first_token',
+        error instanceof Error ? error.message : reason,
+      );
     }
     if (!response.ok) {
+      guard.clear();
       this.ledger.release(id, await providerFailureText(response));
       throw new BulkStageError(
         `openrouter_${response.status}`,
@@ -457,17 +481,23 @@ export class BulkLlmClient {
         `Bulk provider status ${response.status}`,
       );
     }
-    return this.settleOpenRouter(id, lane, response);
+    return this.settleOpenRouter(id, lane, response, guard);
   }
   private async settleOpenRouter(
     id: string,
     lane: BulkOpenRouterLane,
     response: Response,
+    guard: FirstTokenGuard,
   ): Promise<BulkLlmResult> {
     let result: unknown;
     try {
-      result = await response.json();
+      // A host may answer in one piece (an error, or no streaming): then the body is plain JSON.
+      result = response.headers.get('content-type')?.includes('text/event-stream')
+        ? await readCompletionStream(response, guard)
+        : await response.json();
+      guard.clear();
     } catch (error) {
+      guard.clear();
       // 200 came at once and the body never finished. Prod 04.11: such calls (631 November rows
       // held at $0.01) were billed $0.6 at most, so the hold is freed.
       const reason = bodyFailureReason(error);

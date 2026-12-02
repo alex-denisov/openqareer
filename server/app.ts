@@ -157,6 +157,8 @@ interface BuildAppOptions {
   candidateCompanyWantsRepo?: SqliteCandidateCompanyWantsRepository;
   networkIndexRepo?: SqliteNetworkIndexRepository;
   companyDirectoryRepo?: SqliteCompanyDirectoryRepository;
+  /** Test seam for admin address checks (default: real DNS). */
+  hostResolver?: RouteDeps['hostResolver'];
   candidateActionRepository?: SqliteCandidateActionRepository;
   candidateActionExecutor?: CandidateActionExecutor;
   linkedinPool?: import('./linkedinPool/sqliteLinkedinPoolRepository').SqliteLinkedinPoolRepository;
@@ -433,7 +435,10 @@ function createCandidateRepositories(options: BuildAppOptions) {
       new SqliteCandidateActionRepository({ databasePath: config.databasePath }),
     companyDirectoryRepo:
       options.companyDirectoryRepo ??
-      new SqliteCompanyDirectoryRepository({ databasePath: config.databasePath }),
+      new SqliteCompanyDirectoryRepository({
+        databasePath: config.databasePath,
+        encryptionKey: config.dataEncryptionKey,
+      }),
   };
 }
 
@@ -491,7 +496,7 @@ function assembleRouteDeps(
     ...(runtimeMemory ? { runtimeMemory } : {}),
     ...(matchedPoolPrecompute ? { matchedPoolPrecompute } : {}),
     ...(options.vacancyDemand ? { vacancyDemand: options.vacancyDemand } : {}), ...(options.smmTelegram ? { smmTelegram: options.smmTelegram } : {}), ...(options.skillNameTranslator ? { skillNameTranslator: options.skillNameTranslator } : {}),
-    ...services,
+    ...services, hostResolver: options.hostResolver,
   };
 }
 

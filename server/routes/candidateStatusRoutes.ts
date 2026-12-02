@@ -26,6 +26,7 @@ import { registerGrowthGoalRoutes } from './growthGoalRoutes';
 import { registerProfessionPathRoutes } from './professionPathRoutes';
 import { registerRelocationPayRoutes } from './relocationPayRoutes';
 import { registerRelocationPlacesRoutes } from './relocationPlacesRoutes';
+import { registerSectionHintsRoutes } from './sectionHintsRoutes';
 import { registerStatusSignalRoutes } from './statusSignalRoutes';
 
 /**
@@ -200,5 +201,7 @@ export function registerCandidateStatusRoutes(
   // B653 C06: вилки мест для «Релокации».
   registerRelocationPayRoutes(app, deps);
   registerRelocationPlacesRoutes(app, deps);
+  // B594: флаг «подсказка раздела показана».
+  registerSectionHintsRoutes(app, deps);
   registerB640NotificationRoutes(app, deps);
 }

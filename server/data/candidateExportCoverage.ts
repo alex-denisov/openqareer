@@ -154,6 +154,7 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   candidate_draft_topic_decisions: { export: 'content' },
   candidate_draft_workflow: { export: 'content' },
   candidate_feed_posts: { export: 'content' },
+  candidate_linkedin_strategy: { export: 'content' },
   text_variants: { export: 'content' },
   text_variant_stale: { internal: 'отметка «ждёт пересборки»: сами варианты — в text_variants' },
   candidate_fact_corrections: { internal: 'журнал для отмены правки: сами записи — в профиле, письмах и правках резюме' },
@@ -208,10 +209,13 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   candidate_contact_messages: { export: 'contacts' },
   candidate_contact_status: { export: 'contacts' },
   candidate_company_wants: { export: 'careerSections' },
+  company_rename_journal: { internal: 'журнал переименования компании администратором: снимок строк «Хочу» (шифртекст) для отката, 30 дней; стирается каскадом' },
   candidate_company_proposal_dismissals: { export: 'careerSections' },
   candidate_growth_goals: { export: 'careerSections' },
   candidate_income: { export: 'careerSections' },
   candidate_profession_path: { export: 'careerSections' },
   candidate_relocation_places: { export: 'careerSections' },
   candidate_resume_photo: { export: 'careerSections' },
+  // B594: служебная отметка «подсказка раздела показана», без содержимого кандидата.
+  candidate_section_hints: { internal: 'отметка показа подсказки раздела' },
 };

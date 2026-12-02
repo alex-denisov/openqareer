@@ -10,6 +10,8 @@ import {
   type B640Match,
 } from '../routes';
 import { SECTION_ENTRIES } from '../sections';
+import { hintSectionOf } from '../hints/hintRoots';
+import { SectionHint } from '../hints/SectionHint';
 import { BottomNav } from './BottomNav';
 import { ChunkBoundary, ChunkView } from './ChunkBoundary';
 import { Crumbs, type Crumb } from './Crumbs';
@@ -146,6 +148,7 @@ export function ShellFrame() {
   const title = chrome.title ?? (isKit ? 'Общие компоненты' : (node?.title ?? 'Кабинет'));
   const bellCount = chrome.bellCount ?? counted.count;
   const active = navOfTrail(journey?.trail) ?? node?.nav ?? null;
+  const hintSection = hintSectionOf(node?.code);
   const contextHead = chrome.hasContextHead || CONTEXT_NODES.has(node?.code ?? '');
 
   return (
@@ -172,6 +175,7 @@ export function ShellFrame() {
         {match && !keepKeyOf(path) ? <Screen match={match} path={path} /> : null}
       </main>
       <ShellPanels nav={active} />
+      {hintSection ? <SectionHint section={hintSection} /> : null}
       <BottomNav
         active={active}
         bellCount={bellCount}

@@ -140,3 +140,39 @@ it('keeps the last stage error as the cause when every stage fails', async () =>
     cause: { message: 'vertex 400' },
   });
 });
+
+it('passes the strategy (voice, audience, topics) to the model and keeps the draft rules', async () => {
+  const create = vi
+    .fn()
+    .mockResolvedValue({ choices: [{ message: { content: '{"text":"Я создал команду."}' } }] });
+  const writer = new LlmLinkedinDraftWriter({
+    apiKey: 'fake',
+    model: 'fake',
+    client: { chat: { completions: { create } } },
+  });
+  const strategy = {
+    voiceSamples: ['Мы убрали сверку.'],
+    audience: 'Руководители логистики',
+    topics: ['Склад', 'Транспорт', 'Команда'],
+  };
+  await writer.writeDraft({ ...input, strategy });
+  const [call] = create.mock.calls[0];
+  const system = call.messages[0].content as string;
+  expect(system).toContain('voiceSamples');
+  expect(system).toContain('audience');
+  expect(system).toContain('первого лица');
+  expect(system).toContain('1300');
+  expect(JSON.parse(call.messages[1].content).strategy).toEqual(strategy);
+});
+it('does not mention the strategy when the candidate has none', async () => {
+  const create = vi
+    .fn()
+    .mockResolvedValue({ choices: [{ message: { content: '{"text":"Я создал команду."}' } }] });
+  const writer = new LlmLinkedinDraftWriter({
+    apiKey: 'fake',
+    model: 'fake',
+    client: { chat: { completions: { create } } },
+  });
+  await writer.writeDraft(input);
+  expect(create.mock.calls[0][0].messages[0].content).not.toContain('voiceSamples');
+});

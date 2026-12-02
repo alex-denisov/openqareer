@@ -87,8 +87,22 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
         inputPerMillionUsd: 0.15,
         outputPerMillionUsd: 0.3,
       },
-      { model: MID, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.12, outputPerMillionUsd: 0.5, pool },
-      { model: GLM, provider: 'pool/fp8', quantization: 'fp8', inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.5, pool },
+      {
+        model: MID,
+        provider: 'pool/fp8',
+        quantization: 'fp8',
+        inputPerMillionUsd: 0.12,
+        outputPerMillionUsd: 0.5,
+        pool,
+      },
+      {
+        model: GLM,
+        provider: 'pool/fp8',
+        quantization: 'fp8',
+        inputPerMillionUsd: 0.15,
+        outputPerMillionUsd: 0.5,
+        pool,
+      },
     ]);
   });
 
@@ -200,6 +214,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
       return {
         ok: true,
         status: 200,
+        headers: new Headers(),
         json: async () => {
           throw Object.assign(new Error('t'), { name: 'TimeoutError' });
         },

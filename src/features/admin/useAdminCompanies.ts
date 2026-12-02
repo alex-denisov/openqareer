@@ -9,6 +9,7 @@ import {
 } from './companiesApi';
 
 const SEARCH_DEBOUNCE_MS = 350;
+const PROGRESS_POLL_MS = 5000;
 
 export interface CompaniesListState {
   readonly items: readonly CompanyListItem[];
@@ -33,6 +34,8 @@ export interface AdminCompaniesModel {
   readonly onMore: () => void;
   readonly onRetry: () => void;
   readonly onOpen: (companyKey: string) => void;
+  /** B817 stage 2: re-read the open card after an edit (no spinner, the card stays). */
+  readonly onChanged: () => void;
 }
 
 const INITIAL: CompaniesListState = {
@@ -102,6 +105,19 @@ function useCompaniesList(filters: CompanyListFilters) {
   return { list, now, onMore, onRetry };
 }
 
+/** While a rename or a show/hide job is running, the card re-reads itself so the progress moves. */
+function useProgressPoll(card: CardState, reload: () => void): void {
+  const busyJob =
+    card.status === 'ready' &&
+    ((card.card.curation.rename !== null && card.card.curation.rename.status !== 'done') ||
+      card.card.curation.visibility.open > 0);
+  useEffect(() => {
+    if (!busyJob) return undefined;
+    const timer = window.setTimeout(reload, PROGRESS_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [busyJob, card, reload]);
+}
+
 function useCompanyCard() {
   const [card, setCard] = useState<CardState>({ status: 'closed' });
   const request = useRef<AbortController | null>(null);
@@ -132,14 +148,28 @@ function useCompanyCard() {
     },
     [close],
   );
-  return { card, open, close };
+  const reload = useCallback(() => {
+    const key = openKey.current;
+    if (!key) return;
+    const controller = new AbortController();
+    request.current?.abort();
+    request.current = controller;
+    getCompanyCard(key, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted && openKey.current === key)
+          setCard({ status: 'ready', companyKey: key, card: data });
+      })
+      .catch(() => undefined);
+  }, []);
+  useProgressPoll(card, reload);
+  return { card, open, close, reload };
 }
 
 /** B817 stage 1: filters, paged list and one open card; a stale answer is never written. */
 export function useAdminCompanies(): AdminCompaniesModel {
   const [filters, setFilters] = useState<CompanyListFilters>(EMPTY_FILTERS);
   const { list, now, onMore, onRetry } = useCompaniesList(filters);
-  const { card, open, close } = useCompanyCard();
+  const { card, open, close, reload } = useCompanyCard();
   const onFilters = useCallback(
     (next: CompanyListFilters) => {
       close();
@@ -147,5 +177,5 @@ export function useAdminCompanies(): AdminCompaniesModel {
     },
     [close],
   );
-  return { filters, list, card, now, onFilters, onMore, onRetry, onOpen: open };
+  return { filters, list, card, now, onFilters, onMore, onRetry, onOpen: open, onChanged: reload };
 }

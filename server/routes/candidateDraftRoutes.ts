@@ -11,6 +11,8 @@ import type { LinkedinDraftWriter } from '../providers/linkedinDraftWriter';
 import type { RouteDeps } from './deps';
 import { authenticateCandidate, authenticateSession, csrfError, hasSafeMutationOrigin, sendError } from './helpers';
 import { recordNotificationFromSource } from './notificationRepositoryAccess';
+import { installStrategySchema, readStrategy, registerLinkedinStrategyRoutes } from './linkedinStrategyRoutes';
+import { strategyForWriter } from '../domain/linkedinStrategy';
 import { releaseTariffQuota, requireTariffQuota } from './tariffQuotaGuard';
 
 export type CandidateDraftRouteDeps = RouteDeps & {
@@ -375,6 +377,7 @@ async function writeCandidateDraft(
       length: input.length,
       profileHeadline: headline,
       facts,
+      strategy: strategyForWriter(readStrategy(workflowDatabase(deps), candidate.id)),
     };
     return (await deps.linkedinDraftWriter.writeDraft(writerInput)).text;
   } catch (error) {
@@ -658,7 +661,11 @@ export function registerCandidateDraftRoutes(app: FastifyInstance, deps: Candida
   const queues = new Map<string, Promise<unknown>>();
   const pendingCounts = new Map<string, number>();
   const database = workflowDatabase(deps);
-  if (database) installWorkflowSchema(database);
+  if (database) {
+    installWorkflowSchema(database);
+    installStrategySchema(database);
+  }
+  registerLinkedinStrategyRoutes(app, deps, database);
   registerDraftCreationRoute(app, deps, database, queues, pendingCounts);
   registerDraftTopicListRoute(app, deps, database);
   registerDraftTopicDismissRoute(app, deps, database);

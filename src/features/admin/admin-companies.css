@@ -241,3 +241,36 @@
     margin-left: 0;
   }
 }
+
+/* B817 stage 2: editing controls inside the card. */
+.admin-companies-edit,
+.admin-companies-add {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.admin-companies-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.admin-companies-link__actions {
+  margin-top: 8px;
+  min-width: 0;
+}
+.admin-companies-check {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.admin-companies-progress {
+  margin-top: 8px;
+}
+.admin-companies-edit textarea.admin-input {
+  min-height: 72px;
+  resize: vertical;
+}

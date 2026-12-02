@@ -104,10 +104,40 @@ export interface CardLink {
   readonly lastSuccessAt: number | null;
   readonly nextCheckAt: number | null;
   readonly addedBy: string;
+  readonly polled: boolean;
+  readonly comment: string | null;
   readonly samples: readonly SampleVacancy[];
 }
 
+export interface CardEdit {
+  readonly editId: number;
+  readonly kind: string;
+  readonly field: string | null;
+  readonly before: string | null;
+  readonly after: string | null;
+  readonly actor: string;
+  readonly at: number;
+  readonly reverted: boolean;
+}
+
+export interface CardCuration {
+  readonly notes: string | null;
+  readonly aliases: readonly string[];
+  readonly parentKey: string | null;
+  readonly edits: readonly CardEdit[];
+  readonly rename: {
+    readonly status: string;
+    readonly phase: string;
+    readonly rowsDone: number;
+    readonly oldName: string;
+    readonly newName: string;
+    readonly updatedAt: number;
+  } | null;
+  readonly visibility: { readonly open: number; readonly hiddenTotal: number };
+}
+
 export interface CompanyCardData {
+  readonly curation: CardCuration;
   readonly company: {
     readonly companyKey: string;
     readonly name: string;
@@ -167,3 +197,62 @@ export async function getCompanyCard(
   );
   return readData<CompanyCardData>(response);
 }
+
+/** B817 stage 2: edits. Every call returns the plain-Russian server message on refusal (CoachApiError). */
+export interface CompanyPatch {
+  readonly name?: string;
+  readonly aliases?: readonly string[];
+  readonly parentKey?: string | null;
+  readonly websiteUrl?: string | null;
+  readonly industry?: string | null;
+  readonly domainGroup?: string | null;
+  readonly geo?: string | null;
+  readonly linkedinOrgId?: string | null;
+  readonly status?: 'active' | 'hidden';
+  readonly notes?: string | null;
+}
+
+export interface LinkCheckResult {
+  readonly verdict: LinkStateCode;
+  readonly label: string;
+  readonly reason: string;
+  readonly vacancies: number;
+  readonly samples: readonly { title: string; url: string }[];
+  readonly platform: string | null;
+  readonly boardId: string | null;
+}
+
+const BASE = '/api/v1/admin/directory';
+const enc = encodeURIComponent;
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await apiFetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return readData<T>(response);
+}
+
+export const patchCompany = (key: string, patch: CompanyPatch) =>
+  send<{ changed: { field: string; editId: number }[] }>('PATCH', `${BASE}/companies/${enc(key)}`, patch);
+
+export const addCompanyLink = (
+  key: string,
+  link: { type: LinkType; url: string; polled?: boolean; comment?: string | null },
+) => send<{ placementId: string }>('POST', `${BASE}/companies/${enc(key)}/links`, link);
+
+export const patchCompanyLink = (
+  key: string,
+  placementId: string,
+  patch: { url?: string; type?: LinkType; polled?: boolean; comment?: string | null },
+) => send<unknown>('PATCH', `${BASE}/companies/${enc(key)}/links/${enc(placementId)}`, patch);
+
+export const deleteCompanyLink = (key: string, placementId: string) =>
+  send<unknown>('DELETE', `${BASE}/companies/${enc(key)}/links/${enc(placementId)}`);
+
+export const revertCompanyEdit = (key: string, editId: number) =>
+  send<unknown>('POST', `${BASE}/companies/${enc(key)}/edits/${editId}/revert`, {});
+
+export const checkLinkNow = (url: string, type?: LinkType) =>
+  send<LinkCheckResult>('POST', `${BASE}/links/check`, { url, ...(type ? { type } : {}) });
