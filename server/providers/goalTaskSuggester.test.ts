@@ -90,6 +90,6 @@ describe('buildGoalTaskSuggester', () => {
       onStageFailure: failures,
     });
     expect(await broken!.suggest(INPUT)).toBeNull();
-    expect(failures).toHaveBeenCalledTimes(3);
+    expect(failures).toHaveBeenCalledTimes(4);
   });
 });

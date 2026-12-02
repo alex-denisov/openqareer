@@ -147,7 +147,7 @@ export class LlmResumeStructurer implements ResumeStructurer {
               },
             }
           : { response_format: { type: 'json_object' as const } }),
-        ...openRouterRouting({ personal: this.openRouter }),
+        ...openRouterRouting({ personal: this.openRouter, model: this.model }),
       });
       const content = response.choices[0]?.message.content;
       if (!content) return null;

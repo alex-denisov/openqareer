@@ -1,5 +1,6 @@
-import type { CoachProvider } from './coachProvider';
+import { CoachProviderError, type CoachProvider } from './coachProvider';
 import { allowedModels, type ProviderId } from './modelRegistry';
+import type { OpenRouterPoolSort } from './openRouterPools';
 import type { ProviderRoute } from './providerQueue';
 import {
   ResilientCoachProvider,
@@ -13,10 +14,9 @@ import type { VertexConfig } from './vertexAi';
  * Vertex (модель берётся из `OPENQAREER_VERTEX_MODEL`, ключ — сервисный аккаунт).
  */
 export type ChainStage =
-  { readonly provider: ProviderId; readonly model: string } | { readonly provider: 'vertex' };
+  | { readonly provider: ProviderId; readonly model: string; readonly pool?: OpenRouterPoolSort }
+  | { readonly provider: 'vertex' };
 
-const VERTEX = { provider: 'vertex' } as const;
-const LUNA = { provider: 'openai', model: 'gpt-5.6-luna' } as const;
 const DEEPSEEK_FLASH = { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash' } as const;
 const DEEPSEEK_V4_FLASH = { provider: 'openrouter', model: 'deepseek/deepseek-v4-flash' } as const;
 const DEEPSEEK_1017 = {
@@ -24,8 +24,14 @@ const DEEPSEEK_1017 = {
   model: 'deepseek/deepseek-v4.1-flash-1017',
 } as const;
 const GLM_FLASH = { provider: 'openrouter', model: 'z-ai/glm-5.3-flash' } as const;
+/** Ступень на пуле fp8 (`openRouterPools.ts`): только где замер 02.12 показал выигрыш. */
+const pooled = <T extends { provider: 'openrouter'; model: string }>(stage: T, pool: OpenRouterPoolSort = 'latency') => ({ ...stage, pool });
 
 /**
+ * 02.12 (решение владельца, круги 5–7): три ступени OpenRouter, без Luna и Vertex. Цепочка меняется
+ * только там, где замер на одних примерах не хуже текущей по годности, p50 и цене и строго лучше по
+ * скорости или цене; иначе — текущая, а Luna или Vertex в хвосте заменены третьей моделью. Ниже — история.
+ *
  * Цепочки моделей по механикам (решение владельца 28.10): у каждой механики
  * несколько ступеней, одна модель без запасной — это отказы. Бесплатных
  * маршрутов нет ни в одной: за две недели они не завершили ни одного хода.
@@ -57,76 +63,44 @@ const GLM_FLASH = { provider: 'openrouter', model: 'z-ai/glm-5.3-flash' } as con
  * квиз (`skillQuizzes`) тоже (решение владельца 05.11).
  */
 export const MODEL_CHAINS = {
+  /** Ход консультанта: текущая цепочка, Luna в хвосте заменена GLM (02.12: быстрее и дешевле не нашлось). */
+  coach: [DEEPSEEK_1017, DEEPSEEK_FLASH, GLM_FLASH],
+  /** B579: Free — текущая цепочка и 1017 третьей; вызов 0,91 $ за 1000 против 1,18 у платного (02.12). */
+  coachFree: [GLM_FLASH, DEEPSEEK_FLASH, DEEPSEEK_1017],
+  /** Разбор резюме (B814): GLM → DeepSeek, Luna заменена 1017 — 02.12 p50 19,5 с и 2,69 $ против 49,2 с и 4,48 $. */
+  resumeParsing: [GLM_FLASH, DEEPSEEK_FLASH, DEEPSEEK_1017],
+  /** Пункты резюме: GLM первой (B814), затем 1017 и V4.1 — 02.12 6/6, p50 1,9 с, 0,33 $ против 2,8 с и 0,38 $ с Luna. */
+  experienceBullets: [GLM_FLASH, DEEPSEEK_1017, DEEPSEEK_FLASH],
+  /** B686: KPI из текста, таблицы или фото; Luna в хвосте заменена 1017. DeepSeek на фото пропускается. */
+  kpiImport: [GLM_FLASH, DEEPSEEK_FLASH, DEEPSEEK_1017],
   /**
-   * Ход консультанта, его роли, сводка беседы, тренажёр интервью, запас служебных шагов.
-   * B580 (решение владельца 29.10): платные тарифы — deepseek-v4.1-flash-1017 с запасной
-   * deepseek-v4.1-flash; luna последней — обе первые ступени идут через OpenRouter, и его
-   * авария не должна оставить ход без ответа.
+   * Требования вакансий, процент соответствия, факты кандидата, служебные шаги. Голова V4 на прежних
+   * хостах; запасные 1017 и GLM — на пулах fp8 (`bulkLlmConfig.ts`): закреплённые хосты GLM 01.12
+   * отвечали 429 в 5 из 6 вызовов. Подбор первым спрашивает 1017 (`vacancyFitAssessor.ts`).
    */
-  coach: [DEEPSEEK_1017, DEEPSEEK_FLASH, LUNA],
-  /** B579: 30 ходов Free в месяц — glm-5.3-flash (замер 28.10: 4/4 хода), запасная deepseek. */
-  coachFree: [GLM_FLASH, DEEPSEEK_FLASH],
+  bulk: [DEEPSEEK_V4_FLASH, DEEPSEEK_1017, GLM_FLASH],
+  /** Названия ролей: повтор головы заменён 1017, Luna — GLM. */
+  roleNames: [DEEPSEEK_FLASH, DEEPSEEK_1017, GLM_FLASH],
+  /** Письмо, адаптация, разбор интервью и оценка ответа (B601, B640): Vertex в хвосте заменён 1017. */
+  coverLetters: [DEEPSEEK_FLASH, GLM_FLASH, DEEPSEEK_1017],
+  /** Разбор записи интервью: модели письма на пуле fp8 по цене — 02.12 6/6, p50 6,7 с и 0,40 $ против 7,0 с и 1,39 $. */
+  interviewDebriefs: [pooled(DEEPSEEK_FLASH, 'price'), pooled(GLM_FLASH, 'price'), pooled(DEEPSEEK_1017, 'price')],
+  /** Оценка ответа в тренажёре: на пуле fp8 по задержке — 02.12 6/6, p50 1,6 с и 0,16 $ против 1,7 с и 0,20 $. */
+  interviewAnswerJudges: [pooled(DEEPSEEK_FLASH), pooled(GLM_FLASH), pooled(DEEPSEEK_1017)],
+  /** B753: сообщение знакомому и рекрутёру — 02.12 с 1017 третьей 6/6, p50 4,3 с против 5/6 и 5,6 с. */
+  contactMessages: [GLM_FLASH, DEEPSEEK_FLASH, DEEPSEEK_1017],
+  /** Черновики LinkedIn: 1017 первой — 02.12 p50 6,3 с и 0,94 $ против 13,7 с и 1,86 $. */
+  linkedinDrafts: [DEEPSEEK_1017, DEEPSEEK_FLASH, GLM_FLASH],
   /**
-   * Разбор резюме: только платные маршруты (решение владельца 28.10). Порядок — решение владельца
-   * 26.11 (B814): GLM → DeepSeek → OpenAI, для пунктов резюме и KPI тот же. Vertex из того решения
-   * не добавлен: выключен 20.11, а на разборе резюме 04.11 терял опыт работы.
+   * Квиз и перевод названий навыков: пул fp8 по задержке — 02.12 квиз p50 7,2 с и 0,54 $ против 9,6 с
+   * и 0,71 $, перевод 0,5 с против 1,4 с.
    */
-  resumeParsing: [GLM_FLASH, DEEPSEEK_FLASH, LUNA],
-  /**
-   * Пункты резюме из фактов беседы: текст в профиль кандидата, качество важнее цены,
-   * вызов редкий (раз на набор фактов). Замер 29.10 на 65 фактах adenisov.test:
-   * luna — 14 чистых пунктов за 36–43 с; glm — 12 пунктов за 63 с, слабее; deepseek
-   * v4.1-flash тратит все 16 000 токенов на рассуждение и не отвечает.
-   * B814: GLM первой (решение владельца 26.11). DeepSeek из того порядка не добавлен: замер 01.12 —
-   * 0 ответов из 3 за 54–248 с, кандидат ждал бы его перед luna.
-   */
-  experienceBullets: [GLM_FLASH, LUNA],
-  /**
-   * B686: разбор KPI из текста, таблицы или фото слайда. Кандидат ждёт ответа. Фото читают GLM и
-   * luna (вход изображения по каталогу OpenRouter 23.11); DeepSeek на фото пропускается.
-   */
-  kpiImport: [GLM_FLASH, DEEPSEEK_FLASH, LUNA],
-  /** Требования вакансий, процент соответствия, факты кандидата, служебные шаги. */
-  bulk: [DEEPSEEK_V4_FLASH, GLM_FLASH],
-  /**
-   * Тексты, которые читает человек: дешёвая ступень первой, luna — запас по качеству. Без Vertex
-   * (выключен решением владельца 20.11): прод 23.11 каждое называние начиналось с отказа
-   * «vertex skipped: credit_spent», и «Карьера» ждала его в каждой роли.
-   */
-  roleNames: [DEEPSEEK_FLASH, DEEPSEEK_FLASH, LUNA],
-  /**
-   * Сопроводительное письмо (решение владельца, B601, 06.11): порядок по его чтению писем на настоящем
-   * мастер-профиле. Отменяет для письма правило «Gemini первым» от 04.11.
-   */
-  /**
-   * B640, 10.11 (решение CPO): по одному вызову в порядке, утверждённом владельцем. Повтор DeepSeek
-   * убран: во время сбоя 07:30–08:00 он только добавлял ожидание, а отказ проверки у GLM теперь ловит
-   * и искажённые слова (`letterWordDistortion.ts`). Gemini пропускается, пока у Vertex нет бонуса
-   * (`vertexCredit.ts`, кончился 09.11).
-   */
-  coverLetters: [DEEPSEEK_FLASH, GLM_FLASH, VERTEX],
-  /**
-   * B753 (решение CPO 23.11): сообщение знакомому и рекрутёру — короткий текст, DeepSeek на нём
-   * упирался в 8 с потолка в каждом черновике (прод 22–23.11), отвечал GLM. GLM первым, DeepSeek
-   * запасом, без Vertex; после отказа обоих — шаблон. Цепочка письма (B601) не меняется.
-   */
-  contactMessages: [GLM_FLASH, DEEPSEEK_FLASH],
-  linkedinDrafts: [DEEPSEEK_FLASH, DEEPSEEK_FLASH, LUNA],
-  /**
-   * Квиз по навыку профиля (блок A, пакет 3): вопросы читает кандидат, поэтому
-   * цепочка консультанта, а не фон. Без Vertex (решение владельца 05.11): кандидат ждёт,
-   * замер 13,1 с на Vertex против 6,0 с на DeepSeek.
-   */
-  skillQuizzes: [DEEPSEEK_1017, DEEPSEEK_FLASH, LUNA],
-  /**
-   * B743 · 2: одна подсказка задачи по цели в карточке цели. Вызов короткий и частый (раз на
-   * изменение данных цели), поэтому дешёвая ступень первой; в запросе данные кандидата — только
-   * OpenRouter с запретом сбора данных (`personal`), без Vertex (выключен решением владельца 20.11).
-   */
-  goalTaskSuggestions: [DEEPSEEK_FLASH, GLM_FLASH],
-  /** B750: задача System Design под вакансию; вход — только публичный текст вакансии. */
-  systemDesignTasks: [DEEPSEEK_FLASH, GLM_FLASH],
-  /** Структурный JSON без текста для человека: как фон. */
+  skillQuizzes: [pooled(DEEPSEEK_1017), pooled(DEEPSEEK_FLASH), pooled(GLM_FLASH)],
+  /** B743 · 2: подсказка задачи по цели; 1017 третьей. */
+  goalTaskSuggestions: [DEEPSEEK_FLASH, GLM_FLASH, DEEPSEEK_1017],
+  /** B750: задача System Design под вакансию; 1017 третьей. */
+  systemDesignTasks: [DEEPSEEK_FLASH, GLM_FLASH, DEEPSEEK_1017],
+  /** Структурный JSON без текста для человека: прежняя цепочка, Luna в ней не было. */
   campaignRoles: [DEEPSEEK_V4_FLASH, DEEPSEEK_V4_FLASH, GLM_FLASH],
 } as const satisfies Record<string, readonly ChainStage[]>;
 
@@ -150,7 +124,9 @@ export function chainRoutes(
     if (stage.provider === 'vertex') return [];
     const apiKey = credentials[stage.provider];
     const allowed = allowedModels(stage.provider).some((model) => model.id === stage.model);
-    return apiKey && allowed ? [{ provider: stage.provider, apiKey, model: stage.model }] : [];
+    return apiKey && allowed
+      ? [{ provider: stage.provider, apiKey, model: stage.model, ...(stage.pool ? { pool: stage.pool } : {}) }]
+      : [];
   });
 }
 
@@ -202,11 +178,17 @@ export function buildCoachChainProvider(options: {
   };
 }
 
+/** Без ключа OpenRouter (01.12: в цепочках только OpenRouter) сервер стартует, а ход отвечает 503. */
+const UNAVAILABLE_COACH: CoachProvider = {
+  createTurn: () => Promise.reject(new CoachProviderError('provider_unavailable', 503, true)),
+};
+
 function buildChainQueue(
   chain: readonly ChainStage[],
   options: Parameters<typeof buildCoachChainProvider>[0],
-): ResilientCoachProvider {
+): CoachProvider {
   const routes = chainRoutes(chain, options.credentials);
+  if (routes.length === 0) return UNAVAILABLE_COACH;
   return new ResilientCoachProvider({
     routes: routes.map((route, index) => ({
       id: route.provider,

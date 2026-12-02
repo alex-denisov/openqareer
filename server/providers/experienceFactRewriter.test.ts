@@ -114,12 +114,17 @@ describe('QueuedExperienceFactRewriter', () => {
     expect(failures).toEqual(['empty']);
   });
 
-  it('is not built without a paid route', () => {
+  it('is not built without an OpenRouter route (Luna is no stage since 01.12)', () => {
     expect(buildExperienceFactRewriter({ providerCredentials: {} })).toBeUndefined();
+    expect(
+      buildExperienceFactRewriter({
+        providerCredentials: { openai: 'sk-openai-test-key-long-enough' },
+      }),
+    ).toBeUndefined();
     const built = buildExperienceFactRewriter({
-      providerCredentials: { openai: 'sk-openai-test-key-long-enough' },
+      providerCredentials: { openrouter: 'sk-or-test-key-long-enough' },
     });
-    expect(built?.provenance?.model).toBe('gpt-5.6-luna');
+    expect(built?.provenance?.model).toBe('z-ai/glm-5.3-flash');
   });
 });
 

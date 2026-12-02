@@ -294,7 +294,7 @@ function namedRoleHygieneIsWired(namer: unknown): boolean {
 }
 
 describe('buildRoleNamer', () => {
-  it('цепочка называния: deepseek-v4.1-flash дважды → luna, без Vertex, бесплатных и Gemini AI Studio', () => {
+  it('цепочка называния: deepseek-v4.1-flash → 1017 → glm, без Luna, Vertex, бесплатных и Gemini AI Studio', () => {
     const built = buildRoleNamer({
       providerCredentials: { openrouter: 'k', gemini: 'k', openai: 'k', nvidia: 'k' },
       vertex: {
@@ -308,8 +308,8 @@ describe('buildRoleNamer', () => {
 
     expect(describeRoleNamerQueue(built)).toEqual([
       'openrouter:deepseek/deepseek-v4.1-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
+      'openrouter:deepseek/deepseek-v4.1-flash-1017',
+      'openrouter:z-ai/glm-5.3-flash',
     ]);
     expect(namedRoleHygieneIsWired(built)).toBe(true);
   });

@@ -5,94 +5,60 @@ import { isMutableModelAlias } from './modelRegistry';
 
 const labels = (mechanic: keyof typeof MODEL_CHAINS) => MODEL_CHAINS[mechanic].map(chainStageLabel);
 
-describe('цепочки моделей по механикам (28.10)', () => {
-  it('консультант платных тарифов: deepseek-v4.1-flash-1017 → deepseek-v4.1-flash → luna (B580)', () => {
-    expect(labels('coach')).toEqual([
-      'openrouter:deepseek/deepseek-v4.1-flash-1017',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
-    ]);
+const V41 = 'openrouter:deepseek/deepseek-v4.1-flash';
+const M1017 = 'openrouter:deepseek/deepseek-v4.1-flash-1017';
+const GLM = 'openrouter:z-ai/glm-5.3-flash';
+
+describe('цепочки моделей по механикам (28.10, три ступени с 01.12)', () => {
+  it('консультант платных тарифов: 1017 → deepseek-v4.1-flash → glm (B580)', () => {
+    expect(labels('coach')).toEqual([M1017, V41, GLM]);
   });
 
-  it('консультант Free: glm-5.3-flash с запасной deepseek-v4.1-flash (B579)', () => {
-    expect(labels('coachFree')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-    ]);
+  it('консультант Free: glm первой, затем две запасные DeepSeek (B579)', () => {
+    expect(labels('coachFree')).toEqual([GLM, V41, M1017]);
   });
 
   it('фоновая обработка только через OpenRouter (решение владельца 04.11)', () => {
     expect(labels('bulk').every((label) => label.startsWith('openrouter:'))).toBe(true);
   });
 
-  it('разбор резюме — только платные маршруты, GLM первой (решение владельца 26.11, B814)', () => {
-    expect(labels('resumeParsing')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
-    ]);
+  it('разбор резюме: glm первой, затем deepseek-v4.1-flash и 1017', () => {
+    expect(labels('resumeParsing')).toEqual([GLM, V41, M1017]);
   });
 
-  it('черновики LinkedIn: дешёвая ступень дважды, потом luna, без Vertex', () => {
-    expect(labels('linkedinDrafts')).toEqual([
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
-    ]);
+  it('черновики LinkedIn и названия ролей: три разные модели, без Luna и Vertex', () => {
+    expect(labels('linkedinDrafts')).toEqual([M1017, V41, GLM]);
+    expect(labels('roleNames')).toEqual([V41, M1017, GLM]);
   });
 
-  it('названия ролей без Vertex (выключен решением владельца 20.11): дешёвая дважды, потом luna', () => {
-    expect(labels('roleNames')).toEqual([
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
-    ]);
+  it('письмо: по одному вызову — DeepSeek, GLM, 1017 (B640), Vertex не ступень', () => {
+    expect(labels('coverLetters')).toEqual([V41, GLM, M1017]);
   });
 
-  it('письмо: по одному вызову — DeepSeek, GLM, Gemini (B640, решение CPO 10.11)', () => {
-    expect(labels('coverLetters')).toEqual([
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openrouter:z-ai/glm-5.3-flash',
-      'vertex',
-    ]);
+  it('сообщение знакомому и рекрутёру: GLM, затем две DeepSeek (B753)', () => {
+    expect(labels('contactMessages')).toEqual([GLM, V41, M1017]);
   });
 
-  it('сообщение знакомому и рекрутёру: GLM, затем DeepSeek, без Vertex (B753)', () => {
-    expect(labels('contactMessages')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-    ]);
-  });
-
-  it('роли кампании: голова дважды, потом glm, без Vertex', () => {
+  it('роли кампании: deepseek-v4-flash дважды, затем glm', () => {
     expect(labels('campaignRoles')).toEqual([
       'openrouter:deepseek/deepseek-v4-flash',
-      ...labels('bulk'),
-    ]);
-  });
-
-  it('фон, пункты резюме и KPI без Vertex, порядок остальных ступеней прежний', () => {
-    expect(labels('bulk')).toEqual([
       'openrouter:deepseek/deepseek-v4-flash',
-      'openrouter:z-ai/glm-5.3-flash',
-    ]);
-    expect(labels('experienceBullets')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openai:gpt-5.6-luna',
-    ]);
-    expect(labels('kpiImport')).toEqual([
-      'openrouter:z-ai/glm-5.3-flash',
-      'openrouter:deepseek/deepseek-v4.1-flash',
-      'openai:gpt-5.6-luna',
+      GLM,
     ]);
   });
 
-  it('Vertex выключен решением владельца 20.11: он остаётся только последней ступенью письма', () => {
-    const withVertex = (Object.keys(MODEL_CHAINS) as Array<keyof typeof MODEL_CHAINS>).filter(
-      (mechanic) => labels(mechanic).includes('vertex'),
-    );
-    expect(withVertex).toEqual(['coverLetters']);
-    expect(labels('coverLetters').at(-1)).toBe('vertex');
+  it('фон, пункты резюме и KPI: три ступени', () => {
+    expect(labels('bulk')).toEqual(['openrouter:deepseek/deepseek-v4-flash', M1017, GLM]);
+    expect(labels('experienceBullets')).toEqual([GLM, M1017, V41]);
+    expect(labels('kpiImport')).toEqual([GLM, V41, M1017]);
+  });
+
+  it('Vertex и Luna выключены решением владельца: ни одна цепочка их не содержит', () => {
+    for (const mechanic of Object.keys(MODEL_CHAINS) as Array<keyof typeof MODEL_CHAINS>) {
+      const chain = labels(mechanic);
+      expect(chain, mechanic).not.toContain('vertex');
+      expect(chain.some((label) => label.includes('luna')), mechanic).toBe(false);
+    }
   });
 
   it('квиз по навыку профиля идёт по цепочке консультанта (блок A, пакет 3)', () => {
@@ -100,14 +66,12 @@ describe('цепочки моделей по механикам (28.10)', () => 
   });
 
   it.each(Object.keys(MODEL_CHAINS) as Array<keyof typeof MODEL_CHAINS>)(
-    '%s: не меньше двух ступеней, без бесплатных, мёртвых и дорогих маршрутов',
+    '%s: три разные ступени, без бесплатных, мёртвых и дорогих маршрутов',
     (mechanic) => {
-      const chain = labels(mechanic).filter((label) => label !== 'vertex');
-      expect(chain.length).toBeGreaterThanOrEqual(2);
-      // Повтор допустим только в голове (повтор дешёвой ступени, 04.11), не в середине цепочки.
-      expect(new Set(chain.slice(chain[0] === chain[1] ? 1 : 0)).size).toBe(
-        chain.length - (chain[0] === chain[1] ? 1 : 0),
-      );
+      const chain = labels(mechanic);
+      expect(chain.length).toBeGreaterThanOrEqual(3);
+      // campaignRoles повторяет голову (вторая попытка дешёвой ступени до GLM), остальные цепочки без повторов.
+      expect(new Set(chain).size).toBe(mechanic === 'campaignRoles' ? chain.length - 1 : chain.length);
       for (const label of chain) {
         expect(label).not.toMatch(/:free$|openrouter\/free|^gemini:|^anthropic:|claude-fable/u);
         expect(isMutableModelAlias(label.slice(label.indexOf(':') + 1))).toBe(false);
@@ -129,7 +93,11 @@ describe('цепочки моделей по механикам (28.10)', () => 
     const routes = chainRoutes(MODEL_CHAINS.roleNames, {
       openai: 'sk-openai-test-key-long-enough',
     });
-    expect(routes.map((route) => route.model)).toEqual(['gpt-5.6-luna']);
+    expect(routes).toEqual([]);
+    const withKey = chainRoutes(MODEL_CHAINS.roleNames, { openrouter: 'sk-or-test-key-long-enough' });
+    expect(withKey.map((route) => route.model)).toEqual(
+      MODEL_CHAINS.roleNames.map((stage) => (stage as { model: string }).model),
+    );
   });
 });
 
@@ -170,7 +138,7 @@ describe('очередь консультанта по цепочке', () => {
     expect(output.routing?.attempts).toMatchObject([
       { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash-1017', status: 'failed' },
       { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash', status: 'failed' },
-      { provider: 'openai', model: 'gpt-5.6-luna', status: 'succeeded' },
+      { provider: 'openrouter', model: 'z-ai/glm-5.3-flash', status: 'succeeded' },
     ]);
     // Последней ступени некому уступить ход — её потолок длиннее.
     expect(timeouts[2]).toBeGreaterThan(timeouts[0]);
@@ -214,24 +182,12 @@ describe('очередь консультанта по цепочке', () => {
     expect(called).toEqual(['z-ai/glm-5.3-flash', 'deepseek/deepseek-v4.1-flash-1017']);
   });
 
-  it('без ключа OpenRouter ход Free идёт по платной цепочке, а не роняет запуск (B579)', async () => {
-    const called: string[] = [];
+  it('без ключа OpenRouter сервер стартует, а ход отвечает «провайдер недоступен» (01.12: Luna убрана)', async () => {
     const provider = buildCoachChainProvider({
       credentials: { openai: credentials.openai },
-      buildStage: (route) => ({
-        async createTurn() {
-          called.push(route.model);
-          return turnFrom(route.model);
-        },
-      }),
+      buildStage: () => ({ async createTurn() { throw new Error('unreachable'); } }),
     });
-
-    await provider.createTurn(
-      { ...input, modelTier: 'free' },
-      '55555555-5555-4555-8555-555555555555',
-    );
-
-    expect(called).toEqual(['gpt-5.6-luna']);
+    await expect(provider.createTurn({} as never, 'k')).rejects.toMatchObject({ code: 'provider_unavailable', statusCode: 503 });
   });
 });
 

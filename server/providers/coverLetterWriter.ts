@@ -315,7 +315,7 @@ export class LlmCoverLetterWriter implements CoverLetterWriter {
         messages: [{ role: 'user', content: letterPrompt(input) }],
         ...outputLimit(this.provider),
         ...(this.openRouter ? { reasoning: OPENROUTER_LETTER_REASONING } : {}),
-        ...openRouterRouting({ personal: this.openRouter, fastest: this.openRouter }),
+        ...openRouterRouting({ personal: this.openRouter, fastest: this.openRouter, model: this.model }),
       }, { signal: deadline });
       const choice = response.choices[0] as
         ((typeof response.choices)[number] & { finish_reason?: string | null }) | undefined;
