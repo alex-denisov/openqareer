@@ -33,7 +33,7 @@ const SAME_MEANING: readonly (readonly string[])[] = [
 const bytesOf = (fact: VacancyFitFact): number =>
   Buffer.byteLength(JSON.stringify({ id: fact.id, statement: fact.statement })) + 1;
 
-function termsOf(text: string): ReadonlySet<string> {
+export function termsOf(text: string): ReadonlySet<string> {
   const lower = text.toLocaleLowerCase();
   const words = lower.match(/[\p{L}\p{N}&]{3,}/gu) ?? [];
   const stems = words.map((word) => word.slice(0, 6));

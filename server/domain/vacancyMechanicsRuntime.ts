@@ -1,3 +1,4 @@
+import { lineageOf, parseFitRequest, storedAnswerHolds } from './vacancyFitRecompute';
 import { catchupGate, type CatchupDecision } from './requirementsCatchupGate';
 import { minimizeModelText } from '../providers/modelInputPrivacy';
 import { applySqliteBusyTimeout, SQLITE_HTTP_BUSY_TIMEOUT_MS } from '../data/sqliteBusyTimeout';
@@ -353,14 +354,25 @@ export class VacancyMechanicsRuntime {
     outcome: AssessmentOutcome,
     request: Parameters<BulkCompletion['complete']>[0],
   ) {
-    const stored = this.fit.answers.get(resolved.candidateId, request);
+    const { candidateId, vacancyId } = resolved;
+    const parsed = parseFitRequest(request);
+    const lineage = parsed ? lineageOf(parsed, request) : undefined;
+    const stored = this.fit.answers.get(candidateId, request);
     if (stored !== undefined && (request.accept?.(stored) ?? true)) {
+      if (lineage) this.fit.answers.backfill(candidateId, request, lineage);
       outcome.answeredBy = 'stored answer';
       return { content: stored };
     }
+    // 02.12: the facts changed but nothing that changed could move this pair's answer.
+    const earlier = parsed && lineage ? this.fit.answers.latest(candidateId, vacancyId, lineage.question) : undefined;
+    if (earlier && parsed && lineage && (request.accept?.(earlier.answer) ?? true) && storedAnswerHolds(earlier.answer, earlier.facts, parsed)) {
+      outcome.answeredBy = 'stored answer';
+      this.fit.storeAnswer(job, request, earlier.answer, undefined, lineage);
+      return { content: earlier.answer };
+    }
     const answer = await client.complete(request);
     if (answer.provider && answer.model) outcome.answeredBy = `${answer.provider} ${answer.model}`;
-    this.fit.storeAnswer(job, request, answer.content);
+    this.fit.storeAnswer(job, request, answer.content, undefined, lineage);
     return answer;
   }
 
