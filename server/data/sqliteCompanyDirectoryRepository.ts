@@ -11,6 +11,9 @@ import {
   COMPANY_DIRECTORY_MIGRATION,
   COMPANY_DIRECTORY_TABLE,
 } from './companyDirectorySchema';
+import { CompanyCuration } from '../companyDirectory/curation/companyCuration';
+import { curationQueues } from '../companyDirectory/curation/curationQueues';
+import { applyCurationLayer } from '../companyDirectory/curation/curationSchema';
 import defaultCompanyDirectorySeed from './companyDirectorySeed.json';
 
 export type CompanySourceType = 'corporate_portal' | 'ats_direct' | 'linkedin_guest';
@@ -65,7 +68,7 @@ interface RawDirectoryRow {
 
 export type CompanyDirectoryRepoOptions =
   | DatabaseSync
-  | { databasePath: string; autoSeed?: boolean };
+  | { databasePath: string; autoSeed?: boolean; encryptionKey?: Buffer };
 
 const UPSERT_COMPANY_SQL = `
   INSERT INTO ${COMPANY_DIRECTORY_TABLE} (
@@ -170,11 +173,13 @@ export class SqliteCompanyDirectoryRepository {
       this.database.exec(COMPANY_DIRECTORY_MIGRATION);
       this.database.exec(COMPANY_DIRECTORY_DEAD_ATS_BOARDS_MIGRATION);
       ensureEvidenceColumn(this.database);
+      applyCurationLayer(this.database);
     } else {
       if (options.databasePath !== ':memory:') {
         mkdirSync(dirname(options.databasePath), { recursive: true });
       }
       this.database = new DatabaseSync(options.databasePath);
+      this.encryptionKey = options.encryptionKey;
       this.ownsDatabase = true;
       this.database.exec('PRAGMA journal_mode = WAL;');
       applySqliteBusyTimeout(this.database);
@@ -182,6 +187,7 @@ export class SqliteCompanyDirectoryRepository {
       this.database.exec(COMPANY_DIRECTORY_MIGRATION);
       this.database.exec(COMPANY_DIRECTORY_DEAD_ATS_BOARDS_MIGRATION);
       ensureEvidenceColumn(this.database);
+      applyCurationLayer(this.database);
 
       if (options.autoSeed ?? true) {
         this.seedDefaultsIfEmpty();
@@ -276,6 +282,24 @@ export class SqliteCompanyDirectoryRepository {
   companyAdminList(): CompanyListQuery {
     this.adminList ??= new CompanyListQuery(this.database);
     return this.adminList;
+  }
+
+  private curationService: CompanyCuration | null = null;
+  private encryptionKey: Buffer | undefined;
+
+  /** Data key of the candidate tables: a rename moves candidate data, which is sealed with it. */
+  useEncryptionKey(key: Buffer): void {
+    this.encryptionKey = key;
+    this.curationService = null;
+  }
+
+  /** B817 stage 2: admin edits (layer, links, queues). */
+  curation(): CompanyCuration {
+    this.curationService ??= new CompanyCuration(
+      this.database,
+      curationQueues(this.database, { ...(this.encryptionKey ? { encryptionKey: this.encryptionKey } : {}) }),
+    );
+    return this.curationService;
   }
 
   /** B817: one company's card with links and their states. */

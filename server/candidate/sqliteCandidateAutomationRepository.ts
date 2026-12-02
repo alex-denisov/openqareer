@@ -611,7 +611,7 @@ export class SqliteCandidateAutomationRepository {
   }
 
   private stopCompanyKey(candidateId: string, company: string): string | null {
-    const normalized = company.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru');
+    const normalized = normalizeStopName(company);
     return normalized ? this.sealedText.indexToken(candidateId, normalized) : null;
   }
 
@@ -647,5 +647,10 @@ function scrubQueuePayload(payload: CandidateAutomationQueuePayload): CandidateA
 }
 
 function rulesAad(candidateId: string): string { return `candidate-auto-apply:${candidateId}:rules`; }
-function stopAad(candidateId: string, key: string): string { return `candidate-auto-apply:${candidateId}:stop:${key}`; }
+/** The form of a company name the stop-list is keyed by (B817: shared with the rename migration). */
+export function normalizeStopName(company: string): string {
+  return company.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru');
+}
+
+export function stopAad(candidateId: string, key: string): string { return `candidate-auto-apply:${candidateId}:stop:${key}`; }
 function queueAad(candidateId: string, id: string): string { return `candidate-auto-apply:${candidateId}:queue:${id}`; }

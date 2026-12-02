@@ -27,6 +27,8 @@ export interface ContentExport {
   readonly drafts: readonly Row[];
   readonly draftWorkflow: readonly Row[];
   readonly draftTopicDecisions: readonly Row[];
+  /** B820: стратегия ИИ-постов; своих текстов-образцов кандидата в ней до трёх. */
+  readonly linkedinStrategy: Row | null;
   readonly feedPosts: readonly Row[];
   readonly textVariants: readonly ExportedTextVariants[];
   readonly resumeEdits: ReadonlyArray<{ vacancyId: string; choices: ResumeEditChoices }>;
@@ -136,6 +138,14 @@ export function exportContent(sources: ContentExportSources, candidateId: string
        FROM candidate_draft_topic_decisions WHERE candidate_id = ? ORDER BY decided_at, topic_id`,
       candidateId,
     ),
+    linkedinStrategy:
+      rows(
+        database,
+        'candidate_linkedin_strategy',
+        `SELECT strategy_json AS strategyJson, updated_at AS updatedAt
+         FROM candidate_linkedin_strategy WHERE candidate_id = ?`,
+        candidateId,
+      )[0] ?? null,
     feedPosts: rows(
       database,
       'candidate_feed_posts',

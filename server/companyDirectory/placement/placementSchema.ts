@@ -9,6 +9,8 @@
  *   работодателя связь выводится через `company_placement`.
  * - `company_discovery_queue` — компании, найденные агрегатором без сайта и ATS.
  */
+import { CURATION_TABLES, PLACEMENT_GUARD_TRIGGERS } from '../curation/curationSchema';
+
 export const PLACEMENT_TABLES = `
 CREATE TABLE IF NOT EXISTS company_placement (
   placement_id TEXT PRIMARY KEY,
@@ -42,4 +44,6 @@ CREATE TABLE IF NOT EXISTS company_discovery_queue (
   status TEXT NOT NULL DEFAULT 'pending',
   updated_at INTEGER NOT NULL
 ) STRICT;
-`;
+`
+  + CURATION_TABLES
+  + PLACEMENT_GUARD_TRIGGERS;

@@ -143,5 +143,7 @@ export interface RouteDeps {
   /** Исполнитель подтверждённых пакетов действий кандидата (B261). */
   candidateActionExecutor?: import('../candidate/candidateActionExecutor').CandidateActionExecutor;
   /** Справочник компаний с корпоративными сайтами, карьерными страницами и LinkedIn (рефералы / найм). */
+  /** Test seam: does this host resolve to public addresses only (default: real DNS). */
+  hostResolver?: (host: string) => Promise<boolean>;
   companyDirectoryRepo?: import('../data/sqliteCompanyDirectoryRepository').SqliteCompanyDirectoryRepository;
 }

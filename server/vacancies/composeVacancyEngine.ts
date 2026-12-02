@@ -1,6 +1,8 @@
 import { readRolloutPlacementBoards } from './placementBoardRollout';
 import { abortableSleep } from './abortableSleep';
 import { readVerifiedRequestedAts } from './verifiedRequestedAts';
+import { readAdminRequestedSource, readAdminSources } from './adminLinkSources';
+import { SwitchedOffCache, readSwitchedOffSources } from './switchedOffSources';
 import { DatabaseSync } from 'node:sqlite';
 import { applySqliteBusyTimeout } from '../data/sqliteBusyTimeout';
 import { readLinkedinPoolJobs } from './linkedinPoolSource';
@@ -98,6 +100,7 @@ function createPoolJobsReader(databasePath: string, hasVacancy: (id: string) => 
  */
 export function registryWithCompanyChannels(databasePath: string): RegisteredVacancySource[] {
   let companies: ReturnType<typeof readDirectoryCompanies> = [];
+  let adminSources: readonly RegisteredVacancySource[] = [];
   try {
     const database = new DatabaseSync(databasePath, { readOnly: true });
     try {
@@ -105,13 +108,16 @@ export function registryWithCompanyChannels(databasePath: string): RegisteredVac
         ...readDirectoryCompanies(database),
         ...readRolloutPlacementBoards(database, Date.now()),
       ];
+      adminSources = readAdminSources(database);
     } finally {
       database.close();
     }
   } catch {
     companies = [];
   }
-  return [...planCompanyChannels(DEFAULT_VACANCY_SOURCES, companies).sources];
+  const planned = planCompanyChannels(DEFAULT_VACANCY_SOURCES, companies).sources;
+  const known = new Set(planned.map((source) => source.id));
+  return [...planned, ...adminSources.filter((source) => !known.has(source.id))];
 }
 
 /**
@@ -177,13 +183,12 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
     ...(options.registerRequestedAts
       ? {
           loadRequestedSource: (sourceId) =>
-            readVerifiedRequestedAts(options.databasePath, sourceId),
+            readVerifiedRequestedAts(options.databasePath, sourceId) ??
+            readAdminRequestedSource(options.databasePath, sourceId),
         }
       : {}),
     // Во время паузы бюджета LinkedIn-источники не занимают места в волне (B622).
-    ...(options.linkedinBudget
-      ? { holdSource: holdDuringLinkedinPause(options.linkedinBudget) }
-      : {}),
+    holdSource: holdForWorker(options),
     fetcher: options.fetcher ?? buildFetcher(options, hhCrawlCoordinator, poolJobs.read),
     pool,
     // Право обхода спрашивается у самой площадки, а не берётся из записи,
@@ -198,6 +203,8 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
     ...(options.recluster ? { recluster: options.recluster } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
   });
+  // The worker holds sources dynamically (no restart needed to switch one back on); only the HTTP list is set here.
+  if (!options.registerRequestedAts) applyPersistedSwitches(engine, options.databasePath);
   return {
     engine,
     pool,
@@ -212,6 +219,32 @@ export function composeVacancyEngine(options: ComposeVacancyEngineOptions): Comp
 }
 
 const LINKEDIN_GUEST_SOURCE_ID = 'src-linkedin-guest';
+
+/** B817: the admin's switch-off survives a restart and shows in the list. */
+function applyPersistedSwitches(engine: MultiSourceVacancyEngine, databasePath: string): void {
+  try {
+    for (const id of readSwitchedOffSources(databasePath)) {
+      if (engine.getSource(id)) engine.toggleSource(id, false);
+    }
+  } catch {
+    // The list shows the source as on until the next start; the worker's hold does not depend on it.
+  }
+}
+
+function holdForWorker(options: ComposeVacancyEngineOptions) {
+  return holdSwitchedOff(
+    options.linkedinBudget ? holdDuringLinkedinPause(options.linkedinBudget) : () => false,
+    new SwitchedOffCache(() => readSwitchedOffSources(options.databasePath)),
+  );
+}
+
+/** B817: a source the admin switched off (or of a hidden company) is not read, in either process. */
+export function holdSwitchedOff(
+  inner: (source: VacancySourceConfig) => boolean,
+  switchedOff: { has(sourceId: string): boolean },
+): (source: VacancySourceConfig) => boolean {
+  return (source) => switchedOff.has(source.id) || inner(source);
+}
 
 export function holdDuringLinkedinPause(
   budget: LinkedinGuestBudget,

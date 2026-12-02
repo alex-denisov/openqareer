@@ -40,6 +40,10 @@ const button = (root: ParentNode, text: string) =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].find((node) =>
     node.textContent?.includes(text),
   ) ?? null;
+const submit = (root: ParentNode) =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (node) => node.textContent === 'Переписать с ИИ',
+  ) ?? null;
 const typeInto = (area: HTMLTextAreaElement, value: string) =>
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, value);
@@ -138,10 +142,10 @@ describe('MessageDraft', () => {
     const view = panel();
     await flush();
     const area = () => view.container.querySelector<HTMLTextAreaElement>('.lk-draft')!;
-    expect(button(view.container, 'Другой вариант')!.textContent).toContain('3');
-    click(button(view.container, 'Другой вариант'));
+    expect(button(view.container, 'Переписать с ИИ')!.textContent).toContain('3');
+    click(button(view.container, 'Переписать с ИИ'));
     click(button(view.container, 'Короче'));
-    click(button(view.container, 'Сделать вариант'));
+    click(submit(view.container));
     await flush();
     expect(api.createB640ContactMessageVariant).toHaveBeenCalledWith(
       'm1',
@@ -151,7 +155,7 @@ describe('MessageDraft', () => {
     expect(api.createB640ContactMessage).toHaveBeenCalledTimes(1);
     expect(area().value).toBe('Второй');
     expect(view.container.querySelector('.var-sw .num')!.textContent).toBe('2 из 2');
-    expect(button(view.container, 'Другой вариант')!.textContent).toContain('2');
+    expect(button(view.container, 'Переписать с ИИ')!.textContent).toContain('2');
     click(view.container.querySelector<HTMLElement>('[aria-label="Предыдущий вариант"]'));
     expect(area().value).toBe('Первый');
     click(view.container.querySelector<HTMLElement>('[aria-label="Следующий вариант"]'));
@@ -176,7 +180,7 @@ describe('MessageDraft', () => {
     await flush();
     await flush();
     expect(view.container.querySelector('.var-sw .num')!.textContent).toBe('1 из 3');
-    expect(button(view.container, 'Другой вариант')!.textContent).toContain('1');
+    expect(button(view.container, 'Переписать с ИИ')!.textContent).toContain('1');
   });
 
   it('ошибка на месте и «Повторить»; «Не отправлять» закрывает панель', async () => {

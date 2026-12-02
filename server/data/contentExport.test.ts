@@ -26,6 +26,8 @@ const WORKFLOW_TABLES = `
 CREATE TABLE IF NOT EXISTS candidate_draft_workflow (
   draft_id TEXT PRIMARY KEY, candidate_id TEXT NOT NULL, approved_at TEXT NOT NULL,
   published_at TEXT, updated_at TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS candidate_linkedin_strategy (
+  candidate_id TEXT PRIMARY KEY, strategy_json TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS candidate_draft_topic_decisions (
   candidate_id TEXT NOT NULL, topic_id TEXT NOT NULL, decision TEXT NOT NULL, decided_at TEXT NOT NULL,
   PRIMARY KEY (candidate_id, topic_id)) STRICT;`;
@@ -37,6 +39,7 @@ function seed(database: DatabaseSync, candidateId: string, tag: string) {
   database.exec(WORKFLOW_TABLES + FEED_POST_TABLES + LINKEDIN_SECTION_TABLES + LINKEDIN_QUEUE_TABLES);
   database.prepare('INSERT INTO candidate_draft_workflow VALUES (?,?,?,?,?)').run(draft.id, candidateId, AT, null, AT);
   database.prepare('INSERT INTO candidate_draft_topic_decisions VALUES (?,?,?,?)').run(candidateId, `topic-${tag}`, 'used', AT);
+  database.prepare('INSERT INTO candidate_linkedin_strategy VALUES (?,?,?)').run(candidateId, `{"audience":"${tag}"}`, AT);
   database.prepare('INSERT INTO candidate_feed_posts VALUES (?,?,?,?,?)').run(draft.id, candidateId, null, `Выдержка ${tag}`, AT);
   database.prepare('INSERT INTO candidate_linkedin_sections VALUES (?,?,?,?,?)').run(candidateId, 'about', `О себе ${tag}`, 'paste', AT);
   database.prepare('INSERT INTO candidate_linkedin_section_events VALUES (?,?,?,?)').run(candidateId, 'about', AT, null);
@@ -68,6 +71,7 @@ describe('B738 · 4: черновики, посты, варианты текст
     expect(content.drafts).toEqual([expect.objectContaining({ id: draftId, topic: 'Тема свой', text: 'Пост свой', status: 'draft' })]);
     expect(content.draftWorkflow).toEqual([{ draftId, approvedAt: AT, publishedAt: null, updatedAt: AT }]);
     expect(content.draftTopicDecisions).toEqual([{ topicId: 'topic-свой', decision: 'used', decidedAt: AT }]);
+    expect(content.linkedinStrategy).toEqual({ strategyJson: '{"audience":"свой"}', updatedAt: AT });
     expect(content.feedPosts).toEqual([{ draftId, postUrl: null, excerpt: 'Выдержка свой', createdAt: AT }]);
     expect(content.textVariants).toEqual([
       { kind: 'post', subjectId: draftId, variants: [expect.objectContaining({ position: 1, text: 'Вариант свой', wish: { chips: ['shorter'], text: '' } })] },
@@ -90,7 +94,7 @@ describe('B738 · 4: черновики, посты, варианты текст
     const tables = () => new DatabaseSync(databasePath).prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table'").get();
     const before = tables();
     expect(store.exportCandidate(own.id).content).toEqual({
-      drafts: [], draftWorkflow: [], draftTopicDecisions: [], feedPosts: [], textVariants: [], resumeEdits: [],
+      drafts: [], draftWorkflow: [], draftTopicDecisions: [], linkedinStrategy: null, feedPosts: [], textVariants: [], resumeEdits: [],
       linkedin: { sections: [], sectionEvents: [], offerVariants: [], rhythm: null, queue: [] },
     });
     expect(tables()).toEqual(before);
