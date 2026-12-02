@@ -68,4 +68,118 @@
       align-self: start;
     }
   }
+  /* Шаги адаптации (до выхода, две недели, встреча, 30-й день, обустройство): карточка 610 px
+     у левого края колонки, внутри 560, заголовок 28/700, путь одной ссылкой «‹ План 30-60-90». */
+  @media (min-width: 768px) {
+    .b640
+      .page.two:is(
+        [data-b640-node='d01a'],
+        [data-b640-node='d01b'],
+        [data-b640-node='d01c'],
+        [data-b640-node='d01d'],
+        [data-b640-node='d01e'],
+        [data-b640-node='d01f']
+      ) {
+      grid-template-columns: minmax(0, 38.125rem);
+    }
+    .b640
+      .page.two:is(
+        [data-b640-node='d01a'],
+        [data-b640-node='d01b'],
+        [data-b640-node='d01c'],
+        [data-b640-node='d01d'],
+        [data-b640-node='d01e'],
+        [data-b640-node='d01f']
+      )
+      > .col {
+      box-sizing: border-box;
+      padding: var(--career-space-6);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+    }
+    .b640
+      .page.two:is(
+        [data-b640-node='d01a'],
+        [data-b640-node='d01b'],
+        [data-b640-node='d01c'],
+        [data-b640-node='d01d'],
+        [data-b640-node='d01e'],
+        [data-b640-node='d01f']
+      )
+      .lead-title {
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+    }
+    .b640
+      .main
+      > .crumbs:has(
+        + .page.two:is(
+            [data-b640-node='d01a'],
+            [data-b640-node='d01b'],
+            [data-b640-node='d01c'],
+            [data-b640-node='d01d'],
+            [data-b640-node='d01e'],
+            [data-b640-node='d01f']
+          )
+      )
+      li:not(:nth-child(2)) {
+      display: none;
+    }
+    .b640
+      .main
+      > .crumbs:has(
+        + .page.two:is(
+            [data-b640-node='d01a'],
+            [data-b640-node='d01b'],
+            [data-b640-node='d01c'],
+            [data-b640-node='d01d'],
+            [data-b640-node='d01e'],
+            [data-b640-node='d01f']
+          )
+      )
+      li:nth-child(2)
+      > .ico {
+      display: none;
+    }
+    .b640
+      .main
+      > .crumbs:has(
+        + .page.two:is(
+            [data-b640-node='d01a'],
+            [data-b640-node='d01b'],
+            [data-b640-node='d01c'],
+            [data-b640-node='d01d'],
+            [data-b640-node='d01e'],
+            [data-b640-node='d01f']
+          )
+      )
+      li:nth-child(2)
+      > a::before {
+      content: '‹ ';
+    }
+  }
+  /* d04 «Итоги 90 дней»: основная колонка 610 и боковая 320 карточками, заголовок 28/700. */
+  @media (min-width: 768px) {
+    .b640 .page.two[data-b640-node='d04'] > .col:first-child,
+    .b640 .page.two[data-b640-node='d04'] > .col:last-child > .mod {
+      box-sizing: border-box;
+      padding: var(--career-space-6);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+    }
+    .b640 .page.two[data-b640-node='d04'] > .col:last-child > .mod {
+      padding: var(--career-space-5);
+    }
+    .b640 .page.two[data-b640-node='d04'] .lead-title {
+      font-weight: 700;
+    }
+  }
+  @container main (min-width: 1040px) {
+    .b640 .page.two[data-b640-node='d04'] {
+      grid-template-columns: minmax(0, 38.125rem) 20rem;
+      column-gap: var(--career-space-6);
+    }
+  }
 }

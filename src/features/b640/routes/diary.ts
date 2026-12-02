@@ -71,7 +71,7 @@ export const DIARY_ROWS: readonly NodeRow[] = [
     '/app/diary/adaptation',
     'Дневник',
     'object',
-    { tabs: 'diary', parent: 'd00', crumb: 'Адаптация' },
+    { tabs: 'diary', parent: 'd00', crumb: 'План 30-60-90' },
   ],
   [
     'd01a',
