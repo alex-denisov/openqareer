@@ -216,7 +216,8 @@ test.describe('B651: «История изменений» (p10)', () => {
   test('правки по дням, «Отменить» на месте, догрузка по 20; гейты', async ({ page }) => {
     const calls = await openCabinet(page, '/app/profile/history');
     const screen = node(page, 'p10');
-    await expect(screen.locator('#hx-title')).toHaveText('23 правки профиля');
+    await expect(screen.locator('#hx-title')).toHaveText('История');
+    await expect(screen.locator('.hx-count')).toHaveText('23 правки профиля');
     await expect(screen.locator('.hx-row')).toHaveCount(20);
     await expect(screen.locator('.hx-d').first()).toHaveText('12 ноября');
     await expectGates(page);
@@ -244,7 +245,8 @@ test.describe('B651: «История изменений» (p10)', () => {
   test('без фильтра по источнику; подсказка ⓘ — правила истории', async ({ page }) => {
     await openCabinet(page, '/app/profile/history');
     const screen = node(page, 'p10');
-    await expect(screen.locator('#hx-title')).toHaveText('23 правки профиля');
+    await expect(screen.locator('#hx-title')).toHaveText('История');
+    await expect(screen.locator('.hx-count')).toHaveText('23 правки профиля');
     // Владелец запретил пометки источника: строки чипов «Источник правки» нет (макет p10).
     await expect(screen.getByRole('group', { name: 'Источник правки' })).toHaveCount(0);
     await expect(screen.locator('.chips')).toHaveCount(0);
@@ -261,7 +263,7 @@ test.describe('B651: «История изменений» (p10)', () => {
 
   test('правок нет: p10b с «Открыть профиль»', async ({ page }) => {
     await openCabinet(page, '/app/profile/history', { historyTotal: 0 });
-    await expect(node(page, 'p10').locator('#hx-title')).toHaveText('История изменений');
+    await expect(node(page, 'p10').locator('#hx-title')).toHaveText('История');
     await expect(node(page, 'p10').locator('.vl-empty-t')).toHaveText('Правок пока нет');
     await expect(node(page, 'p10').getByRole('link', { name: 'Открыть профиль' })).toBeVisible();
     await expectGates(page);

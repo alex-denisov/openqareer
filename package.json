@@ -30,6 +30,7 @@
     "lint:fix": "eslint . --fix && npm run format",
     "format:check": "prettier --cache --check package.json eslint.config.mjs playwright.config.ts e2e scripts/render_html_screenshot.js scripts/check-changed.mjs scripts/check-changed.test.mjs",
     "format": "prettier --cache --write package.json eslint.config.mjs playwright.config.ts e2e scripts/render_html_screenshot.js scripts/check-changed.mjs scripts/check-changed.test.mjs",
+    "coach:eval": "tsx scripts/coach-evals/cli.ts",
     "check:agents": "node scripts/check-agent-contract.mjs",
     "verify:hh-test-account": "tsx scripts/verify-hh-test-account.ts",
     "security:history": "gitleaks detect --no-banner --redact -c .gitleaks.toml -s .",
