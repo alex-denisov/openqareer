@@ -73,7 +73,7 @@ describe('CabinetB640 (корень нового кабинета, B649)', () =>
     const tabbed = render('/app/profile/footprint/start');
     expect(tabbed).toContain('aria-label="Разделы профиля"');
     expect(tabbed).toMatch(
-      /<a (?=[^>]*href="\/app\/profile\/footprint")(?=[^>]*aria-current="page")[^>]*>Цифровой след/u,
+      /<a (?=[^>]*href="\/app\/profile\/footprint")(?=[^>]*aria-current="page")[^>]*>Что о вас в сети/u,
     );
     expect(tabbed).not.toContain('class="crumbs');
   });

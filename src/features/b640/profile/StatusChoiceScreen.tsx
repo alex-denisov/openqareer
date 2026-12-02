@@ -236,7 +236,7 @@ function StatusHistoryLink() {
       </h3>
       <Link className="row-act" to={buildNodePath('p10')}>
         <Icon name="clock" />
-        История изменений
+        История
       </Link>
     </section>
   );
