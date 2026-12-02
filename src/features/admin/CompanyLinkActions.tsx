@@ -215,6 +215,50 @@ function AddressEditor(props: {
   );
 }
 
+interface LinkButtonsProps {
+  companyKey: string;
+  link: CardLink;
+  busy: boolean;
+  checking: boolean;
+  run: (work: () => Promise<unknown>) => Promise<boolean>;
+  check: (url: string, type?: LinkType) => void;
+  setEditing: (update: (v: boolean) => boolean) => void;
+  confirming: boolean;
+  setConfirming: (v: boolean) => void;
+}
+
+function LinkButtons(p: LinkButtonsProps) {
+  const { companyKey, link, busy, run } = p;
+  const id = link.placementId;
+  return (
+    <div className="admin-companies-actions">
+      {link.url ? (
+        <Btn
+          label="Проверить сейчас"
+          disabled={p.checking}
+          onClick={() => p.check(link.url as string, link.type)}
+        />
+      ) : null}
+      {id.startsWith('reference:') ? null : (
+        <>
+          <Btn
+            label={link.polled ? 'Выключить' : 'Включить'}
+            disabled={busy}
+            onClick={() => run(() => patchCompanyLink(companyKey, id, { polled: !link.polled }))}
+          />
+          <Btn label="Изменить адрес" disabled={busy} onClick={() => p.setEditing((v) => !v)} />
+          <DeleteControl
+            confirming={p.confirming}
+            busy={busy}
+            onAsk={p.setConfirming}
+            onDelete={() => run(() => deleteCompanyLink(companyKey, id))}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
 export function LinkActions({
   companyKey,
   link,
@@ -236,31 +280,9 @@ export function LinkActions({
   };
   return (
     <div className="admin-companies-link__actions">
-      <div className="admin-companies-actions">
-        {link.url ? (
-          <Btn
-            label="Проверить сейчас"
-            disabled={checking}
-            onClick={() => check(link.url as string, link.type)}
-          />
-        ) : null}
-        {id.startsWith('reference:') ? null : (
-          <>
-            <Btn
-              label={link.polled ? 'Выключить' : 'Включить'}
-              disabled={busy}
-              onClick={() => run(() => patchCompanyLink(companyKey, id, { polled: !link.polled }))}
-            />
-            <Btn label="Изменить адрес" disabled={busy} onClick={() => setEditing((v) => !v)} />
-            <DeleteControl
-              confirming={confirming}
-              busy={busy}
-              onAsk={setConfirming}
-              onDelete={() => run(() => deleteCompanyLink(companyKey, id))}
-            />
-          </>
-        )}
-      </div>
+      <LinkButtons
+        {...{ companyKey, link, busy, checking, run, check, setEditing, confirming, setConfirming }}
+      />
       {editing ? <AddressEditor url={url} busy={busy} onUrl={setUrl} onSave={saveAddress} /> : null}
       {link.comment ? <p className="admin-note">Комментарий: {link.comment}</p> : null}
       <ErrorLine text={error} />

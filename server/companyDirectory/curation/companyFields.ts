@@ -285,14 +285,7 @@ export function revertFieldEdit(
   if (newer) throw new CurationError('conflict', 'Сначала отмените более новую правку этого поля.');
   db.exec('BEGIN IMMEDIATE');
   try {
-    if (row.kind === 'field' && row.field) restoreField(db, row, now);
-    else if (row.kind === 'alias_add')
-      db.prepare('DELETE FROM company_alias WHERE alias_key = ? AND company_key = ?').run(
-        nameKey(row.after_value ?? ''),
-        row.company_key,
-      );
-    else if (row.kind === 'parent') restoreParent(db, row, actor, now);
-    else throw new CurationError('bad_request', 'Эту правку отменить нельзя.');
+    undoEdit(db, row, actor, now);
     onReverted?.({ editId, field: row.field, before: row.before_value, after: row.after_value });
     db.prepare('UPDATE company_edit_log SET reverted_at = ? WHERE edit_id = ?').run(now, editId);
     const undoId = log(db, {
@@ -317,6 +310,17 @@ export function revertFieldEdit(
     db.exec('ROLLBACK');
     throw error;
   }
+}
+
+function undoEdit(db: DatabaseSync, row: LogRow, actor: Actor, now: number): void {
+  if (row.kind === 'field' && row.field) restoreField(db, row, now);
+  else if (row.kind === 'alias_add')
+    db.prepare('DELETE FROM company_alias WHERE alias_key = ? AND company_key = ?').run(
+      nameKey(row.after_value ?? ''),
+      row.company_key,
+    );
+  else if (row.kind === 'parent') restoreParent(db, row, actor, now);
+  else throw new CurationError('bad_request', 'Эту правку отменить нельзя.');
 }
 
 function restoreField(db: DatabaseSync, row: LogRow, now: number): void {

@@ -109,6 +109,26 @@ function LinkRow({
   );
 }
 
+function Facts({ company: c }: { company: CompanyCardData['company'] }) {
+  return (
+    <dl className="admin-companies-facts">
+      <Field label="Название" value={c.name} />
+      <Field label="Сайт" value={c.websiteUrl} />
+      <Field label="Страница вакансий" value={c.careersUrl} />
+      <Field label="LinkedIn ID" value={c.linkedinOrgId} />
+      <Field label="Отрасль" value={c.industry} />
+      <Field label="Группа отраслей" value={c.domainGroup} />
+      <Field label="Страны" value={c.geo} />
+      <Field label="Состояние" value={statusText(c.status)} />
+    </dl>
+  );
+}
+
+function statusText(status: string): string {
+  if (status === 'active') return 'активна';
+  return status === 'hidden' ? 'скрыта' : status;
+}
+
 export function CompanyCardPanel({
   data,
   now,
@@ -121,16 +141,7 @@ export function CompanyCardPanel({
   const c = data.company;
   return (
     <div className="admin-companies-card">
-      <dl className="admin-companies-facts">
-        <Field label="Название" value={c.name} />
-        <Field label="Сайт" value={c.websiteUrl} />
-        <Field label="Страница вакансий" value={c.careersUrl} />
-        <Field label="LinkedIn ID" value={c.linkedinOrgId} />
-        <Field label="Отрасль" value={c.industry} />
-        <Field label="Группа отраслей" value={c.domainGroup} />
-        <Field label="Страны" value={c.geo} />
-        <Field label="Состояние" value={c.status === 'active' ? 'активна' : c.status} />
-      </dl>
+      <Facts company={c} />
       {c.suspicious.length > 0 ? (
         <p className="admin-companies-flag" role="note">
           Название стоит проверить: {c.suspicious.map((r) => SUSPICIOUS_LABEL[r] ?? r).join(', ')}.

@@ -496,8 +496,7 @@ function assembleRouteDeps(
     ...(runtimeMemory ? { runtimeMemory } : {}),
     ...(matchedPoolPrecompute ? { matchedPoolPrecompute } : {}),
     ...(options.vacancyDemand ? { vacancyDemand: options.vacancyDemand } : {}), ...(options.smmTelegram ? { smmTelegram: options.smmTelegram } : {}), ...(options.skillNameTranslator ? { skillNameTranslator: options.skillNameTranslator } : {}),
-    ...services,
-    hostResolver: options.hostResolver,
+    ...services, hostResolver: options.hostResolver,
   };
 }
 

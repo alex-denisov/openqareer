@@ -139,6 +139,13 @@ async function readSite(
     itemsActiveTotal: 0,
   } as VacancySourceConfig;
   const read = await checkGenericCorporateSite(source, async () => limitTokenRuns(page.html));
+  return verdictOf(read, base);
+}
+
+type Read = Awaited<ReturnType<typeof checkGenericCorporateSite>>;
+type Base = Pick<LinkCheckResult, 'platform' | 'boardId' | 'type' | 'checkedAt'>;
+
+function verdictOf(read: Read, base: Base): LinkCheckResult {
   const kept = read.quality.kept;
   if (read.vacancies.length === 0) {
     return read.scriptPage

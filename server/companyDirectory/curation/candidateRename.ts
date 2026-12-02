@@ -13,17 +13,24 @@ import { candidateCompanyKey } from '../../domain/candidateCompanies';
  * proposals and the network edges. Every change is journaled (ciphertext only,
  * no plain text) so the revert restores the earlier state exactly.
  */
-export const RENAME_JOURNAL_TABLE = `
+/**
+ * The journal row of a candidate disappears with the candidate (cascade), like the
+ * tables it protects. The edge entry belongs to no candidate: its owner is NULL.
+ */
+export function renameJournalSql(db: DatabaseSync): string {
+  const owner = tableExists(db, 'candidates') ? 'REFERENCES candidates(id) ON DELETE CASCADE' : '';
+  return `
 CREATE TABLE IF NOT EXISTS company_rename_journal (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   edit_id INTEGER NOT NULL,
   kind TEXT NOT NULL,
-  candidate_id TEXT NOT NULL,
+  candidate_id TEXT ${owner},
   snapshot TEXT NOT NULL,
   created_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS company_rename_journal_edit ON company_rename_journal(edit_id);
 `;
+}
 
 export interface MigrationCounts {
   readonly wants: number;
@@ -191,7 +198,7 @@ function moveEdges(
     .all(oldKey) as unknown as Row[];
   if (rows.length === 0) return 0;
   db.prepare('UPDATE network_edges SET company_key = ? WHERE company_key = ?').run(newKey, oldKey);
-  journal(db, editId, 'edge_move', '', { edges: rows, oldKey }, now);
+  journal(db, editId, 'edge_move', null, { edges: rows, oldKey }, now);
   return rows.length;
 }
 
@@ -201,7 +208,7 @@ export function migrateCandidateRename(
   encryptionKey: Buffer,
   input: { editId: number; oldName: string; newName: string; now: number },
 ): MigrationCounts {
-  db.exec(RENAME_JOURNAL_TABLE);
+  db.exec(renameJournalSql(db));
   const sealed = new SealedText(encryptionKey);
   const oldKey = candidateCompanyKey(input.oldName);
   const newKey = candidateCompanyKey(input.newName);
@@ -215,7 +222,7 @@ export function migrateCandidateRename(
 
 /** Undoes `migrateCandidateRename` from its journal, newest entry first. */
 export function revertCandidateRename(db: DatabaseSync, editId: number, newName: string): void {
-  db.exec(RENAME_JOURNAL_TABLE);
+  db.exec(renameJournalSql(db));
   const newKey = candidateCompanyKey(newName);
   const entries = db
     .prepare(
@@ -236,10 +243,7 @@ export function revertCandidateRename(db: DatabaseSync, editId: number, newName:
       db.prepare(
         'DELETE FROM candidate_company_proposal_dismissals WHERE candidate_id = ? AND company_key = ?',
       ).run(cid, newKey);
-    else if (entry.kind === 'stop_add')
-      db.prepare(
-        'DELETE FROM candidate_auto_apply_stops WHERE candidate_id = ? AND company_key = ?',
-      ).run(cid, snap.companyKey ?? '');
+    // stop_add entries are kept on purpose: the ban on the new name stays, so it never lapses early.
     else if (entry.kind === 'edge_move')
       restoreEdges(db, newKey, snap.oldKey ?? '', snap.edges ?? []);
   }
@@ -258,11 +262,21 @@ function restoreWant(
   cid: string,
   newKey: string,
   snap: { old?: Row; target?: Row | null },
+  movedAt: number,
 ): void {
-  db.prepare('DELETE FROM candidate_company_wants WHERE candidate_id = ? AND company_key = ?').run(
-    cid,
-    newKey,
-  );
+  const where = 'WHERE candidate_id = ? AND company_key = ?';
+  const current = db
+    .prepare(`SELECT updated_at FROM candidate_company_wants ${where}`)
+    .get(cid, newKey) as { updated_at: string } | undefined;
+  // The candidate changed this «Хочу» after the rename: their change wins, nothing is overwritten.
+  if (current && Date.parse(current.updated_at) > movedAt + 1000) return;
+  // A deleted account leaves no row to restore into.
+  if (
+    tableExists(db, 'candidates') &&
+    !db.prepare('SELECT 1 AS hit FROM candidates WHERE id = ?').get(cid)
+  )
+    return;
+  db.prepare(`DELETE FROM candidate_company_wants ${where}`).run(cid, newKey);
   if (snap.target) insertRow(db, snap.target);
   if (snap.old) insertRow(db, snap.old);
 }
@@ -272,10 +286,6 @@ function restoreEdges(db: DatabaseSync, newKey: string, oldKey: string, edges: R
     'UPDATE network_edges SET company_key = ? WHERE member_id = ? AND profile_url = ? AND company_key = ?',
   );
   for (const edge of edges) back.run(oldKey, edge.member_id, edge.profile_url, newKey);
-}
-
-function tableHasCandidates(db: DatabaseSync): boolean {
-  return tableExists(db, 'candidates');
 }
 
 /** Journal rows older than this are dropped: a rename can be undone within the window only. */

@@ -154,6 +154,41 @@ function dropRejection(db: DatabaseSync, key: string, link: NewLink, placementId
   );
 }
 
+interface LinkRowsInput {
+  readonly key: string;
+  readonly link: NewLink;
+  readonly placementId: string;
+  readonly sourceId: string | null;
+  readonly actor: Actor;
+  readonly now: number;
+}
+
+function writeLinkRows(db: DatabaseSync, input: LinkRowsInput): void {
+  const { key, link, placementId, sourceId, actor, now } = input;
+  dropRejection(db, key, link, placementId);
+  db.prepare(
+    `INSERT INTO company_placement (placement_id, company_key, type, provider, slug, url, priority, source_id, discovered_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'admin', ?)
+       ON CONFLICT(placement_id) DO UPDATE SET company_key = excluded.company_key, url = excluded.url,
+         source_id = coalesce(company_placement.source_id, excluded.source_id), updated_at = excluded.updated_at`,
+  ).run(
+    placementId,
+    key,
+    PLACEMENT_TYPE[link.type],
+    link.detected.platform,
+    link.detected.boardId?.toLowerCase() ?? null,
+    link.url,
+    PRIORITY[link.type],
+    sourceId,
+    now,
+  );
+  db.prepare(
+    `INSERT INTO company_link_admin (placement_id, company_key, polled, comment, added_by, actor, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'admin', ?, ?, ?)
+       ON CONFLICT(placement_id) DO UPDATE SET polled = excluded.polled, comment = excluded.comment, actor = excluded.actor, updated_at = excluded.updated_at`,
+  ).run(placementId, key, link.polled ? 1 : 0, link.comment, actor.name, now, now);
+}
+
 export function addLink(
   db: DatabaseSync,
   key: string,
@@ -178,28 +213,7 @@ export function addLink(
       if (taken)
         throw new CurationError('conflict', 'Этот источник уже подключён к другой записи.');
     }
-    dropRejection(db, key, link, placementId);
-    db.prepare(
-      `INSERT INTO company_placement (placement_id, company_key, type, provider, slug, url, priority, source_id, discovered_by, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'admin', ?)
-       ON CONFLICT(placement_id) DO UPDATE SET company_key = excluded.company_key, url = excluded.url,
-         source_id = coalesce(company_placement.source_id, excluded.source_id), updated_at = excluded.updated_at`,
-    ).run(
-      placementId,
-      key,
-      PLACEMENT_TYPE[link.type],
-      link.detected.platform,
-      link.detected.boardId?.toLowerCase() ?? null,
-      link.url,
-      PRIORITY[link.type],
-      sourceId,
-      now,
-    );
-    db.prepare(
-      `INSERT INTO company_link_admin (placement_id, company_key, polled, comment, added_by, actor, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'admin', ?, ?, ?)
-       ON CONFLICT(placement_id) DO UPDATE SET polled = excluded.polled, comment = excluded.comment, actor = excluded.actor, updated_at = excluded.updated_at`,
-    ).run(placementId, key, link.polled ? 1 : 0, link.comment, actor.name, now, now);
+    writeLinkRows(db, { key, link, placementId, sourceId, actor, now });
     const editId = logLink(
       db,
       key,

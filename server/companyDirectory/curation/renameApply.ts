@@ -182,7 +182,7 @@ export function renameStep(
     const processed = job.phase === 'pool' ? poolStep(db, job) : clusterStep(db, job);
     db.exec('COMMIT');
     return { done: false, processed };
-  } catch (error) {
+  } catch {
     db.exec('ROLLBACK');
     // A broken row must not block every other job: park this one as failed and let the tick go on.
     db.prepare(
