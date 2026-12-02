@@ -85,7 +85,8 @@ test('keeps a new account outside the cabinet until the email code is confirmed'
   await page.getByLabel('Email', { exact: true }).fill('new.candidate@example.com');
   await page.getByLabel('Как к вам обращаться').fill('Новый кандидат');
   await page.getByLabel('Пароль (от 8 символов)').fill('candidate-password-for-tests');
-  await page.getByRole('checkbox').check();
+  await page.locator('#signup-consent').check();
+  await page.locator('#signup-legal').check();
   await page.getByRole('button', { name: 'Создать аккаунт' }).click();
   await page.waitForURL('**/verify-email');
   await expect(page.getByRole('heading', { name: 'Введите код из письма' })).toBeVisible();
