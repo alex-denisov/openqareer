@@ -30,90 +30,80 @@ const TOTALS = {
   },
 };
 
-const site = (id: string, domain: string, health: string | null, ago: number | null) => ({
-  type: 'employer_site',
-  id,
-  domain,
-  health,
-  lastCheckedAt: ago === null ? null : NOW - ago * MIN,
-});
-const ats = (id: string, health: string | null, ago: number | null) => ({
-  type: 'ats',
-  id,
-  health,
-  lastCheckedAt: ago === null ? null : NOW - ago * MIN,
+const item = (
+  companyKey: string,
+  name: string,
+  vacancies: number,
+  linkStates: string[],
+  worstState: string | null,
+  extra: Record<string, unknown> = {},
+) => ({
+  companyKey,
+  name,
+  aliases: [],
+  vacancies,
+  demand: 0,
+  linkTypes: linkStates.map((s) => s.split(':')[0]),
+  linkStates,
+  worstState,
+  bestState: worstState,
+  emptyFields: [],
+  suspicious: [],
+  possibleDuplicate: false,
+  lastCheckedAt: NOW - 28 * MIN,
+  computedAt: NOW,
+  ...extra,
 });
 
 const FIRST_PAGE = [
-  {
-    companyKey: 'magnit-roznichnaia-set',
-    name: 'МАГНИТ, Розничная сеть',
-    class: 'site',
-    vacancies: 9_828,
-    placements: [site('site:magnit.com', 'magnit.com', null, null)],
-  },
-  {
-    companyKey: 'sber',
-    name: 'Сбер',
-    class: 'site',
-    vacancies: 5_878,
-    placements: [site('site:src-fh-sber', 'sberbank.ru', 'healthy', 28)],
-  },
-  {
-    companyKey: 'tsmg-holding',
-    name: 'TSMG Holding',
-    class: 'site',
-    vacancies: 4_477,
-    placements: [
-      ats('ats:lever:tsmg', 'healthy', 490),
-      site('site:tsmg.io', 'tsmg.io', null, null),
-    ],
-  },
-  {
-    companyKey: 'prolific-academic',
-    name: 'Prolific Academic Ltd',
-    class: 'ats',
-    vacancies: 4_174,
-    placements: [ats('ats:greenhouse:prolificacademicltd', 'error', 490)],
-  },
-  {
-    companyKey: 'spacex',
-    name: 'SpaceX',
-    class: 'ats',
-    vacancies: 3_972,
-    placements: [ats('ats:greenhouse:spacex', 'degraded', 900)],
-  },
+  item('sber', 'Сбер', 5_878, ['site:working'], 'working'),
+  item('aksioma-soft', 'Аксиома-Софт Careers', 0, ['site:unparsed'], 'unparsed', {
+    suspicious: ['careers_tail'],
+    emptyFields: ['industry'],
+  }),
+  item('x5-group', 'X5 Group', 0, ['site:empty', 'ats:working'], 'empty'),
 ];
+const SECOND_PAGE = [item('mts', 'МТС', 3_789, ['ats:closed'], 'closed')];
+const UNPARSED_PAGE = [FIRST_PAGE[1]];
 
-const SECOND_PAGE = [
-  {
-    companyKey: 'rossiiskie-zheleznye-dorogi',
-    name: 'Российские железные дороги',
-    class: 'aggregator_only',
-    vacancies: 3_951,
-    placements: [],
+const CARD = {
+  computedAt: NOW,
+  company: {
+    companyKey: 'aksioma-soft',
+    name: 'Аксиома-Софт Careers',
+    status: 'active',
+    websiteUrl: 'https://aksioma.ru',
+    careersUrl: null,
+    linkedinUrl: null,
+    linkedinOrgId: null,
+    industry: null,
+    geo: null,
+    domainGroup: null,
+    suspicious: ['careers_tail'],
   },
-  {
-    companyKey: 'mts',
-    name: 'МТС',
-    class: 'site',
-    vacancies: 3_789,
-    placements: [
-      site('site:src-company-site-mts', 'mts.ru', 'healthy', 720),
-      site('site:src-fh-mts', 'mts.ru', 'healthy', 125),
-      site('site:job.mts.ru', 'mts.ru', null, null),
-    ],
-  },
-  {
-    companyKey: '0000050571-royal-bank-of-canada-singapore-branch',
-    name: '0000050571 Royal Bank of Canada, Singapore Branch',
-    class: 'none',
-    vacancies: 0,
-    placements: [],
-  },
-];
-
-const ATS_PAGE = [FIRST_PAGE[3], FIRST_PAGE[4]];
+  links: [
+    {
+      type: 'site',
+      placementId: 'site:aksioma.ru',
+      sourceId: 'src-company-site-aksioma-soft',
+      url: 'https://aksioma.ru/careers',
+      platform: null,
+      boardId: null,
+      state: {
+        code: 'unparsed',
+        label: 'Не разобрана',
+        reason: 'Страница открылась, но вакансии из неё не извлеклись.',
+        detail: 'corporate_source_quality_failed: kept 0, bad_title 1',
+      },
+      vacancies: 0,
+      lastCheckedAt: NOW - 28 * MIN,
+      lastSuccessAt: null,
+      nextCheckAt: null,
+      addedBy: 'auto',
+      samples: [],
+    },
+  ],
+};
 
 async function stubCoverage(page: Page): Promise<string[]> {
   const companyRequests: string[] = [];
@@ -126,16 +116,26 @@ async function stubCoverage(page: Page): Promise<string[]> {
   await page.route('**/api/v1/admin/directory/coverage', (route) =>
     route.fulfill({ json: { data: TOTALS } }),
   );
-  await page.route('**/api/v1/admin/directory/coverage/companies?*', (route) => {
+  await page.route('**/api/v1/admin/directory/companies/*', (route) =>
+    route.fulfill({ json: { data: CARD } }),
+  );
+  await page.route('**/api/v1/admin/directory/companies?*', (route) => {
     const url = new URL(route.request().url());
     companyRequests.push(url.search);
-    const cls = url.searchParams.get('class');
+    const filtered = url.searchParams.get('linkState') === 'site:unparsed';
     const cursor = url.searchParams.get('cursor');
-    if (cls === 'ats')
-      return route.fulfill({ json: { data: { items: ATS_PAGE, nextCursor: null } } });
+    const freshness = { companies: 84_000, computedAt: NOW - 10 * MIN };
+    if (filtered)
+      return route.fulfill({
+        json: { data: { items: UNPARSED_PAGE, nextCursor: null, total: 1, freshness } },
+      });
     if (cursor === 'p2')
-      return route.fulfill({ json: { data: { items: SECOND_PAGE, nextCursor: null } } });
-    return route.fulfill({ json: { data: { items: FIRST_PAGE, nextCursor: 'p2' } } });
+      return route.fulfill({
+        json: { data: { items: SECOND_PAGE, nextCursor: null, total: null, freshness: null } },
+      });
+    return route.fulfill({
+      json: { data: { items: FIRST_PAGE, nextCursor: 'p2', total: 4, freshness } },
+    });
   });
   return companyRequests;
 }
@@ -156,7 +156,7 @@ async function expectMenuAtHeader(page: Page): Promise<void> {
 }
 
 test.describe('B643-11 company coverage', () => {
-  test('shows totals, pages companies and switches classes without sideways scrolling', async ({
+  test('shows totals, pages companies, filters by link state and opens a card without sideways scrolling', async ({
     page,
   }, testInfo) => {
     const requests = await stubCoverage(page);
@@ -164,32 +164,46 @@ test.describe('B643-11 company coverage', () => {
 
     await expect(page.getByRole('heading', { name: 'Покрытие компаний' })).toBeVisible();
     await expect(page.getByText('объявлений в пуле', { exact: true })).toBeVisible();
-    await expect(page.getByText('sberbank.ru')).toBeVisible();
-    await expect(page.getByText('Показано 5 из 261 964')).toBeVisible();
+    await expect(page.getByText('Показано 3 из 4')).toBeVisible();
+    await expect(page.getByText('Страница вакансий: Не разобрана')).toBeVisible();
+    await expect(page.getByText('в конце Careers/Jobs')).toBeVisible();
     await expectNoSideScroll(page);
     if (testInfo.project.name === 'desktop-1440') await expectMenuAtHeader(page);
 
     await page.getByRole('button', { name: 'Показать ещё 50' }).click();
-    await expect(page.getByText('Российские железные дороги')).toBeVisible();
-    await expect(page.getByText('Показаны все 8 компаний')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Показать ещё/ })).toHaveCount(0);
+    await expect(page.getByText('МТС', { exact: true })).toBeVisible();
+    await expect(page.getByText('Показаны все: 4 компании')).toBeVisible();
     expect(requests.some((search) => search.includes('cursor=p2'))).toBe(true);
     await expectNoSideScroll(page);
-    // Клик по «Показать ещё» прокручивает страницу, а меню липкое: снимок — сверху.
+
+    await page.getByRole('button', { name: /Аксиома-Софт Careers/ }).click();
+    await expect(
+      page.getByText('Страница открылась, но вакансии из неё не извлеклись.'),
+    ).toBeVisible();
+    await expect(page.getByText('corporate_source_quality_failed')).toBeHidden();
+    await page.getByText('Подробнее', { exact: true }).click();
+    await expect(
+      page.getByText('corporate_source_quality_failed: kept 0, bad_title 1'),
+    ).toBeVisible();
+    await expectNoSideScroll(page);
     await page.evaluate(() => window.scrollTo(0, 0));
-    if (testInfo.project.name === 'desktop-1440') await expectMenuAtHeader(page);
     await page.screenshot({ path: testInfo.outputPath('coverage.png'), fullPage: true });
 
     await page
-      .getByRole('group', { name: 'Способ размещения' })
-      .getByRole('button', { name: 'ATS' })
-      .click();
-    await expect(
-      page.getByRole('group', { name: 'Способ размещения' }).getByRole('button', { name: 'ATS' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      .locator('label', { hasText: /^Ссылка/ })
+      .locator('select')
+      .selectOption('state');
+    await page
+      .locator('label', { hasText: /^Тип ссылки/ })
+      .locator('select')
+      .selectOption('site');
+    await page
+      .locator('label', { hasText: /^Состояние/ })
+      .locator('select')
+      .selectOption('unparsed');
+    await expect(page.getByText('Показаны все: 1 компания')).toBeVisible();
     await expect(page.getByText('Сбер', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('SpaceX', { exact: true })).toBeVisible();
-    expect(requests.some((search) => search.includes('class=ats'))).toBe(true);
+    expect(requests.some((search) => search.includes('linkState=site%3Aunparsed'))).toBe(true);
     await expectNoSideScroll(page);
   });
 

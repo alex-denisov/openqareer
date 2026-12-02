@@ -62,7 +62,12 @@ export const accountProfileSchema = z
     headline: z.string().trim().min(2).max(220).nullable().optional(),
     location: z.string().trim().min(2).max(160).nullable().optional(),
     workMode: z.enum(['office', 'hybrid', 'remote', 'flexible']).nullable().optional(),
-    timezone: z.string().trim().refine(isValidTimezone, 'Неверный часовой пояс IANA').nullable().optional(),
+    timezone: z
+      .string()
+      .trim()
+      .refine(isValidTimezone, 'Неверный часовой пояс IANA')
+      .nullable()
+      .optional(),
   })
   .refine((value) => Object.values(value).some((item) => item !== undefined), {
     message: 'at least one profile field is required',
@@ -291,7 +296,12 @@ export const adminLinkedinPoolPatchSchema = z.object({
   adminLabel: linkedinAdminLabelSchema.optional(),
   emailLogin: linkedinEmailLoginSchema.optional(),
   providerAccountMarker: z.string().trim().max(240).nullable().optional(),
-  timezone: z.string().trim().refine(isValidTimezone, 'Неверный часовой пояс IANA').nullable().optional(),
+  timezone: z
+    .string()
+    .trim()
+    .refine(isValidTimezone, 'Неверный часовой пояс IANA')
+    .nullable()
+    .optional(),
 });
 
 export const adminLinkedinPoolParamsSchema = z.object({
@@ -313,7 +323,16 @@ export const adminLinkedinRemoteLoginInputSchema = z.discriminatedUnion('type', 
   z.object({ type: z.literal('text'), text: z.string().min(1).max(256) }),
   z.object({
     type: z.literal('key'),
-    key: z.enum(['Enter', 'Tab', 'Backspace', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']),
+    key: z.enum([
+      'Enter',
+      'Tab',
+      'Backspace',
+      'Escape',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+    ]),
   }),
 ]);
 
@@ -321,14 +340,16 @@ export const adminLinkedinPoolDeleteSchema = z.object({
   revision: z.number().int().min(0),
 });
 
-export const adminLinkedinPoolCompleteSchema = z.object({
-  handle: z.string().regex(/^lhs_[A-Za-z0-9_-]{40,}$/),
-  state: z.enum(['ready', 'login_required', 'challenge_required', 'expired', 'banned']),
-  accountMarker: z.string().trim().max(240).optional(),
-}).refine((value) => value.state !== 'ready' || Boolean(value.accountMarker), {
-  path: ['accountMarker'],
-  message: 'profile marker is required to confirm a LinkedIn account',
-});
+export const adminLinkedinPoolCompleteSchema = z
+  .object({
+    handle: z.string().regex(/^lhs_[A-Za-z0-9_-]{40,}$/),
+    state: z.enum(['ready', 'login_required', 'challenge_required', 'expired', 'banned']),
+    accountMarker: z.string().trim().max(240).optional(),
+  })
+  .refine((value) => value.state !== 'ready' || Boolean(value.accountMarker), {
+    path: ['accountMarker'],
+    message: 'profile marker is required to confirm a LinkedIn account',
+  });
 
 export const adminLinkedinPoolSessionSchema = z.object({
   cookies: z
@@ -368,6 +389,43 @@ export const adminCoverageQuerySchema = z.object({
   class: z.enum(['site', 'ats', 'linkedin_only', 'aggregator_only', 'none']).optional(),
   cursor: z.string().min(1).max(500).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+const csv = (allowed: readonly [string, ...string[]]) =>
+  z
+    .string()
+    .max(200)
+    .transform((value) => value.split(',').filter(Boolean))
+    .pipe(z.array(z.enum(allowed)).max(10));
+const flag = z.enum(['1', 'true']).transform(() => true);
+
+/** B817: filters of the admin company list; lists are comma-separated, `linkState` is `type:state`. */
+export const adminCompaniesQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100).optional(),
+  hasLink: csv(['site', 'ats', 'linkedin', 'hh', 'other']).optional(),
+  noLink: csv(['site', 'ats', 'linkedin', 'hh', 'other']).optional(),
+  linkState: z
+    .string()
+    .max(300)
+    .regex(/^[a-z_]+:[a-z_]+(,[a-z_]+:[a-z_]+)*$/)
+    .transform((value) => value.split(','))
+    .optional(),
+  ats: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,40}$/)
+    .optional(),
+  addedBy: z.enum(['auto', 'admin']).optional(),
+  emptyField: csv(['website', 'careers', 'ats', 'linkedin_id', 'industry', 'countries']).optional(),
+  suspiciousName: flag.optional(),
+  possibleDuplicate: flag.optional(),
+  hasDemand: flag.optional(),
+  sort: z.enum(['vacancies', 'demand', 'checked']).default('vacancies'),
+  cursor: z.string().min(1).max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const adminCompanyKeyParamsSchema = z.object({
+  companyKey: z.string().min(1).max(200),
 });
 
 export const adminVacancySourceTestSchema = z.object({
