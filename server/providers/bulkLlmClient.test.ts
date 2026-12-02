@@ -42,7 +42,13 @@ function response(cost: number) {
   });
 }
 it('accounts actual cost and pins privacy, routing and reasoning', async () => {
-  let body: { provider: unknown; reasoning: unknown; temperature: unknown; seed?: unknown; messages: Array<{ content: string }> };
+  let body: {
+    provider: unknown;
+    reasoning: unknown;
+    temperature: unknown;
+    seed?: unknown;
+    messages: Array<{ content: string }>;
+  };
   const runtime = createBulkLlmRuntime(
     options((async (_u, init) => {
       body = JSON.parse(String(init?.body));
@@ -108,7 +114,8 @@ it('bounded 429 retries retain one reservation and stable prefix', async () => {
   });
   await runtime.client!.complete(req);
   expect(calls).toBe(3);
-  expect(delays).toEqual([5000, 5000]);
+  // 02.12: a 429 sends the call to the next attempt at once, without a pause.
+  expect(delays).toEqual([]);
   expect(runtime.status().spentUsd).toBe(0.02);
   expect(runtime.status().heldUsd).toBe(0);
   runtime.close();

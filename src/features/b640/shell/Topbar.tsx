@@ -105,11 +105,7 @@ function TopActions({ bell, tariffs }: { readonly bell: BellState; readonly tari
           ИИ-консультант
         </Link>
       )}
-      <Link
-        className="btn is-quiet is-sm"
-        to={TARIFFS_PATH}
-        aria-current={tariffs ? 'page' : undefined}
-      >
+      <Link className="btn is-quiet" to={TARIFFS_PATH} aria-current={tariffs ? 'page' : undefined}>
         <Icon name="wallet" />
         Тарифы
       </Link>

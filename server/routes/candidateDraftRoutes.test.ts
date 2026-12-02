@@ -502,3 +502,56 @@ describe('candidate draft HTTP boundary', () => {
     expect(closedWindow.json().error.message).toContain('2026-10-12T00:00:00.000Z');
   });
 });
+
+describe('B820: стратегия постов', () => {
+  const strategy = {
+    voiceSamples: [{ title: 'Мой пост', kind: 'post', text: 'Мы убрали сверку документов.' }],
+    audience: 'Руководители логистики',
+    topics: ['Склад', 'Транспорт', 'Команда'],
+    frequency: 'weekly',
+  };
+  const url = '/api/v1/candidate/linkedin/strategy';
+
+  it('пустая стратегия по умолчанию; сохраняется на сервере и читается обратно', async () => {
+    const { app, headers } = await setup();
+    const empty = await app.inject({ method: 'GET', url, headers });
+    expect(empty.json().data).toEqual({ voiceSamples: [], audience: '', topics: [], frequency: 'biweekly' });
+    const saved = await app.inject({ method: 'PUT', url, headers, payload: strategy });
+    expect(saved.statusCode).toBe(200);
+    const read = await app.inject({ method: 'GET', url, headers });
+    expect(read.json().data).toEqual(strategy);
+  });
+
+  it('отвергает частоту чаще раза в неделю, меньше трёх тем и чужой origin', async () => {
+    const { app, headers } = await setup();
+    const put = (payload: unknown, h = headers) => app.inject({ method: 'PUT', url, headers: h, payload: payload as never });
+    expect((await put({ ...strategy, frequency: 'daily' })).statusCode).toBe(400);
+    expect((await put({ ...strategy, topics: ['Склад'] })).statusCode).toBe(400);
+    expect((await put(strategy, { authorization: '', origin: 'https://evil.example' })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
+  });
+
+  it('генератор получает голос, аудиторию и темы вместе с выбранной темой', async () => {
+    const { app, headers, post, writer } = await setup();
+    await app.inject({ method: 'PUT', url, headers, payload: strategy });
+    const generated = await post({ kind: 'post', topic: 'Оборот контейнера' });
+    expect(generated.statusCode).toBe(200);
+    expect(writer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        topic: 'Оборот контейнера',
+        strategy: {
+          voiceSamples: ['Мы убрали сверку документов.'],
+          audience: 'Руководители логистики',
+          topics: ['Склад', 'Транспорт', 'Команда'],
+        },
+      }),
+    );
+  });
+
+  it('без стратегии генератор работает по-прежнему', async () => {
+    const { post, writer } = await setup();
+    await post({ kind: 'post', topic: 'Тема' });
+    const call = (writer.mock.calls as unknown as Array<[Record<string, unknown>]>)[0][0];
+    expect(call.strategy).toBeUndefined();
+  });
+});

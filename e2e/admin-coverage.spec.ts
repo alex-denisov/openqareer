@@ -68,6 +68,14 @@ const UNPARSED_PAGE = [FIRST_PAGE[1]];
 
 const CARD = {
   computedAt: NOW,
+  curation: {
+    notes: null,
+    aliases: [],
+    parentKey: null,
+    edits: [],
+    rename: null,
+    visibility: { open: 0, hiddenTotal: 0 },
+  },
   company: {
     companyKey: 'aksioma-soft',
     name: 'Аксиома-Софт Careers',
@@ -100,6 +108,8 @@ const CARD = {
       lastSuccessAt: null,
       nextCheckAt: null,
       addedBy: 'auto',
+      polled: true,
+      comment: null,
       samples: [],
     },
   ],
