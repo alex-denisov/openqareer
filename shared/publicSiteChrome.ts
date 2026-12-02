@@ -48,7 +48,7 @@ export const PUBLIC_TOOLS: readonly ChromeLink[] = [
 export const TOOLS_MENU_IDS = { nav: 'ps-tooldrop-menu', menu: 'ps-menu-tools' } as const;
 
 export const FOOTER_ABOUT =
-  'Вакансии с прямых досок компаний без дублей, проверка ролей, адаптация резюме по фактам, умные отклики и подготовка к офферу.';
+  'Вакансии с прямых досок компаний без дублей, резюме под каждую вакансию по вашим фактам, отклики и подготовка к офферу.';
 
 /** Footer columns of mockup `FOOTER`; balanced links without dead or duplicate items. */
 export const PUBLIC_FOOTER_COLUMNS: readonly ChromeColumn[] = [

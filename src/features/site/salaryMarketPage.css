@@ -846,3 +846,12 @@
   color: var(--ps-blue);
   text-decoration: underline;
 }
+.sm-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ps-space-4);
+  margin: var(--ps-space-6) 0 0;
+  color: var(--ps-soft);
+  font-size: var(--ps-text-sm);
+}

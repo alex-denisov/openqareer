@@ -435,8 +435,8 @@ function UnderLinks({ result }: { readonly result: CalcResult }) {
     <div className="sc-under">
       <p className="sc-small">
         {source
-          ? `Ставки ${source.dataYear} года: ${source.title}. Расчёт ориентировочный для найма (ИП и digital nomad не считаются).`
-          : 'Расчёт ориентировочный для найма.'}
+          ? `Источник: ${source.title}. Расчёт для найма, без ИП и digital nomad.`
+          : 'Расчёт для найма.'}
       </p>
     </div>
   );
@@ -479,7 +479,6 @@ function PersonalBudgetCard({
         ))}
       </div>
       <div className="sc-card-f sc-extra-foot">
-        <span>Индексы Numbeo не используются: учитываются только ваши суммы.</span>
         <button type="button" className="sc-link-btn" onClick={onSave}>
           Сохранить страну для подбора вакансий
         </button>
@@ -510,7 +509,7 @@ function CountryCompareDetails({ calc }: { readonly calc: ReturnType<typeof useC
   const { result, compareCountry, compareAmount, compareResult } = calc;
   return (
     <details className="sc-card sc-extra-details">
-      <summary>Сравнить со второй страной и посмотреть источники ставок</summary>
+      <summary>Сравнение и источники ставок</summary>
       <div className="sc-compare-body">
         <div className="sc-field">
           <span className="sc-lab" id="sc-cc2">
@@ -640,7 +639,7 @@ function ScaleSection() {
     <section className="sc-s">
       <div className="sc-wrap">
         <Sh
-          title="Пять ставок НДФЛ 2026: каждая только на свою часть дохода"
+          title="Пять ставок НДФЛ 2026"
           text={`С 3 млн ₽ за год 13 % берут с первых ${(RU_HIGH_RATE_FROM / 1e6).toLocaleString('ru-RU')} млн ₽, а 15 % с оставшихся 600 тыс. ₽.`}
         />
         <div className="sc-scale">
@@ -685,7 +684,7 @@ function FaqSection() {
   return (
     <section className="sc-s">
       <div className="sc-wrap">
-        <Sh title="Вопросы про НДФЛ и налоги" />
+        <Sh title="Вопросы про НДФЛ и налоги" one />
         <div className="sc-faq">
           {[CALC_FAQ.slice(0, 3), CALC_FAQ.slice(3)].map((column) => (
             <div key={column[0].q}>
@@ -709,7 +708,7 @@ function Lower({ onNavigate }: { readonly onNavigate: (path: string) => void }) 
       <section className="sc-s">
         <div className="sc-wrap">
           <Sh
-            title="Сколько на руки с популярных зарплат в РФ"
+            title="Популярные зарплаты в РФ"
             text="Налоговый резидент РФ, без вычетов, ставки 2026 года."
           />
           <QuickTable />
@@ -728,8 +727,8 @@ function Hero() {
       <div className="sc-wrap">
         <h1>Калькулятор зарплаты на руки и НДФЛ в 13 странах</h1>
         <p className="sc-lead">
-          Налог по прогрессивной шкале РФ по месяцам, взносы в 12 странах, личные расходы и
-          сравнение двух стран по официальным ставкам 2026 года.
+          Сколько останется на руки после налогов: НДФЛ России по месяцам и ещё 12 стран по ставкам
+          2026 года.
         </p>
       </div>
     </section>

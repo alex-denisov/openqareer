@@ -1,4 +1,5 @@
 import React from 'react';
+import { pluralRu } from '../../../shared/pluralRu';
 import {
   MIN_REPORT_SAMPLE,
   marketReportPath,
@@ -52,6 +53,27 @@ function percent(part: number, whole: number): string {
 function shortMonthLabel(yyyyMm: string): string {
   const mon = Number(yyyyMm.split('-')[1] ?? 1);
   return SHORT_MONTHS[mon - 1] ?? yyyyMm;
+}
+
+const FULL_MONTHS = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+];
+
+function monthLabel(yyyyMm: string): string {
+  const [year, mon] = yyyyMm.split('-');
+  const name = FULL_MONTHS[Number(mon) - 1];
+  return name ? `${name} ${year}` : yyyyMm;
 }
 
 function MonthlyBarsSvg({
@@ -147,11 +169,9 @@ function RemoteGaugeSvg({
 function RemoteGaugePanel({
   remoteCount,
   totalCount,
-  sourcesCount,
 }: {
   readonly remoteCount: number;
   readonly totalCount: number;
-  readonly sourcesCount?: number;
 }) {
   const pctLabel = percent(remoteCount, totalCount);
   return (
@@ -168,11 +188,6 @@ function RemoteGaugePanel({
           <div>
             Всего в срезе: <b>{num(totalCount)}</b>
           </div>
-          {sourcesCount ? (
-            <div>
-              Активных источников: <b>{num(sourcesCount)}</b>
-            </div>
-          ) : null}
         </div>
       </div>
     </section>
@@ -232,7 +247,9 @@ function SourcesPanel({ extras }: { readonly extras: MarketDashboardExtras | nul
     <section className="mr-panel mr-span-5" id="sources" aria-labelledby="h-sources">
       <div className="mr-panel-head">
         <h2 id="h-sources">Источники вакансий 2026</h2>
-        <span className="mr-meta">{num(extras.sourcesCount)} источников</span>
+        <span className="mr-meta">
+          {pluralRu(extras.sourcesCount, ['источник', 'источника', 'источников'])}
+        </span>
       </div>
       <ul className="mr-bars">
         {extras.sourceGroups.slice(0, 5).map((group) => (
@@ -363,27 +380,24 @@ function MethodSection({ report }: { readonly report: MarketReport }) {
   return (
     <details className="mr-method mr-span-12" id="method">
       <summary>
-        <span>Как считали: выборка, дедупликация и правила публикации</span>
+        <span>Как считали</span>
         <span className="mr-meta">
-          {date(range.start)} — {date(range.end)} · расчёт {date(report.generatedAt)}
+          {date(range.start)}–{date(range.end)}, расчёт {date(report.generatedAt)}
         </span>
       </summary>
       <ul>
         <li>
-          Вакансия — карточка каталога после сведения дублей: за {num(report.vacancies)} вакансиями
-          среза стоит {num(report.sourceRecords)} записей исходных площадок.
+          Вакансией считаем карточку каталога после объединения дублей. За {num(report.vacancies)}{' '}
+          вакансиями стоит {num(report.sourceRecords)} записей исходных площадок.
         </li>
-        <li>Месяц вакансии определяется по дате первой публикации в источнике.</li>
+        <li>Месяц вакансии берём по дате первой публикации в источнике.</li>
         <li>
-          В медиану входят только закрытые вилки «от — до» с явно указанным периодом оплаты (час,
-          месяц, год). Валюты и периоды не пересчитываются друг в друга.
+          В медиану входят только вилки с обеими границами и явным периодом оплаты (час, месяц,
+          год). Валюты и периоды не пересчитываются друг в друга.
         </li>
         <li>
-          Группы меньше {MIN_REPORT_SAMPLE} наблюдений не публикуются
-          {report.hiddenSalaryGroups > 0
-            ? `; скрыто малых групп: ${report.hiddenSalaryGroups}`
-            : ''}
-          .
+          Группы меньше {MIN_REPORT_SAMPLE} наблюдений не публикуем
+          {report.hiddenSalaryGroups > 0 ? `, скрыто групп: ${report.hiddenSalaryGroups}` : ''}.
         </li>
       </ul>
     </details>
@@ -488,9 +502,9 @@ function MonthCardsSection({ reports }: { readonly reports: readonly MarketRepor
         {reports.map((report) => (
           <li key={report.month} className="mr-month-card">
             <a href={marketReportPath(report.month)}>
-              <b>{marketReportTitle(report.month)}</b>
+              <b>{monthLabel(report.month)}</b>
               <span>
-                Вакансий: {num(report.vacancies)} · Удалённых:{' '}
+                Вакансий: {num(report.vacancies)}, удалённых:{' '}
                 {report.remote !== undefined
                   ? percent(report.remote, report.vacancies)
                   : 'нет данных'}
@@ -541,8 +555,8 @@ function HubHeader({ updatedAt }: { readonly updatedAt: string }) {
         <div>
           <h1>Рынок вакансий в 2026 году</h1>
           <p className="mr-lead">
-            Аналитика по открытому каталогу: дедуплицированные вакансии, десятки прямых ATS-досок и
-            медианы вилок с подтверждённым периодом оплаты.
+            Вакансии каталога по месяцам 2026 года: сколько их, откуда они и какие вилки в них
+            указаны.
           </p>
         </div>
         <span className="mr-meta">Обновлено {date(updatedAt)}</span>
@@ -570,11 +584,7 @@ export function MarketReportsHub({
           total2026={hub.total2026}
           totalSources2026={hub.totalSources2026}
         />
-        <RemoteGaugePanel
-          remoteCount={hub.totalRemote}
-          totalCount={hub.total2026}
-          sourcesCount={extras?.sourcesCount}
-        />
+        <RemoteGaugePanel remoteCount={hub.totalRemote} totalCount={hub.total2026} />
         <SalariesPanel
           report={latest}
           spanClass={extras?.sourceGroups.length ? 'mr-span-7' : 'mr-span-12'}
@@ -586,7 +596,6 @@ export function MarketReportsHub({
           skills={extras?.topSkills}
         />
         <MonthCardsSection reports={reports} />
-        <MethodSection report={latest} />
       </div>
     </main>
   );

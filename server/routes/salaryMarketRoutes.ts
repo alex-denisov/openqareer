@@ -278,7 +278,7 @@ export function renderSalaryMarketDocument(
   const visible = selectSalaryGrade(selectSalaryLocation(snapshot, location), grade);
   const title = escapeHtml(salaryPageTitle(visible ?? snapshot));
   // 11.11: a live page carries no noindex; thin pages simply stay out of the sitemap.
-  // A search result is a view of the same list: kept out of the index, canonical stays /salaries.
+  // A search result is a view of the same list: out of the index, canonical stays /salaries.
   const robots = directory && search ? 'noindex, follow' : 'index, follow';
   const structured = salaryStructuredData(visible, canonical);
   const content = renderToStaticMarkup(

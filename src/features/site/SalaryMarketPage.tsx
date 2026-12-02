@@ -21,7 +21,6 @@ export { salarySnapshotIndexable } from '../../../shared/salaryMarketSnapshot';
 import {
   MIN_SALARY_MARKET_SAMPLE,
   MAX_SALARY_MARKET_GROUPS,
-  SALARY_MARKET_INDEX_LIMIT,
 } from '../../../shared/salaryMarketSnapshot';
 import type {
   SalarySkillQuarterlyTrend,
@@ -589,8 +588,8 @@ function DirectoryHeading() {
       </nav>
       <h1>Зарплаты и навыки по профессиям</h1>
       <p className="ps-intro">
-        Выберите профессию или название вакансии из текущего среза каталога. Мы показываем
-        опубликованные вилки только там, где есть сравнимые данные.
+        Выберите профессию, чтобы увидеть вилки и навыки. Вилку показываем, только когда данных
+        хватает для сравнения.
       </p>
     </header>
   );
@@ -600,17 +599,17 @@ function DirectoryRoles({ roles }: { roles: readonly SalaryMarketIndexEntry[] })
     <ul className="sm-role-list">
       {roles
         .filter((role) => salaryRolePath(role.role))
-        .map((role) => (
-          <li key={role.role}>
+        .map((role, index) => (
+          <li key={role.role} id={`sm-r-${index}`}>
             <a href={salaryRolePath(role.role)}>
               <b>{salaryRoleLabel(role)}</b>
               <span>
-                {role.sampleSize.toLocaleString('ru-RU')} вакансий ·{' '}
+                {role.sampleSize.toLocaleString('ru-RU')} вакансий за 90 дней
                 {role.profession?.kind === 'unclassified_title'
-                  ? 'профессия пока не определена'
+                  ? ', профессия пока не определена'
                   : role.indexable
-                    ? 'зарплатная выборка доступна'
-                    : 'сравнимых зарплат пока недостаточно'}
+                    ? ''
+                    : ', сравнимых зарплат пока недостаточно'}
               </span>
             </a>
           </li>
@@ -652,7 +651,8 @@ function DirectoryPages({
     </>
   );
 }
-const DIRECTORY_PAGE_SIZE = 10;
+/** One portion of the list; «Показать ещё» adds the next one (DESIGN.md: a list grows on request). */
+const DIRECTORY_PORTION = 20;
 
 function DirectorySearch({ query }: { readonly query: string }) {
   return (
@@ -684,42 +684,37 @@ function DirectorySearch({ query }: { readonly query: string }) {
 
 function DirectoryList({
   roles,
-  page,
+  portions,
   query,
 }: {
   readonly roles: readonly SalaryMarketIndexEntry[];
-  readonly page: number;
+  readonly portions: number;
   readonly query: string;
 }) {
   const matches = filterSalaryDirectory(roles, query);
-  const pageCount = Math.max(1, Math.ceil(matches.length / DIRECTORY_PAGE_SIZE));
-  const currentPage = Math.max(1, Math.min(pageCount, page));
-  const visible = matches.slice(
-    (currentPage - 1) * DIRECTORY_PAGE_SIZE,
-    currentPage * DIRECTORY_PAGE_SIZE,
-  );
+  const shown = Math.min(matches.length, portions * DIRECTORY_PORTION);
+  const rest = matches.length - shown;
   const q = query ? `q=${encodeURIComponent(query)}&` : '';
   return (
     <>
-      <p className="ps-soft">
-        {query
-          ? `По запросу «${query}» найдено профессий: ${matches.length}.`
-          : `До ${SALARY_MARKET_INDEX_LIMIT} профессий и названий вакансий, сначала с доступной зарплатной выборкой. Число наблюдений относится к каталогу за 90 дней.`}
-      </p>
-      {roles.length > DIRECTORY_PAGE_SIZE || query ? <DirectorySearch query={query} /> : null}
+      {roles.length > DIRECTORY_PORTION || query ? <DirectorySearch query={query} /> : null}
       {matches.length ? (
         <>
-          <DirectoryRoles roles={visible} />
-          <DirectoryPages
-            currentPage={currentPage}
-            pageCount={pageCount}
-            hrefForPage={(next) => `/salaries?${q}page=${next}`}
-          />
+          <DirectoryRoles roles={matches.slice(0, shown)} />
+          <p className="sm-more">
+            <span>
+              Показано {shown} из {matches.length}
+            </span>
+            {rest > 0 ? (
+              <a className="ps-btn" href={`/salaries?${q}page=${portions + 1}#sm-r-${shown}`}>
+                Показать ещё {Math.min(rest, DIRECTORY_PORTION)}
+              </a>
+            ) : null}
+          </p>
         </>
       ) : (
         <p className="sm-search-empty">
-          Такой профессии в срезе нет. Попробуйте другое слово или{' '}
-          <a href="/salaries">весь список</a>.
+          Такой профессии нет. Попробуйте другое слово или <a href="/salaries">весь список</a>.
         </p>
       )}
     </>
@@ -744,10 +739,9 @@ export function SalaryMarketDirectory({
         data-skill-classification={SKILL_LABEL_CLASSIFICATION_VERSION}
       >
         <DirectoryHeading />
-        <section className="sm-skills">
-          <h2>Профессии и названия вакансий в текущем срезе</h2>
+        <section className="sm-skills" aria-label="Профессии">
           {roles.length ? (
-            <DirectoryList roles={roles} page={page} query={query} />
+            <DirectoryList roles={roles} portions={Math.max(1, page)} query={query} />
           ) : (
             <div className="sm-unavailable">
               <h3>Срез ещё не подготовлен</h3>

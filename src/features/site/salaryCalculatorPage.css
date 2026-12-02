@@ -67,7 +67,7 @@
   color: var(--sc-mute);
 }
 .sc-calc {
-  padding-bottom: 64px;
+  padding-bottom: 32px;
 }
 .sc-s {
   padding: 48px 0;
@@ -464,20 +464,7 @@
   margin-bottom: 16px;
 }
 .sc-months {
-  margin-top: 48px;
-}
-.sc-answer {
-  margin-top: 24px;
-  padding: 16px 20px;
-  border-left: 3px solid var(--sc-blue);
-  background: var(--ps-surface);
-  border-radius: 0 10px 10px 0;
-  max-width: 72ch;
-  font-size: 16px;
-  color: var(--sc-soft);
-}
-.sc-answer b {
-  color: var(--ps-ink);
+  margin-top: 0;
 }
 
 /* tables */

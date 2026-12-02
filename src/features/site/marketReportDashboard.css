@@ -269,12 +269,11 @@
   border: 1px solid var(--ps-line);
   border-radius: 16px;
   background: var(--ps-surface);
-  padding: 0 var(--ps-space-6);
 }
 .mr-method summary {
   cursor: pointer;
   min-height: 52px;
-  padding: 12px 0;
+  padding: 12px var(--ps-space-6);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -288,7 +287,8 @@
 }
 .mr-method ul {
   margin: 0;
-  padding: 0 0 var(--ps-space-6) 18px;
+  padding: 0 var(--ps-space-6) var(--ps-space-6) 42px;
+  margin: 0;
   display: grid;
   gap: 8px;
   font-size: 14px;
