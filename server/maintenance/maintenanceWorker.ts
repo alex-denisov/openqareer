@@ -125,6 +125,8 @@ export interface TitleParseStep {
 const ROLE_LINK_INTERVAL_MS = 60_000;
 /** B643-3: размещения компаний — такт раз в 5 с, пока идёт проход. */
 const PLACEMENT_INTERVAL_MS = 5_000;
+/** B817: portions of the admin's rename / show-hide jobs; a tick is bounded by its own budget. */
+const CURATION_INTERVAL_MS = 4_000;
 
 export interface TitleModelStep {
   run(): Promise<{
@@ -232,6 +234,7 @@ export class MaintenanceWorker {
   private readonly roleLink?: RoleLinkStep;
   private readonly placements?: PlacementBackfillTicker;
   private readonly aggregatorCompanies?: AggregatorCompanyTicker;
+  private readonly curationJobs?: { tick(): unknown };
   private readonly careersPrune?: CareersPruneTicker;
   private readonly linkedinPoolExecutor?: MaintenanceLinkedinPoolExecutor;
   /** B626: последний статус пропуска — пишем в журнал только смену причины. */
@@ -271,6 +274,7 @@ export class MaintenanceWorker {
     roleLink?: RoleLinkStep;
     placements?: PlacementBackfillTicker;
     aggregatorCompanies?: AggregatorCompanyTicker;
+    curationJobs?: { tick(): unknown };
     careersPrune?: CareersPruneTicker;
     linkedinPoolExecutor?: MaintenanceLinkedinPoolExecutor;
     purgeRecruiters?: () => number;
@@ -285,6 +289,7 @@ export class MaintenanceWorker {
     this.roleLink = options.roleLink;
     this.placements = options.placements;
     this.aggregatorCompanies = options.aggregatorCompanies;
+    this.curationJobs = options.curationJobs;
     this.careersPrune = options.careersPrune;
     this.linkedinPoolExecutor = options.linkedinPoolExecutor;
     this.purgeRecruiters = options.purgeRecruiters;
@@ -670,6 +675,20 @@ export class MaintenanceWorker {
     }
   }
 
+  /** B817: portions of the admin's rename and show/hide jobs. */
+  runCurationStep(): void {
+    if (this.stopped || !this.curationJobs) return;
+    try {
+      const report = this.curationJobs.tick();
+      if (report) this.log.info({ ...(report as object) }, 'company-curation-step');
+    } catch (error: unknown) {
+      this.log.error(
+        { errorName: errorName(error), errorMessage: errorMessage(error) },
+        'company-curation-step-failed',
+      );
+    }
+  }
+
   /** B643-3: порции размещений в бюджете такта; итог прохода — в журнал. */
   runPlacementStep(): void {
     if (this.stopped || (!this.placements && !this.careersPrune)) return;
@@ -811,6 +830,7 @@ export class MaintenanceWorker {
     );
     if (this.placements || this.careersPrune)
       every(PLACEMENT_INTERVAL_MS, () => this.runPlacementStep());
+    if (this.curationJobs) every(CURATION_INTERVAL_MS, () => this.runCurationStep());
     if (this.linkedinPoolExecutor) {
       every(this.intervals.linkedinPoolExecutorMs, () => this.runLinkedinPoolExecutorStep());
     }

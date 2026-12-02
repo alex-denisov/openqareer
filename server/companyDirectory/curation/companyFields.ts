@@ -179,7 +179,20 @@ interface LogRow {
 }
 
 /** Reverts the newest unreverted edit of a field/alias/parent; older edits wait their turn. */
-export function revertFieldEdit(db: DatabaseSync, editId: number, actor: Actor, now: number): FieldChange {
+export interface RevertedEdit {
+  readonly editId: number;
+  readonly field: string | null;
+  readonly before: string | null;
+  readonly after: string | null;
+}
+
+export function revertFieldEdit(
+  db: DatabaseSync,
+  editId: number,
+  actor: Actor,
+  now: number,
+  onReverted?: (original: RevertedEdit) => void,
+): FieldChange {
   const row = db.prepare('SELECT * FROM company_edit_log WHERE edit_id = ?').get(editId) as unknown as LogRow | undefined;
   if (!row) throw new CurationError('not_found', 'Правка не найдена.');
   if (row.reverted_at !== null) throw new CurationError('conflict', 'Правка уже отменена.');
@@ -193,6 +206,7 @@ export function revertFieldEdit(db: DatabaseSync, editId: number, actor: Actor, 
     else if (row.kind === 'alias_add') db.prepare('DELETE FROM company_alias WHERE alias_key = ? AND company_key = ?').run(nameKey(row.after_value ?? ''), row.company_key);
     else if (row.kind === 'parent') restoreParent(db, row, actor, now);
     else throw new CurationError('bad_request', 'Эту правку отменить нельзя.');
+    onReverted?.({ editId, field: row.field, before: row.before_value, after: row.after_value });
     db.prepare('UPDATE company_edit_log SET reverted_at = ? WHERE edit_id = ?').run(now, editId);
     const undoId = log(db, { key: row.company_key, kind: 'revert', field: row.field, before: row.after_value, after: row.before_value, hadOverride: false, actor, now });
     db.prepare('UPDATE company_edit_log SET reverted_at = ? WHERE edit_id = ?').run(now, undoId);

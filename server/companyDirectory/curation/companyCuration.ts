@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { CurationError, editCompanyFields, revertFieldEdit, type Actor, type CompanyPatch, type FieldChange } from './companyFields';
+import { CurationError, editCompanyFields, revertFieldEdit, type Actor, type CompanyPatch, type FieldChange, type RevertedEdit } from './companyFields';
 import { addLink, removeLink, revertLinkEdit, updateLinkFlags, type LinkRef, type NewLink } from './linkEdits';
 import { applyCurationLayer } from './curationSchema';
 
@@ -15,6 +15,8 @@ export interface CurationHooks {
   readonly visibilityChanged?: (companyKey: string, sourceId: string | null) => void;
   /** The name changed: apply it to collected vacancies and move candidate data. */
   readonly renamed?: (companyKey: string, change: FieldChange) => void;
+  /** A rename was reverted: give candidate data back and apply the old name again. Runs in the revert's transaction. */
+  readonly renameReverted?: (companyKey: string, original: RevertedEdit) => void;
 }
 
 export class CompanyCuration {
@@ -41,7 +43,7 @@ export class CompanyCuration {
   setLink(key: string, placementId: string, change: { polled?: boolean; comment?: string | null }, actor: Actor): number {
     const { editId, sourceId } = updateLinkFlags(this.db, key, placementId, change, actor, this.now());
     if (change.polled === true) this.hooks.linkChanged?.(key, { placementId, sourceId }, true);
-    if (change.polled === false) this.hooks.visibilityChanged?.(key, sourceId);
+    if (change.polled !== undefined) this.hooks.visibilityChanged?.(key, sourceId);
     return editId;
   }
 
@@ -81,8 +83,9 @@ export class CompanyCuration {
       this.hooks.linkChanged?.(key, { placementId: '', sourceId: null }, true);
       return;
     }
-    const change = revertFieldEdit(this.db, editId, actor, this.now());
-    if (change.field === 'company_name') this.hooks.renamed?.(key, change);
+    const change = revertFieldEdit(this.db, editId, actor, this.now(), (original) => {
+      if (original.field === 'company_name') this.hooks.renameReverted?.(key, original);
+    });
     if (change.field === 'status') this.hooks.visibilityChanged?.(key, null);
   }
 }

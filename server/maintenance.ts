@@ -1,3 +1,4 @@
+import { CurationJobsTicker } from './companyDirectory/curation/curationJobs';
 import {
   CLUSTER_SPLIT_START_DELAY_MS,
   readClusterSplitConfig,
@@ -319,6 +320,15 @@ const worker = new MaintenanceWorker({
                     log.error({ reason: describeFailure(error) }, 'company-admin-summary-failed'),
                 },
               ),
+      }),
+  // B817: новое название и показ/скрытие вакансий по правкам админа; откат — OPENQAREER_COMPANY_CURATION_OFF=1.
+  ...(process.env.OPENQAREER_COMPANY_CURATION_OFF === '1'
+    ? {}
+    : {
+        curationJobs: new CurationJobsTicker(semanticDatabase, {
+          retire: (refs) => composed.engine.retireVacancies(refs),
+          reinstate: (ids) => composed.engine.reinstateVacancies(ids),
+        }),
       }),
   // B643-8: компания для строк агрегаторов по точному имени; откат — OPENQAREER_AGGREGATOR_COMPANY_OFF=1.
   ...(process.env.OPENQAREER_COMPANY_PLACEMENT_OFF === '1' ||

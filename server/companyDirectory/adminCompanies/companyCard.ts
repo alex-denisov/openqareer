@@ -6,6 +6,8 @@ import {
   type DirectoryFields,
 } from './companyLinks';
 import { suspiciousNameReasons } from './nameFlags';
+import { renameProgress, type RenameProgress } from '../curation/renameApply';
+import { visibilityProgress, type VisibilityProgress } from '../curation/visibilityJobs';
 
 /**
  * B817 stage 1: one company's card: directory fields, its links with states,
@@ -36,6 +38,8 @@ export interface CardEdit {
 }
 
 export interface CardCuration {
+  readonly rename: RenameProgress | null;
+  readonly visibility: VisibilityProgress;
   readonly notes: string | null;
   readonly aliases: readonly string[];
   readonly parentKey: string | null;
@@ -104,7 +108,14 @@ export function readCuration(db: DatabaseSync, key: string): CardCuration {
     at: Number(r.created_at),
     reverted: r.reverted_at !== null,
   }));
-  return { notes, aliases, parentKey: parent, edits };
+  return {
+    notes,
+    aliases,
+    parentKey: parent,
+    edits,
+    rename: renameProgress(db, key),
+    visibility: visibilityProgress(db, key),
+  };
 }
 
 export class CompanyCard {

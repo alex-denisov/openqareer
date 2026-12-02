@@ -78,6 +78,42 @@ CREATE TABLE IF NOT EXISTS company_link_admin (
   updated_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS company_link_admin_company ON company_link_admin(company_key);
+CREATE TABLE IF NOT EXISTS company_rename_job (
+  job_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  company_key TEXT NOT NULL,
+  old_name TEXT NOT NULL,
+  new_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  phase TEXT NOT NULL DEFAULT 'pool',
+  pool_cursor INTEGER NOT NULL DEFAULT 0,
+  cluster_cursor INTEGER NOT NULL DEFAULT 0,
+  rows_done INTEGER NOT NULL DEFAULT 0,
+  moved_json TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  finished_at INTEGER
+) STRICT;
+CREATE INDEX IF NOT EXISTS company_rename_job_company ON company_rename_job(company_key, job_id);
+CREATE TABLE IF NOT EXISTS vacancy_visibility_job (
+  job_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  company_key TEXT NOT NULL DEFAULT '',
+  source_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  hidden_done INTEGER NOT NULL DEFAULT 0,
+  shown_done INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  finished_at INTEGER
+) STRICT;
+CREATE INDEX IF NOT EXISTS vacancy_visibility_job_status ON vacancy_visibility_job(status, job_id);
+CREATE TABLE IF NOT EXISTS vacancy_hidden (
+  vacancy_id TEXT PRIMARY KEY,
+  company_key TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  hidden_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS vacancy_hidden_company ON vacancy_hidden(company_key, source_id);
+CREATE INDEX IF NOT EXISTS vacancy_hidden_source ON vacancy_hidden(source_id);
 CREATE TABLE IF NOT EXISTS vacancy_source_switch (
   source_id TEXT PRIMARY KEY,
   polled INTEGER NOT NULL,

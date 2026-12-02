@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { CurationHooks } from './companyCuration';
+import { migrateCandidateRename, revertCandidateRename } from './candidateRename';
+import { enqueueRename } from './renameApply';
+import { enqueueVisibility } from './visibilityJobs';
 
 /**
  * B817 stage 2: what an admin edit asks the background to do. Everything goes
@@ -19,10 +22,32 @@ export function requestSourceRead(db: DatabaseSync, sourceId: string, atIso: str
   ).run(sourceId, atIso);
 }
 
-export function curationQueues(db: DatabaseSync, now: () => number = Date.now): CurationHooks {
+export interface QueueOptions {
+  /** Data key of the candidate tables; without it a rename is refused rather than half done. */
+  readonly encryptionKey?: Buffer;
+  readonly now?: () => number;
+}
+
+export function curationQueues(db: DatabaseSync, options: QueueOptions = {}): CurationHooks {
+  const now = options.now ?? Date.now;
   return {
     linkChanged: (_key, link, polled) => {
       if (polled && link.sourceId) requestSourceRead(db, link.sourceId, new Date(now()).toISOString());
+    },
+    visibilityChanged: (key, sourceId) => enqueueVisibility(db, key, sourceId, now()),
+    renamed: (key, change) => {
+      if (!options.encryptionKey) throw new Error('candidate_migration_unavailable');
+      migrateCandidateRename(db, options.encryptionKey, {
+        editId: change.editId,
+        oldName: change.before ?? '',
+        newName: change.after ?? '',
+        now: now(),
+      });
+      enqueueRename(db, key, change.before ?? '', change.after ?? '', now());
+    },
+    renameReverted: (key, original) => {
+      revertCandidateRename(db, original.editId, original.after ?? '');
+      enqueueRename(db, key, original.after ?? '', original.before ?? '', now());
     },
   };
 }

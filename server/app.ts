@@ -681,6 +681,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
   const deps = withPrecomputedFit(assembleRouteDeps(options, services));
   deps.hostResolver = options.hostResolver;
+  deps.companyDirectoryRepo?.useEncryptionKey(config.dataEncryptionKey);
   deps.vacancyMechanics = new VacancyMechanicsRuntime(config.databasePath, config.dataEncryptionKey, currentVacancyFitProfileValidator(candidateStore));
   deps.bulkLlmRuntime =
     options.bulkLlmRuntime ?? createBulkLlmRuntime({ databasePath: config.databasePath });

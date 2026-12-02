@@ -284,10 +284,20 @@ export class SqliteCompanyDirectoryRepository {
   }
 
   private curationService: CompanyCuration | null = null;
+  private encryptionKey: Buffer | undefined;
+
+  /** Data key of the candidate tables: a rename moves candidate data, which is sealed with it. */
+  useEncryptionKey(key: Buffer): void {
+    this.encryptionKey = key;
+    this.curationService = null;
+  }
 
   /** B817 stage 2: admin edits (layer, links, queues). */
   curation(): CompanyCuration {
-    this.curationService ??= new CompanyCuration(this.database, curationQueues(this.database));
+    this.curationService ??= new CompanyCuration(
+      this.database,
+      curationQueues(this.database, { ...(this.encryptionKey ? { encryptionKey: this.encryptionKey } : {}) }),
+    );
     return this.curationService;
   }
 

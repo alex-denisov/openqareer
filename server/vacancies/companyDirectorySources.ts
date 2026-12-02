@@ -189,7 +189,8 @@ function companySiteSource(company: DirectoryCompany): RegisteredVacancySource |
   if (!isOwnSite(url) || !/^https?:\/\//i.test(url)) return undefined;
   return {
     id: `${COMPANY_SITE_SOURCE_PREFIX}${company.companyKey}`,
-    name: `${company.companyName} Careers`,
+    // B817: the name of the company, not «<company> Careers»: the site adapter writes it into every vacancy.
+    name: company.companyName,
     type: 'career_site',
     accessClass: 'open_web',
     market: 'Вакансии на сайте компании (справочник компаний)',
