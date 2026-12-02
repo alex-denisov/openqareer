@@ -106,7 +106,7 @@ test.describe('B662: «Дневник» — цели и показатели', (
     const calls = await openGoals(page, '/app/diary/goals/new', 'd02b');
     const form = page.locator('[data-b640-node="d02b"]');
     const phone = (page.viewportSize()?.width ?? 0) < 768;
-    await expect(form).toHaveCSS('padding-top', phone ? '12px' : '8px');
+    await expect(form).toHaveCSS('padding-top', phone ? '12px' : '24px');
     await expectGates(page);
     await form.getByRole('button', { name: 'Сохранить цель' }).click();
     await expect(form.locator('.va-err').first()).toHaveText('Назовите цель');
