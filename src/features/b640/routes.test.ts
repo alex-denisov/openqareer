@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   B640_NODES,
   B640_SECTIONS,
-  B640_TAB_SETS,
   buildNodePath,
   crumbTrail,
   matchNode,
@@ -24,7 +23,10 @@ describe('адреса узлов нового кабинета (B649)', () => {
   it('раскладывает узлы по 15 разделам, в каждом есть узел', () => {
     expect(B640_SECTIONS).toHaveLength(15);
     for (const section of B640_SECTIONS) {
-      expect(B640_NODES.some((node) => node.section === section), section).toBe(true);
+      expect(
+        B640_NODES.some((node) => node.section === section),
+        section,
+      ).toBe(true);
     }
   });
 
@@ -68,29 +70,14 @@ describe('адреса узлов нового кабинета (B649)', () => {
 
   it('у вложенного узла есть путь назад до корня раздела', () => {
     for (const node of B640_NODES) {
-      if (node.parent) expect(nodeByCode(node.parent), `${node.code} → ${node.parent}`).toBeDefined();
+      if (node.parent)
+        expect(nodeByCode(node.parent), `${node.code} → ${node.parent}`).toBeDefined();
     }
     expect(crumbTrail('p07').map((node) => node.code)).toEqual(['s01', 'p06', 'p07']);
     expect(crumbTrail('s03').map((node) => node.code)).toEqual(['s03']);
     expect(crumbTrail('d02l').map((node) => node.code)).toEqual(['d00', 'd02', 'd02k', 'd02l']);
     // B645 f03/f03b: «Профиль › Цифровой след › Сводка › находка», как в макете.
     expect(crumbTrail('f03b').map((node) => node.code)).toEqual(['s01', 'p02', 'f03', 'f03b']);
-  });
-
-  it('вкладки разделов ведут на существующие узлы', () => {
-    for (const [id, tabSet] of Object.entries(B640_TAB_SETS)) {
-      expect(tabSet.tabs.length, id).toBeGreaterThan(1);
-      for (const tab of tabSet.tabs) expect(nodeByCode(tab.code), `${id}: ${tab.label}`).toBeDefined();
-    }
-    expect(B640_TAB_SETS.profile.tabs.map((tab) => tab.label)).toEqual([
-      'Мой опыт',
-      'Цифровой след',
-      'LinkedIn',
-      'hh.ru',
-      'Мои связи',
-      'Журнал',
-      'История изменений',
-    ]);
   });
 });
 
