@@ -675,3 +675,70 @@ export const structuredResumeImportSchema = z
     importMode: z.enum(['profile', 'connect_only', 'replace_profile']).optional(),
   })
   .strict();
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional();
+
+/** B817 stage 2: field edits of one company. Absent = untouched, null/'' = cleared. */
+export const adminCompanyPatchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    aliases: z.array(z.string().trim().min(2).max(200)).max(30).optional(),
+    parentKey: z.string().trim().min(1).max(200).nullable().optional(),
+    websiteUrl: optionalText(2000),
+    industry: optionalText(200),
+    domainGroup: optionalText(200),
+    geo: optionalText(400),
+    linkedinOrgId: z
+      .string()
+      .trim()
+      .regex(/^\d{1,15}$/, 'ID организации LinkedIn — число.')
+      .nullable()
+      .or(z.literal('').transform(() => null))
+      .optional(),
+    status: z.enum(['active', 'hidden']).optional(),
+    notes: optionalText(4000),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Нет изменений.');
+
+export const adminLinkTypeSchema = z.enum(['site', 'ats', 'linkedin', 'hh', 'other']);
+
+export const adminCompanyLinkCreateSchema = z
+  .object({
+    type: adminLinkTypeSchema,
+    url: z.string().trim().min(1).max(2000),
+    polled: z.boolean().default(true),
+    comment: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+
+export const adminCompanyLinkPatchSchema = z
+  .object({
+    url: z.string().trim().min(1).max(2000).optional(),
+    type: adminLinkTypeSchema.optional(),
+    polled: z.boolean().optional(),
+    comment: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'Нет изменений.');
+
+export const adminCompanyLinkParamsSchema = z.object({
+  companyKey: z.string().min(1).max(200),
+  placementId: z.string().min(1).max(300),
+});
+
+export const adminCompanyEditParamsSchema = z.object({
+  companyKey: z.string().min(1).max(200),
+  editId: z.coerce.number().int().positive(),
+});
+
+export const adminLinkCheckSchema = z
+  .object({ url: z.string().trim().min(1).max(2000), type: adminLinkTypeSchema.optional() })
+  .strict();
+

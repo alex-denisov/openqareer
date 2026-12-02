@@ -11,6 +11,8 @@ import {
   COMPANY_DIRECTORY_MIGRATION,
   COMPANY_DIRECTORY_TABLE,
 } from './companyDirectorySchema';
+import { CompanyCuration } from '../companyDirectory/curation/companyCuration';
+import { curationQueues } from '../companyDirectory/curation/curationQueues';
 import { applyCurationLayer } from '../companyDirectory/curation/curationSchema';
 import defaultCompanyDirectorySeed from './companyDirectorySeed.json';
 
@@ -279,6 +281,14 @@ export class SqliteCompanyDirectoryRepository {
   companyAdminList(): CompanyListQuery {
     this.adminList ??= new CompanyListQuery(this.database);
     return this.adminList;
+  }
+
+  private curationService: CompanyCuration | null = null;
+
+  /** B817 stage 2: admin edits (layer, links, queues). */
+  curation(): CompanyCuration {
+    this.curationService ??= new CompanyCuration(this.database, curationQueues(this.database));
+    return this.curationService;
   }
 
   /** B817: one company's card with links and their states. */

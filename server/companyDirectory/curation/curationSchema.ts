@@ -48,10 +48,36 @@ CREATE TABLE IF NOT EXISTS company_link_rejection (
   url_key TEXT NOT NULL,
   provider TEXT NOT NULL DEFAULT '',
   slug TEXT NOT NULL DEFAULT '',
+  placement_id TEXT NOT NULL DEFAULT '',
   actor TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  PRIMARY KEY (company_key, url_key, provider, slug)
+  PRIMARY KEY (company_key, url_key, provider, slug, placement_id)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS company_alias (
+  alias_key TEXT PRIMARY KEY,
+  company_key TEXT NOT NULL,
+  alias TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS company_alias_company ON company_alias(company_key);
+CREATE TABLE IF NOT EXISTS company_parent (
+  company_key TEXT PRIMARY KEY,
+  parent_key TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS company_link_admin (
+  placement_id TEXT PRIMARY KEY,
+  company_key TEXT NOT NULL,
+  polled INTEGER NOT NULL DEFAULT 1,
+  comment TEXT,
+  added_by TEXT NOT NULL DEFAULT 'auto',
+  actor TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS company_link_admin_company ON company_link_admin(company_key);
 `;
 
 const overrideOf = (column: string, key: string): string =>
@@ -77,19 +103,20 @@ END;`;
 }
 
 /** Same normalisation as `urlKeyOf` in TypeScript: lower case, no trailing slash. */
-const REJECTED = (key: string, url: string, provider: string, slug: string): string =>
+const REJECTED = (key: string, url: string, provider: string, slug: string, placementId: string): string =>
   `EXISTS (SELECT 1 FROM company_link_rejection r WHERE r.company_key = ${key} AND (
      (r.url_key <> '' AND r.url_key = lower(rtrim(coalesce(${url}, ''), '/')))
-     OR (r.provider <> '' AND r.provider = coalesce(${provider}, '') AND r.slug = coalesce(${slug}, ''))))`;
+     OR (r.provider <> '' AND r.provider = coalesce(${provider}, '') AND r.slug = coalesce(${slug}, ''))
+     OR (r.placement_id <> '' AND r.placement_id = ${placementId})))`;
 
 export const PLACEMENT_GUARD_TRIGGERS = `
 CREATE TRIGGER IF NOT EXISTS company_placement_skip_rejected_insert
 BEFORE INSERT ON company_placement
-WHEN NEW.company_key IS NOT NULL AND ${REJECTED('NEW.company_key', 'NEW.url', 'NEW.provider', 'NEW.slug')}
+WHEN NEW.company_key IS NOT NULL AND ${REJECTED('NEW.company_key', 'NEW.url', 'NEW.provider', 'NEW.slug', 'NEW.placement_id')}
 BEGIN SELECT RAISE(IGNORE); END;
 CREATE TRIGGER IF NOT EXISTS company_placement_skip_rejected_update
 BEFORE UPDATE ON company_placement
-WHEN NEW.company_key IS NOT NULL AND ${REJECTED('NEW.company_key', 'NEW.url', 'NEW.provider', 'NEW.slug')}
+WHEN NEW.company_key IS NOT NULL AND ${REJECTED('NEW.company_key', 'NEW.url', 'NEW.provider', 'NEW.slug', 'NEW.placement_id')}
 BEGIN SELECT RAISE(IGNORE); END;`;
 
 const KEEP_ROW = `CREATE TRIGGER IF NOT EXISTS company_directory_keep_edited_rows

@@ -157,6 +157,8 @@ interface BuildAppOptions {
   candidateCompanyWantsRepo?: SqliteCandidateCompanyWantsRepository;
   networkIndexRepo?: SqliteNetworkIndexRepository;
   companyDirectoryRepo?: SqliteCompanyDirectoryRepository;
+  /** Test seam for admin address checks (default: real DNS). */
+  hostResolver?: RouteDeps['hostResolver'];
   candidateActionRepository?: SqliteCandidateActionRepository;
   candidateActionExecutor?: CandidateActionExecutor;
   linkedinPool?: import('./linkedinPool/sqliteLinkedinPoolRepository').SqliteLinkedinPoolRepository;
@@ -678,6 +680,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     titleParseStore: options.titleParseStore,
   });
   const deps = withPrecomputedFit(assembleRouteDeps(options, services));
+  deps.hostResolver = options.hostResolver;
   deps.vacancyMechanics = new VacancyMechanicsRuntime(config.databasePath, config.dataEncryptionKey, currentVacancyFitProfileValidator(candidateStore));
   deps.bulkLlmRuntime =
     options.bulkLlmRuntime ?? createBulkLlmRuntime({ databasePath: config.databasePath });

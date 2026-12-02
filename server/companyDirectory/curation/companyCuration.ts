@@ -1,0 +1,76 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { CurationError, editCompanyFields, revertFieldEdit, type Actor, type CompanyPatch, type FieldChange } from './companyFields';
+import { addLink, removeLink, revertLinkEdit, updateLinkFlags, type LinkRef, type NewLink } from './linkEdits';
+import { applyCurationLayer } from './curationSchema';
+
+/**
+ * B817 stage 2: one entry point for every admin edit of a company. Routes
+ * validate and check addresses (async); this class writes (sync, one
+ * transaction per edit) and tells the background queues what to do next.
+ */
+export interface CurationHooks {
+  /** A link was added, changed or switched on: read it on the next pass. */
+  readonly linkChanged?: (companyKey: string, link: LinkRef, polled: boolean) => void;
+  /** Links or company state changed: reconcile which vacancies are shown (hide and un-hide). */
+  readonly visibilityChanged?: (companyKey: string, sourceId: string | null) => void;
+  /** The name changed: apply it to collected vacancies and move candidate data. */
+  readonly renamed?: (companyKey: string, change: FieldChange) => void;
+}
+
+export class CompanyCuration {
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly hooks: CurationHooks = {},
+    private readonly now: () => number = Date.now,
+  ) {
+    applyCurationLayer(db);
+  }
+
+  editFields(key: string, patch: CompanyPatch, actor: Actor): FieldChange[] {
+    const changes = editCompanyFields(this.db, key, patch, actor, this.now(), (c) => this.hooks.renamed?.(key, c));
+    if (changes.some((c) => c.field === 'status')) this.hooks.visibilityChanged?.(key, null);
+    return changes;
+  }
+
+  addLink(key: string, link: NewLink, actor: Actor): LinkRef & { editId: number } {
+    const ref = addLink(this.db, key, link, actor, this.now());
+    this.hooks.linkChanged?.(key, ref, link.polled);
+    return ref;
+  }
+
+  setLink(key: string, placementId: string, change: { polled?: boolean; comment?: string | null }, actor: Actor): number {
+    const { editId, sourceId } = updateLinkFlags(this.db, key, placementId, change, actor, this.now());
+    if (change.polled === true) this.hooks.linkChanged?.(key, { placementId, sourceId }, true);
+    if (change.polled === false) this.hooks.visibilityChanged?.(key, sourceId);
+    return editId;
+  }
+
+  /** New address for an existing link: the old one is rejected, the new one starts a fresh read. */
+  replaceLink(key: string, placementId: string, link: NewLink, actor: Actor): LinkRef & { editId: number } {
+    const removed = removeLink(this.db, key, placementId, actor, this.now());
+    this.hooks.visibilityChanged?.(key, removed.sourceId);
+    return this.addLink(key, link, actor);
+  }
+
+  removeLink(key: string, placementId: string, actor: Actor): number {
+    const { editId, sourceId } = removeLink(this.db, key, placementId, actor, this.now());
+    this.hooks.visibilityChanged?.(key, sourceId);
+    return editId;
+  }
+
+  revert(key: string, editId: number, actor: Actor): void {
+    const row = this.db.prepare('SELECT company_key, kind FROM company_edit_log WHERE edit_id = ?').get(editId) as
+      | { company_key: string; kind: string }
+      | undefined;
+    if (!row || row.company_key !== key) throw new CurationError('not_found', 'Правка не найдена.');
+    if (row.kind.startsWith('link_')) {
+      revertLinkEdit(this.db, editId, actor, this.now());
+      this.hooks.visibilityChanged?.(key, null);
+      this.hooks.linkChanged?.(key, { placementId: '', sourceId: null }, true);
+      return;
+    }
+    const change = revertFieldEdit(this.db, editId, actor, this.now());
+    if (change.field === 'company_name') this.hooks.renamed?.(key, change);
+    if (change.field === 'status') this.hooks.visibilityChanged?.(key, null);
+  }
+}

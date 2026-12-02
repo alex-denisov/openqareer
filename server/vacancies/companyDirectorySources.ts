@@ -78,7 +78,7 @@ function findCareerSite(
   return undefined;
 }
 
-const CAREERS_URL_BOARDS: readonly [RegExp, AtsProvider][] = [
+export const CAREERS_URL_BOARDS: readonly [RegExp, AtsProvider][] = [
   [/^https?:\/\/(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/([\w-]+)/i, 'greenhouse'],
   [/^https?:\/\/jobs(?:\.eu)?\.lever\.co\/([\w.-]+)/i, 'lever'],
   [/^https?:\/\/jobs\.ashbyhq\.com\/([\w.-]+)/i, 'ashby'],

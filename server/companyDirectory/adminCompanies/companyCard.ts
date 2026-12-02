@@ -24,8 +24,27 @@ export interface CardLink extends CompanyLink {
   readonly samples: readonly SampleVacancy[];
 }
 
+export interface CardEdit {
+  readonly editId: number;
+  readonly kind: string;
+  readonly field: string | null;
+  readonly before: string | null;
+  readonly after: string | null;
+  readonly actor: string;
+  readonly at: number;
+  readonly reverted: boolean;
+}
+
+export interface CardCuration {
+  readonly notes: string | null;
+  readonly aliases: readonly string[];
+  readonly parentKey: string | null;
+  readonly edits: readonly CardEdit[];
+}
+
 export interface CompanyCardData {
   readonly company: DirectoryFields & { readonly suspicious: readonly string[] };
+  readonly curation: CardCuration;
   readonly links: readonly CardLink[];
   readonly computedAt: number;
 }
@@ -60,6 +79,34 @@ function samplesFor(db: DatabaseSync, sourceId: string): SampleVacancy[] {
   return rows.map((r) => ({ id: r.id, title: titleOf(byId.get(r.id)), url: r.url }));
 }
 
+const EDIT_LOG_LIMIT = 30;
+const SHORT = 300;
+
+function cut(value: string | null): string | null {
+  return value === null ? null : value.slice(0, SHORT);
+}
+
+/** Notes, aliases, parent and the latest edits; link rows carry JSON snapshots, so they are cut. */
+export function readCuration(db: DatabaseSync, key: string): CardCuration {
+  const notes = (db.prepare('SELECT notes AS v FROM company_directory WHERE company_key = ?').get(key) as { v: string | null } | undefined)?.v ?? null;
+  const aliases = (db.prepare('SELECT alias FROM company_alias WHERE company_key = ? ORDER BY alias').all(key) as unknown as { alias: string }[]).map((r) => r.alias);
+  const parent = (db.prepare('SELECT parent_key AS v FROM company_parent WHERE company_key = ?').get(key) as { v: string } | undefined)?.v ?? null;
+  const rows = db
+    .prepare('SELECT edit_id, kind, field, before_value, after_value, actor, created_at, reverted_at FROM company_edit_log WHERE company_key = ? ORDER BY edit_id DESC LIMIT ?')
+    .all(key, EDIT_LOG_LIMIT) as unknown as Record<string, string | number | null>[];
+  const edits = rows.map((r) => ({
+    editId: Number(r.edit_id),
+    kind: String(r.kind),
+    field: (r.field as string | null) ?? null,
+    before: String(r.kind).startsWith('link_') ? null : cut(r.before_value as string | null),
+    after: String(r.kind).startsWith('link_') ? null : cut(r.after_value as string | null),
+    actor: String(r.actor),
+    at: Number(r.created_at),
+    reverted: r.reverted_at !== null,
+  }));
+  return { notes, aliases, parentKey: parent, edits };
+}
+
 export class CompanyCard {
   constructor(
     private readonly database: DatabaseSync,
@@ -81,6 +128,7 @@ export class CompanyCard {
         ...directory,
         suspicious: suspiciousNameReasons(directory.name, directory.companyKey),
       },
+      curation: readCuration(this.database, companyKey),
       links: withSamples,
       computedAt: now,
     };

@@ -14,6 +14,7 @@ import {
 import { requireAdmin } from './adminAuth';
 import { registerAdminCoverageRoutes } from './adminCoverageRoutes';
 import { registerAdminCompaniesRoutes } from './adminCompaniesRoutes';
+import { registerAdminCompanyEditRoutes } from './adminCompanyEditRoutes';
 import { registerAdminPermissionRoutes } from './adminPermissions';
 import { registerAdminPartnerRoutes } from './adminPartnerRoutes';
 import { toAdminSourceSchedule } from '../vacancies/adminSourceSchedule';
@@ -462,6 +463,7 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: RouteDeps)
   registerVacancyList(app, deps);
   registerAdminCoverageRoutes(app, deps);
   registerAdminCompaniesRoutes(app, deps);
+  registerAdminCompanyEditRoutes(app, deps);
   app.get('/api/v1/admin/vacancy-sources', withDeps(deps, handleListSources));
   app.get('/api/v1/admin/vacancy-sources/audit', withDeps(deps, handleSourceOwnershipAudit));
   app.post('/api/v1/admin/vacancy-sources/:sourceId/test', withDeps(deps, testSource));
