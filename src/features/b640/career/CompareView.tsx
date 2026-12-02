@@ -1,5 +1,4 @@
 import { pluralRu } from '../../../../shared/pluralRu';
-import type { ReactNode } from 'react';
 import { Button, Icon, InfoTip, Link, StatusLine } from '../kit';
 import type { B640Node } from '../routes';
 import { useShell } from '../shell/ShellContext';
@@ -36,52 +35,50 @@ interface PickProps {
   readonly onToggle: (title: string) => void;
 }
 
+const BADGES = ['Ближе всего к вашему опыту', 'Выше зарплата', 'Больше вакансий'] as const;
+
+/** v2 (К3): три роли карточками — деньги, что подтверждает опыт, чего не хватает, «Искать в этой роли». */
 function DeskTable({ rows, picked, onToggle }: PickProps) {
-  const line = (label: string, cell: (row: RoleRow) => ReactNode) => (
-    <tr>
-      <th scope="row">{label}</th>
-      {rows.map((row) => (
-        <td data-col={row.title} key={row.id}>
-          {cell(row)}
-        </td>
-      ))}
-    </tr>
-  );
   return (
-    <table className="cmp cmp-roles only-desk-t">
-      <thead>
-        <tr>
-          <th scope="col">
-            <span className="vh">Показатель</span>
-          </th>
-          {rows.map((row) => (
-            <th scope="col" key={row.id}>
-              <label className="r2-pick">
-                <input
-                  type="checkbox"
-                  checked={picked.has(roleKey(row.title))}
-                  onChange={() => onToggle(row.title)}
-                />
-                <span className="r2-pick-t">{row.label}</span>
-              </label>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {line('Рынок', (row) => (
-          <>
-            {row.wage ?? 'нет данных о зарплатах'}
-            <span className="sub">{vacancyCount(row)}</span>
-          </>
-        ))}
-        {line('Подтверждает опыт', (row) => row.confirms ?? '—')}
-        {line('Чего не хватает', (row) => row.lacks ?? '—')}
-        {line('Проверка навыков', (row) => (
-          <CheckTag row={row} />
-        ))}
-      </tbody>
-    </table>
+    <div className="cr-roles only-desk-t">
+      {rows.map((row, index) => (
+        <article
+          className={index === 0 ? 'cr-role is-best' : 'cr-role'}
+          aria-labelledby={`role-${row.id}`}
+          key={row.id}
+        >
+          <span className={index === 0 ? 'cr-badge' : 'cr-badge is-plain'}>
+            {BADGES[index] ?? 'Роль по опыту'}
+          </span>
+          <h3 id={`role-${row.id}`}>{row.label}</h3>
+          <b className="cr-money num">{row.wage ?? 'нет данных о зарплатах'}</b>
+          <dl className="cr-dl">
+            <div>
+              <dt>Подтверждает опыт</dt>
+              <dd>{row.confirms ?? '—'}</dd>
+            </div>
+            <div>
+              <dt>Чего не хватает</dt>
+              <dd>{row.lacks ?? '—'}</dd>
+            </div>
+            <div>
+              <dt>Проверка навыков</dt>
+              <dd data-col={row.title}>
+                <CheckTag row={row} />
+              </dd>
+            </div>
+          </dl>
+          <label className="cr-pick r2-pick">
+            <input
+              type="checkbox"
+              checked={picked.has(roleKey(row.title))}
+              onChange={() => onToggle(row.title)}
+            />
+            Искать в этой роли
+          </label>
+        </article>
+      ))}
+    </div>
   );
 }
 
@@ -144,7 +141,7 @@ function SearchActions({
   return (
     <>
       {pick.state === 'error' ? <StatusLine state="err" text={PICK_ERROR} /> : null}
-      <div className="actions r2-actions">
+      <div className="actions r2-actions cr-pick-bar">
         <button
           className="btn is-primary r2-main"
           type="button"
@@ -152,7 +149,6 @@ function SearchActions({
           aria-busy={busy || undefined}
           onClick={() => void pick.search()}
         >
-          <Icon name={busy ? 'hourglass' : 'check'} />
           {searchButtonLabel(pick.selected)}
         </button>
         <Link className="btn" to={skillCheckPath(checkRole)}>
@@ -166,18 +162,15 @@ function SearchActions({
 function ForkBlock() {
   const { openConsultant } = useShell();
   return (
-    <div className="col">
-      <section className="mod" aria-labelledby="fork-title">
-        <h3 className="mod-title" id="fork-title">
-          Не можете выбрать
-        </h3>
-        <div className="actions">
-          <Button icon="chat" onClick={() => openConsultant()}>
-            Поговорить
-          </Button>
-        </div>
-      </section>
-    </div>
+    <section className="card cr-card" aria-labelledby="fork-title">
+      <div className="cr-sec-h">
+        <h2 id="fork-title">Не можете выбрать</h2>
+      </div>
+      <p className="cr-sum">Поможет выбрать роль за пару вопросов.</p>
+      <div className="cr-form-act">
+        <Button onClick={() => openConsultant()}>Поговорить</Button>
+      </div>
+    </section>
   );
 }
 
@@ -197,25 +190,36 @@ export function CompareView({
   const pick = useRolePick(columns, initialPick(columns), data.campaign);
   const [top] = columns;
   return (
-    <div className="page two" {...pageAttrs(node, state)}>
-      <section className="lead col-wide" aria-labelledby="cmp-title">
+    <div className="page cr-page" {...pageAttrs(node, state)}>
+      <section aria-labelledby="cmp-title">
         <div className="lead-head">
-          <h2 className="lead-title is-long" id="cmp-title">
+          <h2 className="lead-title is-long cr-h-xl" id="cmp-title">
             {top ? `Ближе всего — ${top.label}` : 'Ролей пока нет'}
           </h2>
           <InfoTip label="Как посчитано" text={TIP} />
         </div>
-        {columns.length > 0 ? (
-          <>
-            <DeskTable rows={columns} picked={pick.picked} onToggle={pick.toggle} />
-            <MobileList rows={columns} picked={pick.picked} onToggle={pick.toggle} />
-          </>
-        ) : null}
-        <SearchActions pick={pick} columns={columns} />
+        <p className="cr-sum">
+          Роли, где ваш опыт подходит лучше всего. Отметьте подходящие и смотрите вакансии по ним.
+        </p>
       </section>
-      <ForkBlock />
-      <div className="col">
-        <OwnRole onAdded={reload} />
+      {columns.length > 0 ? (
+        <>
+          <DeskTable rows={columns} picked={pick.picked} onToggle={pick.toggle} />
+          <MobileList rows={columns} picked={pick.picked} onToggle={pick.toggle} />
+        </>
+      ) : null}
+      <SearchActions pick={pick} columns={columns} />
+      <div className="cr-two cr-top">
+        <ForkBlock />
+        <section className="card cr-card" aria-labelledby="own-title">
+          <div className="cr-sec-h">
+            <h2 id="own-title">Нет вашей роли?</h2>
+          </div>
+          <p className="cr-sum">Назовите её, посчитаем так же.</p>
+          <div className="cr-form-act">
+            <OwnRole onAdded={reload} />
+          </div>
+        </section>
       </div>
     </div>
   );
