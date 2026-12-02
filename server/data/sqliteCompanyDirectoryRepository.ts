@@ -11,6 +11,7 @@ import {
   COMPANY_DIRECTORY_MIGRATION,
   COMPANY_DIRECTORY_TABLE,
 } from './companyDirectorySchema';
+import { applyCurationLayer } from '../companyDirectory/curation/curationSchema';
 import defaultCompanyDirectorySeed from './companyDirectorySeed.json';
 
 export type CompanySourceType = 'corporate_portal' | 'ats_direct' | 'linkedin_guest';
@@ -170,6 +171,7 @@ export class SqliteCompanyDirectoryRepository {
       this.database.exec(COMPANY_DIRECTORY_MIGRATION);
       this.database.exec(COMPANY_DIRECTORY_DEAD_ATS_BOARDS_MIGRATION);
       ensureEvidenceColumn(this.database);
+      applyCurationLayer(this.database);
     } else {
       if (options.databasePath !== ':memory:') {
         mkdirSync(dirname(options.databasePath), { recursive: true });
@@ -182,6 +184,7 @@ export class SqliteCompanyDirectoryRepository {
       this.database.exec(COMPANY_DIRECTORY_MIGRATION);
       this.database.exec(COMPANY_DIRECTORY_DEAD_ATS_BOARDS_MIGRATION);
       ensureEvidenceColumn(this.database);
+      applyCurationLayer(this.database);
 
       if (options.autoSeed ?? true) {
         this.seedDefaultsIfEmpty();
