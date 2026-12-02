@@ -676,19 +676,15 @@ export const structuredResumeImportSchema = z
   })
   .strict();
 
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .optional();
+const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 
 /** B817 stage 2: field edits of one company. Absent = untouched, null/'' = cleared. */
 export const adminCompanyPatchSchema = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
     aliases: z.array(z.string().trim().min(2).max(200)).max(30).optional(),
+    divisions: z.array(z.string().trim().min(2).max(200)).max(30).optional(),
+    labelOnly: z.boolean().optional(),
     parentKey: z.string().trim().min(1).max(200).nullable().optional(),
     websiteUrl: optionalText(2000),
     industry: optionalText(200),
@@ -727,7 +723,10 @@ export const adminCompanyLinkPatchSchema = z
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'Нет изменений.')
-  .refine((value) => value.url === undefined || value.type !== undefined, 'Для нового адреса укажите тип ссылки.');
+  .refine(
+    (value) => value.url === undefined || value.type !== undefined,
+    'Для нового адреса укажите тип ссылки.',
+  );
 
 export const adminCompanyLinkParamsSchema = z.object({
   companyKey: z.string().min(1).max(200),
@@ -743,3 +742,38 @@ export const adminLinkCheckSchema = z
   .object({ url: z.string().trim().min(1).max(2000), type: adminLinkTypeSchema.optional() })
   .strict();
 
+/** B817 stage 3: name clean-up report, safe apply, proposals and merge. */
+const cleanupKind = z.enum(['safe', 'slug_agree', 'slug_single', 'slug_conflict']);
+export const adminCleanupReportQuerySchema = z.object({
+  afterKey: z.string().max(200).default(''),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  kind: cleanupKind.optional(),
+  countOnly: z
+    .enum(['0', '1'])
+    .default('0')
+    .transform((v) => v === '1'),
+});
+export const adminCleanupApplySchema = z
+  .object({
+    afterKey: z.string().max(200).default(''),
+    limit: z.number().int().min(1).max(50).default(20),
+    confirm: z.literal(true),
+  })
+  .strict();
+export const adminCleanupRefreshSchema = z
+  .object({ afterKey: z.string().max(200).default('') })
+  .strict();
+export const adminProposalListQuerySchema = z.object({
+  kind: z.enum(['rename', 'merge', 'group']).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const adminProposalDecideSchema = z
+  .object({
+    ids: z.array(z.number().int().positive()).min(1).max(100),
+    decision: z.enum(['accept', 'reject']),
+  })
+  .strict();
+export const adminCompanyMergeSchema = z
+  .object({ intoKey: z.string().trim().min(1).max(200) })
+  .strict();

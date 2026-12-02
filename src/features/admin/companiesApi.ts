@@ -124,6 +124,8 @@ export interface CardCuration {
   readonly notes: string | null;
   readonly aliases: readonly string[];
   readonly parentKey: string | null;
+  readonly divisions?: readonly string[];
+  readonly children?: readonly { readonly key: string; readonly name: string }[];
   readonly edits: readonly CardEdit[];
   readonly rename: {
     readonly status: string;
@@ -202,6 +204,8 @@ export async function getCompanyCard(
 export interface CompanyPatch {
   readonly name?: string;
   readonly aliases?: readonly string[];
+  readonly divisions?: readonly string[];
+  readonly labelOnly?: boolean;
   readonly parentKey?: string | null;
   readonly websiteUrl?: string | null;
   readonly industry?: string | null;
@@ -235,7 +239,11 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const patchCompany = (key: string, patch: CompanyPatch) =>
-  send<{ changed: { field: string; editId: number }[] }>('PATCH', `${BASE}/companies/${enc(key)}`, patch);
+  send<{ changed: { field: string; editId: number }[] }>(
+    'PATCH',
+    `${BASE}/companies/${enc(key)}`,
+    patch,
+  );
 
 export const addCompanyLink = (
   key: string,
@@ -256,3 +264,80 @@ export const revertCompanyEdit = (key: string, editId: number) =>
 
 export const checkLinkNow = (url: string, type?: LinkType) =>
   send<LinkCheckResult>('POST', `${BASE}/links/check`, { url, ...(type ? { type } : {}) });
+
+/** B817 stage 3: name clean-up, proposals and merge. */
+export type CleanupKind = 'safe' | 'slug_agree' | 'slug_single' | 'slug_conflict';
+export interface CleanupItem {
+  readonly companyKey: string;
+  readonly before: string;
+  readonly after: string;
+  readonly kind: CleanupKind;
+  readonly alternatives: readonly string[];
+}
+export interface CleanupReportPage {
+  readonly items: readonly CleanupItem[];
+  readonly counts: Readonly<Record<CleanupKind, number>>;
+  readonly nextKey: string | null;
+  readonly scanned: number;
+  readonly written: boolean;
+}
+export type ProposalKind = 'rename' | 'merge' | 'group';
+export interface Proposal {
+  readonly id: number;
+  readonly kind: ProposalKind;
+  readonly companyKey: string;
+  readonly targetKey: string;
+  readonly before: string | null;
+  readonly after: string | null;
+  readonly detail: Readonly<Record<string, unknown>>;
+}
+export interface ProposalPage {
+  readonly items: readonly Proposal[];
+  readonly total: number;
+  readonly counts: Readonly<Record<ProposalKind, number>>;
+}
+export interface DecisionResult {
+  readonly id: number;
+  readonly outcome: 'accepted' | 'rejected' | 'stale' | 'failed' | 'missing';
+  readonly message?: string;
+}
+
+export async function getCleanupReport(
+  afterKey: string,
+  kind?: CleanupKind,
+): Promise<CleanupReportPage> {
+  const params = new URLSearchParams({ afterKey, limit: '100' });
+  if (kind) params.set('kind', kind);
+  return readData<CleanupReportPage>(await apiFetch(`${BASE}/cleanup/report?${params.toString()}`));
+}
+
+export const applySafeCleanup = (afterKey: string) =>
+  send<{ applied: number; failed: number; nextKey: string | null }>(
+    'POST',
+    `${BASE}/cleanup/apply-safe`,
+    {
+      afterKey,
+      limit: 50,
+      confirm: true,
+    },
+  );
+
+export const refreshProposals = (afterKey: string) =>
+  send<{ added: number; nextKey: string | null }>('POST', `${BASE}/cleanup/proposals/refresh`, {
+    afterKey,
+  });
+
+export async function getProposals(kind?: ProposalKind, offset = 0): Promise<ProposalPage> {
+  const params = new URLSearchParams({ offset: String(offset), limit: '50' });
+  if (kind) params.set('kind', kind);
+  return readData<ProposalPage>(await apiFetch(`${BASE}/cleanup/proposals?${params.toString()}`));
+}
+
+export const decideProposals = (ids: readonly number[], decision: 'accept' | 'reject') =>
+  send<{ results: DecisionResult[] }>('POST', `${BASE}/cleanup/proposals/decide`, {
+    ids,
+    decision,
+  });
+
+export const mergeCompany = (key: string, intoKey: string) =>
+  send<{ editId: number }>('POST', `${BASE}/companies/${enc(key)}/merge`, { intoKey });

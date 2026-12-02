@@ -2,6 +2,7 @@ import { ArrowsClockwise, CaretDown, CaretRight, Warning } from '@phosphor-icons
 import { pluralRu } from '../../../shared/pluralRu';
 import type { CompanyListItem } from './companiesApi';
 import { COMPANIES_PAGE_SIZE } from './companiesApi';
+import { CompanyCleanupPanel } from './CompanyCleanupPanel';
 import {
   EMPTY_FIELD_LABEL,
   LINK_STATE_ICON,
@@ -153,6 +154,7 @@ export function AdminCompaniesSection({ model }: { model: AdminCompaniesModel })
           {list.computedAt ? `. Сводка обновлена ${whenLabel(list.computedAt, model.now)}` : ''}
         </span>
       </div>
+      <CompanyCleanupPanel />
       <CompaniesFilters filters={model.filters} onChange={model.onFilters} />
       <div className="admin-coverage-panel" aria-busy={list.status === 'loading'}>
         {firstLoad ? <div className="admin-coverage-skel" /> : null}

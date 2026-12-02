@@ -61,6 +61,8 @@ export interface CandidateCompanyOpportunity {
   readonly contactsCount: number | null;
   readonly contactsImportedAt: string | null;
   readonly want: boolean;
+  /** B817: the group this company's name belongs to (a brand of a larger employer); only for search. */
+  readonly groupName?: string | null;
   /** B439: the candidate answered «Не сейчас» to the consultant's contact proposal. */
   readonly contactProposalDismissed?: boolean;
   /** Vacancies come from the pool: none of them is in the current selection. */
