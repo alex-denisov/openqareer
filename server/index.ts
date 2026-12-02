@@ -20,6 +20,8 @@ import {
 } from './providers/coverLetterWriter';
 import { buildExperienceFactRewriter } from './providers/experienceFactRewriter';
 import { BudgetedCoachProvider } from './providers/budgetedCoachProvider';
+import { MeteredCoachProvider } from './providers/meteredCoachProvider';
+import { SqliteCoachCallJournal } from './data/sqliteCoachCallJournal';
 import { HygienicCoachProvider } from './providers/hygienicCoachProvider';
 import { PrivacyAwareCoachProvider } from './providers/privacyAwareCoachProvider';
 import { CareerOrchestrator } from './orchestration/careerOrchestrator';
@@ -139,6 +141,8 @@ const syntheticDataProvider = buildCoachQueue(logRouteAttempts('synthetic'));
 // Структурные шаги проверки навыков начинают со связки воркера процента (B564):
 // очередь коуча отвечала им 156–372 с при тайм-ауте сервера 190 с.
 const bulkLlmRuntime = createBulkLlmRuntime({ databasePath: config.databasePath });
+// Состав входа и счётчики каждого вызова роли — без содержания хода (H0, B-H0).
+const coachCallJournal = new SqliteCoachCallJournal(config.databasePath);
 const routedProvider = new HygienicCoachProvider({
   // Ни один ответ модели не доходит до кандидата с невидимыми метками: чистка
   // стоит там, где сходятся все ступени очереди моделей (B210).
@@ -146,9 +150,12 @@ const routedProvider = new HygienicCoachProvider({
     bulk: bulkLlmRuntime.client,
     // Структурные шаги идут мимо бюджета: им нужен весь контекст.
     fallback: new BudgetedCoachProvider({
-      inner: new PrivacyAwareCoachProvider({
-        personalDataProvider,
-        syntheticDataProvider,
+      inner: new MeteredCoachProvider({
+        sink: coachCallJournal.record,
+        inner: new PrivacyAwareCoachProvider({
+          personalDataProvider,
+          syntheticDataProvider,
+        }),
       }),
     }),
   }),
