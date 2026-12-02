@@ -15,12 +15,13 @@ const SAVED_WORD = (count: number): string =>
 
 function EmptySaved() {
   return (
-    <p className="st-var-line" role="status">
-      <span>Сохранённых вакансий нет</span>
-      <Link className="btn is-sm" to={buildNodePath('s07')}>
+    <section className="sv-empty" role="status">
+      <b>Сохранённых вакансий нет</b>
+      <p>Сохраните вакансию закладкой в подборке, и она появится здесь</p>
+      <Link className="btn is-line" to={buildNodePath('s07')}>
         Перейти в подборку
       </Link>
-    </p>
+    </section>
   );
 }
 
@@ -36,6 +37,53 @@ function isCounting(
   return found < saved.length;
 }
 
+function useSavedItems(
+  pool: MatchedPool,
+  links: VacancyLinks,
+  hiddenIds: ReadonlySet<string>,
+  sortState: SortState | null,
+  rates: ReturnType<typeof useCurrencyRates>,
+) {
+  return useMemo(
+    () =>
+      sortItems(
+        pool.matched.filter(
+          (item) =>
+            isSaved(links.byCluster.get(item.cluster.id)) && !hiddenIds.has(item.cluster.id),
+        ),
+        sortState,
+        rates,
+      ),
+    [pool.matched, links.byCluster, hiddenIds, sortState, rates],
+  );
+}
+
+function SavedTop(props: {
+  pool: MatchedPool;
+  links: VacancyLinks;
+  count: number;
+  counting: boolean;
+  waiting: boolean;
+}) {
+  const { pool, links, count, counting, waiting } = props;
+  return (
+    <>
+      {count > 0 ? (
+        <div className="vl-top">
+          {counting ? <LoadingLine /> : <CountTitle count={count} word={SAVED_WORD(count)} />}
+        </div>
+      ) : null}
+      <LoadErrors
+        pool={pool}
+        links={links}
+        poolFailed={pool.failed}
+        poolText="Сохранённые вакансии не загрузились"
+      />
+      {waiting ? <LoadingLine text="Загружаем сохранённые вакансии" /> : null}
+    </>
+  );
+}
+
 /** Узел v06s: та же таблица по вакансиям, у которых карточка в стадии «сохранено». */
 export function SavedScreen() {
   const pool = useMatchedPool();
@@ -43,18 +91,7 @@ export function SavedScreen() {
   const rates = useCurrencyRates();
   const rows = useRowInteractions(links);
   const [sortState, setSortState] = useState<SortState | null>(null);
-  const items = useMemo(
-    () =>
-      sortItems(
-        pool.matched.filter(
-          (item) =>
-            isSaved(links.byCluster.get(item.cluster.id)) && !rows.hiddenIds.has(item.cluster.id),
-        ),
-        sortState,
-        rates,
-      ),
-    [pool.matched, links.byCluster, rows.hiddenIds, sortState, rates],
-  );
+  const items = useSavedItems(pool, links, rows.hiddenIds, sortState, rates);
   const waiting = items.length === 0 && (pool.loading || pool.reading === true || links.loading);
   const counting = isCounting(pool, links, rows.hiddenIds, items.length);
   const env = { currency: 'RUB' as const, rates, noRole: false };
@@ -62,14 +99,19 @@ export function SavedScreen() {
   return (
     <div className="page" data-b640-node="v06s" data-b640-section="vacancies">
       {empty ? <EmptySaved /> : null}
-      <section className="col vl vt-wrap is-v6" {...(counting ? { 'aria-label': 'Сохранённые вакансии' } : { 'aria-labelledby': 'list-title' })}>
-        {items.length > 0 ? (
-          <div className="vl-top">
-            {counting ? <LoadingLine /> : <CountTitle count={items.length} word={SAVED_WORD(items.length)} />}
-          </div>
-        ) : null}
-        <LoadErrors pool={pool} links={links} poolFailed={pool.failed} />
-        {waiting ? <LoadingLine /> : null}
+      <section
+        className="col vl vt-wrap is-v6"
+        {...(counting
+          ? { 'aria-label': 'Сохранённые вакансии' }
+          : { 'aria-labelledby': 'list-title' })}
+      >
+        <SavedTop
+          pool={pool}
+          links={links}
+          count={items.length}
+          counting={counting}
+          waiting={waiting}
+        />
         {items.length > 0 ? (
           <TableBlock
             items={items}
