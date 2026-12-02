@@ -45,7 +45,7 @@ function RowName({ person }: { readonly person: B640Connection }) {
   );
 }
 
-function RowAction({ person, lead, draft }: RowProps) {
+function RowAction({ person, draft }: RowProps) {
   const sentAt = draft.sent.get(person.id);
   if (sentAt) {
     const tag = statusTag({ state: 'written', at: sentAt });
@@ -55,7 +55,7 @@ function RowAction({ person, lead, draft }: RowProps) {
   const label = direct ? 'Написать' : 'Попросить представить';
   return (
     <button
-      className={lead ? 'btn is-sm is-primary' : 'btn is-sm'}
+      className={'btn is-line'}
       type="button"
       aria-label={`${label}: ${person.fullName}`}
       aria-expanded={draft.openId === person.id}
