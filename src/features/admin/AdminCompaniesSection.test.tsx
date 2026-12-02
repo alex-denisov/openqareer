@@ -111,6 +111,14 @@ describe('AdminCompaniesSection', () => {
       />,
     );
     expect(empty).toContain('Под эти фильтры компаний нет');
+    const all = renderToStaticMarkup(
+      <AdminCompaniesSection
+        model={model({
+          list: { items: [ITEM], nextCursor: null, total: 1, computedAt: null, status: 'ready' },
+        })}
+      />,
+    );
+    expect(all).toContain('Показаны все: 1 компания');
     const failed = renderToStaticMarkup(
       <AdminCompaniesSection
         model={model({

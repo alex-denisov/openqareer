@@ -121,11 +121,7 @@ function Foot({ model }: { model: AdminCompaniesModel }) {
     );
   }
   if (list.nextCursor === null)
-    return (
-      <span>
-        Показаны все: {list.items.length} {pluralRu(list.items.length, COMPANY_FORMS)}
-      </span>
-    );
+    return <span>Показаны все: {pluralRu(list.items.length, COMPANY_FORMS)}</span>;
   return (
     <>
       <span>
