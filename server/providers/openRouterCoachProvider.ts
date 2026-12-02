@@ -26,6 +26,7 @@ import {
 } from './stageTimeout';
 import { isMutableModelAlias } from './modelRegistry';
 import { isFreeOpenRouterModel, openRouterRouting } from './openRouterPrivacy';
+import type { OpenRouterPoolSort } from './openRouterPools';
 
 const OPENROUTER_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
 /**
@@ -46,6 +47,8 @@ export interface OpenRouterCoachProviderOptions {
   /** `reasoning_effort` запроса; `high`, пока модель в реестре не названа иначе (B580). */
   reasoningEffort?: 'low' | 'high';
   timeoutMs?: number;
+  /** Пул fp8 под потолком цены вместо выбора OpenRouter по умолчанию. */
+  pool?: OpenRouterPoolSort;
   client?: OpenAI;
 }
 export class OpenRouterCoachProvider implements CoachProvider {
@@ -54,9 +57,11 @@ export class OpenRouterCoachProvider implements CoachProvider {
   private readonly structuredOutput: boolean;
   private readonly reasoningEffort: 'low' | 'high';
   private readonly timeoutMs: number;
+  private readonly pool: OpenRouterPoolSort | undefined;
 
   constructor(options: OpenRouterCoachProviderOptions) {
     this.timeoutMs = options.timeoutMs ?? PROVIDER_STAGE_TIMEOUT_MS;
+    this.pool = options.pool;
     this.model = options.model ?? OPENROUTER_MODEL;
     this.structuredOutput = options.structuredOutput ?? false;
     this.reasoningEffort = options.reasoningEffort ?? 'high';
@@ -121,6 +126,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
         ...openRouterRouting({
           model: this.model,
           personal,
+          ...(this.pool ? { pool: this.pool } : {}),
           requireParameters: this.structuredOutput && isMutableModelAlias(this.model),
         }),
       };

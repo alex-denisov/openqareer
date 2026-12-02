@@ -4,13 +4,13 @@ import type { CoachMessage, CoachTurnInput, CoachTurnStage } from '../../domain/
 import type { CoachProviderResult } from '../../providers/coachProvider';
 import type {
   ConsultantConversationDetail,
-  ConsultantConversationExport,
   ConsultantConversationMessage,
   ConsultantConversationPage,
   ConsultantConversationSummary,
   ConsultantSummaryTask,
   TurnRequest,
 } from '../candidateStore';
+import type { ConsultantConversationExportWithSummary } from '../consultantHistoryContract';
 import { SealedText } from '../sealedText';
 import { ConsultantDialogSummaryStore } from './consultantDialogSummaryStore';
 import { messageAssociatedData } from './shared';
@@ -459,7 +459,7 @@ export class ConsultantHistoryStore {
     return { ...this.summaryView(candidateId, row), messages: this.readMessages(candidateId, conversationId) };
   }
 
-  export(candidateId: string): ConsultantConversationExport[] {
+  export(candidateId: string): ConsultantConversationExportWithSummary[] {
     this.ensureLegacyHistory(candidateId);
     const rows = this.database
       .prepare('SELECT id, stage, opened_at, last_message_at, closed_at, message_count, first_user_message_id FROM consultant_conversations WHERE candidate_id = ? ORDER BY opened_at, id')
@@ -472,6 +472,7 @@ export class ConsultantHistoryStore {
       return {
         ...this.summaryView(candidateId, row),
         open: row.closed_at === null,
+        dialogSummary: this.dialogSummaries.read(candidateId, row.id)?.text ?? null,
         messages: this.readMessages(candidateId, row.id),
         summaries: versions.map((summary) => ({
           version: summary.version,

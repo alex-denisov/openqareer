@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { CoachTurnInput } from '../domain/coach';
+import { DIALOG_SUMMARY_MAX_CHARS } from '../domain/coachDialogSummary';
 import { CoachProviderError, type CoachProvider } from '../providers/coachProvider';
 import { createCandidate, createStore, output, turnRequest } from '../data/sqliteTestHarness';
 import { refreshDialogSummary } from './coachDialogSummaryRefresh';
@@ -9,9 +10,10 @@ const answer = (message: string) => ({
   ...output,
   result: { ...output.result, message, memoryCandidates: [], nextQuestion: null },
 });
+const TURNS = 7;
 
 /** Беседа из `turns` ходов; возвращает вход последнего хода, как его собрал сервер. */
-function conversation(turns: number, reply = 'Ответ консультанта') {
+function conversation(turns: number) {
   const store = createStore();
   const candidate = createCandidate(store);
   let last: { key: string; input: CoachTurnInput } | undefined;
@@ -25,89 +27,152 @@ function conversation(turns: number, reply = 'Ответ консультант�
     });
     if (started.state !== 'ready') throw new Error('turn not ready');
     last = { key, input: started.input as CoachTurnInput };
-    store.completeTurn(candidate.id, key, answer(`${reply} ${index}`));
+    store.completeTurn(candidate.id, key, answer(`Ответ консультанта ${index}`));
   }
   return { store, candidate, last: last! };
 }
 
-const providerReturning = (text: string): CoachProvider & { calls: CoachTurnInput[] } => {
+const providerReturning = (...texts: string[]): CoachProvider & { calls: CoachTurnInput[] } => {
   const calls: CoachTurnInput[] = [];
   return {
     calls,
     createTurn: async (input) => {
       calls.push(input);
+      const text = texts[Math.min(calls.length - 1, texts.length - 1)]!;
       return { ...output, result: { ...output.result, message: text } };
     },
   };
 };
 
 const log = { warn: vi.fn() };
+const nextInput = (c: ReturnType<typeof conversation>) => {
+  const next = c.store.startTurn(c.candidate.id, randomUUID(), {
+    ...turnRequest,
+    messageId: randomUUID(),
+    content: 'Дальше',
+    stage: 'profile',
+  });
+  return next.state === 'ready' ? next.input : undefined;
+};
 
 describe('обновление скользящей сводки после хода', () => {
-  it('ничего не зовёт, пока всё помещается в окно', async () => {
-    const { store, candidate, last } = conversation(4);
+  it('ничего не зовёт, пока окно не доросло', async () => {
+    const c = conversation(TURNS - 1);
     const provider = providerReturning('Сводка');
-    await refreshDialogSummary({ store, provider, log }, candidate.id, last.key, last.input);
+    await refreshDialogSummary(
+      { store: c.store, provider, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
+    );
     expect(provider.calls).toHaveLength(0);
   });
 
-  it('сворачивает вытесненное и сохраняет; следующий ход получает сводку', async () => {
-    const { store, candidate, last } = conversation(8);
+  it('сворачивает пачку, сохраняет; следующий ход получает сводку и короткое окно', async () => {
+    const c = conversation(TURNS);
     const provider = providerReturning('Факты: минимум 450 000 рублей');
-    // Окно хода сузили искусственно: потолок входа проверяется в тестах бюджета.
     await refreshDialogSummary(
-      { store, provider, log, keepLast: 7 },
-      candidate.id,
-      last.key,
-      last.input,
+      { store: c.store, provider, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
     );
     expect(provider.calls).toHaveLength(1);
     expect(provider.calls[0]?.internalPurpose).toBe('dialog-summary');
     expect(provider.calls[0]?.messages[0]?.content).toContain('450 000');
-    const next = store.startTurn(candidate.id, randomUUID(), {
-      ...turnRequest,
-      messageId: randomUUID(),
-      content: 'Дальше',
-      stage: 'profile',
-    });
-    expect(next.state === 'ready' && next.input.dialogSummary?.text).toContain('450 000');
+    const next = nextInput(c);
+    expect(next?.dialogSummary?.text).toContain('450 000');
+    expect(next?.messages.length).toBeLessThan(14);
   });
 
-  it('ошибка модели не роняет ход и оставляет прежнюю сводку', async () => {
-    const { store, candidate, last } = conversation(8);
-    const ok = providerReturning('Первая сводка');
-    await refreshDialogSummary(
-      { store, provider: ok, log, keepLast: 7 },
-      candidate.id,
-      last.key,
-      last.input,
-    );
+  it('ошибка модели не роняет ход и оставляет прежние сводку и окно', async () => {
+    const c = conversation(TURNS);
     const failing: CoachProvider = {
       createTurn: async () => {
         throw new CoachProviderError('provider_timeout', 504, true);
       },
     };
-    const next = conversation(8);
     await expect(
       refreshDialogSummary(
-        { store: next.store, provider: failing, log, keepLast: 7 },
-        next.candidate.id,
-        next.last.key,
-        next.last.input,
+        { store: c.store, provider: failing, log },
+        c.candidate.id,
+        c.last.key,
+        c.last.input,
       ),
     ).resolves.toBeUndefined();
     expect(log.warn).toHaveBeenCalled();
-    const kept = store.startTurn(candidate.id, randomUUID(), {
-      ...turnRequest,
-      messageId: randomUUID(),
-      content: 'Ещё',
-      stage: 'profile',
-    });
-    expect(kept.state === 'ready' && kept.input.dialogSummary?.text).toBe('Первая сводка');
+    const next = nextInput(c);
+    expect(next?.dialogSummary).toBeUndefined();
+    expect(next?.messages).toHaveLength(15);
+  });
+
+  it('слишком длинную сводку просит сжать и сохраняет сжатую', async () => {
+    const c = conversation(TURNS);
+    const provider = providerReturning(
+      'я'.repeat(DIALOG_SUMMARY_MAX_CHARS + 50),
+      'Короткая сводка',
+    );
+    await refreshDialogSummary(
+      { store: c.store, provider, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
+    );
+    expect(provider.calls).toHaveLength(2);
+    expect(provider.calls[1]?.stageContext).toContain('сожми');
+    expect(nextInput(c)?.dialogSummary?.text).toBe('Короткая сводка');
+  });
+
+  it('если и сжатая длинна, не сохраняет: прежнее остаётся', async () => {
+    const c = conversation(TURNS);
+    const provider = providerReturning('я'.repeat(DIALOG_SUMMARY_MAX_CHARS + 50));
+    await refreshDialogSummary(
+      { store: c.store, provider, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
+    );
+    expect(provider.calls).toHaveLength(2);
+    expect(nextInput(c)?.dialogSummary).toBeUndefined();
+  });
+
+  it('сводка, потерявшая большую часть прежней, не сохраняется', async () => {
+    const c = conversation(TURNS);
+    const first = providerReturning('Ф'.repeat(600));
+    await refreshDialogSummary(
+      { store: c.store, provider: first, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
+    );
+    // Ещё три хода: окно снова доросло.
+    for (let index = 0; index < 3; index += 1) {
+      const key = randomUUID();
+      const started = c.store.startTurn(c.candidate.id, key, {
+        ...turnRequest,
+        messageId: randomUUID(),
+        content: `Ещё ${index}`,
+        stage: 'profile',
+      });
+      c.store.completeTurn(c.candidate.id, key, answer(`Ответ ${index}`));
+      c.last = {
+        key,
+        input: started.state === 'ready' ? (started.input as CoachTurnInput) : c.last.input,
+      };
+    }
+    const lossy = providerReturning('коротко');
+    await refreshDialogSummary(
+      { store: c.store, provider: lossy, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
+    );
+    expect(lossy.calls).toHaveLength(1);
+    expect(nextInput(c)?.dialogSummary?.text).toBe('Ф'.repeat(600));
   });
 
   it('не запускает два обновления одной беседы одновременно', async () => {
-    const { store, candidate, last } = conversation(8);
+    const c = conversation(TURNS);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -121,16 +186,16 @@ describe('обновление скользящей сводки после хо
       },
     };
     const first = refreshDialogSummary(
-      { store, provider: slow, log, keepLast: 7 },
-      candidate.id,
-      last.key,
-      last.input,
+      { store: c.store, provider: slow, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
     );
     const second = refreshDialogSummary(
-      { store, provider: slow, log, keepLast: 7 },
-      candidate.id,
-      last.key,
-      last.input,
+      { store: c.store, provider: slow, log },
+      c.candidate.id,
+      c.last.key,
+      c.last.input,
     );
     release();
     await Promise.all([first, second]);
@@ -138,10 +203,10 @@ describe('обновление скользящей сводки после хо
   });
 
   it('пропускает служебные шаги', async () => {
-    const { store, candidate, last } = conversation(8);
+    const c = conversation(TURNS);
     const provider = providerReturning('Сводка');
-    await refreshDialogSummary({ store, provider, log, keepLast: 7 }, candidate.id, last.key, {
-      ...last.input,
+    await refreshDialogSummary({ store: c.store, provider, log }, c.candidate.id, c.last.key, {
+      ...c.last.input,
       internalPurpose: 'structured-stage',
     });
     expect(provider.calls).toHaveLength(0);

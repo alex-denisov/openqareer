@@ -34,6 +34,8 @@ export function serializeCoachInput(input: CoachTurnInput): string {
     ...(input.resumeContext ? { resumeContext: input.resumeContext } : {}),
     ...(input.careerContext ? { careerContext: input.careerContext } : {}),
     knowledgeContext: stableKnowledge,
+    // Сводка меняется раз в несколько ходов, как и окно: стоит сразу за постоянной частью, до реплик.
+    ...(input.dialogSummary ? { earlierDialogSummary: input.dialogSummary.text } : {}),
     phase: input.phase,
     ...(input.rejectedProposals && input.rejectedProposals.length > 0
       ? { rejectedProposals: input.rejectedProposals }
@@ -43,7 +45,6 @@ export function serializeCoachInput(input: CoachTurnInput): string {
     ...(history?.messageSnippets.length ? { pastMessageMatches: history.messageSnippets } : {}),
     ...(input.correctionCards?.length ? { correctionCards: input.correctionCards } : {}),
     ...(input.resumeEditCard ? { resumeEditCard: input.resumeEditCard } : {}),
-    ...(input.dialogSummary?.applied ? { earlierDialogSummary: input.dialogSummary.text } : {}),
     conversation: input.messages,
   });
 }

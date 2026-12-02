@@ -43,25 +43,10 @@ const dropPastMatches: Step = (input) =>
     history.messageSnippets.length ? { ...history, messageSnippets: [] } : null,
   );
 
-const withSummaryApplied = (input: CoachTurnInput): Pick<CoachTurnInput, 'dialogSummary'> =>
-  input.dialogSummary ? { dialogSummary: { ...input.dialogSummary, applied: true } } : {};
-
 const dropOldestMessage =
   (keep: number): Step =>
   (input) =>
-    input.messages.length > keep
-      ? { ...input, messages: input.messages.slice(1), ...withSummaryApplied(input) }
-      : null;
-
-/** Реплики, уже вошедшие в скользящую сводку, уходят первыми: сводка встаёт на их место. */
-const foldCoveredMessage: Step = (input) => {
-  const summary = input.dialogSummary;
-  if (!summary || input.messages.length <= RECENT_MESSAGES) return null;
-  const covered = input.messages.some((message) => message.id === summary.throughMessageId);
-  return covered
-    ? { ...input, messages: input.messages.slice(1), dialogSummary: { ...summary, applied: true } }
-    : null;
-};
+    input.messages.length > keep ? { ...input, messages: input.messages.slice(1) } : null;
 
 const dropLastMarket =
   (keep: number): Step =>
@@ -99,7 +84,6 @@ const dropOldestSummary =
 const STEPS: readonly Step[] = [
   dropPastMatches,
   dropLastMarket(8),
-  foldCoveredMessage,
   dropOldestMessage(RECENT_MESSAGES),
   shortenDocuments,
   dropOldestSummary(MIN_SUMMARIES),

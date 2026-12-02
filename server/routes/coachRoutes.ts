@@ -344,7 +344,12 @@ async function generateTurn(
       });
     }
     void generatePendingConversationSummaries(deps, request, candidateId, attemptedSummaries);
-    void refreshDialogSummary({ store: deps.candidateStore, provider: deps.coachProvider, log: request.log }, candidateId, key, input);
+    void refreshDialogSummary(
+      { store: deps.candidateStore, provider: deps.coachProvider, log: request.log },
+      candidateId,
+      key,
+      input,
+    );
     return output;
   } catch (error) {
     void generatePendingConversationSummaries(deps, request, candidateId, attemptedSummaries);

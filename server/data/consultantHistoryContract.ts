@@ -8,6 +8,11 @@ import type {
   ConsultantSummaryTask,
 } from './candidateStore';
 
+/** Экспорт беседы с её скользящей сводкой (расшифрованной), если сводка есть. */
+export type ConsultantConversationExportWithSummary = ConsultantConversationExport & {
+  readonly dialogSummary: string | null;
+};
+
 /**
  * Разговоры консультанта и их сводки (B436). B688 добавил «Новый разговор»
  * (`closeConsultantConversation`, `null` — открытого не было), продолжение
@@ -31,7 +36,7 @@ export interface ConsultantHistoryMethods {
     candidateId: string,
     conversationId: string,
   ): Array<{ readonly messageId: string; readonly result: CoachTurnResult }>;
-  exportConsultantConversations(candidateId: string): ConsultantConversationExport[];
+  exportConsultantConversations(candidateId: string): ConsultantConversationExportWithSummary[];
   listPendingConsultantSummaries(candidateId: string): ConsultantSummaryTask[];
   getConsultantSummaryInput(
     candidateId: string,
@@ -43,8 +48,8 @@ export interface ConsultantHistoryMethods {
     result: CoachProviderResult,
   ): boolean;
   /** Что свернуть в скользящую сводку после хода `key`; `null` — рано или ход вне бесед консультанта. */
-  planConsultantDialogSummary(candidateId: string, key: string, keptCount: number): DialogSummaryTask | null;
-  saveConsultantDialogSummary(candidateId: string, task: DialogSummaryTask, text: string): boolean;
+  planConsultantDialogSummary(candidateId: string, key: string): DialogSummaryTask | null;
+  saveConsultantDialogSummary(candidateId: string, task: DialogSummaryTask, result: CoachProviderResult): boolean;
   claimConsultantSummary(candidateId: string, task: ConsultantSummaryTask): boolean;
   releaseConsultantSummaryClaim(candidateId: string, task: ConsultantSummaryTask): void;
 }

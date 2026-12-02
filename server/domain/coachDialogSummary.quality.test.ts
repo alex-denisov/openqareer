@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { CoachMessage, CoachTurnInput } from './coach';
 import {
   DIALOG_SUMMARY_MAX_CHARS,
-  DIALOG_SUMMARY_REFRESH_AFTER,
   buildDialogSummaryInput,
-  uncoveredEvicted,
+  foldBatch,
+  windowAfterSummary,
   type DialogSummary,
 } from './coachDialogSummary';
 import {
@@ -16,9 +16,9 @@ import { serializeCoachInput } from './coachInputSerialization';
 
 /**
  * Эталонные длинные диалоги (сид): в начале беседы названы факт, решение и отклонённое предложение,
- * дальше идут длинные реплики. Проверяется, что после вытеснения они остаются во входе хода.
- * «Модель» сводки здесь — детерминированная заглушка, которая переносит помеченные реплики: тест
- * проверяет конвейер (вытеснение → сводка → подстановка), а не качество живой модели.
+ * дальше идут реплики по ~900 знаков. Беседа растёт по два сообщения за ход до 60 реплик, окно хода
+ * держит последние 30 (как `activeMessages`). Сводку строит детерминированная заглушка: проверен
+ * конвейер (пачка → сводка → окно), а не качество живой модели.
  */
 interface Seed {
   readonly name: string;
@@ -62,23 +62,28 @@ const SEEDS: readonly Seed[] = [
 
 const FILLER =
   'Обсудили рынок, сроки поиска, формулировки опыта и подготовку к интервью с учётом прошлых ответов. ';
+const TOTAL = 60;
+const WINDOW = 30;
 
-function dialog(seed: Seed, count: number): CoachMessage[] {
-  return Array.from({ length: count }, (_, index) => {
+function dialog(seed: Seed): CoachMessage[] {
+  return Array.from({ length: TOTAL }, (_, index) => {
     const marker =
       index === 0 ? seed.fact : index === 2 ? seed.decision : index === 4 ? seed.rejected : '';
     return {
       id: `${seed.name}-${index}`,
       role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
-      content: `${marker} ${FILLER.repeat(11)}реплика ${index}`.trim(),
+      content: `${marker}. ${FILLER.repeat(4)}реплика ${index}`.trim(),
     };
   });
 }
 
-const input = (messages: CoachMessage[], summary?: DialogSummary): CoachTurnInput => ({
+const identity = {
   candidateReference: 'candidate-seed-001',
-  dataClass: 'personal',
-  locale: 'ru-RU',
+  dataClass: 'personal' as const,
+  locale: 'ru-RU' as const,
+};
+const input = (messages: CoachMessage[], summary?: DialogSummary): CoachTurnInput => ({
+  ...identity,
   phase: 'market',
   messages,
   ...(summary ? { dialogSummary: summary } : {}),
@@ -89,10 +94,7 @@ function stubSummarizer(request: CoachTurnInput): string {
   const previous =
     request.stageContext?.replace('Прежняя сводка диалога:\n', '').replace('пока нет', '') ?? '';
   const marked = request.messages.flatMap((m) =>
-    m.content
-      .split('. ')
-      .filter((s) => /^(ФАКТ|РЕШЕНИЕ|ОТКЛОНЕНО):/.test(s))
-      .map((s) => s.split(' Обсудили')[0]!),
+    m.content.split('. ').filter((s) => /^(ФАКТ|РЕШЕНИЕ|ОТКЛОНЕНО):/.test(s)),
   );
   return [previous, ...marked].filter(Boolean).join('\n').slice(0, DIALOG_SUMMARY_MAX_CHARS);
 }
@@ -103,82 +105,92 @@ function commonPrefix(a: string, b: string): number {
   return i;
 }
 
+interface Run {
+  readonly finalWith: string;
+  readonly finalBaseline: string;
+  readonly tokensWith: number;
+  readonly tokensBaseline: number;
+  readonly shareWith: number;
+  readonly shareBaseline: number;
+  readonly summaryCalls: number;
+  readonly summaryCallTokens: number;
+}
+
+/** Беседа растёт с 30 до 60 реплик; на каждом ходе окно со сводкой сравнивается с отбрасыванием B580. */
+function simulate(seed: Seed): Run {
+  const all = dialog(seed);
+  let summary: DialogSummary | undefined;
+  let previous = { with: '', baseline: '' };
+  const shares = { with: [] as number[], baseline: [] as number[] };
+  let calls = 0;
+  let callTokens = 0;
+  let last = { with: '', baseline: '', tokensWith: 0, tokensBaseline: 0 };
+  for (let count = 12; count <= TOTAL; count += 2) {
+    const seen = all.slice(0, count).slice(-WINDOW);
+    const withSummary = fitCoachTurnInput(input(windowAfterSummary(seen, summary), summary));
+    const baseline = fitCoachTurnInput(input(seen));
+    const a = serializeCoachInput(withSummary);
+    const b = serializeCoachInput(baseline);
+    if (previous.with) {
+      shares.with.push(commonPrefix(previous.with, a) / a.length);
+      shares.baseline.push(commonPrefix(previous.baseline, b) / b.length);
+    }
+    previous = { with: a, baseline: b };
+    last = {
+      with: a,
+      baseline: b,
+      tokensWith: estimateCoachTurnTokens(withSummary),
+      tokensBaseline: estimateCoachTurnTokens(baseline),
+    };
+    // После хода: окно после сводки доросло — пачка уходит в сводку.
+    const through = summary ? all.findIndex((m) => m.id === summary!.throughMessageId) : -1;
+    const batch = foldBatch(all.slice(through + 1, count));
+    if (batch.length) {
+      const request = buildDialogSummaryInput(identity, summary?.text, batch);
+      calls += 1;
+      callTokens += estimateCoachTurnTokens(request);
+      summary = { text: stubSummarizer(request), throughMessageId: batch[batch.length - 1]!.id };
+    }
+  }
+  const mean = (values: number[]) => values.reduce((x, y) => x + y, 0) / values.length;
+  return {
+    finalWith: last.with,
+    finalBaseline: last.baseline,
+    tokensWith: last.tokensWith,
+    tokensBaseline: last.tokensBaseline,
+    shareWith: mean(shares.with),
+    shareBaseline: mean(shares.baseline),
+    summaryCalls: calls,
+    summaryCallTokens: callTokens,
+  };
+}
+
 describe.each(SEEDS)('длинный диалог «$name»', (seed) => {
-  it('без сводки факт из вытесненной части теряется, со сводкой остаётся во входе', () => {
-    const all = dialog(seed, 30);
-    const baseline = fitCoachTurnInput(input(all));
-    const lost = serializeCoachInput(baseline);
-    expect(lost).not.toContain(seed.fact);
+  const run = simulate(seed);
 
-    const evicted = all.length - baseline.messages.length;
-    const folded = uncoveredEvicted(all, evicted, undefined);
-    expect(folded.length).toBeGreaterThanOrEqual(DIALOG_SUMMARY_REFRESH_AFTER);
-    const text = stubSummarizer(buildDialogSummaryInput(input(all), undefined, folded));
-    const summary: DialogSummary = { text, throughMessageId: folded[folded.length - 1]!.id };
-
-    const kept = fitCoachTurnInput(input(all, summary));
-    const serialized = serializeCoachInput(kept);
+  it('без сводки факт из начала беседы теряется, со сводкой остаётся во входе', () => {
+    expect(run.finalBaseline).not.toContain(seed.fact);
     for (const claim of [seed.fact, seed.decision, seed.rejected])
-      expect(serialized).toContain(claim);
-    expect(estimateCoachTurnTokens(kept)).toBeLessThanOrEqual(COACH_TURN_INPUT_TOKEN_LIMIT);
-    expect(text.length).toBeLessThanOrEqual(DIALOG_SUMMARY_MAX_CHARS);
+      expect(run.finalWith).toContain(claim);
+  });
+
+  it('вход укладывается в потолок и короче, чем при отбрасывании', () => {
+    expect(run.tokensWith).toBeLessThanOrEqual(COACH_TURN_INPUT_TOKEN_LIMIT);
+    expect(run.tokensWith).toBeLessThan(run.tokensBaseline);
+  });
+
+  it('общий префикс между соседними ходами длиннее, чем при отбрасывании: окно меняется раз в несколько ходов', () => {
+    expect(run.shareWith).toBeGreaterThan(run.shareBaseline + 0.1);
   });
 });
 
 describe('замер на сидовых диалогах', () => {
-  it('размер входа и стабильность префикса: сводка против отбрасывания', () => {
-    const rows: string[] = [];
-    for (const seed of SEEDS) {
-      const all = dialog(seed, 30);
-      const full = estimateCoachTurnTokens(input(all));
-      const baseline = estimateCoachTurnTokens(fitCoachTurnInput(input(all)));
-      const evicted = all.length - fitCoachTurnInput(input(all)).messages.length;
-      const folded = uncoveredEvicted(all, evicted, undefined);
-      const summary = {
-        text: stubSummarizer(buildDialogSummaryInput(input(all), undefined, folded)),
-        throughMessageId: folded[folded.length - 1]!.id,
-      };
-      const withSummary = estimateCoachTurnTokens(fitCoachTurnInput(input(all, summary)));
-      const summaryCall = estimateCoachTurnTokens(
-        buildDialogSummaryInput(input(all), undefined, folded),
-      );
-      expect(withSummary).toBeLessThanOrEqual(COACH_TURN_INPUT_TOKEN_LIMIT);
-      rows.push(
-        `${seed.name}: полный ${full}, B580 ${baseline}, со сводкой ${withSummary}, вызов сводки ${summaryCall} ток., вытеснено ${evicted}`,
-      );
-    }
-
-    // Рост беседы по два сообщения за ход: доля общего префикса с прошлым ходом.
-    const seed = SEEDS[0]!;
-    const growth = dialog(seed, 60);
-    const shares = { baseline: [] as number[], summary: [] as number[] };
-    let previous = { baseline: '', summary: '' };
-
-    let summary: DialogSummary | undefined;
-    for (let count = 30; count <= 60; count += 2) {
-      const window = growth.slice(Math.max(0, count - 30), count);
-      const base = serializeCoachInput(fitCoachTurnInput(input(window)));
-      const fittedNoSummary = fitCoachTurnInput(input(window, summary));
-      const kept = fittedNoSummary.messages.length;
-      const folded = uncoveredEvicted(growth.slice(0, count), count - kept, summary);
-      if (folded.length >= DIALOG_SUMMARY_REFRESH_AFTER) {
-        summary = {
-          text: stubSummarizer(buildDialogSummaryInput(input(window), summary?.text, folded)),
-          throughMessageId: folded[folded.length - 1]!.id,
-        };
-      }
-      const withSummary = serializeCoachInput(fitCoachTurnInput(input(window, summary)));
-      if (previous.baseline) {
-        shares.baseline.push(commonPrefix(previous.baseline, base) / base.length);
-        shares.summary.push(commonPrefix(previous.summary, withSummary) / withSummary.length);
-      }
-      previous = { baseline: base, summary: withSummary };
-    }
-    const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
-    rows.push(
-      `общий префикс между ходами: B580 ${mean(shares.baseline).toFixed(2)}, со сводкой ${mean(shares.summary).toFixed(2)}`,
-    );
+  it('печатает размер входа, префикс и число вызовов сводки', () => {
+    const rows = SEEDS.map((seed) => {
+      const run = simulate(seed);
+      return `${seed.name}: вход B580 ${run.tokensBaseline}, со сводкой ${run.tokensWith} ток.; общий префикс B580 ${run.shareBaseline.toFixed(2)}, со сводкой ${run.shareWith.toFixed(2)}; вызовов сводки ${run.summaryCalls}, ${run.summaryCallTokens} ток. на входе`;
+    });
     process.stdout.write(`\n[замер B-сводка]\n${rows.join('\n')}\n`);
-    expect(rows.length).toBe(SEEDS.length + 1);
+    expect(rows).toHaveLength(SEEDS.length);
   });
 });

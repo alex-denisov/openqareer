@@ -1,115 +1,116 @@
 import { describe, expect, it } from 'vitest';
 import type { CoachMessage, CoachTurnInput } from './coach';
 import {
-  DIALOG_SUMMARY_REFRESH_AFTER,
+  DIALOG_FOLD_BATCH,
+  DIALOG_WINDOW_MAX,
+  DIALOG_WINDOW_MIN,
   buildDialogSummaryInput,
-  uncoveredEvicted,
+  foldBatch,
+  windowAfterSummary,
 } from './coachDialogSummary';
-import {
-  COACH_TURN_INPUT_TOKEN_LIMIT,
-  estimateCoachTurnTokens,
-  fitCoachTurnInput,
-} from './coachInputBudget';
 import { serializeCoachInput } from './coachInputSerialization';
 
-const filler = (label: string, chars: number) =>
-  `${label} ${'обсуждали рынок и сроки поиска работы '.repeat(Math.ceil(chars / 38))}`.slice(
-    0,
-    chars,
-  );
-
-const dialog = (count: number, chars = 1_500): CoachMessage[] =>
+const dialog = (count: number, chars = 100): CoachMessage[] =>
   Array.from({ length: count }, (_, index) => ({
     id: `m${index}`,
     role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
-    content: filler(`реплика ${index}`, chars),
+    content: `реплика ${index} ${'x'.repeat(chars)}`,
   }));
 
-const base = (messages: CoachMessage[], extra: Partial<CoachTurnInput> = {}): CoachTurnInput => ({
-  candidateReference: 'candidate-test-001',
-  dataClass: 'personal',
-  locale: 'ru-RU',
-  phase: 'market',
-  messages,
-  ...extra,
-});
-
-describe('скользящая сводка диалога в бюджете входа', () => {
-  it('сворачивает покрытые сводкой реплики раньше непокрытых и ставит сводку в вход', () => {
-    const input = base(dialog(30), {
-      dialogSummary: { text: 'СВОДКА: минимум зарплаты 450 000', throughMessageId: 'm11' },
-    });
-    const fitted = fitCoachTurnInput(input);
-    expect(estimateCoachTurnTokens(fitted)).toBeLessThanOrEqual(COACH_TURN_INPUT_TOKEN_LIMIT);
-    expect(fitted.messages.map((m) => m.id)).not.toContain('m11');
-    expect(fitted.messages.length).toBeGreaterThan(8);
-    expect(serializeCoachInput(fitted)).toContain('earlierDialogSummary');
-    expect(serializeCoachInput(fitted)).toContain('минимум зарплаты 450 000');
+describe('окно беседы после сводки', () => {
+  it('без сводки окно прежнее', () => {
+    expect(windowAfterSummary(dialog(20), undefined)).toHaveLength(20);
   });
 
-  it('не кладёт сводку во вход, пока вся беседа помещается', () => {
-    const input = base(dialog(6, 400), {
-      dialogSummary: { text: 'СВОДКА-ЛИШНЯЯ', throughMessageId: 'm1' },
-    });
-    const fitted = fitCoachTurnInput(input);
-    expect(fitted.messages).toHaveLength(6);
-    expect(serializeCoachInput(fitted)).not.toContain('СВОДКА-ЛИШНЯЯ');
+  it('со сводкой во вход идёт всё после последней покрытой реплики', () => {
+    const window = windowAfterSummary(dialog(20), { text: 'S', throughMessageId: 'm9' });
+    expect(window[0]?.id).toBe('m10');
+    expect(window).toHaveLength(10);
   });
 
-  it('кладёт сводку, если окно уже обрезало начало беседы', () => {
-    const input = base(dialog(6, 400), {
-      dialogSummary: { text: 'СВОДКА-НАЧАЛО', throughMessageId: 'gone', applied: true },
-    });
-    expect(serializeCoachInput(fitCoachTurnInput(input))).toContain('СВОДКА-НАЧАЛО');
-  });
-
-  it('без сводки поведение прежнее: старые реплики просто отбрасываются', () => {
-    const fitted = fitCoachTurnInput(base(dialog(30)));
-    expect(serializeCoachInput(fitted)).not.toContain('earlierDialogSummary');
-    expect(fitted.messages.length).toBeGreaterThanOrEqual(8);
-  });
-
-  it('держит не меньше восьми последних реплик, даже если сводка покрывает почти всё', () => {
-    const input = base(dialog(30), {
-      dialogSummary: { text: 'СВОДКА', throughMessageId: 'm28' },
-    });
-    expect(fitCoachTurnInput(input).messages.length).toBeGreaterThanOrEqual(8);
-  });
-});
-
-describe('когда сводку пора обновлять', () => {
-  const all = dialog(30, 100);
-
-  it('берёт вытесненные и ещё не покрытые реплики', () => {
-    const fold = uncoveredEvicted(all, 10, { text: 't', throughMessageId: 'm4' });
-    expect(fold.map((m) => m.id)).toEqual(['m5', 'm6', 'm7', 'm8', 'm9']);
-  });
-
-  it('без сводки покрытия нет: вытеснено всё, что ушло за окно', () => {
-    expect(uncoveredEvicted(all, 6, undefined).map((m) => m.id)).toEqual([
-      'm0',
-      'm1',
-      'm2',
-      'm3',
-      'm4',
-      'm5',
-    ]);
-  });
-
-  it('обновляет не чаще, чем раз в несколько реплик', () => {
-    expect(DIALOG_SUMMARY_REFRESH_AFTER).toBeGreaterThanOrEqual(4);
-    expect(uncoveredEvicted(all, 6, { text: 't', throughMessageId: 'm4' })).toHaveLength(1);
-  });
-
-  it('строит вход сводки: прежний текст в контексте, реплики в сообщениях, без чужого содержимого', () => {
-    const input = buildDialogSummaryInput(
-      { candidateReference: 'candidate-test-001', dataClass: 'personal', locale: 'ru-RU' },
-      'ПРЕЖНЯЯ СВОДКА',
-      all.slice(0, 5),
+  it('не оставляет меньше восьми последних реплик', () => {
+    const window = windowAfterSummary(dialog(20), { text: 'S', throughMessageId: 'm17' });
+    expect(window.map((m) => m.id)).toEqual(
+      dialog(20)
+        .slice(-DIALOG_WINDOW_MIN)
+        .map((m) => m.id),
     );
+  });
+
+  it('если покрытая реплика старше окна, весь хвост идёт как есть', () => {
+    expect(windowAfterSummary(dialog(12), { text: 'S', throughMessageId: 'gone' })).toHaveLength(
+      12,
+    );
+  });
+});
+
+describe('пачка для сворачивания', () => {
+  it('пусто, пока окно не доросло до верхней границы', () => {
+    expect(foldBatch(dialog(DIALOG_WINDOW_MAX - 1))).toEqual([]);
+  });
+
+  it('сворачивает самые старые реплики пачкой, оставляя окно не короче нижней границы', () => {
+    const batch = foldBatch(dialog(DIALOG_WINDOW_MAX));
+    expect(batch).toHaveLength(DIALOG_FOLD_BATCH);
+    expect(DIALOG_WINDOW_MAX - batch.length).toBeGreaterThanOrEqual(DIALOG_WINDOW_MIN);
+    expect(batch[0]?.id).toBe('m0');
+  });
+
+  it('при переполнении бюджета берёт только поместившиеся реплики целиком, остаток уходит на следующий проход', () => {
+    const heavy = dialog(DIALOG_WINDOW_MAX, 5_000);
+    const batch = foldBatch(heavy);
+    expect(batch.length).toBeGreaterThanOrEqual(1);
+    expect(batch.length).toBeLessThan(DIALOG_FOLD_BATCH);
+    // Ни одна реплика не обрезана молча: содержимое совпадает с исходным.
+    for (const message of batch)
+      expect(message.content).toBe(heavy.find((m) => m.id === message.id)?.content);
+    // Покрытие кончается на последней поданной реплике, а не на последней в списке.
+    expect(batch[batch.length - 1]?.id).not.toBe(heavy[heavy.length - 1]?.id);
+  });
+
+  it('одна реплика максимальной длины подаётся целиком', () => {
+    const huge = dialog(DIALOG_WINDOW_MAX, 100).map((m, i) =>
+      i === 0 ? { ...m, content: 'я'.repeat(8_000) } : m,
+    );
+    const batch = foldBatch(huge);
+    expect(batch[0]?.content).toHaveLength(8_000);
+  });
+});
+
+describe('вход сводки и сериализация', () => {
+  const identity = {
+    candidateReference: 'candidate-test-001',
+    dataClass: 'personal' as const,
+    locale: 'ru-RU' as const,
+  };
+
+  it('вход сводки: прежний текст в контексте, реплики целиком, служебная цель', () => {
+    const input = buildDialogSummaryInput(identity, 'ПРЕЖНЯЯ', dialog(3));
     expect(input.internalPurpose).toBe('dialog-summary');
-    expect(input.stageContext).toContain('ПРЕЖНЯЯ СВОДКА');
-    expect(input.messages).toHaveLength(5);
-    expect(input.dataClass).toBe('personal');
+    expect(input.stageContext).toContain('ПРЕЖНЯЯ');
+    expect(input.messages).toHaveLength(3);
+  });
+
+  it('просьба сжать попадает в контекст', () => {
+    expect(buildDialogSummaryInput(identity, 'П', dialog(1), true).stageContext).toContain('сожми');
+  });
+
+  it('сводка стоит сразу за постоянной частью, до динамических полей и реплик', () => {
+    const input: CoachTurnInput = {
+      ...identity,
+      phase: 'market',
+      messages: dialog(2),
+      dialogSummary: { text: 'СВОДКА-ТЕКСТ', throughMessageId: 'm0' },
+    };
+    const text = serializeCoachInput(input);
+    expect(text.indexOf('earlierDialogSummary')).toBeGreaterThan(text.indexOf('knowledgeContext'));
+    expect(text.indexOf('earlierDialogSummary')).toBeLessThan(text.indexOf('"phase":"market"'));
+    expect(text.indexOf('earlierDialogSummary')).toBeLessThan(text.indexOf('"conversation"'));
+  });
+
+  it('без сводки поле не появляется', () => {
+    expect(
+      serializeCoachInput({ ...identity, phase: 'market', messages: dialog(2) }),
+    ).not.toContain('earlierDialogSummary');
   });
 });

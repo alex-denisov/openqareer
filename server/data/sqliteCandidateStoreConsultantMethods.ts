@@ -4,6 +4,7 @@ import type {
   StartedTurn,
   TurnRequest,
 } from './candidateStore';
+import { windowAfterSummary } from '../domain/coachDialogSummary';
 import type { CoachProviderResult } from '../providers/coachProvider';
 import type { ConsultantHistoryStore } from './store/consultantHistoryStore';
 import type { ConversationController } from './store/conversationController';
@@ -146,10 +147,9 @@ function decorateTurn(
   const stage = request.stage ?? 'today';
   const vacancyThread = request.subject?.kind === 'vacancy';
   // Разговор этапа смешал бы вакансии: у вакансии лента своя (B608).
-  const messages = vacancyThread ? started.input.messages : history.activeMessages(candidateId, currentConversationId);
-  const dialogSummary = vacancyThread
-    ? undefined
-    : history.dialogSummaries.forTurn(candidateId, currentConversationId, messages.length);
+  const active = vacancyThread ? started.input.messages : history.activeMessages(candidateId, currentConversationId);
+  const dialogSummary = vacancyThread ? undefined : history.dialogSummaries.read(candidateId, currentConversationId);
+  const messages = vacancyThread ? active : windowAfterSummary(active, dialogSummary);
   return {
     ...started,
     closedConversations: tasks,
@@ -167,13 +167,13 @@ function createDialogSummaryMethods(
   input: Parameters<typeof createSqliteCandidateStoreConsultantMethods>[0],
 ): Pick<ConsultantStoreMethods, DialogSummaryMethod> {
   return {
-    planConsultantDialogSummary(candidateId, key, keptCount) {
+    planConsultantDialogSummary(candidateId, key) {
       const identity = input.requireCandidate(candidateId);
-      return input.transaction(() => input.history.dialogSummaries.plan(candidateId, key, keptCount, identity));
+      return input.transaction(() => input.history.dialogSummaries.plan(candidateId, key, identity));
     },
-    saveConsultantDialogSummary(candidateId, task, text) {
+    saveConsultantDialogSummary(candidateId, task, result) {
       input.requireCandidate(candidateId);
-      return input.transaction(() => input.history.dialogSummaries.save(candidateId, task, text));
+      return input.transaction(() => input.history.dialogSummaries.save(candidateId, task, result));
     },
   };
 }
