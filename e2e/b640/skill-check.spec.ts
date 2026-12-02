@@ -186,7 +186,7 @@ test.describe('B653: «Карьера» — проверка навыков C04'
   test('S9: «Проверить» открывает проверку роли поиска', async ({ page }) => {
     await openCareer(page, '/app/career');
     await expect(
-      page.locator('.sk-strip').getByRole('link', { name: 'Проверить' }),
+      page.locator('.sk-strip').getByRole('link', { name: 'Проверить навыки' }),
     ).toHaveAttribute('href', `${PATH}?role=${encodeURIComponent('Руководитель разработки')}`);
   });
 
