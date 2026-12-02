@@ -25,6 +25,7 @@ import { StatusSignalBlock } from './StatusSignalBlock';
 import { StatusStrip } from './StatusStrip';
 import { moduleLayout, withoutEvents } from './todayModel';
 import { useLoad } from './useLoad';
+import { useRoleSkip } from './useRoleSkip';
 
 function weeklyTitle(today: TodayDay, fallback: string): string {
   const count = today.snapshot?.digest.newVacancies ?? 0;
@@ -39,9 +40,10 @@ interface ModuleProps {
   readonly today: TodayDay;
   /** Первый модуль левой колонки: у него главная кнопка экрана. */
   readonly lead: boolean;
+  readonly onSkipRole: () => void;
 }
 
-function TodayModule({ module, status, today, lead }: ModuleProps) {
+function TodayModule({ module, status, today, lead, onSkipRole }: ModuleProps) {
   switch (module.key) {
     case 'next_action':
       return <NextActionModule today={today} lead={lead} />;
@@ -58,7 +60,7 @@ function TodayModule({ module, status, today, lead }: ModuleProps) {
     case 'role_vacancies':
       return <VacanciesModule title={module.title} lead={lead} />;
     case 'role_options':
-      return <RoleOptionsModule title={module.title} />;
+      return <RoleOptionsModule title={module.title} onSkip={onSkipRole} />;
     case 'profession_fit':
       return <ProfessionFitModule title={module.title} />;
     case 'onboarding_plan':
@@ -96,8 +98,16 @@ interface TodayBodyProps {
   readonly onReverted: (title: string) => void;
 }
 
+function skipRoleOptions(
+  modules: readonly TodayStatusModule[],
+  skipped: boolean,
+): readonly TodayStatusModule[] {
+  return skipped ? modules.filter((module) => module.key !== 'role_options') : modules;
+}
+
 function TodayBody({ status, today, revertedTitle, onReverted }: TodayBodyProps) {
-  const layout = moduleLayout(status.status, status.modules);
+  const [roleSkipped, skipRole] = useRoleSkip();
+  const layout = moduleLayout(status.status, skipRoleOptions(status.modules, roleSkipped));
   const { items, events, debrief } = useApplicationsToday();
   const { snapshot } = today;
   const shown = new Set(events.map((event) => event.id));
@@ -118,6 +128,7 @@ function TodayBody({ status, today, revertedTitle, onReverted }: TodayBodyProps)
         status={status}
         today={day}
         lead={withLead && index === 0}
+        onSkipRole={skipRole}
       />
     ));
   return (
