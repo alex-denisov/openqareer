@@ -293,6 +293,11 @@ export const RENAME_JOURNAL_KEEP_MS = 30 * 86_400_000;
 
 export function purgeRenameJournal(db: DatabaseSync, now: number): void {
   if (!tableExists(db, 'company_rename_journal')) return;
+  // Belt and braces next to the cascade: rows of deleted candidates never outlive the next tick.
+  if (tableExists(db, 'candidates'))
+    db.prepare(
+      'DELETE FROM company_rename_journal WHERE candidate_id IS NOT NULL AND candidate_id NOT IN (SELECT id FROM candidates)',
+    ).run();
   db.prepare('DELETE FROM company_rename_journal WHERE created_at < ?').run(
     now - RENAME_JOURNAL_KEEP_MS,
   );
