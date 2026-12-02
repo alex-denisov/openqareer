@@ -4,6 +4,10 @@ import {
 } from '../../../shared/skillLabelClassification';
 import React from 'react';
 import {
+  filterSalaryDirectory,
+  SALARY_SEARCH_MAX_LENGTH,
+} from '../../../shared/salaryDirectorySearch';
+import {
   SALARY_GRADE_LABELS,
   SALARY_LOCATION_LABELS,
   selectSalaryLocation,
@@ -648,16 +652,89 @@ function DirectoryPages({
     </>
   );
 }
+const DIRECTORY_PAGE_SIZE = 10;
+
+function DirectorySearch({ query }: { readonly query: string }) {
+  return (
+    <form className="sm-search" action="/salaries" method="get" role="search">
+      <label htmlFor="sm-q">Найти профессию</label>
+      <div className="sm-search-row">
+        <input
+          id="sm-q"
+          className="sm-search-input"
+          type="search"
+          name="q"
+          defaultValue={query}
+          maxLength={SALARY_SEARCH_MAX_LENGTH}
+          placeholder="Например, аналитик или бухгалтер"
+          autoComplete="off"
+        />
+        <button type="submit" className="ps-btn is-primary">
+          Найти
+        </button>
+        {query ? (
+          <a className="ps-btn" href="/salaries">
+            Сбросить
+          </a>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function DirectoryList({
+  roles,
+  page,
+  query,
+}: {
+  readonly roles: readonly SalaryMarketIndexEntry[];
+  readonly page: number;
+  readonly query: string;
+}) {
+  const matches = filterSalaryDirectory(roles, query);
+  const pageCount = Math.max(1, Math.ceil(matches.length / DIRECTORY_PAGE_SIZE));
+  const currentPage = Math.max(1, Math.min(pageCount, page));
+  const visible = matches.slice(
+    (currentPage - 1) * DIRECTORY_PAGE_SIZE,
+    currentPage * DIRECTORY_PAGE_SIZE,
+  );
+  const q = query ? `q=${encodeURIComponent(query)}&` : '';
+  return (
+    <>
+      <p className="ps-soft">
+        {query
+          ? `По запросу «${query}» найдено профессий: ${matches.length}.`
+          : `До ${SALARY_MARKET_INDEX_LIMIT} профессий и названий вакансий, сначала с доступной зарплатной выборкой. Число наблюдений относится к каталогу за 90 дней.`}
+      </p>
+      {roles.length > DIRECTORY_PAGE_SIZE || query ? <DirectorySearch query={query} /> : null}
+      {matches.length ? (
+        <>
+          <DirectoryRoles roles={visible} />
+          <DirectoryPages
+            currentPage={currentPage}
+            pageCount={pageCount}
+            hrefForPage={(next) => `/salaries?${q}page=${next}`}
+          />
+        </>
+      ) : (
+        <p className="sm-search-empty">
+          Такой профессии в срезе нет. Попробуйте другое слово или{' '}
+          <a href="/salaries">весь список</a>.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function SalaryMarketDirectory({
   roles,
   page = 1,
+  query = '',
 }: {
   readonly page?: number;
+  readonly query?: string;
   readonly roles: readonly SalaryMarketIndexEntry[];
 }) {
-  const pageCount = Math.max(1, Math.ceil(roles.length / 10));
-  const currentPage = Math.max(1, Math.min(pageCount, page));
-  const visible = roles.slice((currentPage - 1) * 10, currentPage * 10);
   return (
     <>
       <main
@@ -670,14 +747,7 @@ export function SalaryMarketDirectory({
         <section className="sm-skills">
           <h2>Профессии и названия вакансий в текущем срезе</h2>
           {roles.length ? (
-            <>
-              <p className="ps-soft">
-                До {SALARY_MARKET_INDEX_LIMIT} профессий и названий вакансий, сначала с доступной
-                зарплатной выборкой. Число наблюдений относится к каталогу за 90 дней.
-              </p>
-              <DirectoryRoles roles={visible} />
-              <DirectoryPages currentPage={currentPage} pageCount={pageCount} />
-            </>
+            <DirectoryList roles={roles} page={page} query={query} />
           ) : (
             <div className="sm-unavailable">
               <h3>Срез ещё не подготовлен</h3>

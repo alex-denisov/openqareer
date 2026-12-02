@@ -50,6 +50,7 @@ import {
 import { SALARY_COUNTRY_CITIES, type CountryCatalog } from '../../shared/salaryCountryCities';
 import { countryCatalogFrom } from '../salaryMarket/countryCatalog';
 import { withOgImage } from '../../shared/seoHead';
+import { normalizeSalarySearchQuery } from '../../shared/salaryDirectorySearch';
 import {
   SalaryCountryPage,
   SalaryPoolCountryPage,
@@ -270,17 +271,23 @@ export function renderSalaryMarketDocument(
   skillsPage = 1,
   related: readonly SalaryMarketIndexEntry[] = [],
   location: SalaryMarketLocation = 'all',
+  search = '',
 ): string {
   const path = directory ? '/salaries' : (salaryRolePath(role) ?? '/salaries');
   const canonical = `${SITE_ORIGIN}${path}`;
   const visible = selectSalaryGrade(selectSalaryLocation(snapshot, location), grade);
   const title = escapeHtml(salaryPageTitle(visible ?? snapshot));
   // 11.11: a live page carries no noindex; thin pages simply stay out of the sitemap.
-  const robots = 'index, follow';
+  // A search result is a view of the same list: kept out of the index, canonical stays /salaries.
+  const robots = directory && search ? 'noindex, follow' : 'index, follow';
   const structured = salaryStructuredData(visible, canonical);
   const content = renderToStaticMarkup(
     directory
-      ? React.createElement(SalaryMarketDirectory, { roles: directory, page: selectedGroup || 1 })
+      ? React.createElement(SalaryMarketDirectory, {
+          roles: directory,
+          page: selectedGroup || 1,
+          query: search,
+        })
       : React.createElement(SalaryMarketPage, {
           snapshot,
           selectedGroup,
@@ -418,7 +425,7 @@ function registerSalaryDirectoryRoute(
   options: SalaryRouteOptions,
   template?: string,
 ): void {
-  app.get<{ Querystring: { page?: string } }>('/salaries', (request, reply) => {
+  app.get<{ Querystring: { page?: string; q?: string } }>('/salaries', (request, reply) => {
     if (!template)
       return reply.code(503).header('X-Robots-Tag', 'noindex').send('Страница временно недоступна');
     try {
@@ -429,7 +436,20 @@ function registerSalaryDirectoryRoute(
       return reply
         .type('text/html; charset=utf-8')
         .header('Cache-Control', 'no-cache')
-        .send(renderSalaryMarketDocument(template, null, '', page, roles));
+        .send(
+          renderSalaryMarketDocument(
+            template,
+            null,
+            '',
+            page,
+            roles,
+            undefined,
+            1,
+            [],
+            'all',
+            normalizeSalarySearchQuery(request.query.q),
+          ),
+        );
     } catch {
       return reply.code(503).header('X-Robots-Tag', 'noindex').send('Данные временно недоступны');
     }
