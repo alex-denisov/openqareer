@@ -324,3 +324,17 @@
     align-items: flex-start;
   }
 }
+.mr-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ps-space-2) var(--ps-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: inherit;
+  opacity: 0.85;
+  font-size: var(--ps-text-sm);
+}
+.mr-hero-stats b {
+  font-variant-numeric: tabular-nums;
+}

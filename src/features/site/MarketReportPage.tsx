@@ -2,36 +2,20 @@ import React from 'react';
 import { pluralRu } from '../../../shared/pluralRu';
 import {
   MIN_REPORT_SAMPLE,
-  marketReportPath,
   marketReportTitle,
-  monthRange,
   type MarketDashboardExtras,
+  type MarketLiveCounts,
   type MarketReport,
 } from '../../../shared/marketReport';
 import { salaryRolePath } from '../../../shared/salaryMarketPublic';
 
-/** GEO + Data Dashboard (27.11): live 2026 aggregates + monthly slices from prepared SQLite tables. */
+/** Yearly market report: the stock of the open catalog now, and what the year's postings say. */
 
 const PERIOD: Readonly<Record<string, string>> = {
   hour: 'в час',
   month: 'в месяц',
   year: 'в год',
 };
-
-const SHORT_MONTHS = [
-  'Янв',
-  'Фев',
-  'Мар',
-  'Апр',
-  'Май',
-  'Июн',
-  'Июл',
-  'Авг',
-  'Сен',
-  'Окт',
-  'Ноя',
-  'Дек',
-];
 
 function num(value: number): string {
   return value.toLocaleString('ru-RU').replace(/\u00a0/gu, ' ');
@@ -48,78 +32,6 @@ function percent(part: number, whole: number): string {
   const text =
     value < 10 && value > 0 ? value.toFixed(1).replace('.', ',') : String(Math.round(value));
   return `${text} %`;
-}
-
-function shortMonthLabel(yyyyMm: string): string {
-  const mon = Number(yyyyMm.split('-')[1] ?? 1);
-  return SHORT_MONTHS[mon - 1] ?? yyyyMm;
-}
-
-const FULL_MONTHS = [
-  'Январь',
-  'Февраль',
-  'Март',
-  'Апрель',
-  'Май',
-  'Июнь',
-  'Июль',
-  'Август',
-  'Сентябрь',
-  'Октябрь',
-  'Ноябрь',
-  'Декабрь',
-];
-
-function monthLabel(yyyyMm: string): string {
-  const [year, mon] = yyyyMm.split('-');
-  const name = FULL_MONTHS[Number(mon) - 1];
-  return name ? `${name} ${year}` : yyyyMm;
-}
-
-function MonthlyBarsSvg({
-  items,
-  label,
-}: {
-  readonly items: readonly { readonly label: string; readonly value: number }[];
-  readonly label: string;
-}) {
-  if (items.length === 0) return null;
-  const max = Math.max(...items.map((x) => x.value), 1);
-  const width = 560;
-  const height = 148;
-  const padBottom = 26;
-  const padTop = 20;
-  const plotH = height - padBottom - padTop;
-  const step = width / items.length;
-  const barW = Math.min(44, step * 0.62);
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="mr-svg" role="img" aria-label={label}>
-      <title>{label}</title>
-      <line
-        x1="0"
-        y1={height - padBottom}
-        x2={width}
-        y2={height - padBottom}
-        className="mr-bar-axis"
-      />
-      {items.map((item, idx) => {
-        const h = Math.max(4, Math.round((item.value / max) * plotH));
-        const x = Math.round(idx * step + (step - barW) / 2);
-        const y = height - padBottom - h;
-        return (
-          <g key={`${item.label}-${idx}`}>
-            <rect x={x} y={y} width={barW} height={h} rx="4" className="mr-bar-rect" />
-            <text x={x + barW / 2} y={y - 6} textAnchor="middle" className="mr-bar-val">
-              {num(item.value)}
-            </text>
-            <text x={x + barW / 2} y={height - 8} textAnchor="middle" className="mr-bar-label">
-              {item.label}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
 }
 
 function RemoteGaugeSvg({
@@ -177,7 +89,7 @@ function RemoteGaugePanel({
   return (
     <section className="mr-panel mr-span-4" aria-labelledby="h-remote-gauge">
       <div className="mr-panel-head">
-        <h2 id="h-remote-gauge">Удалённый формат</h2>
+        <h2 id="h-remote-gauge">Удалённая работа</h2>
       </div>
       <div className="mr-gauge-wrap">
         <RemoteGaugeSvg remoteCount={remoteCount} totalCount={totalCount} pctLabel={pctLabel} />
@@ -186,7 +98,7 @@ function RemoteGaugePanel({
             Удалённых: <b>{num(remoteCount)}</b>
           </div>
           <div>
-            Всего в срезе: <b>{num(totalCount)}</b>
+            Всего: <b>{num(totalCount)}</b>
           </div>
         </div>
       </div>
@@ -236,6 +148,10 @@ function SalariesPanel({
           </tbody>
         </table>
       )}
+      <p className="mr-meta">
+        Вилки вакансий, опубликованных с 1 января, с явной валютой и периодом оплаты. Группы меньше{' '}
+        {MIN_REPORT_SAMPLE} наблюдений не показываем.
+      </p>
     </section>
   );
 }
@@ -246,7 +162,7 @@ function SourcesPanel({ extras }: { readonly extras: MarketDashboardExtras | nul
   return (
     <section className="mr-panel mr-span-5" id="sources" aria-labelledby="h-sources">
       <div className="mr-panel-head">
-        <h2 id="h-sources">Источники вакансий 2026</h2>
+        <h2 id="h-sources">Источники вакансий</h2>
         <span className="mr-meta">
           {pluralRu(extras.sourcesCount, ['источник', 'источника', 'источников'])}
         </span>
@@ -318,7 +234,8 @@ function RolesPanel({
                 <span>{role.label}</span>
               )}
               <span className="mr-bars-num">
-                {num(role.count)} ({percent(role.count, totalVacancies)})
+                {num(role.count)}
+                {totalVacancies > 0 ? ` (${percent(role.count, totalVacancies)})` : ''}
               </span>
             </div>
             <div className="mr-track">
@@ -375,175 +292,7 @@ function RolesAndSkillsBand({
   );
 }
 
-function MethodSection({ report }: { readonly report: MarketReport }) {
-  const range = monthRange(report.month);
-  return (
-    <details className="mr-method mr-span-12" id="method">
-      <summary>
-        <span>Как считали</span>
-        <span className="mr-meta">
-          {date(range.start)}–{date(range.end)}, расчёт {date(report.generatedAt)}
-        </span>
-      </summary>
-      <ul>
-        <li>
-          Вакансией считаем карточку каталога после объединения дублей. За {num(report.vacancies)}{' '}
-          вакансиями стоит {num(report.sourceRecords)} записей исходных площадок.
-        </li>
-        <li>Месяц вакансии берём по дате первой публикации в источнике.</li>
-        <li>
-          В медиану входят только вилки с обеими границами и явным периодом оплаты (час, месяц,
-          год). Валюты и периоды не пересчитываются друг в друга.
-        </li>
-        <li>
-          Группы меньше {MIN_REPORT_SAMPLE} наблюдений не публикуем
-          {report.hiddenSalaryGroups > 0 ? `, скрыто групп: ${report.hiddenSalaryGroups}` : ''}.
-        </li>
-      </ul>
-    </details>
-  );
-}
-
-export function MarketReportPage({ report }: { readonly report: MarketReport }) {
-  const range = monthRange(report.month);
-  const barItems = report.topRoles.slice(0, 6).map((role) => ({
-    label: role.label.split(' ')[0] ?? role.label,
-    value: role.count,
-  }));
-  return (
-    <main id="main" tabIndex={-1} className="ps-wrap ps-page mr-dash">
-      <nav className="ps-crumbs" aria-label="Навигационная цепочка">
-        <a href="/">Главная</a>
-        <span>/</span>
-        <a href="/reports">Отчёты о рынке</a>
-        <span>/</span>
-        <span>{report.month}</span>
-      </nav>
-      <header className="mr-head">
-        <div>
-          <h1>{marketReportTitle(report.month)}</h1>
-          <p className="mr-lead">
-            Выборка {num(report.vacancies)} уникальных вакансий ({num(report.sourceRecords)} записей
-            источников) с {date(range.start)} по {date(range.end)}.
-          </p>
-        </div>
-        <span className="mr-meta">Расчёт {date(report.generatedAt)}</span>
-      </header>
-      <div className="mr-grid">
-        <section className="mr-panel is-dark mr-span-8" aria-labelledby="h-month-hero">
-          <div className="mr-panel-head">
-            <h2 id="h-month-hero">Топ ролей в срезе месяца</h2>
-            <span className="mr-kpi-sub">{num(report.withPeriodisedRange)} с периодом оплаты</span>
-          </div>
-          <div className="mr-kpi-row">
-            <span className="mr-kpi-big">{num(report.vacancies)}</span>
-            <span className="mr-kpi-sub">уникальных вакансий за {report.month}</span>
-          </div>
-          <MonthlyBarsSvg
-            items={barItems}
-            label={`Распределение вакансий по ролям за ${report.month}`}
-          />
-        </section>
-        {report.remote !== undefined ? (
-          <RemoteGaugePanel remoteCount={report.remote} totalCount={report.vacancies} />
-        ) : null}
-        <SalariesPanel report={report} spanClass="mr-span-12" />
-        <RolesAndSkillsBand roles={report.topRoles} totalVacancies={report.vacancies} />
-        <MethodSection report={report} />
-      </div>
-    </main>
-  );
-}
-
-function HubHeroPanel({
-  ordered,
-  latest,
-  total2026,
-  totalSources2026,
-}: {
-  readonly ordered: readonly MarketReport[];
-  readonly latest: MarketReport;
-  readonly total2026: number;
-  readonly totalSources2026: number;
-}) {
-  const chartItems =
-    ordered.length >= 2
-      ? ordered.map((r) => ({ label: shortMonthLabel(r.month), value: r.vacancies }))
-      : latest.topRoles.slice(0, 6).map((r) => ({
-          label: r.label.split(' ')[0] ?? r.label,
-          value: r.count,
-        }));
-  return (
-    <section className="mr-panel is-dark mr-span-8" aria-labelledby="h-hub-hero">
-      <div className="mr-panel-head">
-        <h2 id="h-hub-hero">
-          {ordered.length >= 2 ? 'Динамика публикаций 2026' : `Срез за ${latest.month}`}
-        </h2>
-        <span className="mr-kpi-sub">{num(totalSources2026)} записей источников</span>
-      </div>
-      <div className="mr-kpi-row">
-        <span className="mr-kpi-big">{num(total2026)}</span>
-        <span className="mr-kpi-sub">
-          уникальных вакансий за {ordered.length} {ordered.length === 1 ? 'месяц' : 'мес. 2026'}
-        </span>
-      </div>
-      <MonthlyBarsSvg items={chartItems} label="Динамика вакансий в 2026 году" />
-    </section>
-  );
-}
-
-function MonthCardsSection({ reports }: { readonly reports: readonly MarketReport[] }) {
-  return (
-    <section className="mr-panel mr-span-12" aria-labelledby="h-months">
-      <div className="mr-panel-head">
-        <h2 id="h-months">Отчёты по месяцам 2026 года</h2>
-      </div>
-      <ul className="mr-months">
-        {reports.map((report) => (
-          <li key={report.month} className="mr-month-card">
-            <a href={marketReportPath(report.month)}>
-              <b>{monthLabel(report.month)}</b>
-              <span>
-                Вакансий: {num(report.vacancies)}, удалённых:{' '}
-                {report.remote !== undefined
-                  ? percent(report.remote, report.vacancies)
-                  : 'нет данных'}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function summarizeHub(reports: readonly MarketReport[], extras: MarketDashboardExtras | null) {
-  const ordered = [...reports].sort((a, b) => a.month.localeCompare(b.month));
-  const latest = reports[0]!;
-  const rolesForBars =
-    extras && extras.topSalaryRoles.length > 0
-      ? extras.topSalaryRoles.map((r) => ({
-          slug: r.role,
-          label: r.label,
-          count: r.sampleSize,
-          linkable: true,
-        }))
-      : latest.topRoles;
-  return {
-    ordered,
-    latest,
-    total2026: reports.reduce((sum, r) => sum + r.vacancies, 0),
-    totalSources2026: reports.reduce((sum, r) => sum + r.sourceRecords, 0),
-    totalRemote: reports.reduce((sum, r) => sum + (r.remote ?? 0), 0),
-    rolesForBars,
-    rolesDenom:
-      extras && extras.topSalaryRoles.length > 0
-        ? Math.max(latest.vacancies, extras.activePoolVacancies || 1)
-        : latest.vacancies,
-  };
-}
-
-function HubHeader({ updatedAt }: { readonly updatedAt: string }) {
+function HubHeader({ year, updatedAt }: { readonly year: string; readonly updatedAt: string }) {
   return (
     <>
       <nav className="ps-crumbs" aria-label="Навигационная цепочка">
@@ -553,10 +302,10 @@ function HubHeader({ updatedAt }: { readonly updatedAt: string }) {
       </nav>
       <header className="mr-head">
         <div>
-          <h1>Рынок вакансий в 2026 году</h1>
+          <h1>{marketReportTitle(year)}</h1>
           <p className="mr-lead">
-            Вакансии каталога по месяцам 2026 года: сколько их, откуда они и какие вилки в них
-            указаны.
+            Сколько вакансий сейчас в каталоге, какие зарплаты в них указаны и какие роли и навыки
+            встречаются чаще всего.
           </p>
         </div>
         <span className="mr-meta">Обновлено {date(updatedAt)}</span>
@@ -565,37 +314,86 @@ function HubHeader({ updatedAt }: { readonly updatedAt: string }) {
   );
 }
 
+function HeroPanel({
+  report,
+  live,
+}: {
+  readonly report: MarketReport;
+  readonly live: MarketLiveCounts | null;
+}) {
+  const total = live ? live.activeCount : report.vacancies;
+  return (
+    <section className="mr-panel is-dark mr-span-8" aria-labelledby="h-hero">
+      <div className="mr-panel-head">
+        <h2 id="h-hero">{live ? 'Вакансии в каталоге сейчас' : 'Вакансии с 1 января'}</h2>
+      </div>
+      <div className="mr-kpi-row">
+        <span className="mr-kpi-big">{num(total)}</span>
+        <span className="mr-kpi-sub">
+          {live ? `активных на ${date(live.updatedAt)}` : `опубликовано в ${report.year} году`}
+        </span>
+      </div>
+      {live && (live.companies || live.newToday) ? (
+        <ul className="mr-hero-stats">
+          {live.companies ? (
+            <li>
+              <b>{num(live.companies)}</b>{' '}
+              {pluralRu(live.companies, ['компания', 'компании', 'компаний']).replace(
+                /^\d+\s/u,
+                '',
+              )}
+            </li>
+          ) : null}
+          {live.newToday ? (
+            <li>
+              <b>{num(live.newToday)}</b> новых за сутки
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 export function MarketReportsHub({
-  reports,
+  report,
+  live = null,
   extras = null,
 }: {
-  readonly reports: readonly MarketReport[];
+  readonly report: MarketReport;
+  readonly live?: MarketLiveCounts | null;
   readonly extras?: MarketDashboardExtras | null;
 }) {
-  const hub = summarizeHub(reports, extras);
-  const { ordered, latest } = hub;
+  const hasExtraRoles = Boolean(extras && extras.topSalaryRoles.length > 0);
+  const roles: readonly BarRole[] =
+    extras && hasExtraRoles
+      ? extras.topSalaryRoles.map((r) => ({
+          slug: r.role,
+          label: r.label,
+          count: r.sampleSize,
+          linkable: true,
+        }))
+      : report.topRoles;
+  const remoteCount = live ? live.remoteCount : report.remote;
+  const remoteTotal = live ? live.activeCount : report.vacancies;
   return (
     <main id="main" tabIndex={-1} className="ps-wrap ps-page mr-dash">
-      <HubHeader updatedAt={extras?.updatedAt ?? latest.generatedAt} />
+      <HubHeader year={report.year} updatedAt={live?.updatedAt ?? report.generatedAt} />
       <div className="mr-grid">
-        <HubHeroPanel
-          ordered={ordered}
-          latest={latest}
-          total2026={hub.total2026}
-          totalSources2026={hub.totalSources2026}
-        />
-        <RemoteGaugePanel remoteCount={hub.totalRemote} totalCount={hub.total2026} />
+        <HeroPanel report={report} live={live} />
+        {remoteCount !== undefined ? (
+          <RemoteGaugePanel remoteCount={remoteCount} totalCount={remoteTotal} />
+        ) : null}
         <SalariesPanel
-          report={latest}
+          report={report}
           spanClass={extras?.sourceGroups.length ? 'mr-span-7' : 'mr-span-12'}
         />
         <SourcesPanel extras={extras} />
         <RolesAndSkillsBand
-          roles={hub.rolesForBars}
-          totalVacancies={hub.rolesDenom}
+          roles={roles}
+          totalVacancies={hasExtraRoles ? 0 : report.vacancies}
           skills={extras?.topSkills}
         />
-        <MonthCardsSection reports={reports} />
       </div>
     </main>
   );

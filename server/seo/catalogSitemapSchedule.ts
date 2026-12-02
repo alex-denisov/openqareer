@@ -21,13 +21,7 @@ import { listingHistoryKey, readListingHistory } from './catalogListingHistory';
 import { createGoogleIndexingNotifier } from './googleIndexing';
 import { createIndexNowNotifier } from './indexNow';
 import type { SitemapFile } from './sitemapXml';
-import {
-  ensureMarketReport,
-  previousMonth,
-  readMarketDashboardExtras,
-  readMarketReports,
-  refresh2026MarketReports,
-} from './marketReport';
+import { readMarketDashboardExtras, readMarketReports, refreshMarketReports } from './marketReport';
 import { setMarketDashboardExtras, setMarketReports } from './marketReportSnapshot';
 
 interface SitemapLog {
@@ -92,15 +86,14 @@ async function runCardRollout(database: DatabaseSync, log: SitemapLog, now: Date
   }
 }
 
-/** GEO 09.11 + 27.11: builds finished 2026 months and refreshes current month; failure never stops sitemaps. */
+/** Rebuilds the yearly market report once a day; failure never stops sitemaps. */
 function runMarketReport(database: DatabaseSync, log: SitemapLog, now: Date): void {
   try {
     const started = Date.now();
-    const baseWritten = ensureMarketReport(database, now);
-    const refreshed = refresh2026MarketReports(database, now);
-    if (baseWritten || refreshed > 0)
+    const written = refreshMarketReports(database, now);
+    if (written > 0)
       log.info(
-        { month: previousMonth(now), refreshed, ms: Date.now() - started },
+        { year: now.getUTCFullYear(), written, ms: Date.now() - started },
         'market-report-written',
       );
   } catch (error: unknown) {

@@ -3,12 +3,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { VACANCY_CATALOG_ENTRIES_TABLE, VACANCY_CLUSTERS_TABLE } from '../data/sqliteSchema';
 import {
   computeMarketReport,
-  ensureMarketReport,
   marketReportPages,
-  previousMonth,
   readMarketDashboardExtras,
   readMarketReports,
-  refresh2026MarketReports,
+  refreshMarketReports,
 } from './marketReport';
 import { getMarketReportPages, resetMarketReports, setMarketReports } from './marketReportSnapshot';
 import { buildSitemapFiles } from './sitemapXml';
@@ -64,7 +62,7 @@ function db(): DatabaseSync {
 afterEach(() => resetMarketReports());
 
 describe('computeMarketReport', () => {
-  it('counts the month, prints a median only for periodised groups of 5+', () => {
+  it('counts the year, prints a median only for periodised groups of 5+', () => {
     const database = db();
     seed(database, [
       ...Array.from({ length: 5 }, (_v, i) => ({
@@ -76,12 +74,15 @@ describe('computeMarketReport', () => {
       ...Array.from({ length: 4 }, () => ({ role: 'qa', salary: yearly(50_000, 60_000, 'EUR') })),
       // no period evidence: never in a median.
       { role: 'qa', salary: { from: 1, to: 2, currency: 'USD', period: 'year' } },
-      // another month: out.
-      { role: 'dev', ms: Date.UTC(2026, 10, 2), salary: yearly(1, 2) },
+      // another month of the same year: in.
+      { role: 'dev', ms: Date.UTC(2026, 10, 2) },
+      // another year: out.
+      { role: 'dev', ms: Date.UTC(2025, 10, 2), salary: yearly(1, 2) },
     ]);
-    const report = computeMarketReport(database, '2026-10', new Date('2026-11-01T03:00:00Z'));
-    expect(report.vacancies).toBe(10);
-    expect(report.sourceRecords).toBe(20);
+    const report = computeMarketReport(database, '2026', new Date('2026-11-01T03:00:00Z'));
+    expect(report.year).toBe('2026');
+    expect(report.vacancies).toBe(11);
+    expect(report.sourceRecords).toBe(22);
     expect(report.remote).toBe(2);
     expect(report.withPeriodisedRange).toBe(9);
     expect(report.salaryGroups).toEqual([
@@ -89,44 +90,63 @@ describe('computeMarketReport', () => {
     ]);
     expect(report.hiddenSalaryGroups).toBe(1);
     expect(report.topRoles).toEqual([
-      { slug: 'dev', label: 'Role dev', count: 5 },
+      { slug: 'dev', label: 'Role dev', count: 6 },
       { slug: 'qa', label: 'Role qa', count: 5 },
     ]);
   });
 
-  it('builds the previous month once and exposes it to sitemap and llms.txt', () => {
+  it('builds the current year once a day and exposes one page to sitemap and llms.txt', () => {
     const database = db();
     seed(
       database,
       Array.from({ length: 6 }, () => ({ role: 'dev' })),
     );
     const now = new Date('2026-11-01T03:00:00Z');
-    expect(previousMonth(now)).toBe('2026-10');
-    expect(ensureMarketReport(database, now)).toBe(true);
-    expect(ensureMarketReport(database, now)).toBe(false);
+    expect(refreshMarketReports(database, now)).toBe(1);
+    expect(refreshMarketReports(database, now)).toBe(0);
+    expect(refreshMarketReports(database, new Date('2026-11-02T03:00:00Z'))).toBe(1);
     const pages = marketReportPages(database);
-    expect(pages.map((page) => page.path)).toEqual(['/reports', '/reports/job-market-2026-10']);
+    expect(pages.map((page) => page.path)).toEqual(['/reports']);
+    expect(pages[0]!.title).toBe('Рынок вакансий в 2026 году');
     expect(pages.every((page) => page.description.length > 0)).toBe(true);
 
     const [staticFile] = buildSitemapFiles({ listings: [], jobs: [], extraPages: pages });
-    expect(staticFile!.xml).toContain('https://openqareer.com/reports/job-market-2026-10');
+    expect(staticFile!.xml).toContain('https://openqareer.com/reports');
+    expect(staticFile!.xml).not.toContain('/reports/job-market');
 
     setMarketReports(readMarketReports(database));
     const llms = buildLlmsTxt(undefined, getMarketReportPages());
-    expect(llms).toContain('(https://openqareer.com/reports/job-market-2026-10)');
+    expect(llms).toContain('(https://openqareer.com/reports)');
   });
 
-  it('gives no page to a month below the sample floor', () => {
+  it('drops the retired monthly rows and closes the finished year in early January', () => {
+    const database = db();
+    seed(database, [
+      ...Array.from({ length: 6 }, () => ({ role: 'dev', ms: Date.UTC(2026, 11, 20) })),
+      { role: 'dev', ms: Date.UTC(2027, 0, 2) },
+    ]);
+    refreshMarketReports(database, new Date('2026-12-31T03:00:00Z'));
+    database.exec(
+      `INSERT INTO market_reports VALUES ('2026-10', '{"month":"2026-10","vacancies":9}', '2026-11-01')`,
+    );
+    const written = refreshMarketReports(database, new Date('2027-01-03T03:00:00Z'));
+    // 2027 has one vacancy (below the floor, not published); 2026 is closed once.
+    expect(written).toBe(1);
+    expect(readMarketReports(database).map((r) => r.year)).toEqual(['2026']);
+    expect(refreshMarketReports(database, new Date('2027-01-04T03:00:00Z'))).toBe(0);
+  });
+
+  it('gives no page to a year below the sample floor', () => {
     const database = db();
     seed(
       database,
       Array.from({ length: 4 }, () => ({ role: 'dev' })),
     );
-    ensureMarketReport(database, new Date('2026-11-01T03:00:00Z'));
+    refreshMarketReports(database, new Date('2026-11-01T03:00:00Z'));
     expect(marketReportPages(database)).toEqual([]);
   });
 
-  it('refreshes qualified 2026 months and reads prepared source groups cleanly', async () => {
+  it('reads prepared source groups cleanly', async () => {
     const database = db();
     database.exec(
       `CREATE TABLE IF NOT EXISTS catalog_sources (
@@ -142,10 +162,8 @@ describe('computeMarketReport', () => {
       ...Array.from({ length: 6 }, () => ({ role: 'dev', ms: Date.UTC(2026, 8, 10) })),
       ...Array.from({ length: 6 }, () => ({ role: 'qa', ms: Date.UTC(2026, 10, 5) })),
     ]);
-    const written = refresh2026MarketReports(database, new Date('2026-11-27T08:00:00Z'));
-    expect(written).toBe(2);
-    const months = readMarketReports(database).map((r) => r.month);
-    expect(months).toEqual(['2026-11', '2026-09']);
+    expect(refreshMarketReports(database, new Date('2026-11-27T08:00:00Z'))).toBe(1);
+    expect(readMarketReports(database).map((r) => r.year)).toEqual(['2026']);
     const extras = await readMarketDashboardExtras(database, new Date('2026-11-27T08:00:00Z'));
     expect(extras?.sourcesCount).toBe(2);
     expect(extras?.activePoolVacancies).toBe(162);
