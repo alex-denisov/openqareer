@@ -1650,6 +1650,47 @@ export class MultiSourceVacancyEngine {
     return details.archived ? 'gone' : 'open';
   }
 
+  /**
+   * B817: вакансии выключенной ссылки или скрытой компании уходят из списков и
+   * кластеров — тем же путём, что снятые ссылки. Отклики кандидатов не затронуты.
+   */
+  public retireVacancies(refs: readonly { id: string; url: string }[]): number {
+    if (refs.length === 0) return 0;
+    const buried = this.pool.markExpired(
+      refs.map((ref) => ref.id),
+      new Date().toISOString(),
+    );
+    if (this.reclusterMode.mode === 'keyed') {
+      detachVacanciesByKeys(this.keyedStore(), refs);
+    } else {
+      this.handleExpiredVacancies(refs.map((ref) => ref.id));
+      this.poolChangedSinceRecluster = true;
+    }
+    return buried;
+  }
+
+  /** B817: новое название компании у источников движка — иначе следующее чтение вернёт старое. */
+  public renameSourceCompany(sourceIds: readonly string[], name: string): void {
+    for (const id of sourceIds) {
+      const source = this.sources.get(id);
+      if (source) source.name = name;
+    }
+  }
+
+  /** B817: обратное действие — записи возвращаются в пул и кластеры. */
+  public reinstateVacancies(ids: readonly string[]): number {
+    const restore = this.pool.reinstateExpired?.bind(this.pool);
+    if (!restore || ids.length === 0) return 0;
+    const restored = restore(ids);
+    if (this.reclusterMode.mode === 'keyed') {
+      const back = ids.flatMap((id) => this.pool.getVacancy(id) ?? []);
+      clusterBatchByKeys(this.keyedStore(), back.map(clusterProjectionOf));
+    } else {
+      this.poolChangedSinceRecluster = true;
+    }
+    return restored;
+  }
+
   private retireGone(id: string): void {
     const vacancy = this.pool.getVacancy(id);
     if (!vacancy) return;

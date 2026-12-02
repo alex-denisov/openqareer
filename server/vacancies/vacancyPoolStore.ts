@@ -195,6 +195,8 @@ export interface VacancyPoolStore {
    * сколько записей похоронено этим вызовом (B200 срез 2).
    */
   markExpired(vacancyIds: readonly string[], atIso: string): number;
+  /** B817: puts buried vacancies back (the admin showed a link or company again). */
+  reinstateExpired?(vacancyIds: readonly string[]): number;
   /** B642: ссылки записей этих источников, невиденных с `beforeMs`, давние первыми. */
   loadUnseenLinks?(sourceIds: readonly string[], beforeMs: number, limit: number): VacancyLink[];
   /** B642: ссылка открылась — запись считается виденной в `nowMs`. */
