@@ -71,6 +71,29 @@ test.describe('B658: «Офферы» нового кабинета', () => {
     ]);
   });
 
+  test('два оффера: решение у каждого своё и записывается отдельно', async ({ page }) => {
+    const mock = await open(page, '/app/responses/offers', 'o06');
+    const vector = page.getByRole('group', { name: 'Решение по офферу: Вектор Банк' });
+    const green = page.getByRole('group', { name: 'Решение по офферу: Гринкод' });
+    await expect(vector).toBeVisible();
+    await expect(green).toBeVisible();
+    await green.getByRole('radio', { name: 'Отказываюсь' }).check();
+    await vector.getByRole('radio', { name: 'Принимаю' }).check();
+    await expect(green.getByRole('radio', { name: 'Отказываюсь' })).toBeChecked();
+    await expect(vector.getByRole('radio', { name: 'Принимаю' })).toBeChecked();
+    expect(mock.calls).toEqual([
+      'PUT decision o-green {"decision":"declined"}',
+      'PUT decision o-vector {"decision":"accepted"}',
+    ]);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(
+      page
+        .getByRole('group', { name: 'Решение по офферу: Гринкод' })
+        .getByRole('radio', { name: 'Отказываюсь' }),
+    ).toBeChecked();
+    await expectGates(page);
+  });
+
   test('ошибка решения показана на месте, «Повторить» записывает', async ({ page }) => {
     await open(page, '/app/responses/offers', 'o06', { failDecision: 1 });
     const decide = page.getByRole('group', { name: 'Решение по офферу: Вектор Банк' });

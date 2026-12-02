@@ -113,3 +113,17 @@ export function OfferDecision({ card }: { readonly card: OfferCard }) {
     </>
   );
 }
+
+/** Решение у каждого оффера своё (макет g25: «Два оффера»); состояние каждой группы отдельное. */
+export function OfferDecisions({ cards }: { readonly cards: readonly OfferCard[] }) {
+  if (cards.length === 1) return <OfferDecision card={cards[0]} />;
+  return (
+    <div className="decide-set">
+      {cards.map((card) => (
+        <div className="decide-col" key={card.applicationId}>
+          <OfferDecision card={card} />
+        </div>
+      ))}
+    </div>
+  );
+}
