@@ -1,13 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
-import { ComposerMenu } from './ComposerMenu';
 import { fitComposerHeight } from './composerFit';
 import { Icon } from './Icon';
-import { useVoiceMode, type ComposerMode } from './useVoiceMode';
 
 /** Диктовка в поле ввода: её ведёт владелец, панель показывает состояние и зовёт начало и конец. */
 export interface ComposerDictation {
-  /** Браузер умеет распознавать речь: иначе способ «Голосом» не предлагается. */
+  /** Браузер умеет распознавать речь: иначе микрофона в поле нет. */
   readonly supported: boolean;
   readonly recording: boolean;
   /** Запись остановлена, последние слова ещё дописываются в поле. */
@@ -28,11 +26,6 @@ export interface ComposerProps {
   readonly onSubmit: (text: string) => void;
   /** Отправка ждёт; набранное остаётся в поле. */
   readonly busy?: boolean;
-  /**
-   * Запрос голосового ввода: отказ (reject) показывает «Нет доступа к микрофону».
-   * Нет `onVoice` и `dictation` — меню способов ввода не показывается.
-   */
-  readonly onVoice?: () => Promise<void>;
   /** Текст ведёт владелец (диктовка, возврат текста после сбоя); вместе с `onText`. */
   readonly text?: string;
   readonly onText?: (text: string) => void;
@@ -41,44 +34,47 @@ export interface ComposerProps {
   readonly dictation?: ComposerDictation;
 }
 
-function sendLabel(mode: ComposerMode, recording: boolean): string {
-  if (recording) return 'Остановить диктовку';
-  return mode === 'voice' ? 'Надиктовать' : 'Отправить';
-}
-
 interface SendButtonProps {
-  readonly mode: ComposerMode;
   readonly busy: boolean;
-  readonly recording: boolean;
   readonly off: boolean;
 }
 
-function SendButton({ mode, busy, recording, off }: SendButtonProps) {
+function SendButton({ busy, off }: SendButtonProps) {
   return (
     <button
-      className={recording ? 'cmp-send is-rec' : 'cmp-send'}
+      className="cmp-send"
       type="submit"
-      aria-label={sendLabel(mode, recording)}
-      aria-pressed={recording ? true : undefined}
+      aria-label="Отправить"
       aria-busy={busy || undefined}
       disabled={off}
     >
       <span className="cmp-dot">
         <Icon name="send" className="cmp-i-send" />
-        <Icon name="mic" className="cmp-i-mic" />
       </span>
     </button>
   );
 }
 
-/** Закрытый ввод: способ ввода виден, но недоступен. */
-function ModeOff() {
+interface MicButtonProps {
+  readonly dictation: ComposerDictation;
+  readonly text: string;
+  readonly off: boolean;
+}
+
+/** Микрофон внутри поля, справа у нижнего края: начинает и останавливает диктовку. */
+function MicButton({ dictation, text, off }: MicButtonProps) {
+  const { recording, settling } = dictation;
   return (
-    <span className="cmp-mode">
-      <button className="cmp-caret" type="button" aria-label="Способ ввода: текстом" disabled>
-        <Icon name="down" />
-      </button>
-    </span>
+    <button
+      className={recording ? 'cmp-mic is-rec' : 'cmp-mic'}
+      type="button"
+      aria-label={recording ? 'Остановить диктовку' : 'Надиктовать'}
+      aria-pressed={recording}
+      disabled={off || settling}
+      onClick={() => (recording ? dictation.stop() : dictation.start(text))}
+    >
+      <Icon name="mic" />
+    </button>
   );
 }
 
@@ -109,7 +105,7 @@ function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, send: () => vo
   send();
 }
 
-/** Текст поля: свой или владельца; высота поля идёт за текстом (до 13 строк). */
+/** Текст поля: свой или владельца; высота поля идёт за текстом (до 7 строк). */
 function useComposerText(text: string | undefined, onText: ((text: string) => void) | undefined) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [own, setOwn] = useState('');
@@ -120,19 +116,26 @@ function useComposerText(text: string | undefined, onText: ((text: string) => vo
   return { area, value, setValue: text === undefined ? setOwn : (onText ?? setOwn) };
 }
 
-/** Способ ввода: при диктовке его ведёт панель, без неё — запрос `onVoice`. */
-function useComposerMode(onVoice: ComposerProps['onVoice'], dictation?: ComposerDictation) {
-  const asked = useVoiceMode(onVoice);
-  const [picked, setPicked] = useState<ComposerMode>('text');
-  if (!dictation) return { ...asked, hasMenu: Boolean(onVoice) };
-  // Сбой диктовки возвращает к тексту.
-  if (dictation.denied && picked === 'voice') setPicked('text');
-  const choose = (next: ComposerMode) => {
-    if (dictation.recording) dictation.stop();
-    setPicked(next);
+/**
+ * Обводка поля только при переходе с клавиатуры: мышь и касание её не включают (решение владельца 02.12).
+ * Текстовое поле всегда подходит под `:focus-visible`, поэтому способ фокуса ведём сами.
+ */
+function useKeyboardRing() {
+  const pointer = useRef(false);
+  const [ring, setRing] = useState(false);
+  return {
+    ring,
+    handlers: {
+      onPointerDown: () => {
+        pointer.current = true;
+      },
+      onFocus: () => setRing(!pointer.current),
+      onBlur: () => {
+        pointer.current = false;
+        setRing(false);
+      },
+    },
   };
-  const record = () => undefined;
-  return { mode: picked, denied: dictation.denied, choose, record, hasMenu: dictation.supported };
 }
 
 function formClass(hasText: boolean, off: boolean): string {
@@ -142,14 +145,14 @@ function formClass(hasText: boolean, off: boolean): string {
 }
 
 /**
- * Панель ввода (макет K1): текст или голос, закрытый ввод со строкой над полем (K3),
- * состояние записи (K1b), «Нет доступа к микрофону» (K3b).
+ * Панель ввода (макет K1): поле от одной до семи строк с микрофоном внутри, отправка снаружи,
+ * закрытый ввод со строкой над полем (K3), запись (K1b), «Нет доступа к микрофону» (K3b).
  */
 export function Composer(props: ComposerProps) {
-  const { label, placeholder, onSubmit, busy = false, onVoice, closed, dictation } = props;
+  const { label, placeholder, onSubmit, busy = false, closed, dictation } = props;
   const id = useId();
   const { area, value, setValue } = useComposerText(props.text, props.onText);
-  const { mode, denied, choose, record, hasMenu } = useComposerMode(onVoice, dictation);
+  const { ring, handlers } = useKeyboardRing();
   const off = closed !== undefined && closed !== null && closed !== false;
   const recording = dictation?.recording ?? false;
 
@@ -158,15 +161,13 @@ export function Composer(props: ComposerProps) {
     if (off || dictation?.settling) return;
     if (recording) return dictation?.stop();
     const text = value.trim();
-    if (busy) return;
-    if (mode === 'voice' && !text) return dictation ? dictation.start(value) : record();
-    if (!text) return;
+    if (busy || !text) return;
     onSubmit(text);
     setValue('');
   }
 
   return (
-    <form className={formClass(Boolean(value), off)} data-mode={mode} onSubmit={send}>
+    <form className={formClass(Boolean(value), off)} onSubmit={send}>
       {off ? (
         <p className="cmp-line" role="status">
           {closed}
@@ -176,24 +177,23 @@ export function Composer(props: ComposerProps) {
         {label}
       </label>
       <div className="cmp-row">
-        <textarea
-          ref={area}
-          className="cmp-in"
-          id={id}
-          rows={1}
-          placeholder={placeholder}
-          value={value}
-          disabled={off}
-          onChange={(event) => setValue(event.target.value)}
-          onKeyDown={(event) => submitOnEnter(event, send)}
-        />
-        <SendButton mode={mode} busy={busy} recording={recording} off={off} />
-        {hasMenu && !off ? (
-          <ComposerMenu id={`${id}-menu`} mode={mode} onChoose={(next) => void choose(next)} />
-        ) : null}
-        {hasMenu && off ? <ModeOff /> : null}
+        <div className={ring ? 'cmp-field is-ring' : 'cmp-field'} {...handlers}>
+          <textarea
+            ref={area}
+            className="cmp-in"
+            id={id}
+            rows={1}
+            placeholder={placeholder}
+            value={value}
+            disabled={off}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => submitOnEnter(event, send)}
+          />
+          {dictation?.supported ? <MicButton dictation={dictation} text={value} off={off} /> : null}
+        </div>
+        <SendButton busy={busy} off={off} />
       </div>
-      <VoiceToast denied={denied} notice={dictation?.notice} />
+      <VoiceToast denied={dictation?.denied ?? false} notice={dictation?.notice} />
     </form>
   );
 }

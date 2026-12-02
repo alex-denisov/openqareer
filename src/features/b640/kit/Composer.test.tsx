@@ -35,14 +35,14 @@ describe('Composer', () => {
       />,
     );
     const form = view.container.querySelector('form.compose.cmp') as HTMLFormElement;
-    expect(form.dataset.mode).toBe('text');
     const area = form.querySelector('textarea.cmp-in') as HTMLTextAreaElement;
     expect(form.querySelector('label.vh')?.getAttribute('for')).toBe(area.id);
     expect(area.placeholder).toBe('Спросите своими словами');
     expect(form.querySelector('button.cmp-send[type=submit]')?.getAttribute('aria-label')).toBe(
       'Отправить',
     );
-    expect(form.querySelector('.cmp-mode')).toBeNull();
+    expect(form.querySelector('.cmp-field > textarea.cmp-in')).not.toBeNull();
+    expect(form.querySelector('.cmp-mic, .cmp-caret, .cmp-menu')).toBeNull();
   });
   it('has-text появляется с текстом', () => {
     view = mount(<Composer label="Вопрос" placeholder="…" onSubmit={() => undefined} />);
@@ -67,38 +67,6 @@ describe('Composer', () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(view.container.querySelector('.cmp-send')?.getAttribute('aria-busy')).toBe('true');
   });
-  it('меню способов ввода и отказ микрофона', async () => {
-    const onVoice = vi.fn(() => Promise.reject(new Error('denied')));
-    view = mount(
-      <Composer label="Вопрос" placeholder="…" onSubmit={() => undefined} onVoice={onVoice} />,
-    );
-    const caret = view.container.querySelector('.cmp-caret') as HTMLElement;
-    expect(caret.getAttribute('aria-expanded')).toBe('false');
-    click(caret);
-    expect(caret.getAttribute('aria-expanded')).toBe('true');
-    const items = view.container.querySelectorAll('.cmp-menu [role=menuitemradio]');
-    expect(Array.from(items).map((i) => i.textContent)).toEqual(['Текстом', 'Голосом']);
-    await act(async () => (items[1] as HTMLElement).click());
-    expect(view.container.querySelector('.cmp-toast')?.textContent).toBe('Нет доступа к микрофону');
-    expect(view.container.querySelector('form')?.dataset.mode).toBe('text');
-  });
-  it('голос доступен: режим меняется', async () => {
-    view = mount(
-      <Composer
-        label="Вопрос"
-        placeholder="…"
-        onSubmit={() => undefined}
-        onVoice={() => Promise.resolve()}
-      />,
-    );
-    click(view.container.querySelector('.cmp-caret'));
-    const items = view.container.querySelectorAll('.cmp-menu [role=menuitemradio]');
-    await act(async () => (items[1] as HTMLElement).click());
-    expect(view.container.querySelector('form')?.dataset.mode).toBe('voice');
-    expect(view.container.querySelector('.cmp-send')?.getAttribute('aria-label')).toBe(
-      'Надиктовать',
-    );
-  });
   it('закрытый ввод: строка сверху, поле и отправка недоступны', () => {
     const onSubmit = vi.fn();
     view = mount(
@@ -116,7 +84,7 @@ describe('Composer', () => {
     );
     expect((form.querySelector('textarea') as HTMLTextAreaElement).disabled).toBe(true);
     expect((form.querySelector('.cmp-send') as HTMLButtonElement).disabled).toBe(true);
-    expect((form.querySelector('.cmp-caret') as HTMLButtonElement).disabled).toBe(true);
+    expect((form.querySelector('.cmp-mic') as HTMLButtonElement).disabled).toBe(true);
     act(() => form.requestSubmit());
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -135,7 +103,7 @@ describe('Composer', () => {
     expect(onSubmit).toHaveBeenCalledWith('Готово');
     expect(onText).toHaveBeenLastCalledWith('');
   });
-  it('диктовка: пустое поле начинает запись, запись останавливается той же кнопкой', async () => {
+  it('микрофон внутри поля: начинает запись с текущим текстом, той же кнопкой останавливает', () => {
     const start = vi.fn();
     const stop = vi.fn();
     const onSubmit = vi.fn();
@@ -144,31 +112,45 @@ describe('Composer', () => {
         label="Вопрос"
         placeholder="…"
         onSubmit={onSubmit}
+        text="Вёл сам"
+        onText={() => undefined}
         dictation={{ ...idle, supported: true, recording, start, stop }}
       />
     );
     view = mount(render(false));
-    click(view.container.querySelector('.cmp-caret'));
-    await act(async () =>
-      (view?.container.querySelectorAll('.cmp-menu [role=menuitemradio]')[1] as HTMLElement).click(),
-    );
-    expect(view.container.querySelector('form')?.dataset.mode).toBe('voice');
-    click(view.container.querySelector('.cmp-send'));
-    expect(start).toHaveBeenCalledWith('');
+    const mic = view.container.querySelector('.cmp-field > .cmp-mic') as HTMLButtonElement;
+    expect(mic.getAttribute('aria-label')).toBe('Надиктовать');
+    expect(mic.type).toBe('button');
+    click(mic);
+    expect(start).toHaveBeenCalledWith('Вёл сам');
     view.unmount();
     view = mount(render(true));
-    const send = view.container.querySelector('.cmp-send.is-rec') as HTMLElement;
-    expect(send.getAttribute('aria-label')).toBe('Остановить диктовку');
-    expect(send.getAttribute('aria-pressed')).toBe('true');
-    click(send);
+    const rec = view.container.querySelector('.cmp-mic.is-rec') as HTMLButtonElement;
+    expect(rec.getAttribute('aria-label')).toBe('Остановить диктовку');
+    expect(rec.getAttribute('aria-pressed')).toBe('true');
+    click(rec);
     expect(stop).toHaveBeenCalled();
     expect(onSubmit).not.toHaveBeenCalled();
+    // «Отправить» снаружи поля и не меняется при записи.
+    const send = view.container.querySelector('.cmp-row > .cmp-send') as HTMLElement;
+    expect(send.getAttribute('aria-label')).toBe('Отправить');
   });
-  it('диктовка: способа «Голосом» нет, если браузер не умеет; отказ показывает строку', () => {
+  it('запись дописывает последние слова: микрофон недоступен', () => {
+    view = mount(
+      <Composer
+        label="Вопрос"
+        placeholder="…"
+        onSubmit={() => undefined}
+        dictation={{ ...idle, supported: true, settling: true }}
+      />,
+    );
+    expect((view.container.querySelector('.cmp-mic') as HTMLButtonElement).disabled).toBe(true);
+  });
+  it('диктовки нет, если браузер не умеет; отказ показывает строку', () => {
     view = mount(
       <Composer label="Вопрос" placeholder="…" onSubmit={() => undefined} dictation={idle} />,
     );
-    expect(view.container.querySelector('.cmp-mode')).toBeNull();
+    expect(view.container.querySelector('.cmp-mic')).toBeNull();
     view.unmount();
     view = mount(
       <Composer
@@ -179,5 +161,18 @@ describe('Composer', () => {
       />,
     );
     expect(view.container.querySelector('.cmp-toast')?.textContent).toBe('Нет доступа к микрофону');
+  });
+  it('обводка поля только с клавиатуры: касание и мышь её не включают', () => {
+    view = mount(<Composer label="Вопрос" placeholder="…" onSubmit={() => undefined} />);
+    const field = view.container.querySelector('.cmp-field') as HTMLElement;
+    const area = field.querySelector('textarea') as HTMLTextAreaElement;
+    const focus = () => act(() => area.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
+    const blur = () => act(() => area.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    act(() => area.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    focus();
+    expect(field.classList.contains('is-ring')).toBe(false);
+    blur();
+    focus();
+    expect(field.classList.contains('is-ring')).toBe(true);
   });
 });
