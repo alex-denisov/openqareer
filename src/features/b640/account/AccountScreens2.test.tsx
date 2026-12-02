@@ -701,7 +701,7 @@ describe('t01 «Тарифы»', () => {
     api.getSummary.mockResolvedValue(free);
     const root = await open(<TariffsScreen node={node('t01')} />);
     const tiers = [...root.querySelectorAll('.tiers > article.tier')];
-    expect(tiers.map((tier) => [tier.getAttribute('data-t'), n(tier.querySelector('.price')?.textContent)])).toEqual([
+    expect(tiers.map((tier) => [n(tier.querySelector('h3')?.firstChild?.textContent), n(tier.querySelector('.price')?.textContent)])).toEqual([
       ['Free', '0 ₽'],
       ['Standard', '3 990 ₽ в месяц'],
       ['Pro', '9 900 ₽ в месяц'],
@@ -715,7 +715,7 @@ describe('t01 «Тарифы»', () => {
     expect(tiers[3].querySelector('a.btn')?.getAttribute('href')).toBe('/app/account/billing?pay=max');
     expect(tiers[0].querySelector('a.btn')).toBeNull();
     expect(n(tiers[2].querySelector('li b')?.textContent)).toBe('500 · часть — автоотклики');
-    expect((root.querySelector('#tr-Standard') as HTMLInputElement).checked).toBe(true);
+    expect((root.querySelector('#tr-basic') as HTMLInputElement).checked).toBe(true);
     expect(root.textContent).not.toMatch(/Executive|на сутки|под ключ/iu);
   });
 
