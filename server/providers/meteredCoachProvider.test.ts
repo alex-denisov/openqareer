@@ -3,6 +3,8 @@ import type { CoachTurnInput } from '../domain/coach';
 import { CoachProviderError, type CoachProvider, type CoachProviderResult } from './coachProvider';
 import { MeteredCoachProvider, type CoachCallRecord } from './meteredCoachProvider';
 
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 const input: CoachTurnInput = {
   candidateReference: 'candidate-test-001',
   dataClass: 'personal',
@@ -40,6 +42,8 @@ describe('MeteredCoachProvider (B-H0)', () => {
     });
 
     expect(result).toBe(answer);
+    expect(rows).toHaveLength(0);
+    await settle();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       role: 'career_strategist',
@@ -69,6 +73,7 @@ describe('MeteredCoachProvider (B-H0)', () => {
     const provider = new MeteredCoachProvider({ inner, sink: (row) => rows.push(row) });
 
     await expect(provider.createTurn(input, 'key-2')).rejects.toBeInstanceOf(CoachProviderError);
+    await settle();
     expect(rows[0]).toMatchObject({ outcome: 'provider_output_invalid', split: null });
   });
 
@@ -80,5 +85,69 @@ describe('MeteredCoachProvider (B-H0)', () => {
       },
     });
     await expect(provider.createTurn(input, 'key-3')).resolves.toBe(answer);
+    await settle();
+  });
+
+  it('counts the contract block only when the answering stage put it in the input', async () => {
+    const rows: CoachCallRecord[] = [];
+    const shaped = (contractInInput: boolean) =>
+      new MeteredCoachProvider({
+        inner: {
+          createTurn: async () =>
+            ({
+              ...answer,
+              requestShape: { contractInInput, schemaName: 'career_coach_turn' },
+            }) as CoachProviderResult,
+        },
+        sink: (row) => rows.push(row),
+      });
+    await shaped(true).createTurn(input, 'key-4');
+    await shaped(false).createTurn(input, 'key-5');
+    await settle();
+
+    expect(rows[0]!.schemaInInput).toBe(true);
+    expect(rows[0]!.blocks.outputContract).toBeGreaterThan(1_000);
+    expect(rows[1]!.schemaInInput).toBe(false);
+    expect(rows[1]!.blocks.outputContract).toBeUndefined();
+    expect(rows[0]!.estimatedTokens - rows[1]!.estimatedTokens).toBe(
+      rows[0]!.blocks.outputContract,
+    );
+  });
+
+  it('keeps the result of every stage of the queue, for a success and for a refusal', async () => {
+    const rows: CoachCallRecord[] = [];
+    const attempts = [
+      { provider: 'openrouter', model: 'a', status: 'failed', code: 'provider_output_invalid' },
+      { provider: 'openrouter', model: 'b', status: 'succeeded' },
+    ] as const;
+    const ok = new MeteredCoachProvider({
+      inner: {
+        createTurn: async () =>
+          ({
+            ...answer,
+            routing: { fallbackUsed: true, attempts: [...attempts] },
+          }) as CoachProviderResult,
+      },
+      sink: (row) => rows.push(row),
+    });
+    const refused = new MeteredCoachProvider({
+      inner: {
+        createTurn: async () => {
+          throw new CoachProviderError('provider_output_invalid', 502, true, undefined, undefined, [
+            ...attempts,
+          ]);
+        },
+      },
+      sink: (row) => rows.push(row),
+    });
+    await ok.createTurn(input, 'key-6');
+    await refused.createTurn(input, 'key-7').catch(() => undefined);
+    await settle();
+
+    expect(rows[0]!.attempts).toEqual([
+      { provider: 'openrouter', model: 'a', status: 'failed', code: 'provider_output_invalid' },
+      { provider: 'openrouter', model: 'b', status: 'succeeded', code: null },
+    ]);
+    expect(rows[1]!.attempts).toHaveLength(2);
   });
 });

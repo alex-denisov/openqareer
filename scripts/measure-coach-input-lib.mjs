@@ -88,6 +88,23 @@ const phaseStats = (calls) =>
     })
     .sort((a, b) => b.turns - a.turns);
 
+/** Ступени очереди из `attempts_json`: сколько раз ступень пробовали и чем кончилось. */
+const stageStats = (calls) => {
+  const stages = new Map();
+  for (const call of calls) {
+    for (const attempt of call.attempts_json ? JSON.parse(call.attempts_json) : []) {
+      const key = `${attempt.provider}/${attempt.model ?? '?'}`;
+      const stat = stages.get(key) ?? { stage: key, tried: 0, succeeded: 0, invalid: 0 };
+      if (attempt.status === 'skipped') continue;
+      stat.tried += 1;
+      if (attempt.status === 'succeeded') stat.succeeded += 1;
+      if (attempt.code === 'provider_output_invalid') stat.invalid += 1;
+      stages.set(key, stat);
+    }
+  }
+  return [...stages.values()].sort((a, b) => b.tried - a.tried);
+};
+
 const known = (rows, field) => rows.filter((row) => row[field] !== null).map((row) => row[field]);
 
 const roleStats = (ok) =>
@@ -124,6 +141,7 @@ export function summarizeJournal(rows, limit = 200) {
     byRole: roleStats(ok),
     cacheShare: share(ok, 'cached_input_tokens', 'input_tokens'),
     reasoningShare: share(ok, 'reasoning_tokens', 'output_tokens'),
+    byStage: stageStats(calls),
     // Real prompt tokens per estimated token (the estimate is UTF-8 bytes / 4).
     realPerEstimated: estimated ? sum(withUsage.map((row) => row.input_tokens)) / estimated : null,
   };
@@ -162,6 +180,10 @@ const journalTables = (journal) => [
   '| Роль | Вызовов | Вход, среднее | Выход, среднее |',
   '|---|---:|---:|---:|',
   ...journal.byRole.map((r) => `| ${r.role} | ${r.calls} | ${r.inputMean} | ${r.outputMean} |`),
+  '',
+  '| Ступень | Попыток | Принято | provider_output_invalid |',
+  '|---|---:|---:|---:|',
+  ...journal.byStage.map((r) => `| ${r.stage} | ${r.tried} | ${r.succeeded} | ${r.invalid} |`),
   '',
   `Доля кэша во входе: ${pct(journal.cacheShare)}. Доля рассуждения в выходе: ${pct(journal.reasoningShare)}. Реальных токенов на оценку «байты/4»: ${journal.realPerEstimated === null ? 'нет данных' : journal.realPerEstimated.toFixed(2)}.`,
   '',

@@ -32,7 +32,8 @@ const journalRows = hasTable('coach_call_metrics')
   ? db
       .prepare(
         `SELECT turn_key, created_at, role, split, phase, outcome, blocks_json, estimated_tokens,
-                input_tokens, output_tokens, cached_input_tokens, reasoning_tokens
+                input_tokens, output_tokens, cached_input_tokens, reasoning_tokens,
+                attempts_json, schema_in_input
          FROM coach_call_metrics WHERE created_at >= datetime('now','-30 days')`,
       )
       .all()

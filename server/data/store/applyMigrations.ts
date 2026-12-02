@@ -41,6 +41,7 @@ import {
 import { RESUME_VERSION_MIGRATION } from '../resumeVersionSchema';
 import { PROFILE_REVISION_EXPERIENCE_LINKS_MIGRATION } from '../profileRevisionSchema';
 import { MIGRATION_40 } from '../consultantHistorySchema';
+import { MIGRATION_COACH_CALL_METRICS } from '../coachCallMetricsSchema';
 import { MIGRATION_BILLING } from '../../billing/billingSchema';
 import { MIGRATION_PRO_TRIAL } from '../../billing/proTrialSchema';
 import { MIGRATION_TARIFF_QUOTAS } from '../../billing/tariffQuotaSchema';
@@ -115,6 +116,8 @@ export const MIGRATIONS = [
   MIGRATION_INTERVIEW_DESIGN_SCHEMA,
   // B750: только новая таблица задачи System Design по отклику.
   MIGRATION_INTERVIEW_DESIGN_TASK,
+  // B-H0: только новая таблица журнала состава входа консультанта.
+  MIGRATION_COACH_CALL_METRICS,
 ] as const;
 
 export function applyMigrations(

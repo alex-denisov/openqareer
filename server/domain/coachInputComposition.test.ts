@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CoachTurnInput } from './coach';
-import { coachInputComposition } from './coachInputComposition';
+import { coachInputComposition, compositionOfSerializedInput } from './coachInputComposition';
 import { serializeCoachInput } from './coachInputSerialization';
 
 const input: CoachTurnInput = {
@@ -42,5 +42,61 @@ describe('coachInputComposition (B-H0)', () => {
     expect(json).not.toContain('руководства');
     expect(json).not.toContain('черновик');
     expect(json).not.toContain('candidate-test-001');
+  });
+
+  it('drops the contract block when the stage does not send the contract in the input', () => {
+    const withContract = coachInputComposition(input);
+    const without = coachInputComposition(input, { outputContract: false });
+    expect(without.blocks.outputContract).toBeUndefined();
+    expect(withContract.estimatedTokens - without.estimatedTokens).toBe(
+      withContract.blocks.outputContract,
+    );
+  });
+
+  it('knows every key of a full input: nothing falls into the unknown block', () => {
+    const full = {
+      ...input,
+      activeRole: 'career_strategist',
+      internalPurpose: 'structured-stage',
+      careerContext: { roles: [] },
+      rejectedProposals: ['x'],
+      priorRoleContributions: [
+        { role: 'career_expert', summary: 's', evidenceRefs: [], unknowns: [] },
+      ],
+      marketObservations: [],
+      correctionCards: [{ place: 'p', from: 'a', to: 'b' }],
+      resumeEditCard: { place: 'p' },
+      knowledgeContext: {
+        confirmedFacts: [],
+        documents: [],
+        openQuestions: [],
+        consultantHistory: {
+          summaries: [],
+          messageSnippets: [{ conversationId: 'c', role: 'user', excerpt: 'e' }],
+        },
+      },
+    } as unknown as CoachTurnInput;
+    const keys = Object.keys(JSON.parse(serializeCoachInput(full)) as object);
+
+    const composition = coachInputComposition(full);
+    expect(composition.unknownKeys).toEqual([]);
+    expect(composition.blocks.unknown).toBeUndefined();
+    expect(keys.length).toBeGreaterThan(14);
+  });
+
+  it('puts a key it does not know into the unknown block, counted by name', () => {
+    const composition = compositionOfSerializedInput(
+      { phase: 'x', brandNewBlock: 'y'.repeat(400) },
+      0,
+    );
+    expect(composition.unknownKeys).toEqual(['brandNewBlock']);
+    expect(composition.blocks.unknown).toBeGreaterThanOrEqual(100);
+    expect(composition.blocks.turnTail).toBeLessThan(10);
+  });
+
+  it('maps the running dialog summary key of the summary branch', () => {
+    const composition = compositionOfSerializedInput({ earlierDialogSummary: 'сводка' }, 0);
+    expect(composition.unknownKeys).toEqual([]);
+    expect(composition.blocks.dialogSummary).toBeGreaterThan(0);
   });
 });

@@ -22,6 +22,11 @@ export interface CoachProviderResult {
   model: string;
   responseId: string;
   usage: ProviderUsage;
+  /**
+   * Что ответившая ступень реально отправила модели: схема ответа во входе или только как
+   * структурный вывод, и какая именно (B-H1/H2). Без поля — схема была во входе, полная.
+   */
+  requestShape?: { contractInInput: boolean; schemaName: string };
   routing?: {
     fallbackUsed: boolean;
     attempts: Array<{
