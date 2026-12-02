@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { SealedText } from './sealedText';
+import { addLateColumns } from './sqliteLateColumn';
 
 /** The exact request a fit call sends: the cache is keyed by these bytes and nothing else. */
 export interface FitModelRequest {
@@ -34,12 +35,13 @@ export class VacancyFitAnswerCache {
     );
     CREATE INDEX IF NOT EXISTS vacancy_fit_answers_candidate ON vacancy_fit_answers(candidate_key);
     CREATE INDEX IF NOT EXISTS vacancy_fit_answers_vacancy ON vacancy_fit_answers(vacancy_key);`);
-    // 02.12: additive and idempotent; rows written before have no lineage and are never reused after an edit.
-    const columns = new Set((database.prepare('PRAGMA table_info(vacancy_fit_answers)').all() as { name: string }[]).map((column) => column.name));
-    if (!columns.has('head_key')) database.exec('ALTER TABLE vacancy_fit_answers ADD COLUMN head_key TEXT');
-    if (!columns.has('facts_cipher')) database.exec('ALTER TABLE vacancy_fit_answers ADD COLUMN facts_cipher TEXT');
-    database.exec('CREATE INDEX IF NOT EXISTS vacancy_fit_answers_head ON vacancy_fit_answers(vacancy_key, head_key)');
+    // 02.12: additive, idempotent and race-safe (server and worker open the store together). No new
+    // index: a vacancy has a few rows, the vacancy_key index already finds them.
+    addLateColumns(database, 'vacancy_fit_answers', [['head_key', 'TEXT'], ['facts_cipher', 'TEXT']]);
   }
+
+  /** Lineages that could not be read since start: the pair was asked again instead (02.12). */
+  unreadableLineages = 0;
 
   private headKey(candidateId: string, question: string): string {
     return this.sealedText.indexToken(`vacancy-fit-answer-question:${candidateId}`, question);
@@ -57,6 +59,7 @@ export class VacancyFitAnswerCache {
         facts: JSON.parse(this.sealedText.open(row.facts_cipher, `vacancy-fit-facts:${row.answer_key}`)) as Record<string, string>,
       };
     } catch {
+      this.unreadableLineages += 1;
       return undefined;
     }
   }
@@ -98,6 +101,9 @@ export class VacancyFitAnswerCache {
 
   put(candidateId: string, vacancyId: string, request: FitModelRequest, answer: string, now = new Date().toISOString(), lineage?: FitAnswerLineage): void {
     const key = this.answerKey(candidateId, request);
+    // One row per (vacancy, question): the newer answer replaces the older ones, so storage does not
+    // grow with every profile edit (02.12).
+    if (lineage) this.database.prepare('DELETE FROM vacancy_fit_answers WHERE vacancy_key=? AND head_key=? AND answer_key<>?').run(this.vacancyKey(candidateId, vacancyId), this.headKey(candidateId, lineage.question), key);
     this.database
       .prepare(`INSERT INTO vacancy_fit_answers(answer_key,candidate_key,vacancy_key,answer_cipher,updated_at,head_key,facts_cipher) VALUES(?,?,?,?,?,?,?)
         ON CONFLICT(answer_key) DO UPDATE SET answer_cipher=excluded.answer_cipher,updated_at=excluded.updated_at,head_key=excluded.head_key,facts_cipher=excluded.facts_cipher`)

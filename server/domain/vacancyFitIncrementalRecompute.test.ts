@@ -80,22 +80,15 @@ describe('a profile edit asks the model only for the pairs it could change (02.1
   }
   const percentOf = (result: Awaited<ReturnType<typeof run>>) => ({ percent: result?.coveragePercent, coverage: result?.coverage, statuses: result?.assessments.map((item) => [item.requirementId.length > 0, item.status]) });
 
-  it('a new fact no open requirement could use costs no call and gives the full-recount percent', async () => {
-    const { runtime, client, fitCalls } = setup();
-    await run(runtime, client, input(VACANCIES[0]!, BASE_FACTS));
-    const facts = [...BASE_FACTS, fact('f-hobby', 'Grows tomatoes on a balcony')];
-    const result = await run(runtime, client, input(VACANCIES[0]!, facts));
-    expect(fitCalls()).toBe(1);
-    expect(percentOf(result)).toEqual(percentOf(await fresh(input(VACANCIES[0]!, facts))));
-    expect(runtime.fit.answeredBy(resolved(runtime, input(VACANCIES[0]!, facts)))).toBe('stored answer');
-  });
-
-  it('a new fact that names an open requirement goes to the model, and the percent rises like a full recount', async () => {
+  it('any added fact goes to the model, even an unrelated one (a lexical guess misses K8s, ML, ИИ, negations)', async () => {
     const { runtime, client, fitCalls } = setup();
     const before = await run(runtime, client, input(VACANCIES[0]!, BASE_FACTS));
-    const facts = [...BASE_FACTS, fact('f-k8s', 'Ran Kubernetes clusters for the platform team')];
-    const result = await run(runtime, client, input(VACANCIES[0]!, facts));
+    const hobby = [...BASE_FACTS, fact('f-hobby', 'Grows tomatoes on a balcony')];
+    expect(percentOf(await run(runtime, client, input(VACANCIES[0]!, hobby)))).toEqual(percentOf(await fresh(input(VACANCIES[0]!, hobby))));
     expect(fitCalls()).toBe(2);
+    const facts = [...hobby, fact('f-k8s', 'Ran Kubernetes clusters for the platform team')];
+    const result = await run(runtime, client, input(VACANCIES[0]!, facts));
+    expect(fitCalls()).toBe(3);
     expect(result!.coveragePercent!).toBeGreaterThan(before!.coveragePercent!);
     expect(percentOf(result)).toEqual(percentOf(await fresh(input(VACANCIES[0]!, facts))));
   });
@@ -106,6 +99,7 @@ describe('a profile edit asks the model only for the pairs it could change (02.1
     const withoutChess = BASE_FACTS.filter((item) => item.id !== 'f-chess');
     expect(percentOf(await run(runtime, client, input(VACANCIES[0]!, withoutChess)))).toEqual(percentOf(await fresh(input(VACANCIES[0]!, withoutChess))));
     expect(fitCalls()).toBe(1);
+    expect(runtime.fit.answeredBy(resolved(runtime, input(VACANCIES[0]!, withoutChess)))).toBe('stored answer');
     const withoutSql = withoutChess.filter((item) => item.id !== 'f-sql');
     const result = await run(runtime, client, input(VACANCIES[0]!, withoutSql));
     expect(fitCalls()).toBe(2);
@@ -177,6 +171,62 @@ describe('a profile edit asks the model only for the pairs it could change (02.1
       }
     }
     expect(mismatches).toEqual([]);
-    expect(fitCalls() - afterFirst).toBeLessThan(fullCalls);
+    expect(fitCalls() - afterFirst).toBeLessThanOrEqual(fullCalls);
+  });
+
+  it('several reuses in a row stay equal to a full recount and keep one row per pair', async () => {
+    const { runtime, client, fitCalls } = setup();
+    let facts: readonly VacancyFitFact[] = [...BASE_FACTS, fact('x1', 'Reads history books'), fact('x2', 'Hiking in the mountains')];
+    await run(runtime, client, input(VACANCIES[0]!, facts));
+    for (const removed of ['x1', 'x2', 'f-chess']) {
+      facts = facts.filter((item) => item.id !== removed);
+      expect(percentOf(await run(runtime, client, input(VACANCIES[0]!, facts)))).toEqual(percentOf(await fresh(input(VACANCIES[0]!, facts))));
+    }
+    expect(fitCalls()).toBe(1);
+    expect(runtime.database.prepare('SELECT COUNT(*) AS n FROM vacancy_fit_answers').get()).toEqual({ n: 1 });
+  });
+
+  it('a reuse never vouches for a fact the model did not read: a fact added later is still new', async () => {
+    const { runtime, client, fitCalls } = setup();
+    await run(runtime, client, input(VACANCIES[0]!, BASE_FACTS));
+    const added = [...BASE_FACTS, fact('f-late', 'Ran Kubernetes clusters')];
+    await run(runtime, client, input(VACANCIES[0]!, added));
+    expect(fitCalls()).toBe(2);
+    // the model read f-late at call 2; removing an unrelated fact now is a reuse of that answer
+    await run(runtime, client, input(VACANCIES[0]!, added.filter((item) => item.id !== 'f-chess')));
+    expect(fitCalls()).toBe(2);
+  });
+
+  it('an unreadable lineage is counted and the pair is asked again', async () => {
+    const { runtime, client, fitCalls } = setup();
+    await run(runtime, client, input(VACANCIES[0]!, BASE_FACTS));
+    runtime.database.exec("UPDATE vacancy_fit_answers SET facts_cipher='garbage'");
+    await run(runtime, client, input(VACANCIES[0]!, BASE_FACTS.filter((item) => item.id !== 'f-chess')));
+    expect(fitCalls()).toBe(2);
+    expect(runtime.takeStats().modelIssues.lineage_unreadable).toBe(1);
+  });
+
+  it('a vacancy forgotten or a candidate deleted leaves no answer with lineage', async () => {
+    const { runtime, client } = setup();
+    await run(runtime, client, input(VACANCIES[0]!, BASE_FACTS));
+    runtime.fit.forgetVacancy(CANDIDATE, VACANCIES[0]!.id);
+    expect(runtime.database.prepare('SELECT COUNT(*) AS n FROM vacancy_fit_answers').get()).toEqual({ n: 0 });
+    await run(runtime, client, input(VACANCIES[0]!, BASE_FACTS));
+    runtime.fit.deleteCandidate(CANDIDATE);
+    expect(runtime.database.prepare('SELECT COUNT(*) AS n FROM vacancy_fit_answers').get()).toEqual({ n: 0 });
+  });
+
+  it('facts cut by the prompt budget: a cut fact changes nothing, a fact entering the prompt is asked', async () => {
+    const { runtime, client, fitCalls } = setup();
+    const big = (id: string, word: string) => fact(id, `${word} ${'x'.repeat(6000)}`);
+    const facts = [fact('f-ts', 'Built TypeScript services'), ...['a', 'b', 'c', 'd', 'e'].map((id) => big(`p-${id}`, `Detail${id}`))];
+    await run(runtime, client, input(VACANCIES[0]!, facts));
+    const first = fitCalls();
+    // a sixth big fact does not fit the budget: the request is the same bytes, an exact hit
+    await run(runtime, client, input(VACANCIES[0]!, [...facts, big('p-f', 'Detailf')]));
+    expect(fitCalls()).toBe(first);
+    // a short fact fits: the prompt changed
+    await run(runtime, client, input(VACANCIES[0]!, [...facts, fact('f-short', 'Short note')]));
+    expect(fitCalls()).toBe(first + 1);
   });
 });

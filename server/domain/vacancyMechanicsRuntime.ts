@@ -1,4 +1,4 @@
-import { lineageOf, parseFitRequest, storedAnswerHolds } from './vacancyFitRecompute';
+import { carriedFacts, lineageOf, parseFitRequest, storedAnswerHolds } from './vacancyFitRecompute';
 import { catchupGate, type CatchupDecision } from './requirementsCatchupGate';
 import { minimizeModelText } from '../providers/modelInputPrivacy';
 import { applySqliteBusyTimeout, SQLITE_HTTP_BUSY_TIMEOUT_MS } from '../data/sqliteBusyTimeout';
@@ -364,10 +364,13 @@ export class VacancyMechanicsRuntime {
       return { content: stored };
     }
     // 02.12: the facts changed but nothing that changed could move this pair's answer.
+    const unreadable = this.fit.answers.unreadableLineages;
     const earlier = parsed && lineage ? this.fit.answers.latest(candidateId, vacancyId, lineage.question) : undefined;
-    if (earlier && parsed && lineage && (request.accept?.(earlier.answer) ?? true) && storedAnswerHolds(earlier.answer, earlier.facts, parsed)) {
+    if (this.fit.answers.unreadableLineages > unreadable) this.stats.modelIssues = { ...this.stats.modelIssues, lineage_unreadable: (this.stats.modelIssues.lineage_unreadable ?? 0) + 1 };
+    if (parsed && earlier && (request.accept?.(earlier.answer) ?? true) && storedAnswerHolds(earlier.answer, earlier.facts, parsed)) {
       outcome.answeredBy = 'stored answer';
-      this.fit.storeAnswer(job, request, earlier.answer, undefined, lineage);
+      // The lineage keeps only what the model saw, so a reuse never vouches for a fact it did not read.
+      this.fit.storeAnswer(job, request, earlier.answer, undefined, { question: lineage!.question, facts: carriedFacts(earlier.facts, parsed) });
       return { content: earlier.answer };
     }
     const answer = await client.complete(request);

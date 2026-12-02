@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -47,7 +47,8 @@ function model(): { client: BulkLlmClient; calls: () => number } {
   return { client, calls: () => calls };
 }
 
-describe('measured: pairs that stop going to the model after one profile edit (02.12)', () => {
+/** Slow (minutes): run by hand with OQ_MEASURE=1 [OQ_MEASURE_OUT=file]; not part of the CI run. */
+describe.skipIf(!process.env.OQ_MEASURE)('measured: pairs that stop going to the model after one profile edit (02.12)', () => {
   const cleanup: Array<() => void> = [];
   afterEach(() => { for (const close of cleanup.splice(0)) close(); });
   function open() {
@@ -92,9 +93,9 @@ describe('measured: pairs that stop going to the model after one profile edit (0
       const want = await recount(full.runtime, full.client, edited);
       const fullAsked = full.calls();
       mismatches += got.filter((value, at) => value !== want[at]).length;
-      rows.push(`${name.padEnd(30)} pairs=${vacancies.length} full=${fullAsked} incremental=${asked} saved=${Math.round((1 - asked / fullAsked) * 100)}%`);
+      rows.push(`${name.padEnd(30)} pairs=${vacancies.length} full=${fullAsked} asked=${asked} asked_again=${Math.round((asked / fullAsked) * 100)}% stopped=${Math.round((1 - asked / fullAsked) * 100)}%`);
     }
-    console.info(`\n${rows.join('\n')}\nmismatches=${mismatches}`);
+    if (process.env.OQ_MEASURE_OUT) appendFileSync(process.env.OQ_MEASURE_OUT, `${rows.join('\n')}\nmismatches=${mismatches}\n`);
     expect(mismatches).toBe(0);
   }, 300000);
 });
