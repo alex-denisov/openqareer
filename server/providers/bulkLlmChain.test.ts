@@ -200,6 +200,7 @@ describe('фон: Vertex первым, затем OpenRouter (решение в�
       return {
         ok: true,
         status: 200,
+        headers: new Headers(),
         json: async () => {
           throw Object.assign(new Error('t'), { name: 'TimeoutError' });
         },
