@@ -382,7 +382,7 @@ test.describe('B645: карточка вакансии — способы отк
       });
     });
     await page.getByRole('button', { name: 'Написать Роману' }).click();
-    const button = page.getByRole('button', { name: 'Другой вариант · 3' });
+    const button = page.getByRole('button', { name: 'Переписать с ИИ · 3' });
     await button.click();
     const pop = page.getByRole('dialog', { name: 'Что поменять' });
     const wish = await pop.locator('.alt-wish').boundingBox();
@@ -396,7 +396,7 @@ test.describe('B645: карточка вакансии — способы отк
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
     await page.screenshot({ path: testInfo.outputPath('message-wish.png') });
     await pop.getByRole('button', { name: 'Короче' }).click();
-    await pop.getByRole('button', { name: 'Сделать вариант' }).click();
+    await pop.getByRole('button', { name: 'Переписать с ИИ', exact: true }).click();
     const field = page.locator('.lk-inline textarea.lk-draft');
     await expect(field).toHaveValue('Роман, привет!');
     expect(body).toMatchObject({ wish: { chips: ['shorter'], text: '' } });
@@ -412,7 +412,7 @@ test.describe('B645: карточка вакансии — способы отк
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Написать Роману' }).click();
     await expect(sw).toContainText('1 из 2');
-    await expect(page.getByRole('button', { name: 'Другой вариант · 2' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Переписать с ИИ · 2' })).toBeVisible();
     await expectGates(page);
   });
 

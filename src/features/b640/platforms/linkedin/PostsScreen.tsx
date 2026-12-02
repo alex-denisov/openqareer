@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Icon, ResultLine, StatusLine } from '../../kit';
+import { Button, Icon, ResultLine, StatusLine } from '../../kit';
 import type { SectionProps } from '../../sections';
 import { useScreenChrome, useShell } from '../../shell/ShellContext';
 import { type LinkedinDraft } from '../../../today/linkedinDraftApi';
 import { PlatformRetry } from '../PlatformRetry';
-import { LiError } from './LiError';
 import { DraftEditor } from './DraftEditor';
 import { LinkedinList } from './LinkedinList';
 import { LinkedinNav } from './LinkedinNav';
@@ -12,43 +11,24 @@ import { PublicationRow } from './PublicationRow';
 import { currentPostDraft, draftsOfKind } from './linkedinModel';
 import { rhythmText, useLinkedinPlan, type LinkedinPlan } from './useLinkedinPlan';
 import { formatSlotLong } from '../format';
-import { draftErrorText, prepareDraft, useLinkedinDrafts } from './useLinkedinDrafts';
+import { useLinkedinDrafts } from './useLinkedinDrafts';
+import { buildNodePath } from '../../routes';
+import { NewPostView } from './NewPostView';
+import { StrategyView } from './StrategyView';
 
-type Prepare =
-  { readonly state: 'idle' | 'busy' } | { readonly state: 'error'; readonly text: string };
-
-function Prepared({ onChanged }: { readonly onChanged: () => void }) {
-  const [prepare, setPrepare] = useState<Prepare>({ state: 'idle' });
-
-  async function start() {
-    setPrepare({ state: 'busy' });
-    try {
-      await prepareDraft();
-      setPrepare({ state: 'idle' });
-      onChanged();
-    } catch (error) {
-      setPrepare({ state: 'error', text: draftErrorText(error) });
-    }
-  }
-
-  if (prepare.state === 'busy') return <StatusLine state="wait" text="Готовим черновик…" />;
+function Prepared({ onNew }: { readonly onNew: () => void }) {
   return (
-    <>
-      {prepare.state === 'error' ? (
-        <LiError text={prepare.text} onRetry={() => void start()} />
-      ) : null}
-      <section className="lead" aria-labelledby="po-empty">
-        <h2 className="lead-title" id="po-empty">
-          Посты
-        </h2>
-        <div className="actions">
-          <button className="btn is-primary" type="button" onClick={() => void start()}>
-            <Icon name="plus" />
-            Подготовить черновик
-          </button>
-        </div>
-      </section>
-    </>
+    <section className="lead" aria-labelledby="po-empty">
+      <h2 className="lead-title" id="po-empty">
+        Посты
+      </h2>
+      <div className="actions">
+        <button className="btn is-primary" type="button" onClick={onNew}>
+          <Icon name="plus" />
+          Подготовить черновик
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -85,11 +65,13 @@ function Body({
   plan,
   retry,
   onPlaced,
+  onNew,
 }: {
   readonly drafts: readonly LinkedinDraft[];
   readonly plan: LinkedinPlan;
   readonly retry: () => void;
   readonly onPlaced: (scheduledAt: string) => void;
+  readonly onNew: () => void;
 }) {
   const { search } = useShell();
   const current = currentPostDraft(drafts, new URLSearchParams(search).get('post'));
@@ -98,7 +80,7 @@ function Body({
       {current ? (
         <DraftEditor key={current.id} draft={current} onChanged={retry} onPlaced={onPlaced} />
       ) : (
-        <Prepared onChanged={retry} />
+        <Prepared onNew={onNew} />
       )}
       <PostList posts={draftsOfKind(drafts, 'post')} slots={plan.slots} />
     </>
@@ -122,10 +104,35 @@ function About({ slot, plan }: { readonly slot: string | null; readonly plan: Li
   );
 }
 
-/** Узел a03b: черновик поста с «Скопировать» и список постов по 20. */
+type View = 'list' | 'strategy' | 'new';
+
+function viewOf(search: string): View {
+  const view = new URLSearchParams(search).get('view');
+  return view === 'strategy' || view === 'new' ? view : 'list';
+}
+
+/** B820: «Настроить стратегию» и «Новый пост» над списком; черновик — после выбора темы. */
+function Bar({ onOpen }: { readonly onOpen: (view: Exclude<View, 'list'>) => void }) {
+  return (
+    <div className="rw-bar">
+      <Button variant="quiet" onClick={() => onOpen('strategy')}>
+        Настроить стратегию
+      </Button>
+      <Button icon="plus" onClick={() => onOpen('new')}>
+        Новый пост
+      </Button>
+    </div>
+  );
+}
+
+/** Узел a03b: черновик поста, «Настроить стратегию», «Новый пост» и список постов по 20. */
 export function PostsScreen({ node }: SectionProps) {
   const load = useLinkedinDrafts();
   const { plan, retry: reloadPlan } = useLinkedinPlan();
+  const { search, navigate } = useShell();
+  const view = viewOf(search ?? '');
+  const open = (next: View) =>
+    navigate(next === 'list' ? buildNodePath('a03b') : `${buildNodePath('a03b')}?view=${next}`);
   const [placed, setPlaced] = useState<string | null>(null);
   const onPlaced = (scheduledAt: string) => {
     setPlaced(scheduledAt);
@@ -142,12 +149,28 @@ export function PostsScreen({ node }: SectionProps) {
           <PlatformRetry text="Не удалось загрузить посты" onRetry={load.retry} />
         ) : null}
         {placed ? <ResultLine text={`Поставили в план: ${formatSlotLong(placed) ?? ''}`} /> : null}
-        {load.state === 'ready' ? (
-          <Body drafts={load.data} plan={plan} retry={load.retry} onPlaced={onPlaced} />
+        {load.state === 'ready' && view === 'list' ? <Bar onOpen={open} /> : null}
+        {view === 'strategy' ? <StrategyView onDone={() => open('list')} /> : null}
+        {view === 'new' ? (
+          <NewPostView
+            onDone={() => {
+              load.retry();
+              open('list');
+            }}
+          />
+        ) : null}
+        {load.state === 'ready' && view === 'list' ? (
+          <Body
+            drafts={load.data}
+            plan={plan}
+            retry={load.retry}
+            onPlaced={onPlaced}
+            onNew={() => open('new')}
+          />
         ) : null}
       </div>
       <div className="col">
-        {load.state === 'ready' ? <About slot={placed} plan={plan} /> : null}
+        {load.state === 'ready' && view === 'list' ? <About slot={placed} plan={plan} /> : null}
       </div>
     </div>
   );

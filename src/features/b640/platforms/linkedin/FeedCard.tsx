@@ -24,11 +24,15 @@ interface DraftActionsProps extends CardProps {
 }
 
 /**
- * Действия черновика по макету a05: «Одобрить», «Другой вариант · N», «Пропустить».
+ * Действия черновика по макету a05: «Одобрить», «Переписать с ИИ · N», «Пропустить».
  * Одобряется то, что в поле: правка сохраняется до постановки в очередь.
  */
 function DraftActions({ post, first, approve, onChanged, text, setText }: DraftActionsProps) {
-  const variants = usePostVariants('comment', post.draftId, { draftText: post.comment, text, setText });
+  const variants = usePostVariants('comment', post.draftId, {
+    draftText: post.comment,
+    text,
+    setText,
+  });
   const [error, setError] = useState<{ readonly text: string; readonly retry: () => void } | null>(
     null,
   );
@@ -102,7 +106,7 @@ export function FeedCard(props: CardProps) {
       ) : null}
       <div className="lk-dr-top">
         <label className="lk-lbl" htmlFor={id}>
-          Черновик
+          Черновик от ИИ
         </label>
         {post.state === 'queued' ? (
           <span className="tag">{slot ? `в очереди · ${slot}` : 'в очереди'}</span>

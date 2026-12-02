@@ -1,0 +1,48 @@
+/* B820: «Стратегия» и «Новый пост» (макет B813 v2, g31l/g31m/g31n). Токены кабинета, не макета. */
+@layer b640.sections {
+  .b640 .rw-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--career-space-2); }
+  .b640 .rw-strat,
+  .b640 .rw-wr { display: grid; gap: var(--career-space-6); max-inline-size: 760px; padding: var(--career-space-5); }
+  .b640 .rw-strat .q-title,
+  .b640 .rw-wr .q-title { font-size: var(--career-text-lg); font-weight: 600; margin: 0; }
+  .b640 .rw-sec { display: grid; gap: var(--career-space-2); justify-items: start; min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+  .b640 .rw-sec > .field,
+  .b640 .rw-sec > .chips,
+  .b640 .rw-sec > .rw-add { inline-size: 100%; }
+  .b640 .rw-sec h3 { font-size: var(--career-text-md); margin: 0; }
+  .b640 .rw-sec legend { padding: 0; font-weight: 600; }
+  .b640 .rw-strat .s,
+  .b640 .rw-wr .s { color: var(--career-text-dim); font-size: var(--career-text-sm); margin: 0; }
+  .b640 .rw-strat .input,
+  .b640 .rw-wr .input { inline-size: 100%; min-inline-size: 0; min-block-size: var(--career-target-min); box-sizing: border-box; padding: var(--career-space-2) var(--career-space-3); border-radius: var(--career-radius-ctl); border: var(--career-border-width) solid color-mix(in srgb, var(--career-text-dim) 70%, var(--career-bg-elevated)); background: var(--career-bg); color: var(--career-text); font: inherit; font-size: var(--career-text-sm); }
+  .b640 .rw-strat .input:focus-visible,
+  .b640 .rw-wr .input:focus-visible { outline: 2px solid var(--career-accent); outline-offset: var(--career-focus-offset); }
+  .b640 .rw-ex { list-style: none; margin: 0; padding: 0; inline-size: 100%; }
+  .b640 .rw-ex li { display: flex; align-items: center; justify-content: space-between; gap: var(--career-space-3); min-block-size: var(--career-target-min); padding: var(--career-space-2) 0; border-block-start: var(--career-border-width) solid var(--career-line); }
+  .b640 .rw-ex li:last-child { border-block-end: var(--career-border-width) solid var(--career-line); }
+  .b640 .b6-rt { display: grid; min-inline-size: 0; }
+  .b640 .b6-rt b { font-size: var(--career-text-sm); font-weight: 600; }
+  .b640 .rw-ex .ib,
+  .b640 .chip .cx { min-inline-size: var(--career-target-min); min-block-size: var(--career-target-min); border: 0; background: transparent; color: var(--career-text-dim); display: grid; place-items: center; cursor: pointer; border-radius: var(--career-radius-ctl); }
+  .b640 .chip.is-x { padding-inline-end: 0; gap: var(--career-space-1); display: inline-flex; align-items: center; }
+  .b640 .chip .cx:hover { color: var(--career-text); }
+  .b640 .rw-rc { position: relative; }
+  .b640 .rw-rc input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .b640 .rw-rc:has(input:checked) { border-color: var(--career-accent); background: var(--career-accent-soft); }
+  .b640 .rw-rc:has(input:focus-visible) { outline: 2px solid var(--career-accent); outline-offset: var(--career-focus-offset); }
+  .b640 .rw-wr .field,
+  .b640 .rw-strat .field { justify-items: start; border: 0; padding: 0; margin: 0; }
+  .b640 .rw-add { display: grid; gap: var(--career-space-3); }
+  .b640 .rw-inline { display: flex; flex-wrap: wrap; gap: var(--career-space-2); align-items: center; inline-size: 100%; }
+  .b640 .rw-inline .input { flex: 1 1 200px; inline-size: auto; }
+  .b640 .b6-acts { display: flex; flex-wrap: wrap; gap: var(--career-space-2); align-items: center; }
+  .b640 .po-field { display: grid; gap: var(--career-space-2); }
+  .b640 .po-ai { display: block; line-height: 1.2; font-size: var(--career-text-sm); font-weight: 600; }
+  @media (max-width: 767px) {
+    .b640 .rw-strat,
+    .b640 .rw-wr { padding: var(--career-space-4); }
+    .b640 .rw-bar { justify-content: stretch; }
+    .b640 .rw-bar .btn { flex: 1 1 auto; justify-content: center; }
+    .b640 .b6-acts .btn { flex: 1 1 auto; justify-content: center; }
+  }
+}

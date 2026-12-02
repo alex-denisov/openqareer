@@ -55,6 +55,10 @@ const flush = () =>
   });
 const button = (text: string) =>
   [...view!.container.querySelectorAll('button')].find((item) => item.textContent?.includes(text));
+const submit = () =>
+  [...view!.container.querySelectorAll('button')].find(
+    (item) => item.textContent === 'Переписать с ИИ',
+  );
 const field = () => view!.container.querySelector<HTMLTextAreaElement>('#po-text')!;
 
 async function render(quota: unknown = null) {
@@ -74,17 +78,17 @@ async function makeVariant() {
     variants: [variant(1)],
     remaining: 2,
   });
-  await act(async () => click(button('Другой вариант')!));
+  await act(async () => click(button('Переписать с ИИ')!));
   await act(async () => click(button('Короче')!));
-  await act(async () => click(button('Сделать вариант')!));
+  await act(async () => click(submit()!));
   await flush();
 }
 
 describe('B694 a03b: «Другой вариант» поста', () => {
-  it('вместо «Скопировать» — «Другой вариант · 3», листать пока нечего', async () => {
+  it('вместо «Скопировать» — «Переписать с ИИ · 3», листать пока нечего', async () => {
     await render();
     expect(button('Скопировать')).toBeUndefined();
-    expect(button('Другой вариант')?.textContent).toBe('Другой вариант · 3');
+    expect(button('Переписать с ИИ')?.textContent).toBe('Переписать с ИИ · 3');
     expect(view!.container.querySelector('.var-sw')).toBeNull();
     expect(variantsApi.listPostVariants).toHaveBeenCalledWith('post', 'd1', expect.anything());
   });
@@ -98,7 +102,7 @@ describe('B694 a03b: «Другой вариант» поста', () => {
     });
     expect(field().value).toBe('Вариант 1');
     expect(view!.container.querySelector('.var-sw .num')?.textContent).toBe('2 из 2');
-    expect(button('Другой вариант')?.textContent).toBe('Другой вариант · 2');
+    expect(button('Переписать с ИИ')?.textContent).toBe('Переписать с ИИ · 2');
     await act(async () =>
       click(view!.container.querySelector<HTMLButtonElement>('[aria-label="Предыдущий вариант"]')!),
     );
@@ -124,8 +128,8 @@ describe('B694 a03b: «Другой вариант» поста', () => {
     vi.mocked(variantsApi.createPostVariant).mockRejectedValue(
       new Error('Для этого черновика нужен другой тариф.'),
     );
-    await act(async () => click(button('Другой вариант')!));
-    await act(async () => click(button('Сделать вариант')!));
+    await act(async () => click(button('Переписать с ИИ')!));
+    await act(async () => click(submit()!));
     await flush();
     expect(view!.container.querySelector('.va-pop')?.textContent).toContain(
       'Другой вариант не собрался. Повторите.',
