@@ -100,7 +100,7 @@ describe('модель «Консультанта»', () => {
   });
 
   it('предел: остаток 0 закрывает ввод, дата и тариф берутся из квот', () => {
-    expect(limitOf(quotas(), null)).toEqual({ resetLabel: '20 ноября', upgradePlan: 'Basic' });
+    expect(limitOf(quotas(), null)).toEqual({ resetLabel: '20 ноября', upgradePlan: 'Standard' });
     expect(limitOf(quotas({}, 5), null)).toBeNull();
     expect(limitOf(quotas({ unlimited: true }), null)).toBeNull();
     expect(limitOf(null, null)).toBeNull();
@@ -115,7 +115,7 @@ describe('модель «Консультанта»', () => {
     expect(limitOf(null, refusalOf({ upgradePlan: '<b>x</b>' }))?.upgradePlan).toBeNull();
     expect(limitOf(quotas({}, 5), refusalOf({}))).toEqual({
       resetLabel: '20 ноября',
-      upgradePlan: 'Basic',
+      upgradePlan: 'Standard',
     });
   });
 

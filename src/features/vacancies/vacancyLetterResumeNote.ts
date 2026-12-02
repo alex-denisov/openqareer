@@ -14,7 +14,7 @@ export interface ResumeSnapshotFailure {
 export interface ResumeRowInput {
   /** Есть ли опыт работы, то есть резюме для приложения (из черновика письма или кругов связей). */
   readonly resumeAvailable?: boolean;
-  /** Под вакансию (Basic и выше) или общее резюме (Free). */
+  /** Под вакансию (Standard и выше) или общее резюме (Free). */
   readonly resumeKind?: LetterResumeKind;
   /** Результат одобрения письма, пока оно одобрено. */
   readonly approved?: ApprovedVacancyLetterResult | null;

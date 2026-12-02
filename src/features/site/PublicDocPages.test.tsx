@@ -41,7 +41,7 @@ describe('/tariffs page', () => {
   const html = renderToStaticMarkup(<TariffsPage onNavigate={noop} />);
 
   it('lists the five tariffs with Pro recommended and filled', () => {
-    ['Free', 'Basic', 'Pro', 'Max', 'Executive'].forEach((name) => expect(html).toContain(name));
+    ['Free', 'Standard', 'Pro', 'Max', 'Executive'].forEach((name) => expect(html).toContain(name));
     expect(html).toContain('Рекомендуем');
     expect(html).toContain('pg-btn is-primary" href="/signup?plan=pro&amp;from=tariffs"');
     expect(html).toContain('Консультант на самой сильной модели: 3 000 ходов в месяц');

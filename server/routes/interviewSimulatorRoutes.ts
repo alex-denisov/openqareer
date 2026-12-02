@@ -187,7 +187,7 @@ const handleStartSession: Handler = async (deps, request, reply) => {
   if (!candidate) return undefined;
   const parsed = startSchema.safeParse(request.body);
   if (!parsed.success) return sendError(reply, request, 400, 'invalid_interview_start', 'Проверьте параметры тренировки.', false);
-  // B579: при включённом биллинге доступ решает месячная квота тренировок (Basic — 10).
+  // B579: при включённом биллинге доступ решает месячная квота тренировок (Standard — 10).
   const quotaDecides = deps.config.billingEnforcement === true && deps.billingRepository !== undefined;
   if (!quotaDecides && !hasPaidInterviewAccess(request, deps, candidate)) {
     return sendError(reply, request, 402, 'paywall_required', 'Для мок-интервью нужен платный тариф.', false);

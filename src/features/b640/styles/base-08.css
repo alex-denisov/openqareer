@@ -21,7 +21,7 @@
     .b640 .tf-seg input:checked + .seg-i { background: var(--career-surface-raised); color: var(--career-text); font-weight: 600; }
     .b640 .tf-seg input:focus-visible + .seg-i { outline: 2px solid var(--career-accent); outline-offset: -2px; }
     .b640 .tf-wrap:has(#tr-Free:checked) .tier:not([data-t="Free"]),
-  .b640 .tf-wrap:has(#tr-Basic:checked) .tier:not([data-t="Basic"]),
+  .b640 .tf-wrap:has(#tr-Standard:checked) .tier:not([data-t="Standard"]),
   .b640 .tf-wrap:has(#tr-Pro:checked) .tier:not([data-t="Pro"]),
   .b640 .tf-wrap:has(#tr-Max:checked) .tier:not([data-t="Max"]) { display: none; }
     .b640 .decide .seg-ctl span { padding-inline: var(--career-space-1); }

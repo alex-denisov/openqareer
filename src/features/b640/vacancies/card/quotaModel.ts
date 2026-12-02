@@ -4,7 +4,7 @@ import { pluralRu } from '../format';
 /** Остаток показываем, когда откликов осталось не больше трёх (порога в механике нет — решение исполнителя). */
 export const QUOTA_LINE_THRESHOLD = 3;
 
-const NEXT_PLAN: Readonly<Record<string, string>> = { free: 'Basic', basic: 'Pro', pro: 'Max' };
+const NEXT_PLAN: Readonly<Record<string, string>> = { free: 'Standard', basic: 'Pro', pro: 'Max' };
 
 export interface QuotaLineView {
   readonly text: string;

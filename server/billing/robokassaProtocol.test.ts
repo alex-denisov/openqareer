@@ -63,7 +63,7 @@ describe('Robokassa invoice gateway', () => {
       InvId: 731,
       InvoiceType: 'OneTime',
       OutSum: 3990,
-      InvoiceItems: [{ Name: 'Подписка Basic', Quantity: 1, Cost: 3990, Tax: 'none', PaymentMethod: 'full_payment', PaymentObject: 'service' }],
+      InvoiceItems: [{ Name: 'Подписка Standard', Quantity: 1, Cost: 3990, Tax: 'none', PaymentMethod: 'full_payment', PaymentObject: 'service' }],
       Aliases: ['BankCard'],
       AdditionalParameters: {
         Email: 'buyer@example.test',

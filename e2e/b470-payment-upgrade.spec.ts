@@ -30,7 +30,7 @@ test('S10-VIS: actual tariff page keeps every listed price and locates current-p
   await expect(tariffView).toBeVisible();
   if (isMobile) {
     await expect(tariffView.locator('.career-mob-row')).toHaveCount(5);
-    await expect(tariffView).toContainText('Basic');
+    await expect(tariffView).toContainText('Standard');
     await expect(tariffView).toContainText('3 990 ₽');
     await expect(tariffView).toContainText('Ваш тариф');
     await captureS10Tariffs(page, 'tariffs-390');
@@ -46,7 +46,7 @@ test('S10-VIS: actual tariff page keeps every listed price and locates current-p
       await expect(tariffView.locator(selector)).toContainText(price);
     }
     const currentTier = tariffView.locator('#lvl-go');
-    await expect(currentTier).toContainText('Basic');
+    await expect(currentTier).toContainText('Standard');
     await expect(currentTier).toContainText('Ваш тариф');
     expect(
       await currentTier
@@ -88,7 +88,7 @@ test('S10-VIS: actual tariff page keeps every listed price and locates current-p
   expect(unmatched).toEqual([]);
 });
 
-test('B470: Basic/Pro checkout follows verified invoice status on desktop and mobile', async ({
+test('B470: Standard/Pro checkout follows verified invoice status on desktop and mobile', async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -123,12 +123,12 @@ test('B470: Basic/Pro checkout follows verified invoice status on desktop and mo
   await openTariffLevel(page, 'basic', isMobile);
   const dialog = page.getByTestId('career-paywall-modal');
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Basic');
+  await expect(dialog).toContainText('Standard');
   await expect(dialog).toContainText('3 990');
   await expect(dialog).not.toContainText('письмо за 2 дня');
   await capture(page, 'payment-offer', viewport);
 
-  await dialog.getByRole('button', { name: /Перейти на Basic/u }).click();
+  await dialog.getByRole('button', { name: /Перейти на Standard/u }).click();
   await expect(dialog.getByTestId('tariff-checkout')).toBeVisible();
   await expect(dialog).toContainText('qa-readability@example.com');
   await expect(dialog.getByRole('checkbox', { name: /автопродление/u })).not.toBeChecked();
@@ -148,7 +148,7 @@ test('B470: Basic/Pro checkout follows verified invoice status on desktop and mo
   await capture(page, 'payment-processing', viewport);
   await dialog.getByRole('button', { name: 'Проверить статус' }).click();
   await expect(dialog.getByTestId('tariff-payment-success')).toBeVisible();
-  await expect(dialog).toContainText('Basic подключён');
+  await expect(dialog).toContainText('Standard подключён');
   await expect(dialog).toContainText('11 ноября');
   await capture(page, 'payment-paid', viewport);
 
@@ -236,7 +236,7 @@ test('B470: checkout exposes a reachable loading state while the API creates an 
   await openTariffs(page);
   await openTariffLevel(page, 'basic', isMobile);
   const dialog = page.getByTestId('career-paywall-modal');
-  await dialog.getByRole('button', { name: /Перейти на Basic/u }).click();
+  await dialog.getByRole('button', { name: /Перейти на Standard/u }).click();
   const creating = dialog.getByRole('button', { name: /Перейти к оплате/u });
   const invoice = creating.click();
   await expect(dialog.getByRole('status')).toContainText('Создаём заказ.');
@@ -284,7 +284,7 @@ async function openTariffLevel(
   isMobile: boolean,
 ): Promise<void> {
   if (isMobile) {
-    const name = level === 'basic' ? 'Basic' : level === 'pro' ? 'Pro' : 'Executive';
+    const name = level === 'basic' ? 'Standard' : level === 'pro' ? 'Pro' : 'Executive';
     const mobile = page.locator('.career-tariffs-mobile:visible');
     const back = mobile.getByRole('button', { name: 'Назад к списку тарифов' });
     if (await back.count()) await back.click();
@@ -303,7 +303,7 @@ async function openTariffLevel(
     await card.locator('summary').click();
   }
   const actionName =
-    level === 'exec' ? 'Оставить заявку' : 'Перейти на ' + (level === 'basic' ? 'Basic' : 'Pro');
+    level === 'exec' ? 'Оставить заявку' : 'Перейти на ' + (level === 'basic' ? 'Standard' : 'Pro');
   await card.getByRole('button', { name: new RegExp(actionName, 'u') }).click();
 }
 

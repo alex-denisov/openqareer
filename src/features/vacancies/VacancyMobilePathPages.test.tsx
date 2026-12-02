@@ -19,7 +19,7 @@ const page = (data: VacancyConnectionCircles) =>
   renderToStaticMarkup(<PushCirclePage page="c3" data={data} />);
 
 describe('мобильная страница круга 3: строка резюме (B601, 08.11)', () => {
-  it('Basic и выше: резюме под вакансию прикрепится при одобрении', () => {
+  it('Standard и выше: резюме под вакансию прикрепится при одобрении', () => {
     const html = page(circles({ available: true, kind: 'targeted' }));
     expect(html).toContain('Резюме под вакансию');
     expect(html).toContain('Резюме под вакансию прикрепится при одобрении письма');

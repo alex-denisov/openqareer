@@ -140,7 +140,7 @@ describe('candidate draft HTTP boundary', () => {
       (await post(undefined, { authorization: '', origin: 'https://evil.example' })).statusCode,
     ).toBe(403);
   });
-  it('uses the server tier: Free and Basic have no drafts (B778)', async () => {
+  it('uses the server tier: Free and Standard have no drafts (B778)', async () => {
     for (const tier of ['free', 'basic']) {
       const plan = await setup(tier);
       for (const kind of ['comment', 'post']) {
