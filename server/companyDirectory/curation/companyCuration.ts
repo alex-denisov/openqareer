@@ -18,6 +18,7 @@ import {
   type NewLink,
 } from './linkEdits';
 import { applyCurationLayer } from './curationSchema';
+import { mergeCompanies, revertMerge } from './companyMerge';
 
 /**
  * B817 stage 2: one entry point for every admin edit of a company. Routes
@@ -100,6 +101,11 @@ export class CompanyCuration {
     return editId;
   }
 
+  /** B817 stage 3: `source` becomes part of `target`; reversible. */
+  merge(sourceKey: string, targetKey: string, actor: Actor): { editId: number } {
+    return mergeCompanies(this.db, this.hooks, sourceKey, targetKey, actor, this.now());
+  }
+
   /** Persistent on/off of one source (the admin's «выключить»): the worker reads it from the database. */
   setSourceSwitch(sourceId: string, enabled: boolean, actor: Actor): void {
     this.db
@@ -117,6 +123,10 @@ export class CompanyCuration {
       .prepare('SELECT company_key, kind FROM company_edit_log WHERE edit_id = ?')
       .get(editId) as { company_key: string; kind: string } | undefined;
     if (!row || row.company_key !== key) throw new CurationError('not_found', 'Правка не найдена.');
+    if (row.kind === 'merge') {
+      revertMerge(this.db, this.hooks, key, editId, actor, this.now());
+      return;
+    }
     if (row.kind.startsWith('link_')) {
       revertLinkEdit(this.db, editId, actor, this.now());
       this.hooks.visibilityChanged?.(key, null);
@@ -124,7 +134,8 @@ export class CompanyCuration {
       return;
     }
     const change = revertFieldEdit(this.db, editId, actor, this.now(), (original) => {
-      if (original.field === 'company_name') this.hooks.renameReverted?.(key, original);
+      if (original.field === 'company_name' && original.kind === 'field')
+        this.hooks.renameReverted?.(key, original);
     });
     if (change.field === 'status') this.hooks.visibilityChanged?.(key, null);
   }

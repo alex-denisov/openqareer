@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { candidateCompanyKey } from '../../domain/candidateCompanies';
+import { applyCurationLayer } from '../curation/curationSchema';
 import { adminTestDb } from './adminTestDb';
 import { CompanySummaryBuilder, CompanySummaryTicker } from './summaryBuilder';
 
@@ -151,6 +152,25 @@ describe('CompanySummaryBuilder', () => {
     expect(
       (db.prepare('SELECT COUNT(*) AS n FROM company_admin_summary').get() as { n: number }).n,
     ).toBe(5);
+  });
+
+  it('shows a group with the vacancies of its child companies, once per pass', () => {
+    const db = adminTestDb();
+    seed(db);
+    applyCurationLayer(db);
+    db.prepare(
+      "INSERT INTO company_parent (company_key, parent_key, actor, created_at) VALUES ('12jlkfsk', 'aksioma-soft', 'a', 1)",
+    ).run();
+    runPass(db);
+    runPass(db);
+    const vacancies = (key: string) =>
+      (
+        db
+          .prepare('SELECT vacancies AS n FROM company_admin_summary WHERE company_key = ?')
+          .get(key) as { n: number }
+      ).n;
+    expect(vacancies('aksioma-soft')).toBe(6);
+    expect(vacancies('12jlkfsk')).toBe(5);
   });
 
   it('drops rows of companies that no longer have a link', () => {

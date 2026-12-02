@@ -33,16 +33,6 @@ export const RESPONSES_ROWS: readonly NodeRow[] = [
     { tabs: 'responses', crumb: 'Разбор отказов' },
   ],
   [
-    'o08',
-    'o08-hochu-v-kompaniyu',
-    'responses',
-    'responses',
-    '/app/responses/wanted',
-    'Отклики',
-    'list',
-    { tabs: 'responses', crumb: 'Хочу в компанию' },
-  ],
-  [
     'o01c',
     'o01c-otklik-raskryt',
     'responses',

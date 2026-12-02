@@ -26,4 +26,9 @@
       padding-inline: var(--career-space-2);
     }
   }
+
+  /* K5b (v2 g18): переключатель «Все компании · Хочу в компанию» над списком. */
+  .b640 .co-seg { display: inline-flex; gap: var(--career-space-1); padding: var(--career-space-1); border: var(--career-border-width) solid var(--career-line); border-radius: var(--career-radius-pill); justify-self: start; }
+  .b640 .co-seg a { display: inline-flex; align-items: center; gap: var(--career-space-2); min-block-size: var(--career-target-min); padding-inline: var(--career-space-4); border-radius: var(--career-radius-pill); color: var(--career-text-soft); font-size: var(--career-text-sm); font-weight: 600; text-decoration: none; }
+  .b640 .co-seg a[aria-current="page"] { background: var(--career-accent-soft); color: var(--career-text); }
 }
