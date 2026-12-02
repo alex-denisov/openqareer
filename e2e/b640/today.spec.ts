@@ -424,6 +424,21 @@ test.describe('B650: «Сегодня» нового кабинета', () => {
     await expectGates(page);
   });
 
+  test('«Ищу, кем работать»: «Пропустить» убирает выбор роли, вакансии остаются главным', async ({
+    page,
+  }) => {
+    await openCabinet(page, '/app/today', { status: 'choosing_role' });
+    const screen = today(page);
+    await expect(
+      screen.locator('.lead').first().getByRole('button', { name: 'Пропустить' }),
+    ).toBeVisible();
+    await screen.getByRole('button', { name: 'Пропустить' }).click();
+    await expect(screen.getByRole('button', { name: 'Пропустить' })).toHaveCount(0);
+    await expect(screen.locator('.lead .lead-title')).toHaveText('Вакансии по этой роли');
+    await page.reload();
+    await expect(today(page).getByRole('button', { name: 'Пропустить' })).toHaveCount(0);
+  });
+
   test('«Ищу, кем работать» и «Присматриваюсь» показывают вакансии с совпадением', async ({
     page,
   }) => {
