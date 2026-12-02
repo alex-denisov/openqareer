@@ -64,7 +64,7 @@ function RowDetail({ model }: { model: AdminCompaniesModel }) {
         </p>
       ) : null}
       {model.card.status === 'ready' ? (
-        <CompanyCardPanel data={model.card.card} now={model.now} />
+        <CompanyCardPanel data={model.card.card} now={model.now} onChanged={model.onChanged} />
       ) : null}
     </div>
   );

@@ -210,6 +210,7 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   candidate_contact_messages: { export: 'contacts' },
   candidate_contact_status: { export: 'contacts' },
   candidate_company_wants: { export: 'careerSections' },
+  company_rename_journal: { internal: 'журнал переименования компании администратором: снимок строк «Хочу» (шифртекст) для отката, 30 дней; стирается каскадом' },
   candidate_company_proposal_dismissals: { export: 'careerSections' },
   candidate_growth_goals: { export: 'careerSections' },
   candidate_income: { export: 'careerSections' },

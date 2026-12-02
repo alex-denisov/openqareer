@@ -6,7 +6,7 @@ export function adminTestDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE company_directory (company_key TEXT PRIMARY KEY, company_name TEXT NOT NULL,
       website_url TEXT, careers_url TEXT, linkedin_url TEXT, linkedin_org_id TEXT, ats_provider TEXT, ats_slug TEXT,
-      status TEXT NOT NULL DEFAULT 'active', geo TEXT, industry TEXT, domain_group TEXT);
+      status TEXT NOT NULL DEFAULT 'active', geo TEXT, industry TEXT, domain_group TEXT, notes TEXT);
     CREATE TABLE vacancy_source_state (source_id TEXT PRIMARY KEY, last_sync_at TEXT, last_status TEXT,
       last_error_message TEXT, items_found_total INTEGER NOT NULL DEFAULT 0, items_active_total INTEGER NOT NULL DEFAULT 0,
       observations TEXT, sync_requested_at TEXT, sync_started_at TEXT);
