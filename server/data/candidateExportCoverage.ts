@@ -214,4 +214,6 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   candidate_profession_path: { export: 'careerSections' },
   candidate_relocation_places: { export: 'careerSections' },
   candidate_resume_photo: { export: 'careerSections' },
+  // B594: служебная отметка «подсказка раздела показана», без содержимого кандидата.
+  candidate_section_hints: { internal: 'отметка показа подсказки раздела' },
 };
