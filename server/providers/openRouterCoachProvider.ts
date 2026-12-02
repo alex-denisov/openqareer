@@ -20,12 +20,10 @@ import {
   type CoachTurnOptions,
 } from './coachProvider';
 import { collectedCompletion, streamChatCompletion } from './chatCompletionStream';
-import {
-  PROVIDER_STAGE_MAX_RETRIES,
-  PROVIDER_STAGE_TIMEOUT_MS,
-} from './stageTimeout';
+import { PROVIDER_STAGE_MAX_RETRIES, PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
 import { isMutableModelAlias } from './modelRegistry';
 import { isFreeOpenRouterModel, openRouterRouting } from './openRouterPrivacy';
+import { sharedOpenRouterHostPins, type OpenRouterHostPins } from './openRouterHostPins';
 
 const OPENROUTER_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
 /**
@@ -47,6 +45,10 @@ export interface OpenRouterCoachProviderOptions {
   reasoningEffort?: 'low' | 'high';
   timeoutMs?: number;
   client?: OpenAI;
+  /** Закрепления хостов за беседами; по умолчанию общее хранилище процесса. */
+  hostPins?: OpenRouterHostPins;
+  /** Строка журнала хода (JSON без содержимого); по умолчанию stdout. */
+  log?: (line: string) => void;
 }
 export class OpenRouterCoachProvider implements CoachProvider {
   private readonly client: OpenAI;
@@ -54,9 +56,13 @@ export class OpenRouterCoachProvider implements CoachProvider {
   private readonly structuredOutput: boolean;
   private readonly reasoningEffort: 'low' | 'high';
   private readonly timeoutMs: number;
+  private readonly hostPins: OpenRouterHostPins;
+  private readonly log: (line: string) => void;
 
   constructor(options: OpenRouterCoachProviderOptions) {
     this.timeoutMs = options.timeoutMs ?? PROVIDER_STAGE_TIMEOUT_MS;
+    this.hostPins = options.hostPins ?? sharedOpenRouterHostPins;
+    this.log = options.log ?? ((line) => void process.stdout.write(`${line}\n`));
     this.model = options.model ?? OPENROUTER_MODEL;
     this.structuredOutput = options.structuredOutput ?? false;
     this.reasoningEffort = options.reasoningEffort ?? 'high';
@@ -84,6 +90,9 @@ export class OpenRouterCoachProvider implements CoachProvider {
     if (personal && isFreeOpenRouterModel(this.model)) {
       throw new CoachProviderError('provider_unavailable', 503, false);
     }
+    // Закрепление живёт на беседу и модель: у разных моделей разные хосты.
+    const pinKey = `${input.conversationId ?? input.candidateReference}|${this.model}`;
+    const preferredHost = this.hostPins.get(pinKey);
     try {
       const request: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
         model: this.model,
@@ -122,6 +131,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
           model: this.model,
           personal,
           requireParameters: this.structuredOutput && isMutableModelAlias(this.model),
+          ...(preferredHost ? { preferredHost } : {}),
         }),
       };
       // 29.10: a listener reads the reply as it is written; the result is the same either way.
@@ -132,35 +142,26 @@ export class OpenRouterCoachProvider implements CoachProvider {
             timeoutMs: this.timeoutMs,
             onMessageText,
           })
-        : collectedCompletion(await this.client.chat.completions.create(request, { idempotencyKey }));
+        : collectedCompletion(
+            await this.client.chat.completions.create(request, { idempotencyKey }),
+          );
       const content = response.content;
       if (!content) {
-        throw new CoachProviderError(
-          'provider_output_invalid',
-          502,
-          true,
-        );
+        throw new CoachProviderError('provider_output_invalid', 502, true);
       }
 
       let parsed: unknown;
       try {
         parsed = JSON.parse(extractJsonPayload(content));
       } catch {
-        throw new CoachProviderError(
-          'provider_output_invalid',
-          502,
-          true,
-        );
+        throw new CoachProviderError('provider_output_invalid', 502, true);
       }
       const result = coachTurnResultSchema.safeParse(parsed);
       if (!result.success) {
-        throw new CoachProviderError(
-          'provider_output_invalid',
-          502,
-          true,
-        );
+        throw new CoachProviderError('provider_output_invalid', 502, true);
       }
 
+      this.recordHost(pinKey, response, preferredHost);
       return {
         result: result.data,
         provider: 'openrouter',
@@ -169,51 +170,62 @@ export class OpenRouterCoachProvider implements CoachProvider {
         usage: usageOf(response.usage),
       };
     } catch (error) {
+      // Отказ хода: закрепление снимаем, следующий ход идёт по пулу (кэш теряется один раз).
+      this.hostPins.clear(pinKey);
       if (error instanceof CoachProviderError) {
         throw error;
       }
       if (error instanceof RateLimitError) {
-        throw new CoachProviderError(
-          'provider_rate_limited',
-          429,
-          true,
-        );
+        throw new CoachProviderError('provider_rate_limited', 429, true);
       }
       if (error instanceof APIConnectionTimeoutError) {
         throw new CoachProviderError('provider_timeout', 504, true);
       }
       if (error instanceof APIConnectionError) {
-        throw new CoachProviderError(
-          'provider_unavailable',
-          503,
-          true,
-        );
+        throw new CoachProviderError('provider_unavailable', 503, true);
       }
       if (error instanceof APIError) {
         if (error.status === 429) {
-          throw new CoachProviderError(
-            'provider_rate_limited',
-            429,
-            true,
-          );
+          throw new CoachProviderError('provider_rate_limited', 429, true);
         }
         if (error.status === 402) {
-          throw new CoachProviderError(
-            'provider_budget_exhausted',
-            502,
-            false,
-          );
+          throw new CoachProviderError('provider_budget_exhausted', 502, false);
         }
         if (error.status && error.status >= 500) {
-          throw new CoachProviderError(
-            'provider_unavailable',
-            503,
-            true,
-          );
+          throw new CoachProviderError('provider_unavailable', 503, true);
         }
       }
       throw new CoachProviderError('provider_unavailable', 503, true);
     }
+  }
+  /** Закрепляет ответивший хост и пишет в журнал долю кэша входа: только числа и имя хоста. */
+  private recordHost(
+    pinKey: string,
+    response: { provider?: string; usage?: OpenRouterUsage },
+    preferredHost: string | undefined,
+  ): void {
+    if (response.provider) this.hostPins.set(pinKey, response.provider);
+    const usage = usageOf(response.usage);
+    if (!response.provider && usage.cachedInputTokens === undefined) return;
+    this.log(
+      JSON.stringify({
+        level: 30,
+        time: Date.now(),
+        msg: 'coach-host-pin',
+        model: this.model,
+        host: response.provider ?? null,
+        pinned: preferredHost !== undefined && preferredHost === response.provider,
+        inputTokens: usage.inputTokens,
+        ...(usage.cachedInputTokens !== undefined
+          ? {
+              cachedTokens: usage.cachedInputTokens,
+              cachedShare: usage.inputTokens
+                ? Number((usage.cachedInputTokens / usage.inputTokens).toFixed(3))
+                : 0,
+            }
+          : {}),
+      }),
+    );
   }
 }
 

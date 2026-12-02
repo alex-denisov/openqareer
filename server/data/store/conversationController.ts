@@ -125,6 +125,7 @@ export class ConversationController {
       state: 'ready',
       input: {
         candidateReference: candidate.id,
+        conversationId: this.conversationId(candidateId),
         dataClass: candidate.dataClass,
         locale: candidate.locale,
         phase: request.phase,
