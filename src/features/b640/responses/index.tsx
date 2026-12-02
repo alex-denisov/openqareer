@@ -1,7 +1,6 @@
 import { startEarlyRead } from '../../shell/earlyRead';
 import { NodeStub } from '../shell/NodeStub';
 import type { SectionProps } from '../sections';
-import { CompanyWantsScreen } from './CompanyWantsScreen';
 import { FunnelScreen } from './FunnelScreen';
 import { loadResponses, ResponsesScreen } from './ResponsesScreen';
 import { ReviewScreen } from './ReviewScreen';
@@ -25,8 +24,6 @@ export default function Section({ node, params }: SectionProps) {
       return <FunnelScreen />;
     case 'o07':
       return <ReviewScreen />;
-    case 'o08':
-      return <CompanyWantsScreen />;
     default:
       return <NodeStub node={node} />;
   }

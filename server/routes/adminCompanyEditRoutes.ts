@@ -57,11 +57,11 @@ function curationOf(deps: RouteDeps): CompanyCuration | null {
   return deps.companyDirectoryRepo?.curation() ?? null;
 }
 
-function actorOf(principal: AuthPrincipal): Actor {
+export function actorOf(principal: AuthPrincipal): Actor {
   return { id: principal.userId, name: principal.username };
 }
 
-function audit(
+export function audit(
   deps: RouteDeps,
   principal: AuthPrincipal,
   action: string,
@@ -84,19 +84,19 @@ function safeHost(raw: string): string {
   }
 }
 
-function fail(reply: FastifyReply, request: FastifyRequest, error: unknown): FastifyReply {
+export function fail(reply: FastifyReply, request: FastifyRequest, error: unknown): FastifyReply {
   if (error instanceof CurationError) {
     return sendError(reply, request, HTTP_FOR[error.code], error.code, error.message, false);
   }
   throw error;
 }
 
-interface Ready {
+export interface Ready {
   readonly principal: AuthPrincipal;
   readonly curation: CompanyCuration;
 }
 
-function ready(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply): Ready | null {
+export function ready(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply): Ready | null {
   const principal = adminOnly(deps, request, reply);
   if (!principal) return null;
   const curation = curationOf(deps);
