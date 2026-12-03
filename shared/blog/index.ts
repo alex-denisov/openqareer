@@ -11,6 +11,7 @@ import { WHERE_TO_FIND_A_JOB } from './posts/whereToFindAJob';
 import { RESUME_TEMPLATE } from './posts/resumeTemplate';
 import { REASON_FOR_LEAVING } from './posts/reasonForLeaving';
 import { WORKING_ABROAD } from './posts/workingAbroad';
+import { HH_RU_JOB_SEARCH } from './posts/hhRuJobSearch';
 
 /**
  * B617: статьи блога. Каждая попадает сюда только смёрженным PR после вычитки
@@ -31,6 +32,7 @@ export const BLOG_POSTS: readonly Guide[] = [
   JOB_OFFER_CHECKLIST,
   PROBATION_PERIOD,
   HOW_TO_QUIT_A_JOB,
+  HH_RU_JOB_SEARCH,
 ];
 
 export function blogPath(slug: string): string {
