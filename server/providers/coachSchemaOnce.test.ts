@@ -58,8 +58,17 @@ describe('coachSchemaOnceEnabled (B-H1)', () => {
     );
   });
 
-  it('is on for every schema provider with `on`', () => {
-    expect(coachSchemaOnceEnabled('openrouter', { OPENQAREER_COACH_SCHEMA_ONCE: 'on' })).toBe(true);
+  it('is on for every schema provider with `on`, `1` or `true`', () => {
+    for (const value of ['on', '1', 'true', ' TRUE ']) {
+      expect(coachSchemaOnceEnabled('openrouter', { OPENQAREER_COACH_SCHEMA_ONCE: value })).toBe(
+        true,
+      );
+    }
+    for (const value of ['0', 'false']) {
+      expect(coachSchemaOnceEnabled('openrouter', { OPENQAREER_COACH_SCHEMA_ONCE: value })).toBe(
+        false,
+      );
+    }
   });
 
   it('takes a provider list: only the named providers drop the duplicate', () => {

@@ -20,10 +20,7 @@ import {
   type CoachTurnOptions,
 } from './coachProvider';
 import { collectedCompletion, streamChatCompletion } from './chatCompletionStream';
-import {
-  PROVIDER_STAGE_MAX_RETRIES,
-  PROVIDER_STAGE_TIMEOUT_MS,
-} from './stageTimeout';
+import { PROVIDER_STAGE_MAX_RETRIES, PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
 import { isMutableModelAlias } from './modelRegistry';
 import { isFreeOpenRouterModel, openRouterRouting } from './openRouterPrivacy';
 import type { OpenRouterPoolSort } from './openRouterPools';
@@ -155,33 +152,23 @@ export class OpenRouterCoachProvider implements CoachProvider {
             timeoutMs: this.timeoutMs,
             onMessageText,
           })
-        : collectedCompletion(await this.client.chat.completions.create(request, { idempotencyKey }));
+        : collectedCompletion(
+            await this.client.chat.completions.create(request, { idempotencyKey }),
+          );
       const content = response.content;
       if (!content) {
-        throw new CoachProviderError(
-          'provider_output_invalid',
-          502,
-          true,
-        );
+        throw new CoachProviderError('provider_output_invalid', 502, true);
       }
 
       let parsed: unknown;
       try {
         parsed = JSON.parse(extractJsonPayload(content));
       } catch {
-        throw new CoachProviderError(
-          'provider_output_invalid',
-          502,
-          true,
-        );
+        throw new CoachProviderError('provider_output_invalid', 502, true);
       }
       const result = coachTurnResultSchema.safeParse(parsed);
       if (!result.success) {
-        throw new CoachProviderError(
-          'provider_output_invalid',
-          502,
-          true,
-        );
+        throw new CoachProviderError('provider_output_invalid', 502, true);
       }
 
       this.recordHost(pinKey, response, preferredHost);
@@ -199,47 +186,27 @@ export class OpenRouterCoachProvider implements CoachProvider {
       }
       if (error instanceof RateLimitError) {
         this.hostPins.clear(pinKey);
-        throw new CoachProviderError(
-          'provider_rate_limited',
-          429,
-          true,
-        );
+        throw new CoachProviderError('provider_rate_limited', 429, true);
       }
       if (error instanceof APIConnectionTimeoutError) {
         throw new CoachProviderError('provider_timeout', 504, true);
       }
       if (error instanceof APIConnectionError) {
         this.hostPins.clear(pinKey);
-        throw new CoachProviderError(
-          'provider_unavailable',
-          503,
-          true,
-        );
+        throw new CoachProviderError('provider_unavailable', 503, true);
       }
       if (error instanceof APIError) {
         if (error.status === 429 || (error.status && error.status >= 500)) {
           this.hostPins.clear(pinKey);
         }
         if (error.status === 429) {
-          throw new CoachProviderError(
-            'provider_rate_limited',
-            429,
-            true,
-          );
+          throw new CoachProviderError('provider_rate_limited', 429, true);
         }
         if (error.status === 402) {
-          throw new CoachProviderError(
-            'provider_budget_exhausted',
-            502,
-            false,
-          );
+          throw new CoachProviderError('provider_budget_exhausted', 502, false);
         }
         if (error.status && error.status >= 500) {
-          throw new CoachProviderError(
-            'provider_unavailable',
-            503,
-            true,
-          );
+          throw new CoachProviderError('provider_unavailable', 503, true);
         }
       }
       throw new CoachProviderError('provider_unavailable', 503, true);
@@ -267,7 +234,9 @@ export class OpenRouterCoachProvider implements CoachProvider {
           ...(usage.cachedInputTokens !== undefined
             ? {
                 cachedTokens: usage.cachedInputTokens,
-                cachedShare: usage.inputTokens ? Number((usage.cachedInputTokens / usage.inputTokens).toFixed(3)) : 0,
+                cachedShare: usage.inputTokens
+                  ? Number((usage.cachedInputTokens / usage.inputTokens).toFixed(3))
+                  : 0,
               }
             : {}),
         }),

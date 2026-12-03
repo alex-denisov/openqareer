@@ -21,10 +21,7 @@ import {
   type ProviderOutputDiagnostic,
 } from './coachProvider';
 import { streamResponse } from './responseStream';
-import {
-  PROVIDER_STAGE_MAX_RETRIES,
-  PROVIDER_STAGE_TIMEOUT_MS,
-} from './stageTimeout';
+import { PROVIDER_STAGE_MAX_RETRIES, PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
 
 /** Модели OpenAI, которые реестр разрешает персональному маршруту (B183). */
 export type OpenAICoachModel = 'gpt-5.6' | 'gpt-5.6-sol' | 'gpt-5.6-luna';
@@ -86,10 +83,7 @@ export class OpenAICoachProvider implements CoachProvider {
           effort: reasoningEffortForRole(input.activeRole),
           context: 'all_turns',
         },
-        max_output_tokens: outputBudgetForRole(
-          input.activeRole,
-          COACH_REASONING_EFFORT,
-        ),
+        max_output_tokens: outputBudgetForRole(input.activeRole, COACH_REASONING_EFFORT),
         safety_identifier: hashCandidateReference(input.candidateReference),
         text: {
           format: {
@@ -155,27 +149,15 @@ export class OpenAICoachProvider implements CoachProvider {
       }
       if (error instanceof RateLimitError) {
         if (error.code === 'credit_balance_exhausted') {
-          throw new CoachProviderError(
-            'provider_budget_exhausted',
-            503,
-            false,
-          );
+          throw new CoachProviderError('provider_budget_exhausted', 503, false);
         }
-        throw new CoachProviderError(
-          'provider_rate_limited',
-          429,
-          true,
-        );
+        throw new CoachProviderError('provider_rate_limited', 429, true);
       }
       if (error instanceof APIConnectionTimeoutError) {
         throw new CoachProviderError('provider_timeout', 504, true);
       }
       if (error instanceof APIConnectionError) {
-        throw new CoachProviderError(
-          'provider_unavailable',
-          503,
-          true,
-        );
+        throw new CoachProviderError('provider_unavailable', 503, true);
       }
       if (error instanceof APIError) {
         throw new CoachProviderError(
@@ -204,21 +186,13 @@ export function outputBudgetForRole(
 ): number {
   const answer = role === 'career_strategist' ? 6_000 : 3_200;
   const reasoningHeadroom =
-    effort === 'xhigh' || effort === 'max'
-      ? 12_000
-      : effort === 'high'
-        ? 6_000
-        : 0;
+    effort === 'xhigh' || effort === 'max' ? 12_000 : effort === 'high' ? 6_000 : 0;
   return answer + reasoningHeadroom;
 }
 
-function hasRefusal(
-  output: OpenAI.Responses.ResponseOutputItem[] | undefined,
-): boolean {
+function hasRefusal(output: OpenAI.Responses.ResponseOutputItem[] | undefined): boolean {
   return (output ?? []).some(
-    (item) =>
-      item.type === 'message' &&
-      item.content.some((content) => content.type === 'refusal'),
+    (item) => item.type === 'message' && item.content.some((content) => content.type === 'refusal'),
   );
 }
 
@@ -226,13 +200,7 @@ function invalidOutput(
   diagnostic: ProviderOutputDiagnostic,
   role: CoachTurnInput['activeRole'],
 ): CoachProviderError {
-  return new CoachProviderError(
-    'provider_output_invalid',
-    502,
-    true,
-    diagnostic,
-    role,
-  );
+  return new CoachProviderError('provider_output_invalid', 502, true, diagnostic, role);
 }
 
 function hashCandidateReference(value: string): string {

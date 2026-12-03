@@ -12,17 +12,10 @@ import {
 } from '../domain/coach';
 import { serializeCoachInput } from '../domain/coachInputSerialization';
 import { careerInstructionsForRole } from '../prompts/careerRolePrompts';
-import {
-  CoachProviderError,
-  type CoachProvider,
-  type CoachProviderResult,
-} from './coachProvider';
+import { CoachProviderError, type CoachProvider, type CoachProviderResult } from './coachProvider';
 import type { ProviderId } from './modelRegistry';
 import { outputBudgetForRole } from './openAICoachProvider';
-import {
-  PROVIDER_STAGE_MAX_RETRIES,
-  PROVIDER_STAGE_TIMEOUT_MS,
-} from './stageTimeout';
+import { PROVIDER_STAGE_MAX_RETRIES, PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
 
 export type OpenAICompatibleProviderId =
   | 'fireworks'
@@ -74,22 +67,26 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
       });
   }
 
-  async createTurn(
-    input: CoachTurnInput,
-    idempotencyKey: string,
-  ): Promise<CoachProviderResult> {
+  async createTurn(input: CoachTurnInput, idempotencyKey: string): Promise<CoachProviderResult> {
     try {
       const request: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
         model: this.model,
         messages: [
-          { role: 'system', content: careerInstructionsForRole(input.activeRole, input.internalPurpose) },
-          { role: 'user', content: serializeCoachInput(input, { outputContract: !this.schemaOnce }) },
+          {
+            role: 'system',
+            content: careerInstructionsForRole(input.activeRole, input.internalPurpose),
+          },
+          {
+            role: 'user',
+            content: serializeCoachInput(input, { outputContract: !this.schemaOnce }),
+          },
         ],
         // Место под ответ по роли и под рассуждение — как у OpenAI: 2 400 резали стратега (28.10).
-        max_completion_tokens: outputBudgetForRole(input.activeRole, this.reasoningEffort ?? 'medium'),
-        ...(this.reasoningEffort
-          ? { reasoning_effort: this.reasoningEffort }
-          : {}),
+        max_completion_tokens: outputBudgetForRole(
+          input.activeRole,
+          this.reasoningEffort ?? 'medium',
+        ),
+        ...(this.reasoningEffort ? { reasoning_effort: this.reasoningEffort } : {}),
         ...(this.structuredOutput
           ? {
               response_format: {
