@@ -21,7 +21,15 @@ function Row({ row, tab }: Readonly<{ row: CompareRow; tab: number }>) {
   }
   return (
     <tr>
-      <td>{row.label}</td>
+      <td>
+        {row.href ? (
+          <a className="pg-link" href={row.href}>
+            {row.label}
+          </a>
+        ) : (
+          row.label
+        )}
+      </td>
       {row.cells.map((cell, index) => (
         <td key={index} className={cellClass(index + 1, tab)}>
           {cell === 'y' ? (

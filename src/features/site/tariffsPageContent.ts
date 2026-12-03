@@ -77,6 +77,7 @@ export const PLAN_CARDS: readonly PlanCard[] = [
       'Сопроводительное письмо и резюме под вакансию: 150 в месяц',
       'Тренировки собеседований: 15 в месяц',
       'Вопросы к собеседованиям, проверка навыков',
+      'Разбор прохождения интервью: 3 часа записи в месяц',
       'ИИ карьерный консультант: 40 консультаций в месяц',
     ],
     cta: { label: 'Выбрать Pro', href: '/signup?plan=pro&from=tariffs' },
@@ -91,8 +92,10 @@ export const PLAN_CARDS: readonly PlanCard[] = [
     lead: 'Всё из Pro, плюс:',
     points: [
       'Автоотклики (скоро)',
-      'Письмо и резюме под вакансию: 600 в месяц, тренировки: 100 в месяц',
-      'Разбор прохождения интервью и помощь в торге по офферу',
+      'Сопроводительное письмо и резюме под вакансию: 600 в месяц',
+      'Тренировки собеседований: 100 в месяц',
+      'Разбор прохождения интервью: 10 часов записи в месяц',
+      'Помощь в торге по офферу',
       'Ведение аккаунта и оптимизация профиля LinkedIn',
       'ИИ карьерный консультант: 200 консультаций в месяц',
     ],
@@ -129,7 +132,8 @@ export const REPLY_MODES: readonly ReplyMode[] = [
 
 /** A cell is «y» (included), «n» (not included) or its own short text, e.g. «3 в месяц». */
 export type CompareRow =
-  { readonly group: string } | { readonly label: string; readonly cells: readonly string[] };
+  | { readonly group: string }
+  | { readonly label: string; readonly cells: readonly string[]; readonly href?: string };
 
 /** `cells`: one value per tariff, in the order Free, Standard, Pro, Max. */
 export const COMPARE_ROWS: readonly CompareRow[] = [
@@ -141,7 +145,7 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
     cells: ['до 3 стран', 'до 3 стран', 'все страны и документы', 'все страны и документы'],
   },
   { group: 'Резюме' },
-  { label: 'Конструктор опыта', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Конструктор опыта', cells: ['y', 'y', 'y', 'y'], href: '/tools/resume' },
   { label: 'Подключение к LinkedIn и hh.ru', cells: ['y', 'y', 'y', 'y'] },
   { label: 'Усиление резюме', cells: ['y', 'y', 'y', 'y'] },
   { label: 'Проверка на ATS', cells: ['y', 'y', 'y', 'y'] },
@@ -168,7 +172,7 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
   { label: 'Адаптация на новом месте', cells: ['n', 'y', 'y', 'y'] },
   {
     label: 'Цели и KPI в карьерном дневнике',
-    cells: ['n', '3 цели', '10 целей', '30 целей'],
+    cells: ['n', '3 цели', '5 целей', '15 целей'],
   },
   { label: 'Проверка навыков', cells: ['n', 'n', 'y', 'y'] },
   { group: 'Консультант и LinkedIn' },
