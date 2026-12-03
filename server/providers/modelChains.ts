@@ -14,7 +14,13 @@ import type { VertexConfig } from './vertexAi';
  * Vertex (модель берётся из `OPENQAREER_VERTEX_MODEL`, ключ — сервисный аккаунт).
  */
 export type ChainStage =
-  | { readonly provider: ProviderId; readonly model: string; readonly pool?: OpenRouterPoolSort }
+  | {
+      readonly provider: ProviderId;
+      readonly model: string;
+      readonly pool?: OpenRouterPoolSort;
+      /** Низкое рассуждение вместо `high` из реестра: короткие служебные ответы. */
+      readonly reasoningEffort?: 'low';
+    }
   | { readonly provider: 'vertex' };
 
 const DEEPSEEK_FLASH = { provider: 'openrouter', model: 'deepseek/deepseek-v4.1-flash' } as const;
@@ -26,6 +32,8 @@ const DEEPSEEK_1017 = {
 const GLM_FLASH = { provider: 'openrouter', model: 'z-ai/glm-5.3-flash' } as const;
 /** Ступень на пуле fp8 (`openRouterPools.ts`): только где замер 02.12 показал выигрыш. */
 const pooled = <T extends { provider: 'openrouter'; model: string }>(stage: T, pool: OpenRouterPoolSort = 'latency') => ({ ...stage, pool });
+
+const lowReasoning = <T extends object>(stage: T) => ({ ...stage, reasoningEffort: 'low' as const });
 
 /**
  * 02.12 (решение владельца, круги 5–7): три ступени OpenRouter, без Luna и Vertex. Цепочка меняется
@@ -100,6 +108,8 @@ export const MODEL_CHAINS = {
   goalTaskSuggestions: [DEEPSEEK_FLASH, GLM_FLASH, DEEPSEEK_1017],
   /** B750: задача System Design под вакансию; 1017 третьей. */
   systemDesignTasks: [DEEPSEEK_FLASH, GLM_FLASH, DEEPSEEK_1017],
+  /** Скользящая сводка диалога (02.12): дешёвые модели на пуле fp8 по цене, рассуждение низкое. */
+  dialogSummary: [lowReasoning(pooled(DEEPSEEK_V4_FLASH, 'price')), lowReasoning(pooled(GLM_FLASH, 'price')), lowReasoning(pooled(DEEPSEEK_1017, 'price'))],
   /** Структурный JSON без текста для человека: прежняя цепочка, Luna в ней не было. */
   campaignRoles: [DEEPSEEK_V4_FLASH, DEEPSEEK_V4_FLASH, GLM_FLASH],
 } as const satisfies Record<string, readonly ChainStage[]>;
@@ -125,7 +135,7 @@ export function chainRoutes(
     const apiKey = credentials[stage.provider];
     const allowed = allowedModels(stage.provider).some((model) => model.id === stage.model);
     return apiKey && allowed
-      ? [{ provider: stage.provider, apiKey, model: stage.model, ...(stage.pool ? { pool: stage.pool } : {}) }]
+      ? [{ provider: stage.provider, apiKey, model: stage.model, ...(stage.pool ? { pool: stage.pool } : {}), ...(stage.reasoningEffort ? { reasoningEffort: stage.reasoningEffort } : {}) }]
       : [];
   });
 }
@@ -168,13 +178,19 @@ export function buildCoachChainProvider(options: {
   now?: () => number;
 }): CoachProvider {
   const paid = buildChainQueue(MODEL_CHAINS.coach, options);
+  // Без ключа OpenRouter сводке нечем идти: ход остаётся без неё, сервер стартует.
+  const dialogSummary = buildChainQueue(MODEL_CHAINS.dialogSummary, options);
   // Без ключа OpenRouter у Free нет ступеней: ход идёт по платной цепочке, сервер стартует.
   const free = chainRoutes(MODEL_CHAINS.coachFree, options.credentials).length
     ? buildChainQueue(MODEL_CHAINS.coachFree, options)
     : paid;
   return {
     createTurn: (input, idempotencyKey, turnOptions) =>
-      (input.modelTier === 'free' ? free : paid).createTurn(input, idempotencyKey, turnOptions),
+      (input.internalPurpose === 'dialog-summary' ? dialogSummary : input.modelTier === 'free' ? free : paid).createTurn(
+        input,
+        idempotencyKey,
+        turnOptions,
+      ),
   };
 }
 
