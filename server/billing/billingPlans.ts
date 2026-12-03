@@ -12,12 +12,12 @@ export const BILLING_PLANS: Readonly<Record<PaidPlanId, BillingPlan>> = {
   basic: {
     id: 'basic',
     name: 'Standard',
-    amountKopecks: 399_000,
+    amountKopecks: 99_000,
     currency: 'RUB',
     interval: 'month',
   },
-  pro: { id: 'pro', name: 'Pro', amountKopecks: 990_000, currency: 'RUB', interval: 'month' },
-  max: { id: 'max', name: 'Max', amountKopecks: 3_990_000, currency: 'RUB', interval: 'month' },
+  pro: { id: 'pro', name: 'Pro', amountKopecks: 240_000, currency: 'RUB', interval: 'month' },
+  max: { id: 'max', name: 'Max', amountKopecks: 590_000, currency: 'RUB', interval: 'month' },
 };
 
 export const PAID_PLAN_ORDER: readonly PaidPlanId[] = ['basic', 'pro', 'max'];

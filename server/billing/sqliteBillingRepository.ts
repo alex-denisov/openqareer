@@ -204,9 +204,11 @@ export class SqliteBillingRepository {
     ).get(candidateId) as { id: string; username: string; is_test: number } | undefined;
     if (!user) return { plan: 'free' as const, unlimited: false, period: calendarMonthPeriod(now) };
     const subscription = this.getSubscription(user.id, now);
+    const plan = this.getEffectivePlan(user.id, now);
     return {
-      plan: this.getEffectivePlan(user.id, now),
-      unlimited: (user.is_test === 1 && !QUOTA_ENFORCED_TEST_USERNAMES.has(user.username))
+      plan,
+      unlimited: plan === 'max'
+        || (user.is_test === 1 && !QUOTA_ENFORCED_TEST_USERNAMES.has(user.username))
         || QUOTA_EXEMPT_USERNAMES.has(user.username),
       period: subscription
         ? { startedAt: subscription.currentPeriodStartedAt, endsAt: subscription.currentPeriodEndsAt }

@@ -14,9 +14,9 @@ import {
 } from './billingModel';
 
 const plans = [
-  { id: 'basic', name: 'Standard', amountKopecks: 399000, currency: 'RUB', interval: 'month' },
-  { id: 'pro', name: 'Pro', amountKopecks: 990000, currency: 'RUB', interval: 'month' },
-  { id: 'max', name: 'Max', amountKopecks: 3990000, currency: 'RUB', interval: 'month' },
+  { id: 'basic', name: 'Standard', amountKopecks: 99000, currency: 'RUB', interval: 'month' },
+  { id: 'pro', name: 'Pro', amountKopecks: 240000, currency: 'RUB', interval: 'month' },
+  { id: 'max', name: 'Max', amountKopecks: 590000, currency: 'RUB', interval: 'month' },
 ] as const;
 
 function summary(over: Partial<CandidateBillingSummary> = {}): CandidateBillingSummary {
@@ -40,33 +40,33 @@ describe('тарифы и подписка', () => {
   it('сетка квот утверждена 28.10: Free, Standard, Pro, Max — без суточного Pro и Executive', () => {
     const grid = TARIFF_TIERS.map((tier) => [tier.id, n(tier.applications), n(tier.coachTurns), tier.interviews, tier.posts]);
     expect(grid).toEqual([
-      ['free', '20', '30', null, null],
-      ['basic', '100', '300', '10', null],
-      ['pro', '500 · часть — автоотклики', '1 000', '30', '90'],
-      ['max', '2 000 · часть — автоотклики', '3 000', '100', '210'],
+      ['free', '2', '30', null, null],
+      ['basic', '30', '300', '3', null],
+      ['pro', '150 · часть — автоотклики', '1 000', '15', '90'],
+      ['max', 'без лимита', '3 000', 'без лимита', '210'],
     ]);
     expect(tierOf('pro').name).toBe('Pro');
   });
 
   it('сумма в рублях с неразрывным пробелом тысяч', () => {
-    expect(n(rubles(399000))).toBe('3 990 ₽');
-    expect(n(rubles(3990000))).toBe('39 900 ₽');
+    expect(n(rubles(99000))).toBe('990 ₽');
+    expect(n(rubles(590000))).toBe('5 900 ₽');
     expect(rubles(0)).toBe('0 ₽');
   });
 
   it('цена тарифа берётся из ответа сервера; у Free — 0 ₽', () => {
-    expect(n(planPrice(summary(), 'basic'))).toBe('3 990 ₽');
+    expect(n(planPrice(summary(), 'basic'))).toBe('990 ₽');
     expect(planPrice(summary(), 'free')).toBe('0 ₽');
     expect(planPrice(summary({ plans: [] }), 'max')).toBeNull();
   });
 
   it('строка подписки: цена и срок; у Free — отклики в месяц', () => {
-    expect(n(subscriptionLine(summary()))).toBe('9 900 ₽ в месяц · до 14 декабря');
+    expect(n(subscriptionLine(summary()))).toBe('2 400 ₽ в месяц · до 14 декабря');
     expect(subscriptionLine(summary({ currentPlan: 'free', subscription: null }))).toBe(
-      '20 откликов в месяц',
+      '2 отклика в месяц',
     );
     expect(n(subscriptionLine(summary({ currentPlan: 'max', subscription: null })))).toBe(
-      '2 000 откликов в месяц · подключён без оплаты',
+      'Отклики без лимита · подключён без оплаты',
     );
   });
 
@@ -79,15 +79,15 @@ describe('тарифы и подписка', () => {
   });
 
   it('строка платежа: тариф, дата и сумма', () => {
-    const paid = receiptLine({ planId: 'pro', amountKopecks: 990000, paidAt: '2026-11-15T09:00:00.000Z' });
-    expect([paid.title, n(paid.value)]).toEqual(['Pro', '15 ноября · 9 900 ₽']);
-    expect(n(receiptLine({ planId: 'basic', amountKopecks: 399000, paidAt: null }).value)).toBe('3 990 ₽');
+    const paid = receiptLine({ planId: 'pro', amountKopecks: 240000, paidAt: '2026-11-15T09:00:00.000Z' });
+    expect([paid.title, n(paid.value)]).toEqual(['Pro', '15 ноября · 2 400 ₽']);
+    expect(n(receiptLine({ planId: 'basic', amountKopecks: 99000, paidAt: null }).value)).toBe('990 ₽');
   });
 
   it('переход к оплате: тариф, сумма, период', () => {
     expect(checkoutLines(summary(), 'basic').map(([label, value]) => [label, n(value)])).toEqual([
-      ['Тариф', 'Standard · 100 откликов в месяц'],
-      ['Сумма', '3 990 ₽'],
+      ['Тариф', 'Standard · 30 откликов в месяц'],
+      ['Сумма', '990 ₽'],
       ['Период', '30 дней от даты оплаты'],
     ]);
   });
