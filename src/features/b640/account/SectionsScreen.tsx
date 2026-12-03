@@ -19,7 +19,9 @@ import {
   notificationsSummary,
   securitySummary,
 } from './model';
+import { ConnectionsScreen } from './ConnectionsScreen';
 import { useLoad } from './parts';
+import { useDesktopWidth } from './useDesktopWidth';
 
 const PLAN_NAME = { free: 'Free', basic: 'Standard', pro: 'Pro', max: 'Max' } as const;
 
@@ -98,6 +100,12 @@ function Photo({ mediaId, name }: { readonly mediaId: string | null; readonly na
 
 /** n00 «Аккаунт»: разделы списком (на 390 — вход в аккаунт вместо вкладок). */
 export function SectionsScreen({ node }: { readonly node: B640Node }) {
+  // От 768 px «Аккаунт» открывается на «Подключениях» с боковой карточкой разделов (макет v2).
+  if (useDesktopWidth()) return <ConnectionsScreen node={node} />;
+  return <SectionsList node={node} />;
+}
+
+function SectionsList({ node }: { readonly node: B640Node }) {
   const { session } = useShell();
   const load = useLoad(loadSummaries);
   const summaries = load.state === 'ready' ? load.data : null;

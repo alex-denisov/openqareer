@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { B640Node } from '../routes';
+import { AccountSide } from './AccountSide';
+import './account.css';
 
 export type LoadState<T> =
   | { readonly state: 'loading' }
@@ -74,8 +76,11 @@ export function SettingsPage({ node, heading, busy = false, children }: Settings
       data-b640-section={node.section}
       aria-busy={busy || undefined}
     >
-      <h2 className="vh">{heading}</h2>
-      {children}
+      <AccountSide code={node.code} />
+      <div className="acc-main">
+        <h2 className="vh">{heading}</h2>
+        {children}
+      </div>
     </div>
   );
 }
