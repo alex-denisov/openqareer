@@ -4,14 +4,15 @@ import type { CoachMessage, CoachTurnInput, CoachTurnStage } from '../../domain/
 import type { CoachProviderResult } from '../../providers/coachProvider';
 import type {
   ConsultantConversationDetail,
-  ConsultantConversationExport,
   ConsultantConversationMessage,
   ConsultantConversationPage,
   ConsultantConversationSummary,
   ConsultantSummaryTask,
   TurnRequest,
 } from '../candidateStore';
+import type { ConsultantConversationExportWithSummary } from '../consultantHistoryContract';
 import { SealedText } from '../sealedText';
+import { ConsultantDialogSummaryStore } from './consultantDialogSummaryStore';
 import { messageAssociatedData } from './shared';
 import {
   CONSULTANT_FTS_RESULT_LIMIT,
@@ -68,10 +69,15 @@ interface LegacyTurnRow {
 }
 
 export class ConsultantHistoryStore {
+  /** Скользящая сводка открытой беседы; живёт рядом с историей и читает её реплики. */
+  readonly dialogSummaries: ConsultantDialogSummaryStore;
+
   constructor(
     private readonly database: DatabaseSync,
     private readonly sealedText: SealedText,
-  ) {}
+  ) {
+    this.dialogSummaries = new ConsultantDialogSummaryStore(database, sealedText, this);
+  }
 
   ensureLegacyHistory(candidateId: string): void {
     const complete = this.database
@@ -453,7 +459,7 @@ export class ConsultantHistoryStore {
     return { ...this.summaryView(candidateId, row), messages: this.readMessages(candidateId, conversationId) };
   }
 
-  export(candidateId: string): ConsultantConversationExport[] {
+  export(candidateId: string): ConsultantConversationExportWithSummary[] {
     this.ensureLegacyHistory(candidateId);
     const rows = this.database
       .prepare('SELECT id, stage, opened_at, last_message_at, closed_at, message_count, first_user_message_id FROM consultant_conversations WHERE candidate_id = ? ORDER BY opened_at, id')
@@ -466,6 +472,7 @@ export class ConsultantHistoryStore {
       return {
         ...this.summaryView(candidateId, row),
         open: row.closed_at === null,
+        dialogSummary: this.dialogSummaries.read(candidateId, row.id)?.text ?? null,
         messages: this.readMessages(candidateId, row.id),
         summaries: versions.map((summary) => ({
           version: summary.version,
@@ -523,6 +530,18 @@ export class ConsultantHistoryStore {
         SUMMARY_ASSOCIATED_DATA(candidateId, conversationId, row.message_count, row.version)),
       createdAt: row.created_at,
     };
+  }
+
+  /** Беседа, к которой отнесён ход; `null` — ход вне бесед консультанта (например, разговор о вакансии). */
+  conversationOfTurn(candidateId: string, idempotencyKey: string): string | null {
+    const row = this.database
+      .prepare('SELECT conversation_id FROM consultant_conversation_turns WHERE candidate_id = ? AND idempotency_key = ?')
+      .get(candidateId, idempotencyKey) as { conversation_id: string } | undefined;
+    return row?.conversation_id ?? null;
+  }
+
+  conversationMessages(candidateId: string, conversationId: string): CoachMessage[] {
+    return this.readMessages(candidateId, conversationId).map(({ id, role, content }) => ({ id, role, content }));
   }
 
   private readMessages(candidateId: string, conversationId: string): ConsultantConversationMessage[] {

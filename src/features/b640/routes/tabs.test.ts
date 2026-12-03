@@ -15,4 +15,9 @@ describe('вкладки разделов', () => {
       'История',
     ]);
   });
+
+  it('LinkedIn, hh.ru, журнал и лента живут внутри «Что о вас в сети»', () => {
+    for (const code of ['a03', 'a03b', 'a03p', 'a05', 'a11', 'a05c'])
+      expect(nodeByCode(code)?.tabOf, code).toBe('p02');
+  });
 });
