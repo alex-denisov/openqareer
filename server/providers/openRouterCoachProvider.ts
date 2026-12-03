@@ -26,6 +26,7 @@ import {
 } from './stageTimeout';
 import { isMutableModelAlias } from './modelRegistry';
 import { isFreeOpenRouterModel, openRouterRouting } from './openRouterPrivacy';
+import type { OpenRouterPoolSort } from './openRouterPools';
 import { sharedOpenRouterHostPins, type OpenRouterHostPins } from './openRouterHostPins';
 
 const OPENROUTER_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
@@ -47,6 +48,8 @@ export interface OpenRouterCoachProviderOptions {
   /** `reasoning_effort` запроса; `high`, пока модель в реестре не названа иначе (B580). */
   reasoningEffort?: 'low' | 'high';
   timeoutMs?: number;
+  /** Пул fp8 под потолком цены вместо выбора OpenRouter по умолчанию. */
+  pool?: OpenRouterPoolSort;
   client?: OpenAI;
   /** Закрепления хостов за беседами; по умолчанию общее хранилище процесса. */
   hostPins?: OpenRouterHostPins;
@@ -59,11 +62,13 @@ export class OpenRouterCoachProvider implements CoachProvider {
   private readonly structuredOutput: boolean;
   private readonly reasoningEffort: 'low' | 'high';
   private readonly timeoutMs: number;
+  private readonly pool: OpenRouterPoolSort | undefined;
   private readonly hostPins: OpenRouterHostPins;
   private readonly log: (line: string) => void;
 
   constructor(options: OpenRouterCoachProviderOptions) {
     this.timeoutMs = options.timeoutMs ?? PROVIDER_STAGE_TIMEOUT_MS;
+    this.pool = options.pool;
     this.hostPins = options.hostPins ?? sharedOpenRouterHostPins;
     this.log = options.log ?? ((line) => void process.stdout.write(`${line}\n`));
     this.model = options.model ?? OPENROUTER_MODEL;
@@ -133,6 +138,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
         ...openRouterRouting({
           model: this.model,
           personal,
+          ...(this.pool ? { pool: this.pool } : {}),
           requireParameters: this.structuredOutput && isMutableModelAlias(this.model),
           ...(preferredHost ? { preferredHost } : {}),
         }),
