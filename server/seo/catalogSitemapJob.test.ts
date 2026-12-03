@@ -230,7 +230,10 @@ describe('computeCatalogSitemaps', () => {
 
   it('lists a card only if it was seen within 3 days, so it outlives the crawl (11.11)', () => {
     const files = computeCatalogSitemaps(
-      database([{ id: 'fresh', seen: 2 }, { id: 'fading', seen: 4 }]),
+      database([
+        { id: 'fresh', seen: 2 },
+        { id: 'fading', seen: 4 },
+      ]),
       NOW,
     );
     const jobs = files.find((file) => file.name === 'jobs-1.xml')!;

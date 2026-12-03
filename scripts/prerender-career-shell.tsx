@@ -399,9 +399,12 @@ async function writeHelpPages(
 async function writeServerPageStyles(distDirectory: string): Promise<string> {
   const source = (
     await Promise.all(
-      ['salaryMarketPage.css', 'interviewQuestions.css', 'guides.css', 'marketReportDashboard.css'].map(
-        (file) => readFile(new URL(`../src/features/site/${file}`, import.meta.url), 'utf8'),
-      ),
+      [
+        'salaryMarketPage.css',
+        'interviewQuestions.css',
+        'guides.css',
+        'marketReportDashboard.css',
+      ].map((file) => readFile(new URL(`../src/features/site/${file}`, import.meta.url), 'utf8')),
     )
   ).join('\n');
   if (/@import\b|url\s*\(/iu.test(source)) {

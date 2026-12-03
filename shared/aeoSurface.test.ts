@@ -62,9 +62,14 @@ describe('витрина для ИИ-поисковиков (B209)', () => {
   });
 });
 
-
 describe('B545: dated pool evidence', () => {
-  const stats = { activeCount: 123, remoteCount: 45, sourceCount: 6, updatedAt: '2026-10-23', vacancies: [] };
+  const stats = {
+    activeCount: 123,
+    remoteCount: 45,
+    sourceCount: 6,
+    updatedAt: '2026-10-23',
+    vacancies: [],
+  };
   it('both surfaces name the observation date, source and duplicate boundary', () => {
     for (const build of [buildLlmsTxt, buildLlmsFullTxt]) {
       const text = build(stats);

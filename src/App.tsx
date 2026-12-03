@@ -682,8 +682,7 @@ export default function App() {
       : null;
   // Пока сессия неизвестна, устройство, где новый кабинет уже открывался, видит
   // нейтральный кадр, а не прежнюю оболочку; ошибку сессии показывает прежний экран.
-  const b640Expected =
-    state.session === undefined && !sessionError && readRememberedCabinetB640();
+  const b640Expected = state.session === undefined && !sessionError && readRememberedCabinetB640();
   const renderLegacyWorkspace = (pending: boolean) => (
     <Suspense fallback={<WorkspaceLoadingFallback />}>
       <CareerWorkspaceShell

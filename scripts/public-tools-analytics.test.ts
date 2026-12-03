@@ -47,14 +47,16 @@ describe('consented public-tool analytics privacy', () => {
       dom.window.close();
     },
   );
-  it.each(['/blog/where-to-find-a-job', '/vacancies/remote', '/reports/job-market-2026-10', '/tariffs'])(
-    'loads counters after consent on public content and catalog routes: %s',
-    (path) => {
-      const dom = run(path, true);
-      expect(dom.window.document.querySelectorAll('script').length).toBeGreaterThan(0);
-      dom.window.close();
-    },
-  );
+  it.each([
+    '/blog/where-to-find-a-job',
+    '/vacancies/remote',
+    '/reports/job-market-2026-10',
+    '/tariffs',
+  ])('loads counters after consent on public content and catalog routes: %s', (path) => {
+    const dom = run(path, true);
+    expect(dom.window.document.querySelectorAll('script').length).toBeGreaterThan(0);
+    dom.window.close();
+  });
   it.each(['/app', '/admin', '/login', '/signup', '/salaries/private/path'])(
     'does not expand private or unknown surfaces: %s',
     (path) => {

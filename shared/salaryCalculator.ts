@@ -231,8 +231,7 @@ export function calculateSalary(code: CalcCountry, amount: number, mode: CalcMod
   const result = payroll(country.code, gross * 12);
   const months = country.code === 'RU' ? russianMonths(gross) : [];
   const annualTax = gross * 12 - result.netAnnualIncome;
-  const taxRatePct =
-    gross > 0 ? Math.round((annualTax / (gross * 12)) * 1000) / 10 : 0;
+  const taxRatePct = gross > 0 ? Math.round((annualTax / (gross * 12)) * 1000) / 10 : 0;
   return {
     country,
     gross,
