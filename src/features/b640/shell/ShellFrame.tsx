@@ -145,7 +145,10 @@ export function ShellFrame() {
   const trail = match ? trailOf(match, chrome.crumb, journey) : [];
   const tabs = match ? tabsOf(match) : null;
   const back = match ? mobileBackOf(match, trail) : null;
-  const title = chrome.title ?? (isKit ? 'Общие компоненты' : (node?.title ?? 'Кабинет'));
+  const title =
+    panel?.kind === 'consultant'
+      ? 'ИИ-консультант'
+      : (chrome.title ?? (isKit ? 'Общие компоненты' : (node?.title ?? 'Кабинет')));
   const bellCount = chrome.bellCount ?? counted.count;
   const active = navOfTrail(journey?.trail) ?? node?.nav ?? null;
   const hintSection = hintSectionOf(node?.code);
