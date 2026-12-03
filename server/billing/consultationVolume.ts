@@ -60,7 +60,10 @@ export function consultationState(
   };
 }
 
-/** Дописывает вес завершённого хода в журнал; повтор того же ключа ничего не меняет. */
+/**
+ * Дописывает вес завершённого хода в журнал. Ход завершается один раз на строку `turns`; если беседу
+ * удалили и тот же ключ отработал снова, вес и счётчик прибавляются, а не теряются.
+ */
 export function recordConsultationUsage(
   database: DatabaseSync,
   candidateId: string,
@@ -70,9 +73,11 @@ export function recordConsultationUsage(
 ): void {
   database
     .prepare(
-      `INSERT OR IGNORE INTO consultation_usage_events
-         (candidate_id, idempotency_key, period_started_at, weight, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO consultation_usage_events
+         (candidate_id, idempotency_key, period_started_at, weight, uses, created_at)
+       VALUES (?, ?, ?, ?, 1, ?)
+       ON CONFLICT (candidate_id, idempotency_key) DO UPDATE SET
+         weight = weight + excluded.weight, uses = uses + 1, created_at = excluded.created_at`,
     )
     .run(
       candidateId,
@@ -105,7 +110,7 @@ export function countConsultationToday(
 ): number {
   const row = database
     .prepare(
-      'SELECT COUNT(*) AS n FROM consultation_usage_events WHERE candidate_id = ? AND created_at >= ?',
+      'SELECT COALESCE(SUM(uses), 0) AS n FROM consultation_usage_events WHERE candidate_id = ? AND created_at >= ?',
     )
     .get(candidateId, `${now.slice(0, 10)}T00:00:00.000Z`) as { n: number };
   return row.n;

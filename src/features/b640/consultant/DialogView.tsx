@@ -152,8 +152,10 @@ function LimitLine({ limit, tariffsPath }: { limit: ConsultantLimit; tariffsPath
   return (
     <>
       <span className="cmp-line-t">
-        Консультация в этом месяце использована
-        {limit.resetLabel ? (
+        {limit.reason === 'day'
+          ? 'На сегодня консультация закрыта · продолжим завтра'
+          : 'Консультация в этом месяце использована'}
+        {limit.reason === 'month' && limit.resetLabel ? (
           <>
             {' · '}
             <span className="cmp-line-d">

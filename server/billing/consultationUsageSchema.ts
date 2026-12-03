@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS consultation_usage_events (
   idempotency_key TEXT NOT NULL,
   period_started_at TEXT NOT NULL,
   weight REAL NOT NULL,
+  /** Сколько раз под этим ключом завершался ход (повтор после удаления беседы идёт в счёт). */
+  uses INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
   PRIMARY KEY (candidate_id, idempotency_key)
 ) STRICT;

@@ -101,21 +101,19 @@ describe('модель «Консультанта»', () => {
   });
 
   it('предел: остаток 0 закрывает ввод, дата и тариф берутся из квот', () => {
-    expect(limitOf(quotas(), null)).toEqual({ resetLabel: '20 ноября', upgradePlan: 'Standard' });
+    expect(limitOf(quotas(), null)).toEqual({ reason: 'month', resetLabel: '20 ноября', upgradePlan: 'Standard' });
     expect(limitOf(quotas({}, 5), null)).toBeNull();
     expect(limitOf(quotas({ unlimited: true }), null)).toBeNull();
     expect(limitOf(null, null)).toBeNull();
   });
 
   it('предел после отказа сервера показывается и без данных квот', () => {
-    expect(limitOf(null, refusalOf({}))).toEqual({ resetLabel: null, upgradePlan: null });
-    expect(limitOf(null, refusalOf({ upgradePlan: 'pro' }))).toEqual({
-      resetLabel: null,
+    expect(limitOf(null, refusalOf({}))).toEqual({ reason: 'month', resetLabel: null, upgradePlan: null });
+    expect(limitOf(null, refusalOf({ upgradePlan: 'pro' }))).toEqual({ reason: 'month', resetLabel: null,
       upgradePlan: 'Pro',
     });
     expect(limitOf(null, refusalOf({ upgradePlan: '<b>x</b>' }))?.upgradePlan).toBeNull();
-    expect(limitOf(quotas({}, 5), refusalOf({}))).toEqual({
-      resetLabel: '20 ноября',
+    expect(limitOf(quotas({}, 5), refusalOf({}))).toEqual({ reason: 'month', resetLabel: '20 ноября',
       upgradePlan: 'Standard',
     });
   });
@@ -123,7 +121,7 @@ describe('модель «Консультанта»', () => {
   it('у высшего тарифа пути к другому тарифу нет', () => {
     const max = quotas({ plan: 'max' });
     const top = { ...max, quotas: [{ ...max.quotas[0], upgradePlan: null }] };
-    expect(limitOf(top, null)).toEqual({ resetLabel: '20 ноября', upgradePlan: null });
+    expect(limitOf(top, null)).toEqual({ reason: 'month', resetLabel: '20 ноября', upgradePlan: null });
   });
 
   it('тема разговора — первый вопрос одной строкой, без разметки; итог целиком не выводится', () => {
@@ -188,5 +186,17 @@ describe('шкала консультации и отказ consultation_full', 
     const refused = refusalOf({ resetsAt: '2027-01-01T00:00:00.000Z' });
     expect(refused.resetsAt).toBe('2027-01-01T00:00:00.000Z');
     expect(limitOf(null, refused)?.resetLabel).not.toBeNull();
+  });
+});
+
+describe('суточный потолок и повышение тарифа в отказе', () => {
+  it('суточный отказ ведёт к тексту «продолжим завтра» без предложения тарифа', () => {
+    const limit = limitOf(null, { reason: 'day', upgradePlan: null, resetsAt: null });
+    expect(limit).toMatchObject({ reason: 'day', upgradePlan: null });
+  });
+
+  it('consultation_full с upgradePlan даёт кнопку повышения тарифа', () => {
+    const refused = refusalOf({ upgradePlan: 'basic', resetsAt: '2027-01-01T00:00:00.000Z' });
+    expect(limitOf(null, refused)).toMatchObject({ reason: 'month', upgradePlan: 'Standard' });
   });
 });

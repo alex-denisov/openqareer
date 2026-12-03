@@ -65,11 +65,13 @@ describe('журнал использования консультации', () 
     return db;
   }
 
-  it('пишет ход один раз; повтор того же ключа не удваивает вес', () => {
+  it('ход под новым ключом — одна строка; тот же ключ после повторного завершения прибавляет вес и счётчик', () => {
     const db = database();
     recordConsultationUsage(db, 'c1', 'k1', CONSULTATION.averageTurnTokens * 2, NOW);
-    recordConsultationUsage(db, 'c1', 'k1', CONSULTATION.averageTurnTokens * 2, NOW);
     expect(readConsultationUsed(db, 'c1', NOW)).toBe(2);
+    recordConsultationUsage(db, 'c1', 'k1', CONSULTATION.averageTurnTokens * 2, NOW);
+    expect(readConsultationUsed(db, 'c1', NOW)).toBe(4);
+    expect(countConsultationToday(db, 'c1', NOW)).toBe(2);
   });
 
   it('ход без данных об usage — один средний ход; чужие кандидаты и другой месяц не входят', () => {

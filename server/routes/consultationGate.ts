@@ -2,6 +2,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { RouteDeps } from './deps';
 import { sendError } from './helpers';
 
+const NEXT_PLAN = { free: 'basic', basic: 'pro', pro: 'max', max: null } as const;
+
 type GateDeps = Partial<Pick<RouteDeps, 'config' | 'billingRepository'>>;
 
 /**
@@ -50,6 +52,8 @@ export function gateConsultationTurn(
       state: 'full',
       usedPercent: decision.state.usedPercent,
       resetsAt: decision.state.resetsAt,
+      plan: decision.plan,
+      upgradePlan: NEXT_PLAN[decision.plan],
     },
   );
   return false;

@@ -85,7 +85,11 @@ export function factsByMessage(
   return placed;
 }
 
+export { consultationLine } from '../../tariffs/consultationLine';
+
 export interface ConsultantLimit {
+  /** `day` — суточный потолок: продолжение завтра, тарифы не помогут. */
+  readonly reason: 'month' | 'day';
   /** «20 ноября»; `null` — дата неизвестна. */
   readonly resetLabel: string | null;
   /** Название тарифа, на который можно перейти; `null` — выше тарифа нет. */
@@ -102,6 +106,7 @@ function parseDate(iso: string): Date | null {
 
 /** Отказ сервера на отправку: тариф, который он назвал для перехода. */
 export interface TurnRefusal {
+  readonly reason: 'month' | 'day';
   readonly upgradePlan: TariffQuotaPlanId | null;
   /** ISO-дата обновления объёма консультации; `null` — сервер её не назвал. */
   readonly resetsAt: string | null;
@@ -114,7 +119,7 @@ export function refusalOf(details: Readonly<Record<string, unknown>>): TurnRefus
   const plan = details.upgradePlan;
   const known = typeof plan === 'string' && PLAN_IDS.includes(plan);
   const resetsAt = typeof details.resetsAt === 'string' ? details.resetsAt : null;
-  return { upgradePlan: known ? (plan as TariffQuotaPlanId) : null, resetsAt };
+  return { reason: 'month', upgradePlan: known ? (plan as TariffQuotaPlanId) : null, resetsAt };
 }
 
 /** Предел сообщений: по остатку квоты или по отказу сервера на отправку. */
@@ -131,18 +136,10 @@ export function limitOf(
   const resetsAt = refused?.resetsAt ?? summary?.consultation?.resetsAt ?? summary?.period?.endsAt ?? null;
   const endsAt = resetsAt ? parseDate(resetsAt) : null;
   return {
+    reason: refused?.reason ?? 'month',
     resetLabel: endsAt ? DAY_MONTH.format(endsAt) : null,
     upgradePlan: upgrade ? QUOTA_PLAN_NAMES[upgrade] : null,
   };
-}
-
-/** «Консультация в этом месяце: 40 % использовано, обновится 1 января»; без шкалы (Max) — `null`. */
-export function consultationLine(summary: TariffQuotaSummary | null): string | null {
-  const scale = summary?.consultation;
-  if (!scale) return null;
-  const date = parseDate(scale.resetsAt);
-  const reset = date ? `, обновится ${DAY_MONTH.format(date)}` : '';
-  return `Консультация в этом месяце: ${scale.usedPercent} % использовано${reset}`;
 }
 
 /** Строка без разметки ответа: звёздочек, решёток, маркеров списка. */

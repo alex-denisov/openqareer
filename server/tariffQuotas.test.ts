@@ -160,7 +160,11 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect(response.statusCode).toBe(402);
     expect(response.json().error).toMatchObject({
       code: 'consultation_full',
-      details: { state: 'full', resetsAt: calendarMonthPeriod(new Date().toISOString()).endsAt },
+      details: {
+        state: 'full',
+        resetsAt: calendarMonthPeriod(new Date().toISOString()).endsAt,
+        upgradePlan: 'basic',
+      },
     });
     expect(calls).toBe(0);
   });
@@ -210,6 +214,52 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     withDatabase(databasePath, (database) => {
       expect(database.prepare("SELECT kind FROM automation_guard_events WHERE kind = 'coach_turns_per_day'").all().length).toBeGreaterThan(0);
     });
+  });
+
+  it('обход через повтор ключа после удаления беседы закрыт: ключ без живого хода получает отказ предохранителя', async () => {
+    let providerCalls = 0;
+    const counting: CoachProvider = {
+      async createTurn(input, turnKey) {
+        providerCalls += 1;
+        return successProvider.createTurn(input, turnKey);
+      },
+    };
+    const { turn, databasePath } = await createQuotaApp('quota.candidate', counting);
+    const key = randomUUID();
+    const messageId = randomUUID();
+    expect((await turn(key, messageId)).statusCode).toBe(200);
+    withDatabase(databasePath, (database) =>
+      database.exec('PRAGMA foreign_keys = OFF; DELETE FROM turns; DELETE FROM messages;'),
+    );
+    seedUsedTurns(databasePath, 60);
+    const retry = await turn(key, messageId);
+    expect(retry.statusCode).toBe(402);
+    expect(retry.json().error.code).toBe('consultation_full');
+    expect(providerCalls).toBe(1);
+  });
+
+  it('параллельные ходы в работе считаются по среднему весу, зависший pending через окно — нет', async () => {
+    const { databasePath } = await createQuotaApp('quota.candidate', successProvider, {}, 'block');
+    const repo = new SqliteBillingRepository({ databasePath });
+    const candidateId = withDatabase(databasePath, (database) =>
+      (database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string }).candidate_id);
+    seedUsedTurns(databasePath, 44);
+    const now = new Date().toISOString();
+    const insertPending = (key: string, updatedAt: string) =>
+      withDatabase(databasePath, (database) => {
+        database.exec('PRAGMA foreign_keys = OFF');
+        database
+          .prepare(
+            `INSERT INTO turns (candidate_id, idempotency_key, conversation_id, user_message_id, phase, status, created_at, updated_at)
+             VALUES (?, ?, 'c', ?, 'discovery', 'pending', ?, ?)`,
+          )
+          .run(candidateId, key, `m-${key}`, now, updatedAt);
+      });
+    expect(repo.consultation.gate(candidateId, 'new-turn', now, 'block').kind).toBe('ok');
+    insertPending('inflight', now);
+    expect(repo.consultation.gate(candidateId, 'new-turn', now, 'block').kind).toBe('full');
+    withDatabase(databasePath, (database) => database.exec("UPDATE turns SET updated_at = '2000-01-01T00:00:00.000Z'"));
+    expect(repo.consultation.gate(candidateId, 'new-turn', now, 'block').kind).toBe('ok');
   });
 
   it('удаление беседы не обнуляет объём: журнал переживает ходы', async () => {

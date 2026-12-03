@@ -10,10 +10,13 @@ import {
 import { recordGuardEvent } from './tariffLadder';
 import { calendarMonthPeriod, type QuotaPlanId } from './tariffQuotas';
 
+/** Ход в работе дольше этого окна не считается (сбой до завершения). */
+const PENDING_WINDOW_MS = 10 * 60_000;
+
 export type ConsultationGateDecision =
   | { readonly kind: 'ok' }
   | { readonly kind: 'daily' }
-  | { readonly kind: 'full'; readonly state: ConsultationState };
+  | { readonly kind: 'full'; readonly state: ConsultationState; readonly plan: QuotaPlanId };
 
 interface ConsultationAccount {
   readonly plan: QuotaPlanId;
@@ -41,25 +44,28 @@ export class ConsultationRepository {
   /** Ходы, начатые, но ещё не записанные в журнал: считаются по среднему ходу (гонка параллельных ходов). */
   private pendingTurns(candidateId: string, idempotencyKey: string, now: string): number {
     const period = calendarMonthPeriod(now);
+    // Зависший `pending` (сбой до завершения) через окно перестаёт считаться ходом в работе.
+    const since = new Date(Date.parse(now) - PENDING_WINDOW_MS).toISOString();
     const row = this.database
       .prepare(
         `SELECT COUNT(*) AS n FROM turns
-         WHERE candidate_id = ? AND status = 'pending' AND idempotency_key != ? AND created_at >= ? AND created_at < ?`,
+         WHERE candidate_id = ? AND status = 'pending' AND idempotency_key != ?
+           AND created_at >= ? AND created_at < ? AND updated_at >= ?`,
       )
-      .get(candidateId, idempotencyKey, period.startedAt, period.endsAt) as { n: number };
+      .get(candidateId, idempotencyKey, period.startedAt, period.endsAt, since) as { n: number };
     return row.n;
   }
 
+  /**
+   * Повтор ключа не получает отказ, только пока ход жив в `turns`: тогда ответ отдаётся из сохранённого.
+   * Журнал для этого не годится: после удаления беседы ключ в журнале остаётся, а модель вызвалась бы снова.
+   */
   private keyKnown(candidateId: string, idempotencyKey: string): boolean {
-    const inJournal = this.database
-      .prepare(
-        'SELECT 1 FROM consultation_usage_events WHERE candidate_id = ? AND idempotency_key = ?',
-      )
-      .get(candidateId, idempotencyKey);
-    const inTurns = this.database
-      .prepare('SELECT 1 FROM turns WHERE candidate_id = ? AND idempotency_key = ?')
-      .get(candidateId, idempotencyKey);
-    return inJournal !== undefined || inTurns !== undefined;
+    return (
+      this.database
+        .prepare('SELECT 1 FROM turns WHERE candidate_id = ? AND idempotency_key = ?')
+        .get(candidateId, idempotencyKey) !== undefined
+    );
   }
 
   /**
@@ -90,7 +96,7 @@ export class ConsultationRepository {
       state &&
       ((fuse !== null && used >= fuse) || (onFull === 'block' && state.state === 'full'))
     ) {
-      return { kind: 'full', state: { ...state, state: 'full' } };
+      return { kind: 'full', state: { ...state, state: 'full' }, plan: account.plan };
     }
     return { kind: 'ok' };
   }
