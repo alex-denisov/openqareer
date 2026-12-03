@@ -1,5 +1,30 @@
 /* «Сегодня»: только то, чего нет в стилях макета. */
 @layer b640.sections {
+  /* Макет today.html на 1440: главный блок дня — карточка с акцентной рамкой и радиусом 24;
+     заголовок 20/700, пояснение 16, «Пропустить» акцентным цветом. */
+  @media (min-width: 768px) {
+    .b640 [data-b640-node='s03'] .lead {
+      gap: var(--career-space-4);
+      padding: var(--career-space-6);
+      border: var(--career-border-width) solid var(--career-accent);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+      box-shadow: inset 0 0 0 var(--career-border-width) var(--career-accent);
+    }
+    .b640 [data-b640-node='s03'] .lead .lead-title {
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .b640 [data-b640-node='s03'] .lead .lead-sub {
+      font-size: var(--career-text-md);
+      line-height: 1.5;
+      color: var(--career-text-soft);
+    }
+    .b640 [data-b640-node='s03'] .lead .btn.is-quiet {
+      color: var(--career-accent);
+    }
+  }
   /* Д11: заголовок ленты, «Отметить всё» и шестерёнка на 390 — в один ряд. */
   @media (max-width: 767px) {
     .b640 .np-full > .list-head { flex-wrap: nowrap; gap: var(--career-space-1); }
@@ -27,6 +52,25 @@
     /* Полоса из двух строк над навигацией: последний блок не уходит под неё. */
     div.b640:has(main .route.why.col-wide .why-body > .actions) #career-main {
       padding-block-end: calc(var(--career-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--career-target-min) * 2 + var(--career-space-8));
+    }
+  }
+  /* «Дел на сегодня нет» (макет today.html, oshibki): спокойная карточка без акцентной рамки. */
+  @media (min-width: 768px) {
+    .b640 [data-b640-node='s03'] .lead.is-idle {
+      gap: var(--career-space-2);
+      padding: var(--career-space-6);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+      box-shadow: none;
+    }
+    .b640 [data-b640-node='s03'] .lead.is-idle .lead-title {
+      font-size: var(--career-text-sm);
+      font-weight: 700;
+    }
+    .b640 [data-b640-node='s03'] .lead.is-idle .lead-sub {
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
     }
   }
 }

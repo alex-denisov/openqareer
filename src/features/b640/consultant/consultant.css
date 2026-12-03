@@ -1,20 +1,73 @@
 /* Раздел «Консультант»: списки и заголовки в ответе (в макете реплики без разметки). */
 @layer b640.sections {
-  .b640 .msg.bot > * + * { margin-block-start: var(--career-space-2); }
+  .b640 .msg.bot > * + * {
+    margin-block-start: var(--career-space-2);
+  }
   .b640 .msg.bot ul,
-  .b640 .msg.bot ol { display: grid; gap: var(--career-space-1); margin-block-end: 0; padding-inline-start: var(--career-space-5); }
-  .b640 .msg.bot ul { list-style: disc; }
-  .b640 .msg.bot ol { list-style: decimal; }
-  .b640 .msg.bot li { padding-inline-start: var(--career-space-1); }
-  .b640 .msg.bot strong { font-weight: 600; }
+  .b640 .msg.bot ol {
+    display: grid;
+    gap: var(--career-space-1);
+    margin-block-end: 0;
+    padding-inline-start: var(--career-space-5);
+  }
+  .b640 .msg.bot ul {
+    list-style: disc;
+  }
+  .b640 .msg.bot ol {
+    list-style: decimal;
+  }
+  .b640 .msg.bot li {
+    padding-inline-start: var(--career-space-1);
+  }
+  .b640 .msg.bot strong {
+    font-weight: 600;
+  }
 }
 
 /* B688: «Продолжить разговор» под лентой прошлого разговора — на месте поля ввода, на 390 закреплена внизу листа. */
 @layer b640.sections {
-  .b640 .panel-col > .conv-foot { flex: none; justify-content: center; padding: var(--career-space-3) var(--career-space-4) var(--career-space-4); border-block-start: var(--career-border-width) solid var(--career-line); background: var(--career-bg-elevated); }
+  .b640 .panel-col > .conv-foot {
+    flex: none;
+    justify-content: center;
+    padding: var(--career-space-3) var(--career-space-4) var(--career-space-4);
+    border-block-start: var(--career-border-width) solid var(--career-line);
+    background: var(--career-bg-elevated);
+  }
 }
 
 /* B688: записи на проверку в панели — карточки «Верно / Исправить / Не нужно» столбиком. */
 @layer b640.sections {
-  .b640 .panel-col .rv-list { display: grid; gap: var(--career-space-3); }
+  .b640 .panel-col .rv-list {
+    display: grid;
+    gap: var(--career-space-3);
+  }
+}
+
+/* B829 (К7): панель и шапка на 1440 по макету v2 (consultant.html): ширина 400, шапка 8 / 16 / 12, кнопки 44. От 768 px, 390 не меняется. */
+@layer b640.sections {
+  @media (min-width: 768px) {
+    .b640 .app.has-panel:has(> .panel-col[data-b640-panel]) {
+      --career-expert-panel-width: 400px;
+    }
+    .b640 .panel-col .panel-head.ph2 {
+      min-block-size: 0;
+      padding-block: var(--career-space-2);
+      padding-inline: var(--career-space-4) var(--career-space-3);
+      gap: var(--career-space-2);
+    }
+    .b640 .panel-col .ph2 .head-acts {
+      gap: var(--career-space-2);
+    }
+    .b640 .panel-col .ph2 .ph-back {
+      padding-inline: 0;
+    }
+    .b640 .panel-col .ph2 .ph-title {
+      padding-inline: 0;
+      font-size: var(--career-text-md);
+      line-height: var(--career-space-6);
+    }
+    .b640 .panel-col form.compose {
+      padding-inline: var(--career-space-3);
+    }
+  }
 }

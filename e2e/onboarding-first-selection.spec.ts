@@ -55,8 +55,9 @@ test.describe('S11-WIZ: account consent remains available from FirstRun', () => 
     await access.getByLabel('Email').fill(CANDIDATE.email);
     await access.getByLabel('Пароль (от 8 символов)').fill('synthetic-first-run-passphrase');
     await access.getByRole('button', { name: 'Создать аккаунт' }).click();
-    await expect(access.getByText('Примите пользовательское соглашение')).toBeVisible();
+    await expect(access.getByText('Без согласия на обработку персональных данных')).toBeVisible();
 
+    await access.locator('#signup-consent').check();
     await access.locator('#signup-legal').check();
     await access.getByRole('button', { name: 'Создать аккаунт' }).click();
     await expect(access).toHaveCount(0);
