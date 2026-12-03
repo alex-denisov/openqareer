@@ -6,7 +6,7 @@ import type {
   CoachTurnOptions,
   ProviderUsage,
 } from '../providers/coachProvider';
-import { CAREER_ROLE_PROMPT_REVISIONS } from '../prompts/careerRolePrompts';
+import { careerPromptRevision } from '../prompts/careerRolePrompts';
 import { faithfulMemoryCandidates } from './memoryCandidateGuard';
 
 const CAREER_ORCHESTRATION_REVISION = 'career-orchestration-v1.0-2026-08-12' as const;
@@ -218,7 +218,10 @@ function marketEvidenceFrom(observations: NonNullable<CoachTurnInput['marketObse
 }
 
 function rolesFor(input: CoachTurnInput): CareerRole[] {
-  if (input.internalPurpose === 'consultant-summary' || input.internalPurpose === 'dialog-summary') {
+  if (
+    input.internalPurpose === 'consultant-summary' ||
+    input.internalPurpose === 'dialog-summary'
+  ) {
     return ['career_consultant'];
   }
   // A server step reads JSON from the one role it asked (B461 suggestions and grading). Three
@@ -260,7 +263,7 @@ function contribution(role: CareerRole, output: CoachProviderResult) {
 }
 
 function promptRevision(role: CareerRole): string {
-  return CAREER_ROLE_PROMPT_REVISIONS[role];
+  return careerPromptRevision(role);
 }
 
 function sumUsage(usages: ProviderUsage[]): ProviderUsage {
