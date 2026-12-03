@@ -150,7 +150,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/linkedin',
     'Профиль',
     'desk',
-    { tabs: 'profile', crumb: 'LinkedIn' },
+    { tabs: 'profile', crumb: 'LinkedIn', tabOf: 'p02' },
   ],
   [
     'a03b',
@@ -160,7 +160,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/linkedin/posts',
     'Профиль',
     'desk',
-    { tabs: 'profile', crumb: 'Посты', tabOf: 'a03' },
+    { tabs: 'profile', crumb: 'Посты', tabOf: 'p02' },
   ],
   [
     'a03p',
@@ -170,7 +170,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/linkedin/published',
     'Профиль',
     'list',
-    { tabs: 'profile', crumb: 'Публикации', tabOf: 'a03' },
+    { tabs: 'profile', crumb: 'Публикации', tabOf: 'p02' },
   ],
   [
     'a05',
@@ -180,7 +180,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/linkedin/feed',
     'Профиль',
     'focus',
-    { tabs: 'profile', crumb: 'Лента', tabOf: 'a03' },
+    { tabs: 'profile', crumb: 'Лента', tabOf: 'p02' },
   ],
   [
     'a11',
@@ -190,7 +190,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/hh',
     'Профиль',
     'desk',
-    { tabs: 'profile', crumb: 'hh.ru', tabOf: 's01' },
+    { tabs: 'profile', crumb: 'hh.ru', tabOf: 'p02' },
   ],
   [
     'a02',
@@ -210,7 +210,7 @@ export const PROFILE_ROWS: readonly NodeRow[] = [
     '/app/profile/journal',
     'Профиль',
     'focus',
-    { tabs: 'profile', crumb: 'Журнал', tabOf: 'a03' },
+    { tabs: 'profile', crumb: 'Журнал', tabOf: 'p02' },
   ],
 ];
 

@@ -55,7 +55,7 @@ function hasAssessments(content: string, limit: number, hasFacts: boolean): bool
   }
 }
 /** Rows that can be read; one bad entry costs itself (04.11), an answer with none is invalid. */
-function assessmentsOf(content: string, limit: number): readonly VacancyFitRequirementAssessment[] {
+export function assessmentsOf(content: string, limit: number): readonly VacancyFitRequirementAssessment[] {
   const parsed = parsedAnswer(withoutMarkdownFence(content), limit);
   if (!parsed || typeof parsed !== 'object' || !('assessments' in parsed) || !Array.isArray(parsed.assessments) || parsed.assessments.length > limit) throw new Error('invalid vacancy fit assessment');
   const rows = parsed.assessments.flatMap(parseAssessment);
