@@ -40,6 +40,8 @@ export interface CompanyListFilters {
   readonly suspiciousName?: boolean;
   readonly possibleDuplicate?: boolean;
   readonly hasDemand?: boolean;
+  /** B817 stage 4: a link of the company waits for, is in, or has just had a review. */
+  readonly inReview?: boolean;
 }
 
 export interface CompanyListInput extends CompanyListFilters {
@@ -203,6 +205,11 @@ export function buildFilterWhere(f: CompanyListFilters): {
   if (f.suspiciousName) parts.push({ sql: "suspicious <> ','", params: [] });
   if (f.possibleDuplicate) parts.push({ sql: 'is_duplicate = 1', params: [] });
   if (f.hasDemand) parts.push({ sql: 'demand > 0', params: [] });
+  if (f.inReview)
+    parts.push({
+      sql: "company_key IN (SELECT company_key FROM link_review_queue WHERE state IN ('queued','in_work','done'))",
+      params: [],
+    });
   return { clauses: parts.map((p) => p.sql), params: parts.flatMap((p) => p.params) };
 }
 
