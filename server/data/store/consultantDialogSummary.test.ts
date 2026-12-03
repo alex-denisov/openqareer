@@ -96,6 +96,22 @@ describe('скользящая сводка диалога в хранилище
     expect(next.state === 'ready' && next.input.dialogSummary?.text).toBe('Прежняя');
   });
 
+  it('копит расход по беседе и не даёт старой свёртке затереть новую', () => {
+    const store = createStore();
+    const candidate = createCandidate(store);
+    const keys = runTurns(store, candidate.id, FOLD_TURNS);
+    const first = store.planConsultantDialogSummary(candidate.id, keys[FOLD_TURNS - 1]!)!;
+    store.saveConsultantDialogSummary(candidate.id, first, summaryResult('Первая'));
+    const later = runTurns(store, candidate.id, 3);
+    const second = store.planConsultantDialogSummary(candidate.id, later[2]!)!;
+    store.saveConsultantDialogSummary(candidate.id, second, summaryResult('Вторая'));
+    expect(db(store).prepare('SELECT fold_count, total_input_tokens, total_output_tokens, total_cost_usd, cost_usd FROM consultant_dialog_summaries').get())
+      .toEqual({ fold_count: 2, total_input_tokens: 1800, total_output_tokens: 600, total_cost_usd: 0.0008, cost_usd: 0.0004 });
+    expect(store.saveConsultantDialogSummary(candidate.id, first, summaryResult('Устаревшая'))).toBe(false);
+    const next = nextTurn(store, candidate.id);
+    expect(next.state === 'ready' && next.input.dialogSummary?.text).toBe('Вторая');
+  });
+
   it('нечитаемая сводка не ломает ход: он идёт без неё', () => {
     const store = createStore();
     const candidate = createCandidate(store);

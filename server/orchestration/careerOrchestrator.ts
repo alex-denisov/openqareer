@@ -218,10 +218,7 @@ function marketEvidenceFrom(observations: NonNullable<CoachTurnInput['marketObse
 }
 
 function rolesFor(input: CoachTurnInput): CareerRole[] {
-  if (
-    input.internalPurpose === 'consultant-summary' ||
-    input.internalPurpose === 'dialog-summary'
-  ) {
+  if (input.internalPurpose === 'consultant-summary' || input.internalPurpose === 'dialog-summary') {
     return ['career_consultant'];
   }
   // A server step reads JSON from the one role it asked (B461 suggestions and grading). Three

@@ -1,3 +1,4 @@
+import type { ReadingRuleRuntime } from '../companyDirectory/readingRules/ruleRuntime';
 import { parseRssJobFeed } from '../connectors/rssFeedParser';
 import { normalizeJsonSource } from './jsonSourceAdapters';
 import { parseAtsBoardSourceId } from './atsBoardAdapters';
@@ -561,6 +562,8 @@ export interface MultiSourceFetcherDeps {
   readonly linkedinFetch?: typeof fetch;
   /** B643: один рендер в браузере для страницы карьеры, нарисованной скриптом. */
   readonly renderScriptPage?: RenderScriptPage;
+  /** B817 этап 4: правила чтения, найденные агентом разбора; без них страница читается обычным каскадом. */
+  readonly readingRules?: ReadingRuleRuntime;
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -677,7 +680,9 @@ async function fetchJsonOrCareerSite(
     return fetchBaytSource(source, sleep, now, options, deps.fetchWithStealth);
   }
   if (source.type === 'career_site') {
-    return fetchGenericCorporateVacancies(source, deps.fetchWithStealth, deps.renderScriptPage);
+    const generic = () =>
+      fetchGenericCorporateVacancies(source, deps.fetchWithStealth, deps.renderScriptPage);
+    return deps.readingRules ? deps.readingRules.read(source, generic) : generic();
   }
   if (source.type === 'json_api') {
     if (freehireFeedFor(source.id)) return fetchFreehireFeed(source.id, source.name);

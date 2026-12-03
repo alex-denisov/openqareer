@@ -1,3 +1,8 @@
+import { ReviewTicker } from './companyDirectory/readingRules/reviewTicker';
+import { ReviewAgent } from './companyDirectory/readingRules/reviewAgent';
+import { DEFAULT_LIMITS } from './companyDirectory/readingRules/reviewBudget';
+import { RobotsPolicyLoader } from './vacancies/robotsPolicyLoader';
+import { fetchRobotsTxt } from './vacancies/multiSourceFetcher';
 import { CurationJobsTicker } from './companyDirectory/curation/curationJobs';
 import {
   CLUSTER_SPLIT_START_DELAY_MS,
@@ -271,6 +276,45 @@ const titleBulkRuntime = createBulkLlmRuntime({ databasePath: config.databasePat
 const titleModelParser = titleBulkRuntime.client
   ? new BulkTitleParser(titleBulkRuntime.client)
   : undefined;
+// B817 этап 4: агент разбора трудных ссылок. Включается на хосте OPENQAREER_LINK_REVIEW_AGENT_ON=1;
+// суточные пределы — OPENQAREER_LINK_REVIEW_DAILY_CALLS (по умолчанию 40) и OPENQAREER_LINK_REVIEW_DAILY_USD (0.5).
+const linkReview =
+  process.env.OPENQAREER_LINK_REVIEW_AGENT_ON === '1' && titleBulkRuntime.client
+    ? new ReviewTicker(
+        semanticDatabase,
+        new ReviewAgent({
+          db: semanticDatabase,
+          model: titleBulkRuntime.client,
+          robots: new RobotsPolicyLoader({ fetchRobots: fetchRobotsTxt }),
+          limits: {
+            ...DEFAULT_LIMITS,
+            dailyCalls: readPositiveInteger(
+              process.env.OPENQAREER_LINK_REVIEW_DAILY_CALLS,
+              DEFAULT_LIMITS.dailyCalls,
+            ),
+            dailyCostMicroUsd: Math.round(
+              (Number(process.env.OPENQAREER_LINK_REVIEW_DAILY_USD) ||
+                DEFAULT_LIMITS.dailyCostMicroUsd / 1_000_000) * 1_000_000,
+            ),
+          },
+        }),
+      )
+    : undefined;
+// Свой таймер, а не шаг рабочего: страница и модель ждут дольше такта и не должны держать обход.
+// unref — таймер не мешает остановке процесса; сбой одной ссылки уже записан в её журнал.
+if (linkReview) {
+  setInterval(() => {
+    void linkReview
+      .tick()
+      .then((report) => {
+        if (report)
+          log.info({ outcome: report.outcome.kind, enqueued: report.enqueued }, 'link-review-pass');
+      })
+      .catch((error: unknown) =>
+        log.error({ reason: describeFailure(error) }, 'link-review-step-failed'),
+      );
+  }, 60_000).unref();
+}
 const worker = new MaintenanceWorker({
   engine: composed.engine,
   log,

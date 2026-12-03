@@ -171,6 +171,74 @@ describe('обновление скользящей сводки после хо
     expect(nextInput(c)?.dialogSummary?.text).toBe('Ф'.repeat(600));
   });
 
+  it('после неудачи пауза 10 минут, три неудачи подряд — остановка до конца беседы, успех сбрасывает', async () => {
+    const c = conversation(TURNS);
+    let clock = 0;
+    const failing = providerReturning('x'.repeat(DIALOG_SUMMARY_MAX_CHARS + 1));
+    const run = (provider: CoachProvider) =>
+      refreshDialogSummary(
+        { store: c.store, provider, log, now: () => clock },
+        c.candidate.id,
+        c.last.key,
+        c.last.input,
+      );
+    await run(failing);
+    const afterFirst = failing.calls.length;
+    expect(afterFirst).toBe(2);
+    await run(failing);
+    expect(failing.calls).toHaveLength(afterFirst);
+    clock += 11 * 60_000;
+    await run(failing);
+    clock += 11 * 60_000;
+    await run(failing);
+    expect(failing.calls).toHaveLength(afterFirst * 3);
+    clock += 60 * 60_000;
+    await run(failing);
+    expect(failing.calls).toHaveLength(afterFirst * 3);
+  });
+
+  it('успешная свёртка сбрасывает счётчик неудач', async () => {
+    const c = conversation(TURNS);
+    let clock = 0;
+    const run = (provider: CoachProvider) =>
+      refreshDialogSummary(
+        { store: c.store, provider, log, now: () => clock },
+        c.candidate.id,
+        c.last.key,
+        c.last.input,
+      );
+    const failing: CoachProvider = {
+      createTurn: async () => {
+        throw new CoachProviderError('provider_timeout', 504, true);
+      },
+    };
+    await run(failing);
+    clock += 11 * 60_000;
+    const ok = providerReturning('Сводка');
+    await run(ok);
+    expect(ok.calls).toHaveLength(1);
+    expect(nextInput(c)?.dialogSummary?.text).toBe('Сводка');
+  });
+
+  it('окно не зависит от рыночных наблюдений входа', async () => {
+    const c = conversation(TURNS);
+    const observations = Array.from({ length: 20 }, (_, index) => ({
+      ref: `market:hh:v${index}`,
+      source: 'hh' as const,
+      title: 'Роль',
+      company: 'Компания',
+      location: 'Москва',
+      sourceUrl: 'https://hh.ru/vacancy/1',
+      observedAt: '2026-12-01T10:00:00.000Z',
+    }));
+    const provider = providerReturning('Сводка');
+    await refreshDialogSummary({ store: c.store, provider, log }, c.candidate.id, c.last.key, {
+      ...c.last.input,
+      marketObservations: observations,
+    } as CoachTurnInput);
+    expect(provider.calls).toHaveLength(1);
+  });
+
   it('не запускает два обновления одной беседы одновременно', async () => {
     const c = conversation(TURNS);
     let release!: () => void;

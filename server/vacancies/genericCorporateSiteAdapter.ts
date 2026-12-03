@@ -633,9 +633,9 @@ async function fetchCorporateHtml(
   return '';
 }
 
-function mapRawJobsToUnified(
+export function mapRawJobsToUnified(
   rawJobs: ExtractedRawJob[],
-  source: VacancySourceConfig,
+  source: Pick<VacancySourceConfig, 'id' | 'name'>,
   observedAt: string,
 ): UnifiedVacancy[] {
   return rawJobs.map((raw) =>
