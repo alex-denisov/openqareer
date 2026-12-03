@@ -1,12 +1,17 @@
 import {
-  COACH_TURN_JSON_SCHEMA,
   coachProviderTurnResultSchema as coachTurnResultSchema,
   type CoachTurnInput,
 } from '../domain/coach';
 import { serializeCoachInput } from '../domain/coachInputSerialization';
+import { coachOutputSchemaFor } from '../domain/coachReplySchema';
 import { careerInstructionsForRole } from '../prompts/careerRolePrompts';
 import { geminiResponseSchema } from './geminiSchema';
-import { CoachProviderError, type CoachProvider, type CoachProviderResult } from './coachProvider';
+import {
+  CoachProviderError,
+  type CoachProvider,
+  type CoachProviderResult,
+  type CoachTurnOptions,
+} from './coachProvider';
 import { outputBudgetForRole } from './openAICoachProvider';
 import { PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
 
@@ -64,14 +69,24 @@ export function geminiOutputBudget(
 }
 
 /** B-H1: схему Gemini получает как `responseJsonSchema`, повтор текстом во входе не нужен. */
-const geminiMessages = (input: CoachTurnInput, schemaOnce: boolean | undefined) => ({
+const geminiMessages = (
+  input: CoachTurnInput,
+  options: CoachTurnOptions | undefined,
+  schemaOnce: boolean | undefined,
+) => ({
   systemInstruction: {
     parts: [{ text: careerInstructionsForRole(input.activeRole, input.internalPurpose) }],
   },
   contents: [
     {
       role: 'user',
-      parts: [{ text: serializeCoachInput(input, { outputContract: !schemaOnce }) }],
+      parts: [
+        {
+          text: serializeCoachInput(input, {
+            outputContract: schemaOnce ? false : coachOutputSchemaFor(input, options).schema,
+          }),
+        },
+      ],
     },
   ],
 });
@@ -85,9 +100,13 @@ export class NativeCoachProvider implements CoachProvider {
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
-  async createTurn(input: CoachTurnInput, idempotencyKey: string): Promise<CoachProviderResult> {
+  async createTurn(
+    input: CoachTurnInput,
+    idempotencyKey: string,
+    options?: CoachTurnOptions,
+  ): Promise<CoachProviderResult> {
     try {
-      const response = await this.request(input, idempotencyKey);
+      const response = await this.request(input, idempotencyKey, options);
       let parsed: unknown;
       try {
         parsed = JSON.parse(response.text);
@@ -105,7 +124,7 @@ export class NativeCoachProvider implements CoachProvider {
           ? {
               requestShape: {
                 contractInInput: !this.options.schemaOnce,
-                schemaName: 'career_coach_turn',
+                schemaName: coachOutputSchemaFor(input, options).name,
               },
             }
           : {}),
@@ -124,13 +143,17 @@ export class NativeCoachProvider implements CoachProvider {
     }
   }
 
-  private async request(input: CoachTurnInput, idempotencyKey: string): Promise<NativeResponse> {
+  private async request(
+    input: CoachTurnInput,
+    idempotencyKey: string,
+    options?: CoachTurnOptions,
+  ): Promise<NativeResponse> {
     const { provider } = this.options;
     if (provider === 'anthropic') {
       return this.requestAnthropic(input, idempotencyKey);
     }
     if (provider === 'gemini') {
-      return this.requestGemini(input, idempotencyKey);
+      return this.requestGemini(input, idempotencyKey, options);
     }
     if (provider === 'cohere') {
       return this.requestCohere(input, idempotencyKey);
@@ -189,18 +212,19 @@ export class NativeCoachProvider implements CoachProvider {
   private async requestGemini(
     input: CoachTurnInput,
     idempotencyKey: string,
+    options?: CoachTurnOptions,
   ): Promise<NativeResponse> {
     const payload = await this.postJson(
       `${trimSlash(this.options.baseUrl)}/models/${encodeURIComponent(this.options.model)}:generateContent`,
       this.geminiHeaders(idempotencyKey),
       {
-        ...geminiMessages(input, this.options.schemaOnce),
+        ...geminiMessages(input, options, this.options.schemaOnce),
         generationConfig: {
           maxOutputTokens: geminiOutputBudget(this.options.thinkingLevel, input.activeRole),
           responseMimeType: 'application/json',
           // Gemini отвергает ограничения длины и размера (B183): контракт
           // едет без них, а годность ответа всё равно решает zod.
-          responseJsonSchema: geminiResponseSchema(COACH_TURN_JSON_SCHEMA),
+          responseJsonSchema: geminiResponseSchema(coachOutputSchemaFor(input, options).schema),
           ...(this.options.thinkingLevel
             ? { thinkingConfig: { thinkingLevel: this.options.thinkingLevel } }
             : {}),
