@@ -68,19 +68,11 @@ function HeaderActions({ onNavigate }: Pick<PublicChromeProps, 'onNavigate'>) {
     <>
       <SiteLink
         to="/login"
-        className="ps-btn is-login ps-guest"
-        onNavigate={onNavigate}
-        onWarm={preloadAuthPages}
-      >
-        Войти
-      </SiteLink>
-      <SiteLink
-        to="/signup"
         className="ps-btn is-cta ps-guest"
         onNavigate={onNavigate}
         onWarm={preloadAuthPages}
       >
-        Найти работу
+        Войти
       </SiteLink>
       <SiteLink to="/app" className="ps-btn is-cta ps-member" onNavigate={onNavigate}>
         Открыть кабинет

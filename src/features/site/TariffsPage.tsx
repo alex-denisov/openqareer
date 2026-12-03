@@ -2,7 +2,6 @@ import React from 'react';
 import { Check } from '@phosphor-icons/react';
 import { DocCrumbs, PublicDocShell, type DocPageProps } from './PublicDocShell';
 import { TariffComparison } from './TariffComparison';
-import { ExecutiveRequest } from './ExecutiveRequest';
 import {
   PAYMENT_FAQ,
   PLAN_CARDS,
@@ -15,9 +14,8 @@ import { tariffsStructuredData } from './publicSiteStructuredData';
 const PROMOTED = PLAN_CARDS.findIndex((card) => card.recommended);
 
 function Plan({ card }: Readonly<{ card: PlanCard }>) {
-  const exec = card.id === 'exec';
   return (
-    <div className={`pg-tc${card.recommended ? ' is-hl' : ''}`} id={exec ? 'executive' : undefined}>
+    <div className={`pg-tc${card.recommended ? ' is-hl' : ''}`}>
       <span className="pg-nm">
         {card.name}
         {card.recommended ? <span className="pg-chip is-blue">Рекомендуем</span> : null}
@@ -103,7 +101,7 @@ function ReplyModes() {
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard scroll of the card row
       tabIndex={0}
       role="group"
-      aria-label="Режимы, листаются вбок"
+      aria-label="Шаги, листаются вбок"
     >
       {REPLY_MODES.map((mode) => (
         <div key={mode.title} className={`pg-mode${mode.accent ? ' is-accent' : ''}`}>
@@ -146,10 +144,10 @@ function TariffsHero() {
     <section className="pg-hero is-short">
       <div className="ps-wrap">
         <span className="pg-eyebrow">Тарифы</span>
-        <h1>Выберите, сколько работы отдать openqareer</h1>
+        <h1>От выбора роли до оффера: тарифы openqareer</h1>
         <p className="pg-lead">
-          Free показывает ваш рынок. Каждый следующий тариф забирает ещё часть поиска: резюме под
-          каждую вакансию, сами отклики, больше ходов консультанта на самой сильной модели.
+          Начните бесплатно: узнайте, на какие должности вы проходите, и откройте подходящие
+          вакансии. Нужно больше откликов, ролей и тренировок собеседований? Выберите платный тариф.
         </p>
       </div>
     </section>
@@ -162,12 +160,12 @@ function ReplyModesSection() {
       <div className="ps-wrap">
         <div className="pg-sh">
           <div>
-            <span className="pg-label">Отклики: сколько контроля оставить себе</span>
-            <h2>Сколько контроля оставить себе — решаете вы</h2>
+            <span className="pg-label">Как работают отклики</span>
+            <h2>Вы решаете, что отправить</h2>
           </div>
           <p>
-            Три режима: от черновиков до полностью автоматических. Режим можно сменить в любой
-            момент; в режимах Pro виден каждый отправленный отклик.
+            openqareer готовит отклик, а вы проверяете и отправляете его сами. Автоотклики по вашим
+            правилам появятся на Max.
           </p>
         </div>
         <ReplyModes />
@@ -226,7 +224,6 @@ export function TariffsPage({ onNavigate, signedIn, isAdmin }: DocPageProps) {
       </section>
       <ReplyModesSection />
       <TariffComparison />
-      <ExecutiveRequest />
       <PaymentSection />
     </PublicDocShell>
   );

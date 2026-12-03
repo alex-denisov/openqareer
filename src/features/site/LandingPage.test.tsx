@@ -38,24 +38,24 @@ function render(session?: AuthUser | null, stats: LandingStats = FEED_STATS) {
 describe('LandingPage (B569, mockup 01-home)', () => {
   it('leads with the approved hero, lead and both actions', () => {
     const html = render();
-    expect(html).toContain('Вы выбираете работу. <span>Резюме, поиск и отклики — на нас</span>');
-    expect(html).toContain('Поиск работы с ИИ: openqareer соберёт сильное резюме');
-    expect(html).toMatch(
-      /href="\/signup\?from=home" class="btn primary lg ps-guest">Найти работу</u,
-    );
+    expect(html).toContain('Выберите роль. <span>Остальное подготовим\u00a0мы</span>');
+    expect(html).toContain('Не ищите работу. Выбирайте');
+    expect(html).toContain('Загрузите резюме или расскажите о себе');
+    expect(html).toMatch(/href="\/signup\?from=home" class="btn primary lg ps-guest">Найти роль</u);
     expect(html).toMatch(/href="\/app" class="btn primary lg ps-member">Открыть кабинет</u);
-    expect(html).toMatch(/class="btn lg" href="\/vacancies">Смотреть вакансии</u);
+    expect(html).toContain('<a href="/vacancies">свежие вакансии</a>');
     expect(html).toContain('Скачать для');
     expect(html).toContain('/downloads/openqareer-macos.dmg');
     expect(html).toContain('/downloads/openqareer-windows.exe');
-    expect(html.match(/class="macbadge"/gu)).toHaveLength(4);
+    expect(html.match(/class="macbadge"/gu)).toHaveLength(2);
   });
 
-  it('has the six screens of the mockup and the tools anchor', () => {
+  it('has the six screens and the tools anchor', () => {
     const html = render();
     expect(html.match(/class="scr[ "]/gu)).toHaveLength(6);
+    expect(html).not.toContain('Что умеет openqareer');
     expect(html).toContain('id="tools"');
-    expect(html).toContain('Бесплатные инструменты для поиска работы');
+    expect(html).toContain('Попробуйте без регистрации');
     for (const href of ['/tools/salary-calculator', '/tools/resume', '/salaries', '/vacancies']) {
       expect(html).toContain(`href="${href}"`);
     }
@@ -63,8 +63,8 @@ describe('LandingPage (B569, mockup 01-home)', () => {
 
   it('counts unique vacancies with a date, never the 1.1 million records', () => {
     const html = render();
-    expect(html).toContain('<b>712 тыс.</b> вакансий');
-    expect(html).toContain('· обновлено 26.10.2026');
+    expect(html).toContain('<b>712 тыс.</b> активных вакансий');
+    expect(html).not.toContain('обновлено');
     expect(html).not.toContain('1,1 млн');
   });
 
@@ -112,14 +112,16 @@ describe('LandingPage (B569, mockup 01-home)', () => {
 
   it('shows the tariffs of tariffsData in order, Pro recommended first on a phone', () => {
     const html = render();
-    expect(HOME_TIERS.map((tier) => tier.name)).toEqual(TARIFF_LEVELS.map((level) => level.name));
+    expect(HOME_TIERS.map((tier) => tier.name)).toEqual(
+      TARIFF_LEVELS.filter((level) => level.id !== 'exec').map((level) => level.name),
+    );
     expect(html).toContain('<span class="chip blue">Рекомендуем</span>');
     expect(html).toMatch(
       /class="btn primary" href="\/signup\?plan=pro&amp;from=home">Выбрать Pro</u,
     );
     expect(html).toContain('9 900 ₽');
-    expect(html).toContain('от 150 тыс. ₽');
-    expect(html.match(/aria-label="(Free|Standard|Pro|Max|Executive)"/gu)).toHaveLength(5);
+    expect(html).not.toContain('Executive');
+    expect(html.match(/aria-label="(Free|Standard|Pro|Max)"/gu)).toHaveLength(4);
     expect(html).not.toMatch(/пробн|24 час|без карты|возврат/iu);
   });
 
@@ -127,14 +129,13 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     const html = render();
     expect(html.match(/<details class="q">/gu)).toHaveLength(8);
     expect(html).toContain('href="/faq"');
-    expect(html).toContain('Больше функций доступно в приложении');
+    expect(html).toContain('В приложении: подключение hh.ru и LinkedIn');
   });
 
   it('publishes one organization graph with offers and no FAQPage', () => {
     const html = render();
     expect(html).toContain('"@type":"WebSite"');
     expect(html).toContain('"operatingSystem":"Web, macOS, Windows"');
-    expect(html).toContain('"minPrice":150000');
     expect(html).not.toContain('"@type":"FAQPage"');
   });
 

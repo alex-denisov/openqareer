@@ -83,7 +83,7 @@ export function isReportYear(value: string): boolean {
 }
 
 export function marketReportTitle(year: string): string {
-  return `Рынок вакансий в ${year} году`;
+  return `Рынок труда и вакансии ${year}`;
 }
 
 /** «2026-01-01»…«2026-12-02»: from 1 January to the day of computation. */

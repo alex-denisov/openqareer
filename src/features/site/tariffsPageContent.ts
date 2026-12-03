@@ -1,13 +1,22 @@
 /**
- * B569: copy of the public /tariffs page, from the approved mockup
- * (landing-2026-10-26/09-tariffs.html). Names and prices come from the
- * cabinet's tariff table, so the two cannot drift apart.
+ * B569: copy of the public /tariffs page. Names and prices come from the
+ * cabinet's tariff table, so the two cannot drift apart. The grid follows
+ * docs/product-strategy/2026-12-03-tariff-grid-spec.md.
  */
 import { TARIFF_LEVELS, type TariffTierId } from '../tariffs/tariffsData';
+import { SUPPORT_EMAIL } from './publicSiteContent';
 
-export const TARIFFS_TITLE = 'Тарифы openqareer: бесплатно, от 3 990 ₽ в месяц, поиск под ключ';
-export const TARIFFS_DESCRIPTION =
-  'Начните бесплатно. Standard 3 990 ₽ — резюме под каждую вакансию, Pro 9 900 ₽ — отклики за вас по вашим правилам, Max 39 900 ₽ — самая сильная модель консультанта.';
+function levelField(id: TariffTierId, field: 'name' | 'price'): string {
+  const level = TARIFF_LEVELS.find((candidate) => candidate.id === id);
+  if (!level) throw new Error(`tariff ${id} is not defined`);
+  return level[field];
+}
+
+const name = (id: TariffTierId) => levelField(id, 'name');
+const price = (id: TariffTierId) => levelField(id, 'price');
+
+export const TARIFFS_TITLE = `Тарифы openqareer: Free и подписка от ${price('go')}`;
+export const TARIFFS_DESCRIPTION = `Free без срока, Standard ${price('go')}, Pro ${price('pro')}, Max ${price('max')} в месяц: подбор вакансий, резюме и письмо под вакансию, консультант, тренировки.`;
 
 export interface PlanCard {
   readonly id: TariffTierId;
@@ -23,15 +32,6 @@ export interface PlanCard {
   readonly recommended?: boolean;
 }
 
-function levelField(id: TariffTierId, field: 'name' | 'price'): string {
-  const level = TARIFF_LEVELS.find((candidate) => candidate.id === id);
-  if (!level) throw new Error(`tariff ${id} is not defined`);
-  return level[field];
-}
-
-const name = (id: TariffTierId) => levelField(id, 'name');
-const price = (id: TariffTierId) => levelField(id, 'price');
-
 export const PLAN_CARDS: readonly PlanCard[] = [
   {
     id: 'free',
@@ -40,47 +40,44 @@ export const PLAN_CARDS: readonly PlanCard[] = [
     price: price('free'),
     term: 'навсегда',
     points: [
-      'Сильное резюме из вашего опыта и проверка на ATS',
-      'Должности, куда вы проходите, и зарплаты по ним',
-      'Вакансии со всего рынка, процент совпадения для первых 300',
-      'Консультант: 30 ходов в месяц',
-      '20 писем к вакансиям в месяц',
-      'Все отклики в одном списке',
-      'Карьерный дневник',
+      'Рекомендации по должностям и зарплатам',
+      'Оценка соответствия вакансии: по 1 роли',
+      'Конструктор резюме, подключение LinkedIn и hh.ru, усиление резюме и проверка на ATS',
+      'Сопроводительное письмо и резюме под вакансию: 2 в месяц',
+      'ИИ карьерный консультант: 3 диалога в месяц',
     ],
     hint: { text: 'Standard — когда на отклики нет ответа', href: '/faq#why-no-job-offers' },
-    cta: { label: 'Найти работу', href: '/signup?from=tariffs' },
+    cta: { label: 'Начать бесплатно', href: '/signup?from=tariffs' },
   },
   {
     id: 'go',
     name: name('go'),
-    who: 'Резюме и письмо под каждую вакансию',
+    who: 'Больше ролей и откликов',
     price: price('go'),
     term: 'в месяц',
     lead: 'Всё из Free, плюс:',
     points: [
-      '100 откликов с резюме и письмом в месяц',
-      'Консультант: 300 ходов в месяц',
-      'Выход на людей внутри компании',
-      'Тренажёр собеседования с ИИ: 10 тренировок в месяц',
-      'Аудит профиля LinkedIn',
+      'Оценка соответствия вакансии: по 3 ролям',
+      'Сопроводительное письмо и резюме под вакансию: 30 в месяц',
+      'Тренировки собеседований: 3 в месяц',
+      'Хочу в компанию и адаптация на новом месте',
+      'ИИ карьерный консультант: 10 диалогов в месяц',
     ],
     cta: { label: 'Выбрать Standard', href: '/signup?plan=basic&from=tariffs' },
   },
   {
     id: 'pro',
     name: name('pro'),
-    who: 'Пока openqareer откликается, вы готовитесь к встречам',
+    who: 'Подготовка к собеседованиям и все роли',
     price: price('pro'),
     term: 'в месяц',
     lead: 'Всё из Standard, плюс:',
     points: [
-      'Отклики за вас каждый день по вашим правилам: 500 в месяц',
-      'Консультант: 1 000 ходов, 30 тренировок собеседования в месяц',
-      '90 черновиков LinkedIn в месяц',
-      'Подготовка к торгу: какую сумму назвать и как её обосновать',
-      'Полная оценка переезда',
-      'Каждый отправленный отклик виден в списке',
+      'Оценка соответствия вакансии: по всем ролям',
+      'Сопроводительное письмо и резюме под вакансию: 150 в месяц',
+      'Тренировки собеседований: 15 в месяц',
+      'Вопросы к собеседованиям, проверка навыков',
+      'ИИ карьерный консультант: 40 диалогов в месяц',
     ],
     cta: { label: 'Выбрать Pro', href: '/signup?plan=pro&from=tariffs' },
     recommended: true,
@@ -88,30 +85,20 @@ export const PLAN_CARDS: readonly PlanCard[] = [
   {
     id: 'max',
     name: name('max'),
-    who: 'Самая сильная модель консультанта',
+    who: 'Интенсивный поиск без компромиссов',
     price: price('max'),
     term: 'в месяц',
     lead: 'Всё из Pro, плюс:',
     points: [
-      'Консультант на самой сильной модели: 3 000 ходов в месяц',
-      '2 000 откликов с резюме и письмом в месяц',
-      '100 тренировок собеседования, 210 черновиков LinkedIn',
-      'Анонимный режим',
+      'Автоотклики (скоро)',
+      'Сопроводительное письмо и резюме под вакансию: без лимита',
+      'Тренировки собеседований: без лимита',
+      'Разбор прохождения интервью',
+      'Помощь в торге по офферу',
+      'Ведение аккаунта и оптимизация профиля LinkedIn',
+      'ИИ карьерный консультант: без ограничений',
     ],
     cta: { label: 'Выбрать Max', href: '/signup?plan=max&from=tariffs' },
-  },
-  {
-    id: 'exec',
-    name: name('exec'),
-    who: 'Для руководителей: позиции, которых нет в вакансиях',
-    price: 'от 150 тыс. ₽',
-    term: 'разово, по заявке: 150–300 тыс. ₽',
-    points: [
-      'Поиск командой под ключ',
-      'Закрытый рынок и рекрутеры',
-      'Знакомство с работодателем через связи',
-    ],
-    cta: { label: 'Оставить заявку', href: '#executive-form' },
   },
 ];
 
@@ -122,48 +109,77 @@ export interface ReplyMode {
   readonly accent?: boolean;
 }
 
+/** How a response is made on every tariff: the platform prepares, the person sends. */
 export const REPLY_MODES: readonly ReplyMode[] = [
   {
-    badge: 'Standard и выше',
-    title: 'Только черновики',
-    text: 'openqareer готовит резюме и письмо под вакансию, вы отправляете сами.',
+    badge: 'Шаг 1',
+    title: 'Вакансия из подборки',
+    text: 'Вы выбираете вакансию с процентом совпадения и видите, чего не хватает.',
   },
   {
-    badge: 'Pro',
-    title: 'Одобрение каждого',
-    text: 'Отклики собираются в очередь. Вы читаете и одобряете — openqareer отправляет.',
+    badge: 'Шаг 2',
+    title: 'Резюме и письмо',
+    text: 'openqareer готовит резюме и письмо под вакансию из ваших фактов.',
   },
   {
-    badge: 'Pro',
-    title: 'Автоматически по правилам',
-    text: 'Вы один раз задаёте правила: какие вакансии, от какой зарплаты, сколько откликов в день. openqareer откликается сам и показывает каждый отправленный отклик. Режим включается отдельным согласием в кабинете и выключается в один клик.',
+    badge: 'Шаг 3',
+    title: 'Проверка и отправка',
+    text: 'Вы читаете, правите и отправляете отклик сами. Автоотклики появятся на Max.',
     accent: true,
   },
 ];
 
+/** A cell is «y» (included), «n» (not included) or its own short text, e.g. «3 в месяц». */
 export type CompareRow =
-  { readonly group: string } | { readonly label: string; readonly marks: string };
+  | { readonly group: string }
+  | { readonly label: string; readonly cells: readonly string[]; readonly href?: string };
 
-/** `marks`: one letter per tariff (Free, Standard, Pro, Max, Executive): y = included. */
+/** `cells`: one value per tariff, in the order Free, Standard, Pro, Max. */
 export const COMPARE_ROWS: readonly CompareRow[] = [
-  { group: 'Резюме и вакансии' },
-  { label: 'Резюме из вашего опыта, проверка на ATS', marks: 'yyyyy' },
-  { label: 'Должности, на которые вы проходите', marks: 'yyyyy' },
-  { label: 'Вакансии из 324 источников с процентом совпадения', marks: 'yyyyy' },
-  { label: 'Резюме и письмо под каждую вакансию', marks: 'nyyyy' },
+  { group: 'Роли и вакансии' },
+  { label: 'Рекомендации по должностям', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Оценка соответствия вакансии', cells: ['1 роль', '3 роли', 'все роли', 'все роли'] },
+  {
+    label: 'Оценка переезда',
+    cells: ['y', 'y', 'y', 'y'],
+  },
+  { group: 'Резюме' },
+  { label: 'Конструктор резюме', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Подключение к LinkedIn и hh.ru', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Усиление резюме и проверка на ATS', cells: ['y', 'y', 'y', 'y'] },
   { group: 'Отклики' },
-  { label: 'Все отклики и ответы в одном месте', marks: 'yyyyy' },
-  { label: 'Отклики за вас по вашим правилам', marks: 'nnyyy' },
-  { label: 'Выход на людей в компании', marks: 'nyyyy' },
-  { group: 'Собеседование и оффер' },
-  { label: 'Тренажёр собеседования с ИИ, истории STAR', marks: 'nyyyy' },
-  { label: 'Подготовка к торгу по офферу', marks: 'nnyyy' },
-  { label: 'Самая сильная модель консультанта', marks: 'nnnyy' },
-  { group: 'Переезд и другое' },
-  { label: 'Калькулятор зарплаты на руки', marks: 'yyyyy' },
-  { label: 'Полная оценка переезда', marks: 'nnyyy' },
-  { label: 'Карьерный дневник: цели, итоги недель, достижения', marks: 'yyyyy' },
-  { label: 'Поиск командой и закрытый рынок', marks: 'nnnny' },
+  {
+    label: 'Сопроводительное письмо и резюме под вакансию',
+    cells: ['2 в месяц', '30 в месяц', '150 в месяц', 'без лимита'],
+  },
+  { label: 'Подготовка отклика на сайтах работодателей и ATS', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Хочу в компанию: поиск связей для рекомендаций', cells: ['n', 'y', 'y', 'y'] },
+  { label: 'Автоотклики', cells: ['n', 'n', 'n', 'скоро'] },
+  { group: 'Собеседование' },
+  {
+    label: 'Тренировки собеседований',
+    cells: ['n', '3 в месяц', '15 в месяц', 'без лимита'],
+  },
+  { label: 'Вопросы к собеседованиям', cells: ['n', 'n', 'y', 'y'] },
+  {
+    label: 'Разбор прохождения интервью',
+    cells: ['n', 'n', 'n', 'y'],
+  },
+  { label: 'Помощь в торге по офферу', cells: ['n', 'n', 'n', 'y'] },
+  { group: 'Карьерный рост' },
+  { label: 'Адаптация на новом месте', cells: ['n', 'y', 'y', 'y'] },
+  {
+    label: 'Цели и KPI в карьерном дневнике',
+    cells: ['n', 'y', 'y', 'y'],
+  },
+  { label: 'Проверка навыков', cells: ['n', 'n', 'y', 'y'] },
+  { group: 'Консультант и LinkedIn' },
+  {
+    label: 'ИИ карьерный консультант',
+    cells: ['3 диалога в месяц', '10 диалогов', '40 диалогов', 'без ограничений'],
+  },
+  { label: 'Ведение аккаунта LinkedIn', cells: ['n', 'n', 'n', 'y'] },
+  { label: 'Оптимизация профиля LinkedIn', cells: ['n', 'n', 'n', 'y'] },
 ];
 
 export interface PaymentQuestion {
@@ -177,14 +193,22 @@ export const PAYMENT_FAQ: readonly (readonly PaymentQuestion[])[] = [
   [
     {
       q: 'Как отменить подписку?',
-      a: 'В кабинете, в один клик. Тариф работает до конца оплаченного месяца.',
+      a: 'В кабинете, в один клик. Подписка помесячная, с автопродлением. Тариф работает до конца оплаченного месяца.',
       open: true,
+    },
+    {
+      q: 'Что будет после отмены?',
+      a: 'Профиль, роли и история откликов остаются на Free.',
+    },
+    {
+      q: 'Можно ли вернуть деньги?',
+      a: `Да, по письму на ${SUPPORT_EMAIL}.`,
     },
   ],
   [
     {
       q: 'Что можно бесплатно?',
-      a: 'Резюме и проверка на ATS, подходящие должности, вакансии со всего рынка и все отклики в одном месте — без срока.',
+      a: 'Оценку профиля и ролей, подбор вакансий по одной роли, консультанта и 2 отклика в месяц с резюме и письмом. Free остаётся без срока.',
       more: { text: 'Подробнее', href: '/faq#service' },
     },
     {
@@ -192,8 +216,8 @@ export const PAYMENT_FAQ: readonly (readonly PaymentQuestion[])[] = [
       a: 'Картой, через СБП, SberPay или T-Pay. Оплата помесячная, договор не нужен.',
     },
     {
-      q: 'Отправит ли openqareer отклик туда, куда я не хочу?',
-      a: 'Отклики уходят только на вакансии, которые подходят под ваши правила: должность, зарплата, город или удалёнка, лимит в день. Автоматическая отправка включается отдельным согласием и только на Pro; без него openqareer готовит черновики или ждёт вашего одобрения. Каждый отправленный отклик виден в списке.',
+      q: 'Отправит ли openqareer отклик сам?',
+      a: 'Сейчас нет: openqareer готовит резюме и письмо под вакансию, а вы проверяете, правите и отправляете отклик сами. Автоотклики появятся на Max.',
     },
   ],
 ];

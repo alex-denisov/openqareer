@@ -167,8 +167,8 @@ function CityTableFooter({ view }: { readonly view: SalaryProfessionView }) {
     <>
       <div className="sp-card-f">
         <span>Сколько можете получать вы? Загрузите резюме — покажем вашу вилку по вакансиям.</span>
-        <a className="sp-btn" href={`/signup?from=salaries&role=${view.role}`}>
-          Узнать свою вилку
+        <a className="sp-link" href={`/signup?from=salaries&role=${view.role}`}>
+          Узнать свою вилку <Arrow />
         </a>
       </div>
       {view.remote ? (
@@ -196,7 +196,7 @@ function ProfessionHero({ view }: { readonly view: SalaryProfessionView }) {
     <>
       <section className="sp-hero">
         <span className="sp-eyebrow">Зарплаты · обновлено {view.date}</span>
-        <h1>Зарплата {view.labelGenitive} в 2026 году по городам</h1>
+        <h1>Сколько зарабатывает {view.label.toLowerCase()} в 2026 году</h1>
         <p className="sp-answer sp-callout">
           <b>Коротко:</b> {view.answer}
         </p>
@@ -280,7 +280,7 @@ function ProfessionNext({ view }: { readonly view: SalaryProfessionView }) {
           </p>
         </div>
         <a className="sp-btn sp-primary" href={`/signup?from=salaries&role=${view.role}`}>
-          Найти вакансии от {view.lead.median}
+          Загрузить резюме
         </a>
       </section>
     </>
@@ -346,7 +346,7 @@ function CountryHero({ view }: { readonly view: SalaryCountryView }) {
   return (
     <section className="sp-hero">
       <span className="sp-eyebrow">Зарплаты по странам · ставки {view.taxYear} года</span>
-      <h1>Зарплата {view.inName}: сколько остаётся на руки</h1>
+      <h1>Сколько зарабатывают {view.inName} и сколько остаётся на руки</h1>
       <p className="sp-answer sp-callout">
         <b>Коротко:</b> {view.answer}
       </p>
@@ -367,9 +367,7 @@ function CountryActions({ view }: { readonly view: SalaryCountryView }) {
         className="sp-btn sp-primary"
         href={`/signup?from=salaries&country=${view.code}&next=match`}
       >
-        {lead
-          ? `Какие из ${groupDigits(lead.count)}\u00a0вакансий ${lead.genitive} подходят вам`
-          : `Какие вакансии ${view.inName} подходят вам`}
+        Загрузить резюме
       </a>
       <a className="sp-link" href={lead ? `/vacancies/${lead.slug}` : '/vacancies'}>
         Вакансии {view.inName} <Arrow />
@@ -553,7 +551,7 @@ export function SalaryPoolCountryPage({ view }: { readonly view: SalaryPoolCount
       <Crumbs current={view.name} />
       <section className="sp-hero">
         <span className="sp-eyebrow">Зарплаты по странам · по вакансиям</span>
-        <h1>Зарплаты {view.inName} в 2026 году</h1>
+        <h1>Сколько зарабатывают {view.inName} по вакансиям в 2026 году</h1>
         <p className="sp-answer sp-callout">
           <b>Коротко:</b> {view.answer}
         </p>

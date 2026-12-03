@@ -39,7 +39,7 @@ export const WORKING_ABROAD: Guide = {
     },
   },
   publishedAt: '2026-11-16',
-  updatedAt: '2026-11-16',
+  updatedAt: '2026-12-03',
   primaryAction: {
     label: 'Проверить путь переезда по работе',
     href: '/tools/relocation',
@@ -242,7 +242,7 @@ export const WORKING_ABROAD: Guide = {
       ],
       action: {
         label: 'Посчитать зарплату на руки по странам',
-        href: '/tools/country-fit',
+        href: '/tools/salary-calculator',
         note: 'Ориентировочный расчёт налогов и чистой зарплаты наёмного работника; остаток считается из расходов, которые вы вводите сами. Не заменяет налоговую консультацию.',
         signedIn: false,
       },

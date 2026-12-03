@@ -23,10 +23,10 @@ function Hero({ model }: { readonly model: ResumeBuilderModel }) {
   return (
     <div>
       <span className="ps-label eyebrow">Конструктор резюме · 3 шаблона</span>
-      <h1>Конструктор резюме онлайн: шаблоны и проверка на ATS</h1>
+      <h1>Конструктор резюме онлайн с образцом и проверкой на ATS</h1>
       <p className="lead">
-        Заполните резюме по шагам прямо на этой странице: к каждому полю есть подсказка, как
-        написать результат цифрой. Готовое резюме скачайте в PDF или DOCX.
+        Составьте резюме онлайн по образцу прямо на этой странице. К каждому полю есть подсказка,
+        как записать результат цифрой. Готовое резюме скачайте в PDF или DOCX.
       </p>
       <div className="src-row">
         <button
@@ -95,8 +95,8 @@ function ChecksSection({ model }: { readonly model: ResumeBuilderModel }) {
       <div className="ps-wrap">
         <div className="ps-sh">
           <div>
-            <p className="ps-label">Проверка на ATS</p>
-            <h2 id="rb-checks">Видно, почему резюме не доходит до рекрутера</h2>
+            <p className="ps-label">Что видит система</p>
+            <h2 id="rb-checks">Проверка резюме на ATS</h2>
           </div>
           <p className="rb-hide-m">
             Компании принимают отклики через ATS: система разбирает резюме и ищет слова из вакансии.
@@ -141,7 +141,7 @@ function GuideSection({ onNavigate }: { readonly onNavigate: (path: string) => v
           <div className="ps-sh">
             <div>
               <p className="ps-label">Гайд</p>
-              <h2 id="how-to-write-a-resume">Как составить резюме: 5 шагов</h2>
+              <h2 id="how-to-write-a-resume">Как составить резюме на работу</h2>
             </div>
           </div>
           <ol>
@@ -174,14 +174,14 @@ function GuideSection({ onNavigate }: { readonly onNavigate: (path: string) => v
           </button>
         </div>
         <aside className="aside" aria-label="Собрать резюме">
-          <b className="aside-title">Пусть ИИ сделает эти 5 шагов</b>
+          <b className="aside-title">Соберём резюме по вашим фактам</b>
           <p>
-            В кабинете ИИ задаст вопросы о ваших результатах, соберёт резюме и покажет вакансии, где
-            оно подходит.
+            В кабинете помощник задаст вопросы о ваших результатах, соберёт резюме и покажет
+            вакансии, где оно подходит.
           </p>
           <ul>
             {[
-              'Мастер-резюме из всех ваших фактов',
+              'Резюме из всех ваших фактов',
               'Версия под каждую вакансию на Standard и выше',
               'PDF и DOCX',
             ].map((text) => (
@@ -196,7 +196,7 @@ function GuideSection({ onNavigate }: { readonly onNavigate: (path: string) => v
             className="ps-btn is-primary is-lg"
             onNavigate={onNavigate}
           >
-            Собрать резюме с ИИ
+            Собрать резюме в кабинете
           </SiteLink>
         </aside>
       </div>
@@ -218,7 +218,7 @@ function FaqSection() {
         <div className="ps-sh">
           <div>
             <p className="ps-label">Вопросы</p>
-            <h2 id="rb-faq">О конструкторе</h2>
+            <h2 id="rb-faq">Вопросы о конструкторе резюме</h2>
           </div>
           <p className="rb-links">
             <a className="link" href="/tools/interview-questions">
@@ -258,7 +258,7 @@ function FinalSection({ onNavigate }: { readonly onNavigate: (path: string) => v
     <section className="ps-section rb-final">
       <div className="ps-wrap rb-final-row">
         <div>
-          <h2>Старое резюме → новое за один сеанс</h2>
+          <h2>Обновите резюме за один сеанс</h2>
           <p>И сразу список вакансий, на которые с ним можно откликнуться.</p>
         </div>
         <SiteLink

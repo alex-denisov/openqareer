@@ -8,7 +8,7 @@ import { preview } from 'vite';
  * missing from this folder.
  */
 const DESKTOP_DIST = process.argv[2] ?? 'dist-desktop';
-const LANDING_TEXT = /Вы выбираете работу/u;
+const LANDING_TEXT = /Выберите роль/u;
 const CRASH_TEXT = /Что-то пошло не так/u;
 const SIGN_IN_TEXT = /Вход в кабинет/u;
 const SESSION = {

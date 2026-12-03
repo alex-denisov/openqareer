@@ -14,9 +14,9 @@ import {
   type InterviewQuestionKind,
 } from '../../../shared/interviewQuestions';
 
-export const INTERVIEW_HUB_TITLE = 'Вопросы на собеседовании по профессиям с ответами · openqareer';
+export const INTERVIEW_HUB_TITLE = 'Вопросы на собеседовании и ответы по профессиям · openqareer';
 export const INTERVIEW_HUB_DESCRIPTION =
-  'Вопросы, которые задают на собеседовании, по профессиям — с разбором сильного ответа. Темы сверены с требованиями реальных вакансий. Проверьте себя в коротком тесте без регистрации.';
+  'Какие вопросы задают на собеседовании по вашей профессии и как на них отвечать. Разбор сильного ответа, тест без регистрации. Темы сверены с вакансиями.';
 
 const VACANCIES: [string, string, string] = ['вакансия', 'вакансии', 'вакансий'];
 /** «требования 1 543 вакансий», «из 1 228 вакансий»: genitive after a governing word. */
@@ -50,17 +50,23 @@ function formatDate(iso: string): string {
   return year && month && day ? `${day}.${month}.${year}` : iso;
 }
 
+const TITLE_LIMIT = 60;
+const DESCRIPTION_LIMIT = 155;
+
+/** The longest variant that fits the title limit; long professions drop the tail first. */
 export function interviewProfessionTitle(profession: InterviewProfession): string {
-  return `Вопросы на собеседовании ${profession.genitive} с ответами · openqareer`;
+  const base = `Вопросы на собеседовании ${profession.genitive}`;
+  const variants = [`${base} с ответами · openqareer`, `${base} · openqareer`, base];
+  return variants.find((row) => row.length <= TITLE_LIMIT) ?? base;
 }
 
 export function interviewProfessionDescription(profession: InterviewProfession): string {
   const evidence = interviewEvidence(profession.slug);
-  return `Первые ${INTERVIEW_OPEN_QUESTIONS} из ${profession.questions.length} вопросов, которые задают на собеседовании ${profession.genitive}, с разбором сильного ответа.${
-    evidence
-      ? ` Темы сверены с требованиями ${count(evidence.described, VACANCIES_OF)} с полным текстом.`
-      : ''
-  } Проверьте себя в тесте.`;
+  const base = `Какие вопросы задают на собеседовании ${profession.genitive} и как отвечать. ${INTERVIEW_OPEN_QUESTIONS} из ${profession.questions.length} вопросов с разбором ответа открыты.`;
+  const withEvidence = evidence
+    ? `${base} Темы сверены с требованиями ${count(evidence.described, VACANCIES_OF)}.`
+    : base;
+  return withEvidence.length <= DESCRIPTION_LIMIT ? withEvidence : base;
 }
 
 function Crumbs({ profession }: { profession?: InterviewProfession }) {
@@ -98,6 +104,21 @@ function TrainerStrip({ role, title }: { role?: string; title: string }) {
 
 export const INTERVIEW_HUB_FAQ: readonly { question: string; answer: string }[] = [
   {
+    question: 'Какие вопросы задают на собеседовании?',
+    answer:
+      'Четыре типа. Профессиональные проверяют знания и инструменты из требований вакансий. Вопросы про опыт звучат как «Расскажите о случае, когда…». Вопросы о мотивации выясняют, почему вы уходите и почему идёте к этому работодателю. Вопросы про деньги касаются зарплатных ожиданий.',
+  },
+  {
+    question: 'Как отвечать на вопросы на собеседовании?',
+    answer:
+      'У каждого вопроса показано, что им проверяют, и как звучит сильный ответ; у части есть слабый ответ для сравнения. На вопросы про опыт отвечайте по методу STAR, то есть ситуация, задача, действие, результат.',
+  },
+  {
+    question: 'Как подготовиться к собеседованию?',
+    answer:
+      'Выберите профессию, прочитайте разборы вопросов и пройдите тест самопроверки из 5 вопросов. Для подготовки под конкретную вакансию есть тренажёр, он доступен в Standard и выше.',
+  },
+  {
     question: 'Откуда эти вопросы?',
     answer: `Вопросы составила редакция openqareer по темам, которые чаще всего встречаются в требованиях вакансий каталога за ${INTERVIEW_EVIDENCE.windowDays} дней: что работодатели просят, то и проверяют на собеседовании. У каждого вопроса указано, в скольких вакансиях встречается тема, у страницы — выборка и дата замера.`,
   },
@@ -116,11 +137,12 @@ function HubHero() {
     <header className="iq-hero iq-hero-split">
       <div>
         <p className="ps-label">Собеседование · вопросы по профессиям</p>
-        <h1>Вопросы на собеседовании с разбором ответов</h1>
+        <h1>Вопросы на собеседовании и ответы по профессиям</h1>
         <p className="ps-intro">
-          Вопросы на собеседовании по профессиям, сверенные с требованиями реальных вакансий: у
-          каждого — что им проверяют и как звучит сильный ответ, в конце — тест на 5 вопросов.
-          Выберите профессию — вопросы откроются сразу, без регистрации.
+          Какие вопросы задают на собеседовании и как на них отвечать. Вопросы сверены с
+          требованиями реальных вакансий. У каждого показано, что им проверяют и как звучит сильный
+          ответ, а в конце есть тест на 5 вопросов. Выберите профессию, и вопросы откроются сразу,
+          без регистрации.
         </p>
       </div>
       <div className="iq-types">
@@ -232,7 +254,7 @@ export function InterviewHubPage({ entries }: { entries: readonly InterviewHubEn
       <HubProfessions entries={entries} />
       <section className="iq-section" aria-labelledby="iq-faq">
         <p className="ps-label">Вопросы</p>
-        <h2 id="iq-faq">О вопросах на собеседовании</h2>
+        <h2 id="iq-faq">Вопросы и ответы о собеседовании</h2>
         <div className="iq-faq">
           {INTERVIEW_HUB_FAQ.map((row, index) => (
             <details key={row.question} open={index === 0}>
@@ -242,7 +264,7 @@ export function InterviewHubPage({ entries }: { entries: readonly InterviewHubEn
           ))}
         </div>
       </section>
-      <TrainerStrip title="Нет вашей профессии или нужна подготовка под конкретную вакансию?" />
+      <TrainerStrip title="Подготовка к собеседованию под вакансию" />
     </main>
   );
 }
@@ -437,20 +459,15 @@ function ProfessionHero({
   return (
     <header className="iq-hero">
       <p className="ps-label">Собеседование · {profession.label.toLowerCase()}</p>
-      <h1>
-        Вопросы на собеседовании {profession.genitive}:{' '}
+      <h1>Вопросы на собеседовании {profession.genitive} и ответы на них</h1>
+      <p className="ps-intro">
         {unlocked
-          ? `${open} разборов`
-          : `${open} разборов${locked ? ` и ещё ${locked} после регистрации` : ''}`}
-      </h1>
-      {evidence ? (
-        <p className="ps-intro">
-          Темы вопросов — те, что чаще всего встречаются в требованиях{' '}
-          {count(evidence.described, VACANCIES_OF)} {profession.genitive} с полным текстом. К
-          каждому вопросу — что проверяет работодатель, как звучит сильный ответ и в скольких
-          вакансиях встречается тема.
-        </p>
-      ) : null}
+          ? `${open} вопросов с разбором ответа.`
+          : `${open} вопросов с разбором ответа открыты сразу${locked ? `, ещё ${locked} после бесплатной регистрации` : ''}.`}{' '}
+        {evidence
+          ? `Темы вопросов чаще всего встречаются в требованиях ${count(evidence.described, VACANCIES_OF)} ${profession.genitive} с полным текстом. К каждому вопросу показано, что проверяет работодатель, как звучит сильный ответ и в скольких вакансиях встречается тема.`
+          : 'К каждому вопросу показано, что проверяет работодатель и как звучит сильный ответ.'}
+      </p>
       <div className="iq-meta">
         {vacancies > 0 ? (
           <span className="ps-chip">
@@ -490,13 +507,11 @@ function ProfessionLinks({
         <a href={`/salaries/${profession.slug}`}>
           Зарплаты {profession.genitive} по городам {ARROW}
         </a>
-        <a href="/tools/resume">
-          Резюме {profession.genitive}: результаты, за которые зовут {ARROW}
-        </a>
+        <a href="/tools/resume">Составить резюме онлайн с проверкой на ATS {ARROW}</a>
       </nav>
       {related.length ? (
         <section className="iq-related" aria-labelledby="iq-related-h">
-          <h2 id="iq-related-h">Вопросы для других профессий</h2>
+          <h2 id="iq-related-h">Вопросы по другим профессиям</h2>
           <div>
             {related.map((row) => (
               <a key={row.profession.slug} href={interviewProfessionPath(row.profession.slug)}>
@@ -552,10 +567,7 @@ export function InterviewProfessionPage({
         </div>
         <Quiz profession={profession} unlocked={unlocked} />
       </div>
-      <TrainerStrip
-        role={profession.slug}
-        title="Отрепетируйте собеседование под конкретную вакансию"
-      />
+      <TrainerStrip role={profession.slug} title="Подготовка к собеседованию под вакансию" />
     </main>
   );
 }
