@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { applySqliteBusyTimeout } from '../data/sqliteBusyTimeout';
 import { BILLING_PLANS } from './billingPlans';
 import type { PaidPlanId } from './robokassaGateway';
+import { consultationState, readConsultationUsed, type ConsultationState } from './consultationVolume';
 import {
   ABUSE_GUARD, TARIFF_LADDER, consumeLadderUnit, fitCalculationLimitFor, readLadderUsage, readRoleSelectionState,
   recordRoleChange, roleLimitFor, type LadderConsumeResult, type RoleSelectionState,
@@ -356,6 +357,26 @@ export class SqliteBillingRepository {
       kind: 'role_change_locked',
       changeAvailableFrom: state.changeAvailableFrom ?? calendarMonthPeriod(now).endsAt,
     };
+  }
+
+  /** Шкала консультации за месяц; `null` — у тарифа нет шкалы (Max, аккаунты без квот). */
+  getConsultation(candidateId: string, now: string): ConsultationState | null {
+    const account = this.quotaAccount(candidateId, now);
+    if (account.unlimited) return null;
+    return consultationState(account.plan, readConsultationUsed(this.database, candidateId, now), now);
+  }
+
+  /** Защита Max от автоматизации: сколько единиц квоты или ходов за текущие сутки (UTC). */
+  usedToday(candidateId: string, source: 'applications' | 'coach_turns', now: string): number {
+    const dayStart = `${now.slice(0, 10)}T00:00:00.000Z`;
+    const sql = source === 'coach_turns'
+      ? "SELECT COUNT(*) AS n FROM turns WHERE candidate_id = ? AND status != 'failed' AND created_at >= ?"
+      : "SELECT COUNT(*) AS n FROM billing_quota_events WHERE candidate_id = ? AND quota_key = 'applications' AND created_at >= ?";
+    return (this.database.prepare(sql).get(candidateId, dayStart) as { n: number }).n;
+  }
+
+  planOfCandidate(candidateId: string, now: string): 'free' | 'basic' | 'pro' | 'max' {
+    return this.getEffectivePlanForCandidate(candidateId, now);
   }
 
   noteRoleChange(candidateId: string, now: string): void {

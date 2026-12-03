@@ -31,7 +31,7 @@ import {
   withDeps,
 } from './helpers';
 import { registerCoachResultRoute } from './coachResultRoute';
-import { requireTariffQuota } from './tariffQuotaGuard';
+import { gateConsultationTurn, withConsultationMeta } from './consultationGate';
 import { recordNotificationFromSource } from './notificationRepositoryAccess';
 import { registerRoleSkillAssessmentRoutes } from './roleSkillAssessmentRoutes';
 import { coachTurnRequestSchema, coachProposalRejectRequestSchema } from './schemas';
@@ -457,7 +457,7 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
     stageContext = body.subject.kind === 'vacancy' ? withLetterDraft(context, screenDraft) : context;
   }
 
-  if (!requireTariffQuota(deps, request, reply, candidate.id, 'coach_turns', key)) return undefined;
+  if (!gateConsultationTurn(deps, request, reply, candidate.id)) return undefined;
   const adaptationContext = adaptationContextFromInput({ stageContext });
   if (adaptationContext) body.content = labelAdaptationMessage(deps, candidate.id, key, adaptationContext, body.content);
   const started = candidateStore.startTurn(candidate.id, key, { ...body, phase, stageContext });
@@ -473,7 +473,8 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
   }
   // A chosen vacancy is the topic itself: its turn needs no live market sample (block C R5).
   const marketQuery = body.subject?.kind === 'vacancy' ? undefined : body.marketQuery;
-  return continueStartedTurn(deps, request, reply, candidate.id, key, started, marketQuery);
+  const outcome = await continueStartedTurn(deps, request, reply, candidate.id, key, started, marketQuery);
+  return withConsultationMeta(deps, candidate.id, outcome);
 };
 
 /** Истории кандидата — подсказка консультанту; их сбой не роняет ход. */
