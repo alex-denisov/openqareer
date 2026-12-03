@@ -155,7 +155,7 @@ describe('ворота расчёта процента: открытая кар�
       const { refusal, ticket } = admitFitCalculation(deps, 'c1', INPUT, state);
       expect(refusal).toBeNull();
       ticket.release();
-      expect(ladder.releaseManualFit).toHaveBeenCalledWith('c1', 'v1', expect.any(String));
+      expect(ladder.releaseManualFit).toHaveBeenCalledWith('c1', 'v1|h1', expect.any(String));
     },
   );
 
