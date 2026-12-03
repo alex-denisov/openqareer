@@ -142,6 +142,99 @@ describe('CompanyListQuery', () => {
   });
 });
 
+describe('CompanyListQuery: views and sources (stage 3b)', () => {
+  const keysOf = async (f: object) =>
+    (await new CompanyListQuery(seeded()).list({ ...base, ...f })).items.map((i) => i.companyKey);
+
+  it('splits the list into all, reviewed and problem views and counts them from the summary', async () => {
+    const db = seeded();
+    db.prepare('INSERT INTO company_directory (company_key, company_name) VALUES (?,?)').run(
+      'bare',
+      'Bare',
+    );
+    const query = new CompanyListQuery(db);
+    expect((await query.list({ ...base, view: 'reviewed' })).items).toHaveLength(3);
+    // x5 (empty page) and aksioma (unparsed) need a human; orion works.
+    expect((await query.list({ ...base, view: 'problem' })).items.map((i) => i.companyKey)).toEqual(
+      ['aksioma-soft', 'x5-group'],
+    );
+    expect(await query.freshness()).toMatchObject({ reviewed: 3, problem: 2, pending: 0 });
+  });
+
+  it('shows a status per source with vacancies, and none where there is no link', async () => {
+    const page = await new CompanyListQuery(seeded()).list({ ...base });
+    const orion = page.items.find((i) => i.companyKey === 'orion');
+    expect(orion?.sources.ats).toEqual({ code: 'working', vacancies: 3 });
+    expect(orion?.sources.site).toEqual({ code: null, vacancies: 0 });
+    expect(orion?.sources.hh.code).toBeNull();
+    expect(orion?.sources.linkedin.code).toBeNull();
+  });
+
+  it('combines source filters: all pairs must hold', async () => {
+    expect(await keysOf({ source: ['site:unparsed'] })).toEqual(['aksioma-soft']);
+    expect(await keysOf({ source: ['site:problem'] })).toEqual(['aksioma-soft', 'x5-group']);
+    expect(await keysOf({ source: ['ats:none', 'site:empty'] })).toEqual(['x5-group']);
+    expect(await keysOf({ source: ['ats:working', 'site:none'] })).toEqual(['orion']);
+    expect(await keysOf({ source: ['hh:none', 'ats:problem'] })).toEqual([]);
+    expect(await keysOf({ source: ['ats:bogus', 'nonsense'] })).toHaveLength(3);
+  });
+
+  it('sorts by a source status, worst first, and back; no link goes last', async () => {
+    expect(await keysOf({ sort: 'site' })).toEqual(['aksioma-soft', 'x5-group', 'orion']);
+    expect(await keysOf({ sort: 'site_desc' })).toEqual(['orion', 'x5-group', 'aksioma-soft']);
+    expect(await keysOf({ sort: 'ats' })).toEqual(['orion', 'aksioma-soft', 'x5-group']);
+  });
+
+  it('pages a source sort by cursor without repeating rows', async () => {
+    const query = new CompanyListQuery(seeded());
+    const first = await query.list({ ...base, sort: 'site', limit: 2 });
+    const second = await query.list({ ...base, sort: 'site', limit: 2, cursor: first.nextCursor! });
+    expect([...first.items, ...second.items].map((i) => i.companyKey)).toEqual([
+      'aksioma-soft',
+      'x5-group',
+      'orion',
+    ]);
+  });
+
+  it('finds a company by the address of its link', async () => {
+    expect(await keysOf({ q: 'aksioma.ru/careers' })).toEqual(['aksioma-soft']);
+  });
+
+  it('uses the status indexes for a source filter and the problem view', () => {
+    const db = seeded();
+    const plan = (sql: string) =>
+      (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as unknown as { detail: string }[])
+        .map((r) => r.detail)
+        .join(' | ');
+    expect(
+      plan(
+        'SELECT * FROM company_admin_summary WHERE src_ats = 3 ORDER BY src_ats, company_key LIMIT 51',
+      ),
+    ).toContain('company_admin_summary_src_ats');
+    expect(
+      plan(
+        'SELECT * FROM company_admin_summary WHERE has_problem = 1 ORDER BY vacancies DESC, company_key LIMIT 51',
+      ),
+    ).toContain('company_admin_summary_problem');
+  });
+
+  it('adds the new columns to a summary table of the older release and flags rows not yet recomputed', async () => {
+    const db = adminTestDb();
+    db.exec(`CREATE TABLE company_admin_summary (company_key TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL,
+      aliases TEXT NOT NULL DEFAULT '', search_text TEXT NOT NULL, vacancies INTEGER NOT NULL DEFAULT 0,
+      demand INTEGER NOT NULL DEFAULT 0, link_types TEXT NOT NULL DEFAULT ',', link_states TEXT NOT NULL DEFAULT ',',
+      ats_providers TEXT NOT NULL DEFAULT ',', worst_state TEXT, best_state TEXT, empty_fields TEXT NOT NULL DEFAULT ',',
+      suspicious TEXT NOT NULL DEFAULT ',', is_duplicate INTEGER NOT NULL DEFAULT 0, added_by TEXT NOT NULL DEFAULT ',auto,',
+      last_checked_at INTEGER, computed_at INTEGER NOT NULL) STRICT;
+      INSERT INTO company_admin_summary (company_key, name, name_key, search_text, link_types, link_states, computed_at)
+      VALUES ('old', 'Old', 'old', 'old', ',ats,', ',ats:working,', 1);`);
+    const query = new CompanyListQuery(db);
+    const page = await query.list({ ...base });
+    expect(page.items[0]?.sources.ats).toEqual({ code: 'working', vacancies: null });
+    expect((await query.freshness()).pending).toBe(1);
+  });
+});
+
 describe('CompanyCard', () => {
   it('returns links with state, reason and sample titles', () => {
     const card = new CompanyCard(seeded(), () => NOW).read('orion');

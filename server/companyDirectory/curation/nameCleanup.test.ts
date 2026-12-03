@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikeSlug, nameFromVotes, safeClean } from './nameCleanup';
+import {
+  heldClean,
+  isAllLowercase,
+  isShortResult,
+  looksLikeSlug,
+  nameFromVotes,
+  safeClean,
+  titleCase,
+  withoutLegalSuffix,
+} from './nameCleanup';
 
 describe('safeClean', () => {
   it.each([
@@ -8,7 +17,9 @@ describe('safeClean', () => {
     ['.bieker AG', 'bieker AG'],
     ['"Acme Corp"', 'Acme Corp'],
     ['Acme​ Corp', 'Acme Corp'],
-    ['Acme  Jobs', 'Acme'],
+    ['Acme  Careers', 'Acme'],
+    ['Acme - Jobs', 'Acme'],
+    ['Acme: Вакансии', 'Acme'],
     ['Acme | Careers', 'Acme'],
     ['«Ромашка»', 'Ромашка'],
   ])('%s → %s', (before, after) => {
@@ -74,5 +85,97 @@ describe('looksLikeSlug', () => {
     expect(looksLikeSlug('12jlkfsk', '12jlkfsk')).toBe(true);
     expect(looksLikeSlug('acme', 'acme')).toBe(false);
     expect(looksLikeSlug('Orion Global', 'orion-global')).toBe(false);
+  });
+});
+
+describe('safeClean: meaning is not cut', () => {
+  it.each([
+    'Find My New Job',
+    'The Inside Job',
+    'Городские Вакансии',
+    'Steve Jobs',
+    'Acme Vacancies',
+  ])('keeps «%s» whole and offers the cut', (name) => {
+    expect(safeClean(name)).toBeNull();
+    expect(heldClean(name)).toMatchObject({ reason: 'tail' });
+  });
+  it('offers «Find My New»', () => {
+    expect(heldClean('Find My New Job')?.after).toBe('Find My New');
+  });
+  it('leaves a remainder shorter than two letters alone', () => {
+    expect(safeClean('A | Careers')).toBeNull();
+    expect(heldClean('A Jobs')).toBeNull();
+  });
+});
+
+describe('safeClean: fixed point', () => {
+  it('reaches the end of a repeated tail in one call', () => {
+    const once = safeClean('Poka Inc. Careers Careers Careers Careers')?.after;
+    expect(once).toBe('Poka Inc.');
+    expect(safeClean(once ?? '')).toBeNull();
+  });
+  it('is idempotent on mixed wrappers', () => {
+    for (const name of [
+      '«.Name Careers» Careers',
+      ".'Name' | Careers | Careers",
+      '..«A Corp» Careers',
+    ]) {
+      const once = safeClean(name)?.after ?? name;
+      expect(safeClean(once)).toBeNull();
+    }
+  });
+});
+
+describe('safeClean: quote pairs', () => {
+  it('strips a whole outer pair', () => {
+    expect(safeClean("'SENKO'")?.after).toBe('SENKO');
+  });
+  it("does not leave a hanging quote: 'SENKO' D.O.O.", () => {
+    expect(safeClean("'SENKO' D.O.O.")).toBeNull();
+    expect(heldClean("'SENKO' D.O.O.")).toEqual({ after: 'SENKO D.O.O.', reason: 'quotes' });
+  });
+  it('does the same after a double comma', () => {
+    expect(safeClean(',,Ромашка" ООО')).toBeNull();
+    expect(heldClean(',,Ромашка" ООО')?.after).toBe('Ромашка ООО');
+  });
+  it("keeps the apostrophe of McDonald's when only a dot is cut", () => {
+    expect(safeClean(".McDonald's")?.after).toBe("McDonald's");
+  });
+});
+
+describe('short and marker results', () => {
+  it.each(['FIS', 'TD', 'aso', 'Jobs', 'Careers', 'Вакансии'])(
+    '%s is not applied by itself',
+    (name) => {
+      expect(isShortResult(name)).toBe(true);
+    },
+  );
+  it('lets a normal name through', () => {
+    expect(isShortResult('Ozon')).toBe(false);
+  });
+});
+
+describe('legal form', () => {
+  it.each([
+    ['bieker AG', 'bieker'],
+    ['Acme Inc.', 'Acme'],
+    ['Acme, LLC', 'Acme'],
+    ['Ромашка ООО', 'Ромашка'],
+    ['SENKO D.O.O.', 'SENKO'],
+  ])('%s → %s', (name, bare) => {
+    expect(withoutLegalSuffix(name)).toBe(bare);
+  });
+  it('has nothing to cut in a plain name', () => {
+    expect(withoutLegalSuffix('Acme')).toBeNull();
+    expect(safeClean('.bieker AG')?.after).toBe('bieker AG');
+  });
+});
+
+describe('lowercase names', () => {
+  it('spots and capitalises', () => {
+    expect(isAllLowercase('orion global solutions')).toBe(true);
+    expect(isAllLowercase('Orion Global')).toBe(false);
+    expect(isAllLowercase('1234')).toBe(false);
+    expect(titleCase('orion global-solutions')).toBe('Orion Global-Solutions');
   });
 });
