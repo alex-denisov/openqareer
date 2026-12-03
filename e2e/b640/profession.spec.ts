@@ -70,6 +70,7 @@ test.describe('B669: «Карьера» при «Меняю профессию»
 
   test('без дохода в профиле — вилка без сравнения и вопроса', async ({ page }) => {
     await openCareer(page, '/app/career/change', { ...CHANGING, income: null });
+    await expect(page).toHaveURL(/\/app\/career$/u);
     const screen = node(page, 's11');
     await expect(screen.locator('.s11-metric')).toHaveText('350–420 тыс. ₽');
     await expect(screen.getByText(/чем сейчас/u)).toHaveCount(0);

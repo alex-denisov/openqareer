@@ -1,7 +1,4 @@
-import type {
-  CoachTurnInput,
-  CoachTurnResult,
-} from '../domain/coach';
+import type { CoachTurnInput, CoachTurnResult } from '../domain/coach';
 import type { ProviderId } from './modelRegistry';
 
 export interface ProviderUsage {
