@@ -54,4 +54,23 @@
       padding-block-end: calc(var(--career-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + var(--career-target-min) * 2 + var(--career-space-8));
     }
   }
+  /* «Дел на сегодня нет» (макет today.html, oshibki): спокойная карточка без акцентной рамки. */
+  @media (min-width: 768px) {
+    .b640 [data-b640-node='s03'] .lead.is-idle {
+      gap: var(--career-space-2);
+      padding: var(--career-space-6);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+      box-shadow: none;
+    }
+    .b640 [data-b640-node='s03'] .lead.is-idle .lead-title {
+      font-size: var(--career-text-sm);
+      font-weight: 700;
+    }
+    .b640 [data-b640-node='s03'] .lead.is-idle .lead-sub {
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
+    }
+  }
 }

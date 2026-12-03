@@ -48,17 +48,14 @@ export function NextActionModule({
   const detail = firstItem ? leadText(firstItem) : null;
   if (!first) {
     return (
-      <section className="lead" aria-labelledby="today-next">
+      <section className="lead is-idle" aria-labelledby="today-next">
         <h2 className="lead-title" id="today-next">
           На сегодня дел нет
         </h2>
-        {lead ? (
-          <LeadActions primary={VACANCIES_ACTION} />
-        ) : (
-          <LeadActions>
-            <ActionLink action={VACANCIES_ACTION} />
-          </LeadActions>
-        )}
+        <p className="lead-sub">Напишем, как только появятся новые вакансии по вашим ролям.</p>
+        <LeadActions>
+          <ActionLink action={VACANCIES_ACTION} />
+        </LeadActions>
       </section>
     );
   }
