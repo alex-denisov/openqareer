@@ -25,7 +25,7 @@ export class CoachProviderRoleAgent implements CareerRoleAgent {
         })),
       },
       input.idempotencyKey,
-      input.options,
+      input.turnKey ? { ...input.options, turnKey: input.turnKey } : input.options,
     );
   }
 }
