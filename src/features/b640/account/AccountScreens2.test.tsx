@@ -716,6 +716,7 @@ describe('t01 «Тарифы»', () => {
     expect(tiers[0].querySelector('a.btn')).toBeNull();
     expect(n(tiers[2].querySelector('li b')?.textContent)).toBe('все роли');
     expect(n(tiers[1].querySelector('.q li:nth-child(3)')?.textContent)).toBe('Отклики с письмом30 в месяц');
+    expect(n(tiers[0].querySelector('.q li:nth-child(3)')?.textContent)).toBe('Отклики с письмом2 в месяц');
     expect(root.querySelector('.renew')).toBeNull();
     expect(root.textContent).not.toMatch(/Pro Trial|пробн|возврат/iu);
     expect((root.querySelector('#tr-basic') as HTMLInputElement).checked).toBe(true);
