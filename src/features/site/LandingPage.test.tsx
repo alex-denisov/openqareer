@@ -38,24 +38,24 @@ function render(session?: AuthUser | null, stats: LandingStats = FEED_STATS) {
 describe('LandingPage (B569, mockup 01-home)', () => {
   it('leads with the approved hero, lead and both actions', () => {
     const html = render();
-    expect(html).toContain('Вы выбираете работу. <span>Резюме, поиск и отклики — на нас</span>');
-    expect(html).toContain('Поиск работы с ИИ: openqareer соберёт сильное резюме');
+    expect(html).toContain('Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за вас</span>');
+    expect(html).toContain('Загрузите резюме или расскажите о себе. Покажем должности');
     expect(html).toMatch(
-      /href="\/signup\?from=home" class="btn primary lg ps-guest">Найти работу</u,
+      /href="\/signup\?from=home" class="btn primary lg ps-guest">Загрузить резюме</u,
     );
     expect(html).toMatch(/href="\/app" class="btn primary lg ps-member">Открыть кабинет</u);
     expect(html).toMatch(/class="btn lg" href="\/vacancies">Смотреть вакансии</u);
     expect(html).toContain('Скачать для');
     expect(html).toContain('/downloads/openqareer-macos.dmg');
     expect(html).toContain('/downloads/openqareer-windows.exe');
-    expect(html.match(/class="macbadge"/gu)).toHaveLength(4);
+    expect(html.match(/class="macbadge"/gu)).toHaveLength(2);
   });
 
   it('has the six screens of the mockup and the tools anchor', () => {
     const html = render();
     expect(html.match(/class="scr[ "]/gu)).toHaveLength(6);
     expect(html).toContain('id="tools"');
-    expect(html).toContain('Бесплатные инструменты для поиска работы');
+    expect(html).toContain('Попробуйте без регистрации');
     for (const href of ['/tools/salary-calculator', '/tools/resume', '/salaries', '/vacancies']) {
       expect(html).toContain(`href="${href}"`);
     }
@@ -63,8 +63,8 @@ describe('LandingPage (B569, mockup 01-home)', () => {
 
   it('counts unique vacancies with a date, never the 1.1 million records', () => {
     const html = render();
-    expect(html).toContain('<b>712 тыс.</b> вакансий');
-    expect(html).toContain('· обновлено 26.10.2026');
+    expect(html).toContain('<b>712 тыс.</b> активных вакансий');
+    expect(html).not.toContain('обновлено');
     expect(html).not.toContain('1,1 млн');
   });
 
@@ -115,7 +115,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     expect(HOME_TIERS.map((tier) => tier.name)).toEqual(TARIFF_LEVELS.map((level) => level.name));
     expect(html).toContain('<span class="chip blue">Рекомендуем</span>');
     expect(html).toMatch(
-      /class="btn primary" href="\/signup\?plan=pro&amp;from=home">Выбрать Pro</u,
+      /class="btn primary" href="\/signup\?plan=pro&amp;from=home">Подключить Pro</u,
     );
     expect(html).toContain('9 900 ₽');
     expect(html).toContain('от 150 тыс. ₽');
@@ -127,7 +127,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     const html = render();
     expect(html.match(/<details class="q">/gu)).toHaveLength(8);
     expect(html).toContain('href="/faq"');
-    expect(html).toContain('Больше функций доступно в приложении');
+    expect(html).toContain('В приложении: подключение hh.ru и LinkedIn');
   });
 
   it('publishes one organization graph with offers and no FAQPage', () => {

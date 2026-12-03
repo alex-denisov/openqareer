@@ -4,10 +4,19 @@ import { DocCrumbs, PublicDocShell, type DocPageProps } from './PublicDocShell';
 import { SiteLink } from './SiteLink';
 import { FAQ_TOPICS, type FaqEntry, type FaqTopic } from './faqPageContent';
 import { faqStructuredData } from './publicSiteStructuredData';
+import {
+  LANDING_STATS_SNAPSHOT,
+  LANDING_TOKENS,
+  formatPoolCount,
+  landingReachChips,
+  type LandingStats,
+} from '../../../shared/landingStats';
+import { LANDING_STATS_SCRIPT_ID } from '../../../shared/landingStatsScriptId';
+import { capturedLandingStats } from './embeddedLandingStats';
 
 export const FAQ_TITLE = 'Вопросы о поиске работы: резюме, отклик, оффер | openqareer';
 export const FAQ_DESCRIPTION =
-  'Ответы на 48 вопросов о поиске работы: кем я могу работать, почему не берут, что писать в отклике, что такое оффер и ATS, как найти работу без опыта и за границей.';
+  'Ответы на 50 вопросов о поиске работы: кем я могу работать, почему не берут, что писать в отклике, что такое оффер и ATS, как найти работу без опыта и за границей.';
 const SIGNUP = '/signup?from=faq';
 const PHONE_QUERY = '(max-width: 760px)';
 
@@ -152,21 +161,42 @@ function Contents({ current }: Readonly<{ current: string }>) {
           по зарплате.
         </p>
         <a className="pg-btn is-primary" href={SIGNUP}>
-          Найти работу
+          Загрузить резюме
         </a>
       </div>
     </nav>
   );
 }
 
+/** Pool numbers: tokens in the prerendered file, the server's reading in the browser. */
+function LiveCount({ stats }: Readonly<{ stats: LandingStats }>) {
+  const tokens = stats.activeCount < 0;
+  const active = tokens ? LANDING_TOKENS.active : formatPoolCount(stats.activeCount);
+  const companies = tokens ? LANDING_TOKENS.reach(0) : (landingReachChips(stats)[0] ?? '');
+  const json = tokens ? LANDING_TOKENS.json : JSON.stringify(stats).replace(/</gu, '\\u003c');
+  return (
+    <>
+      <p className="pg-live">
+        <b>{active}</b> активных вакансий · {companies}
+      </p>
+      <script
+        type="application/json"
+        id={LANDING_STATS_SCRIPT_ID}
+        dangerouslySetInnerHTML={{ __html: json }}
+      />
+    </>
+  );
+}
+
 function FaqHero({
   query,
   onQuery,
-}: Readonly<{ query: string; onQuery: (value: string) => void }>) {
+  stats,
+}: Readonly<{ query: string; onQuery: (value: string) => void; stats: LandingStats }>) {
   return (
     <section className="pg-hero">
       <div className="ps-wrap">
-        <span className="pg-eyebrow">Ответы на 48 главных вопросов о поиске работы</span>
+        <span className="pg-eyebrow">Ответы на 50 главных вопросов о поиске работы</span>
         <h1>Вопросы о поиске работы: короткие ответы</h1>
         <p className="pg-lead">
           Кем работать с вашим опытом, почему нет ответа на отклики, что говорить на собеседовании и
@@ -184,12 +214,33 @@ function FaqHero({
             onChange={(event) => onQuery(event.target.value)}
           />
         </form>
+        <LiveCount stats={stats} />
       </div>
     </section>
   );
 }
 
-export function FaqPage({ onNavigate, signedIn, isAdmin }: DocPageProps) {
+function FaqCta({ onNavigate }: Readonly<{ onNavigate: DocPageProps['onNavigate'] }>) {
+  return (
+    <div className="pg-strip pg-cta-mid">
+      <div>
+        <h3>Узнайте, что мешает именно вам</h3>
+        <p>Загрузите резюме: покажем должности, на которые вы проходите, и вакансии под них.</p>
+      </div>
+      <SiteLink to={SIGNUP} className="pg-btn is-primary is-lg" onNavigate={onNavigate}>
+        Загрузить резюме
+      </SiteLink>
+    </div>
+  );
+}
+
+export function FaqPage({
+  onNavigate,
+  signedIn,
+  isAdmin,
+  stats,
+}: DocPageProps & { readonly stats?: LandingStats }) {
+  const live = stats ?? capturedLandingStats() ?? LANDING_STATS_SNAPSHOT;
   const [query, setQuery] = React.useState('');
   const { isOpen, choiceOf, toggle } = useOpenState();
   const current = useCurrentTopic();
@@ -204,7 +255,7 @@ export function FaqPage({ onNavigate, signedIn, isAdmin }: DocPageProps) {
       structuredData={faqStructuredData()}
     >
       <DocCrumbs current="Вопросы и ответы" onNavigate={onNavigate} />
-      <FaqHero query={query} onQuery={setQuery} />
+      <FaqHero query={query} onQuery={setQuery} stats={live} />
       <div className="ps-wrap pg-fq">
         <Contents current={current} />
         <div>
@@ -217,20 +268,7 @@ export function FaqPage({ onNavigate, signedIn, isAdmin }: DocPageProps) {
               toggle={toggle}
               query={needle}
             >
-              {index === FAQ_TOPICS.length - 1 ? (
-                <div className="pg-strip pg-cta-mid">
-                  <div>
-                    <h3>Узнайте, что мешает именно вам</h3>
-                    <p>
-                      Загрузите резюме: покажем должности, на которые вы проходите, и вакансии под
-                      них.
-                    </p>
-                  </div>
-                  <SiteLink to={SIGNUP} className="pg-btn is-primary is-lg" onNavigate={onNavigate}>
-                    Найти работу
-                  </SiteLink>
-                </div>
-              ) : null}
+              {index === FAQ_TOPICS.length - 1 ? <FaqCta onNavigate={onNavigate} /> : null}
             </Topic>
           ))}
         </div>

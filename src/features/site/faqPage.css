@@ -232,3 +232,13 @@
     display: none;
   }
 }
+
+.pg-live {
+  margin-top: 20px;
+  font-size: var(--pg-t-md);
+  color: var(--ps-soft);
+}
+.pg-live b {
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}

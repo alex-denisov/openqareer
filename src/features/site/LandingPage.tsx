@@ -49,7 +49,7 @@ interface LandingPageProps {
   readonly stats?: LandingStats;
 }
 
-export const LANDING_HERO_TITLE = 'Вы выбираете работу. Резюме, поиск и отклики — на нас';
+export const LANDING_HERO_TITLE = 'Узнайте, кем вам работать. Резюме, поиск и отклики — за вас';
 
 /** Snapshot embedded by the server; the last approved reading otherwise. */
 export function readEmbeddedLandingStats(): LandingStats {
@@ -105,7 +105,7 @@ function SessionCta({ onNavigate }: { readonly onNavigate: Navigate }) {
   return (
     <>
       <Cta to="/signup?from=home" className="btn primary lg ps-guest" onNavigate={onNavigate}>
-        Найти работу
+        Загрузить резюме
       </Cta>
       <Cta to="/app" className="btn primary lg ps-member" onNavigate={onNavigate}>
         Открыть кабинет
@@ -133,10 +133,10 @@ function AppBadges() {
   );
 }
 
-function Count({ active, date }: { readonly active: string; readonly date: string }) {
+function Count({ active, companies }: { readonly active: string; readonly companies: string }) {
   return (
     <p className="count">
-      <b>{active}</b> вакансий <span className="dt">· обновлено {date}</span>
+      <b>{active}</b> активных вакансий · {companies}
     </p>
   );
 }
@@ -144,10 +144,9 @@ function Count({ active, date }: { readonly active: string; readonly date: strin
 interface HeroProps {
   readonly stats: LandingStats;
   readonly onNavigate: Navigate;
-  readonly appVersion: string | null;
 }
 
-function Hero({ stats, onNavigate, appVersion }: HeroProps) {
+function Hero({ stats, onNavigate }: HeroProps) {
   const c = counts(stats);
   const pool = landingFeed(stats);
   return (
@@ -155,11 +154,12 @@ function Hero({ stats, onNavigate, appVersion }: HeroProps) {
       <div className="wrap">
         <div>
           <h1 id="hero-heading">
-            Вы выбираете работу. <span>Резюме, поиск и отклики — на нас</span>
+            Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за вас</span>
           </h1>
           <p className="lead">
-            Поиск работы с ИИ: openqareer соберёт сильное резюме из вашего опыта, найдёт свежие
-            вакансии по всему рынку и откликнется по вашим правилам.
+            Загрузите резюме или расскажите о себе. Покажем должности, на которые вы проходите,
+            зарплаты по ним и свежие вакансии с процентом совпадения. Резюме и письмо под вакансию
+            готовим мы.
           </p>
           <div className="cta">
             <SessionCta onNavigate={onNavigate} />
@@ -167,11 +167,7 @@ function Hero({ stats, onNavigate, appVersion }: HeroProps) {
               Смотреть вакансии
             </a>
           </div>
-          <div className="app">
-            <AppBadges />
-            <AppVersionNote version={appVersion} />
-          </div>
-          <Count active={c.active} date={c.date} />
+          <Count active={c.active} companies={c.reach[0] ?? ''} />
         </div>
         <LandingFeed pool={pool} reach={c.reach} />
       </div>
@@ -191,8 +187,10 @@ function How({ onNavigate }: { onNavigate: Navigate }) {
         <div className="sh one">
           <div>
             <span className="label">Как это работает</span>
-            <h2 id="how-heading">От резюме до оффера в одном месте</h2>
-            <p className="lead hide-m">Вы задаёте цель и правила, openqareer ищет и откликается.</p>
+            <h2 id="how-heading">Пять шагов от резюме до откликов</h2>
+            <p className="lead hide-m">
+              Вы загружаете резюме и выбираете, что отдать нам. Остальное делаем мы.
+            </p>
           </div>
         </div>
         <ol className="how">
@@ -207,7 +205,7 @@ function How({ onNavigate }: { onNavigate: Navigate }) {
         <div className="after">
           <SessionCta onNavigate={onNavigate} />
           <a className="link" href="#tariffs">
-            Что входит в тарифы <ArrowRight className="ic" aria-hidden="true" />
+            Сравнить тарифы <ArrowRight className="ic" aria-hidden="true" />
           </a>
         </div>
       </div>
@@ -230,8 +228,8 @@ function Tools() {
       <div className="wrap">
         <div className="sh">
           <div>
-            <span className="label">Без регистрации</span>
-            <h2 id="tools-heading">Бесплатные инструменты для поиска работы</h2>
+            <span className="label">Инструменты</span>
+            <h2 id="tools-heading">Попробуйте без регистрации</h2>
           </div>
           <p>Открыты всем. С профилем в openqareer они считают уже под вас.</p>
         </div>
@@ -264,7 +262,7 @@ function Tariffs() {
         <div className="sh">
           <div>
             <span className="label">Тарифы</span>
-            <h2 id="tariffs-heading">Выберите, сколько работы отдать openqareer</h2>
+            <h2 id="tariffs-heading">Сколько работы отдать нам</h2>
           </div>
           <p>
             <a className="link" href="/tariffs">
@@ -285,7 +283,7 @@ function Faq() {
         <div className="sh">
           <div>
             <span className="label">Вопросы</span>
-            <h2 id="faq-heading">Частые вопросы</h2>
+            <h2 id="faq-heading">Ответы на вопросы</h2>
           </div>
           <p>
             <a className="link" href="/faq">
@@ -317,7 +315,7 @@ function End({ onNavigate, appVersion }: { onNavigate: Navigate; appVersion: str
     <section className="scr end" aria-labelledby="end-heading">
       <div className="wrap">
         <div>
-          <h2 id="end-heading">Ваша следующая работа может быть уже в списке</h2>
+          <h2 id="end-heading">Начните с резюме</h2>
           <p>Загрузите резюме и посмотрите, куда вы проходите прямо сейчас.</p>
           <div className="cta">
             <SessionCta onNavigate={onNavigate} />
@@ -327,7 +325,7 @@ function End({ onNavigate, appVersion }: { onNavigate: Navigate; appVersion: str
           </div>
           <div className="getapp" id="download">
             <AppBadges />
-            <p>Больше функций доступно в приложении</p>
+            <p>В приложении: подключение hh.ru и LinkedIn, отклики, посты и комментарии в LinkedIn</p>
             <AppVersionNote version={appVersion} />
           </div>
         </div>
@@ -362,11 +360,11 @@ export function LandingPage({ session, onNavigate, stats }: LandingPageProps) {
         isAdmin={session?.role === 'admin'}
       />
       <main id="main" className="hm">
-        <Hero stats={current} onNavigate={onNavigate} appVersion={appVersion} />
+        <Hero stats={current} onNavigate={onNavigate} />
         <How onNavigate={onNavigate} />
-        <Tools />
         <Tariffs />
         <Faq />
+        <Tools />
         <End onNavigate={onNavigate} appVersion={appVersion} />
       </main>
       <PublicFooter onNavigate={onNavigate} onLanding signedIn={signedIn} />

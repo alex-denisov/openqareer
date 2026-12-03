@@ -372,7 +372,7 @@ async function writeHelpPages(
     `${distDirectory}/faq.html`,
     deferEntryScript(withPageStyles(helpHead(html, HELP_PAGES[0]), docStyles)).replace(
       EMPTY_ROOT,
-      bootstrapRoot(renderToStaticMarkup(<FaqPage onNavigate={() => {}} />)),
+      bootstrapRoot(renderToStaticMarkup(<FaqPage onNavigate={() => {}} stats={landingTokenStats()} />)),
     ),
   );
   await writeFile(

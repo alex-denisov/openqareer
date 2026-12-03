@@ -3,6 +3,11 @@
  * (landing-2026-10-26/02-faq.html). The landing keeps its own six in
  * publicSiteContent.ts. FAQPage JSON-LD is built from these same strings.
  */
+import { TARIFF_LEVELS } from '../tariffs/tariffsData';
+
+/** Cheapest paid tier, so the answer follows tariffsData.ts when prices change. */
+const FROM_PRICE = TARIFF_LEVELS.find((level) => level.id === 'go')?.price ?? '';
+
 export interface FaqLink {
   readonly text: string;
   readonly href: string;
@@ -344,16 +349,23 @@ export const FAQ_TOPICS: readonly FaqTopic[] = [
     link: { text: 'Тарифы', href: '/tariffs' },
     items: [
       {
+        id: 'what-is-free',
+        question: 'Что я получу бесплатно?',
+        answer:
+          'Free остаётся с вами навсегда, карта не нужна. В нём оценка профиля, должности, на которые вы проходите, подбор вакансий по одной роли с процентом совпадения и два отклика с резюме и письмом под вакансию.',
+        go: { text: 'Загрузить резюме', href: '/signup?from=faq' },
+      },
+      {
         id: 'job-sites-besides-hh',
         question: 'Где искать работу, кроме hh.ru?',
         answer:
-          'На LinkedIn, сайтах компаний и в Telegram-каналах. openqareer собирает вакансии из 324 источников и показывает их одним списком.',
+          'На LinkedIn, сайтах компаний и в Telegram-каналах. openqareer собирает вакансии с сайтов компаний, hh.ru, LinkedIn и Telegram-каналов и показывает их одним списком без дублей.',
       },
       {
         id: 'does-it-apply-for-me',
         question: 'Откликается ли openqareer за меня?',
         answer:
-          'Да, на тарифе Pro: вы один раз задаёте правила — какие вакансии, от какой зарплаты, сколько откликов в день, — и openqareer откликается сам и показывает каждый отправленный отклик.',
+          'Резюме и письмо под каждую вакансию готовит openqareer из ваших фактов, а текст вы проверяете до отправки. Все отклики видны одним списком. Сколько откликов в месяц, зависит от тарифа.',
       },
       {
         id: 'will-my-employer-know',
@@ -364,8 +376,14 @@ export const FAQ_TOPICS: readonly FaqTopic[] = [
       {
         id: 'pricing',
         question: 'Сколько стоит?',
-        answer: 'Free — бесплатно и без срока. Платные тарифы — от 3 990 ₽ в месяц.',
+        answer: `Free — бесплатно, без срока и без карты. Платные тарифы — от ${FROM_PRICE} в месяц.`,
         go: { text: 'Сравнить тарифы', href: '/tariffs?from=faq' },
+      },
+      {
+        id: 'refund',
+        question: 'Можно ли вернуть деньги?',
+        answer:
+          'Да, напишите на support@openqareer.com. Если отмените платный тариф, профиль и история останутся на Free.',
       },
       {
         id: 'no-invented-experience',
