@@ -95,7 +95,7 @@ test.describe('B661: «Аккаунт» и «Тарифы» нового каб�
     );
     expect(calls.deletions).toBe(1);
     await expect(screen).toContainText('Вход закрыт. Вернуть: privacy@openqareer.com');
-    await expect(screen.getByRole('button', { name: 'Выйти' })).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
     await expectGates(page);
   });
 
