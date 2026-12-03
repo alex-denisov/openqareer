@@ -26,6 +26,13 @@ import { StatusStrip } from './StatusStrip';
 import { moduleLayout, withoutEvents } from './todayModel';
 import { useLoad } from './useLoad';
 import { useRoleSkip } from './useRoleSkip';
+import { StartScreen } from './StartScreen';
+import {
+  isWideViewport,
+  readStartSkipped,
+  rememberStartSkipped,
+  startFlowAtEntry,
+} from './startModel';
 
 function weeklyTitle(today: TodayDay, fallback: string): string {
   const count = today.snapshot?.digest.newVacancies ?? 0;
@@ -157,14 +164,24 @@ function TodayBody({ status, today, revertedTitle, onReverted }: TodayBodyProps)
   );
 }
 
+function useStartFlow(status: ReturnType<typeof useLoad<CandidateStatusToday>>) {
+  const [startFlow, setStartFlow] = useState<boolean | null>(null);
+  const flowOn =
+    startFlow ??
+    (status.state === 'ready' &&
+      startFlowAtEntry(status.data.chosen, readStartSkipped(), isWideViewport()));
+  return { flowOn, setStartFlow };
+}
+
 /** s03 «Сегодня»: модули по выбранному статусу кандидата (B650, B665). */
 export function TodayScreen({ node }: { readonly node: B640Node }) {
   const status = useLoad(getStatusToday);
   const [revertedTitle, setRevertedTitle] = useState<string | null>(null);
   const today = useTodayDay();
-
+  const { flowOn, setStartFlow } = useStartFlow(status);
   const twoColumns =
     status.state === 'ready' &&
+    !flowOn &&
     moduleLayout(status.data.status, status.data.modules).side.length > 0;
   return (
     <div
@@ -182,7 +199,17 @@ export function TodayScreen({ node }: { readonly node: B640Node }) {
           <BlockError text="Не удалось загрузить «Сегодня»." onRetry={status.retry} />
         </div>
       ) : null}
-      {status.state === 'ready' ? (
+      {status.state === 'ready' && flowOn ? (
+        <StartScreen
+          onGoalSaved={() => setStartFlow(true)}
+          onFinish={() => {
+            rememberStartSkipped();
+            setStartFlow(false);
+            status.retry();
+          }}
+        />
+      ) : null}
+      {status.state === 'ready' && !flowOn ? (
         <TodayBody
           status={status.data}
           today={today}
