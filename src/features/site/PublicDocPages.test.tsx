@@ -48,7 +48,7 @@ describe('/tariffs page', () => {
     expect(html).toContain('pg-btn is-primary" href="/signup?plan=pro&amp;from=tariffs"');
     expect(html).toContain('Сопроводительное письмо и резюме под вакансию: 150 в месяц');
     expect(html).toContain('Автоотклики (скоро)');
-    expect(html).toContain('ИИ карьерный консультант: 200 консультаций в месяц');
+    expect(html).toContain('ИИ карьерный консультант: без ограничений');
     expect(html).not.toMatch(/ходов|токен|анонимный режим/iu);
     expect(html).not.toContain('Эксперт проверит');
     expect(html).toContain('/signup?from=tariffs-doubt');
@@ -58,7 +58,7 @@ describe('/tariffs page', () => {
     expect((html.match(/<tr/gu) ?? []).length).toBe(1 + COMPARE_ROWS.length);
     expect(html).not.toContain('Все возможности тарифов');
     expect(html).toContain('Хочу в компанию');
-    expect(html).toContain('Отклики на сайтах работодателей и ATS');
+    expect(html).toContain('Подготовка отклика на сайтах работодателей и ATS');
   });
 
   it('promises no trial or card-free sign-up and keeps refund by letter only', () => {
