@@ -213,6 +213,7 @@ export function ListScreen() {
         <FiltersBar
           {...filterProps(list, section)}
           openKind={list.openKind}
+          sheetOpen={list.sheetOpen}
           shown={list.countKnown ? list.count : null}
           onOpenKind={list.setOpenKind}
           onOpenSheet={() => list.setSheetOpen(true)}
