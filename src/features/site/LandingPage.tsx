@@ -154,7 +154,7 @@ function Hero({ stats, onNavigate }: HeroProps) {
       <div className="wrap">
         <div>
           <h1 id="hero-heading">
-            Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за вас</span>
+            Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за&nbsp;вас</span>
           </h1>
           <p className="lead">
             Загрузите резюме или расскажите о себе. Покажем должности, на которые вы проходите,
@@ -325,7 +325,9 @@ function End({ onNavigate, appVersion }: { onNavigate: Navigate; appVersion: str
           </div>
           <div className="getapp" id="download">
             <AppBadges />
-            <p>В приложении: подключение hh.ru и LinkedIn, отклики, посты и комментарии в LinkedIn</p>
+            <p>
+              В приложении: подключение hh.ru и LinkedIn, отклики, посты и комментарии в LinkedIn
+            </p>
             <AppVersionNote version={appVersion} />
           </div>
         </div>

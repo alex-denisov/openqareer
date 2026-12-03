@@ -520,6 +520,8 @@ export async function registerStaticDelivery(
         'llms.txt',
         'llms-full.txt',
         'salary-market.html',
+        // Carries pool tokens: only /faq answers it, with the numbers filled in.
+        FAQ_DOCUMENT,
         ENTRY_DOCUMENT,
       ],
       etag: false,

@@ -144,8 +144,7 @@ function navLinksHtml(current?: PublicSection): string {
  * an administrator sees «Администрирование» in place of «Открыть кабинет» (B575, B576).
  */
 const HEADER_ACTIONS_HTML =
-  '<a class="ps-btn is-login ps-guest" href="/login">Войти</a>' +
-  '<a class="ps-btn is-cta ps-guest" href="/signup">Найти работу</a>' +
+  '<a class="ps-btn is-cta ps-guest" href="/login">Войти</a>' +
   '<a class="ps-btn is-cta ps-member" href="/app">Открыть кабинет</a>' +
   '<a class="ps-btn is-cta ps-admin" href="/admin">Администрирование</a>';
 

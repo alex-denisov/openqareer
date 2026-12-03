@@ -38,7 +38,9 @@ function render(session?: AuthUser | null, stats: LandingStats = FEED_STATS) {
 describe('LandingPage (B569, mockup 01-home)', () => {
   it('leads with the approved hero, lead and both actions', () => {
     const html = render();
-    expect(html).toContain('Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за вас</span>');
+    expect(html).toContain(
+      'Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за\u00a0вас</span>',
+    );
     expect(html).toContain('Загрузите резюме или расскажите о себе. Покажем должности');
     expect(html).toMatch(
       /href="\/signup\?from=home" class="btn primary lg ps-guest">Загрузить резюме</u,

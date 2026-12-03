@@ -14,9 +14,9 @@ import {
 import { LANDING_STATS_SCRIPT_ID } from '../../../shared/landingStatsScriptId';
 import { capturedLandingStats } from './embeddedLandingStats';
 
-export const FAQ_TITLE = 'Вопросы о поиске работы: резюме, отклик, оффер | openqareer';
+export const FAQ_TITLE = 'Какую работу выбрать и как её найти: ответы на вопросы | openqareer';
 export const FAQ_DESCRIPTION =
-  'Ответы на 50 вопросов о поиске работы: кем я могу работать, почему не берут, что писать в отклике, что такое оффер и ATS, как найти работу без опыта и за границей.';
+  'Ответы на 52 вопроса о поиске работы: какую работу выбрать, кем можно работать, почему не берут, что писать в отклике, что такое оффер и ATS, как найти работу без опыта и за границей.';
 const SIGNUP = '/signup?from=faq';
 const PHONE_QUERY = '(max-width: 760px)';
 
@@ -196,7 +196,7 @@ function FaqHero({
   return (
     <section className="pg-hero">
       <div className="ps-wrap">
-        <span className="pg-eyebrow">Ответы на 50 главных вопросов о поиске работы</span>
+        <span className="pg-eyebrow">Ответы на 52 главных вопроса о поиске работы</span>
         <h1>Вопросы о поиске работы: короткие ответы</h1>
         <p className="pg-lead">
           Кем работать с вашим опытом, почему нет ответа на отклики, что говорить на собеседовании и
