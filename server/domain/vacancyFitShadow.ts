@@ -39,10 +39,11 @@ export function shadowPlan(request: ParsedFitRequest, earlierAnswer: string, ear
 }
 
 /** The short question: the same instructions, the changed facts, the open requirements. */
-export function shadowRequest(request: ParsedFitRequest, plan: ShadowPlan, runId: string, marker: string): BulkLlmInput {
+export function shadowRequest(request: ParsedFitRequest, plan: ShadowPlan, full: BulkLlmInput, marker: string): BulkLlmInput {
   const open = new Set(plan.openIds);
   return {
-    runId, task: SHADOW_TASK, dataClass: 'candidate', patientVertex: true, maxTokens: 2048,
+    // The same lane as the full question, or the status comparison would mix two models.
+    runId: full.runId, task: SHADOW_TASK, dataClass: 'candidate', patientVertex: full.patientVertex, firstLane: full.firstLane, maxTokens: 2048,
     prefix: `${request.head}${marker}${JSON.stringify(plan.changedFacts)}`,
     input: JSON.stringify({ requirements: request.rawRequirements.filter((item) => open.has(item.id)) }),
     accept: (content) => { try { return assessmentsOf(content, open.size).length > 0; } catch { return false; } },

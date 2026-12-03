@@ -104,7 +104,7 @@ describe('the answer table', () => {
     expect(cache.latest('c', 'v', 'other question')).toBeUndefined();
     database.exec("UPDATE vacancy_fit_answers SET facts_cipher='garbage'");
     expect(cache.latest('c', 'v', lineage.question)).toBeUndefined();
-    expect(cache.unreadableLineages).toBe(1);
+    expect(cache.unreadableCount()).toBe(1);
     done();
   });
 });

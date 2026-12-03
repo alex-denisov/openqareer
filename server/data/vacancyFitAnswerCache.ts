@@ -44,7 +44,12 @@ export class VacancyFitAnswerCache {
   }
 
   /** Lineages that could not be read since start: the pair was asked again instead (02.12). */
-  unreadableLineages = 0;
+  private unreadable = 0;
+
+  /** How many lineages failed to open since start. */
+  unreadableCount(): number {
+    return this.unreadable;
+  }
 
   private sealLineage(key: string, lineage: FitAnswerLineage): string {
     return this.sealedText.seal(JSON.stringify({ question: lineage.question, head: lineage.head, facts: lineage.facts }), `vacancy-fit-facts:${key}`);
@@ -66,7 +71,7 @@ export class VacancyFitAnswerCache {
         facts: (JSON.parse(this.sealedText.open(row.facts_cipher, `vacancy-fit-facts:${row.answer_key}`)) as FitAnswerLineage).facts,
       };
     } catch {
-      this.unreadableLineages += 1;
+      this.unreadable += 1;
       return undefined;
     }
   }
@@ -89,7 +94,12 @@ export class VacancyFitAnswerCache {
     }
   }
 
-  /** An answer stored before lineage existed gets it when the same request is read again. */
+  /** A cheap read: true only for a row stored before lineage existed (exact hits stay pure reads otherwise). */
+  needsBackfill(candidateId: string, request: FitModelRequest): boolean {
+    return Boolean(this.database.prepare('SELECT 1 FROM vacancy_fit_answers WHERE answer_key=? AND head_key IS NULL').get(this.answerKey(candidateId, request)));
+  }
+
+  /** An answer stored before lineage existed gets it when the same request is read again; a write, so the caller holds the brief lock. */
   backfill(candidateId: string, request: FitModelRequest, lineage: FitAnswerLineage): void {
     const key = this.answerKey(candidateId, request);
     this.database

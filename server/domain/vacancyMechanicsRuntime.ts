@@ -24,6 +24,14 @@ import {
 } from '../data/massRecountDaily';
 import { emptyVacancyMechanicsStats, type VacancyMechanicsStats } from './vacancyMechanicsStats';
 
+/**
+ * Rollback switch without a deploy (02.12): `OPENQAREER_FIT_REUSE_AFTER_REMOVAL=0` makes every changed
+ * request go to the model again. Allowed values: unset, `1` (default, on) or `0` (off); anything else is on.
+ */
+function reuseAfterRemoval(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.OPENQAREER_FIT_REUSE_AFTER_REMOVAL?.trim() !== '0';
+}
+
 /** Requirements a fit job is waiting for jump ahead of title-strategy work (priority 1). */
 const FIT_DEPENDENCY_PRIORITY = 2;
 /** A vacancy a candidate is looking at gets model labels before the background tail (B510). */
@@ -362,16 +370,16 @@ export class VacancyMechanicsRuntime {
     const count = (reason: RefitReason) => { this.stats.fitReasons = { ...this.stats.fitReasons, [reason]: (this.stats.fitReasons[reason] ?? 0) + 1 }; };
     const stored = this.fit.answers.get(candidateId, request);
     if (stored !== undefined && (request.accept?.(stored) ?? true)) {
-      if (lineage) this.fit.answers.backfill(candidateId, request, lineage);
+      if (lineage && this.fit.answers.needsBackfill(candidateId, request)) writeBriefly(this.database, () => this.fit.answers.backfill(candidateId, request, lineage));
       outcome.answeredBy = 'stored answer';
       count('stored_exact');
       return { content: stored };
     }
     // 02.12: the facts changed but nothing that changed could move this pair's answer.
-    const unreadable = this.fit.answers.unreadableLineages;
+    const unreadable = this.fit.answers.unreadableCount();
     const earlier = parsed && lineage ? this.fit.answers.latest(candidateId, vacancyId, lineage.question) : undefined;
-    if (this.fit.answers.unreadableLineages > unreadable) this.stats.modelIssues = { ...this.stats.modelIssues, lineage_unreadable: (this.stats.modelIssues.lineage_unreadable ?? 0) + 1 };
-    if (parsed && lineage && earlier && (request.accept?.(earlier.answer) ?? true) && storedAnswerHolds(earlier.answer, earlier.facts, parsed)) {
+    if (this.fit.answers.unreadableCount() > unreadable) this.stats.modelIssues = { ...this.stats.modelIssues, lineage_unreadable: (this.stats.modelIssues.lineage_unreadable ?? 0) + 1 };
+    if (reuseAfterRemoval() && parsed && lineage && earlier && (request.accept?.(earlier.answer) ?? true) && storedAnswerHolds(earlier.answer, earlier.facts, parsed)) {
       outcome.answeredBy = 'stored answer';
       // The lineage keeps only what the model saw, so a reuse never vouches for a fact it did not read.
       this.fit.storeAnswer(job, request, earlier.answer, undefined, { ...lineage, facts: carriedFacts(earlier.facts, parsed) });
@@ -402,9 +410,12 @@ export class VacancyMechanicsRuntime {
     if (!plan) return;
     try {
       if (!writeBriefly(this.database, () => takeMassRecountSlot(this.database, 'fit_shadow', massRecountLimit('OPENQAREER_FIT_SHADOW_DAY_LIMIT', FIT_SHADOW_DAY_LIMIT)))) return;
-      const short = await client.complete(shadowRequest(parsed, plan, request.runId, FACTS_MARKER));
+      const short = await client.complete(shadowRequest(parsed, plan, request, FACTS_MARKER));
       const outcome = compareShadow(plan, full.content, short.content, parsed.requirements.length);
-      if (!outcome) return;
+      if (!outcome) {
+        this.stats.shadowFailed = { ...this.stats.shadowFailed, invalid_answer: (this.stats.shadowFailed.invalid_answer ?? 0) + 1 };
+        return;
+      }
       const shadow = this.stats.shadow;
       this.stats.shadow = {
         pairs: shadow.pairs + 1, matched: shadow.matched + Number(outcome.matched), mismatched: shadow.mismatched + Number(!outcome.matched),
@@ -412,8 +423,10 @@ export class VacancyMechanicsRuntime {
         tokensFull: shadow.tokensFull + full.usage.promptTokens + full.usage.completionTokens,
         tokensShort: shadow.tokensShort + short.usage.promptTokens + short.usage.completionTokens,
       };
-    } catch {
-      // A shadow call that failed costs nothing but itself; the full answer stands.
+    } catch (error) {
+      // A shadow call that failed costs nothing but itself; the full answer stands. Class only, never text.
+      const kind = error instanceof BulkChannelUnavailable ? 'channel' : error instanceof Error && error.message === BULK_BUDGET_EXCEEDED ? 'budget' : error instanceof SyntaxError ? 'invalid' : 'call_failed';
+      this.stats.shadowFailed = { ...this.stats.shadowFailed, [kind]: (this.stats.shadowFailed[kind] ?? 0) + 1 };
     }
   }
 

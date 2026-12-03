@@ -8,6 +8,7 @@ import type { VacancyFitFact, VacancyFitInput } from './vacancyFit';
 import { refitReason } from './vacancyFitRefitReason';
 import { lineageOf, parseFitRequest } from './vacancyFitRecompute';
 import { vacancyDescriptionHash } from './vacancyRequirements';
+import { emptyVacancyMechanicsStats, formatVacancyMechanicsStats } from './vacancyMechanicsStats';
 
 const unknownGate = (reason: string) => ({ status: 'unknown' as const, reason });
 const CANDIDATE = 'candidate-shadow';
@@ -20,7 +21,7 @@ const input = (facts: readonly VacancyFitFact[], overrides: Partial<VacancyFitIn
   ...overrides,
 });
 
-interface Seen { readonly task: string; readonly prefix: string; readonly input: string }
+interface Seen { readonly task: string; readonly prefix: string; readonly input: string; readonly firstLane?: string; readonly patientVertex?: boolean }
 function client(options: { shortAnswer?: (requirements: { id: string }[]) => string; shortFails?: boolean } = {}) {
   const seen: Seen[] = [];
   const answer = (request: BulkLlmInput) => {
@@ -39,7 +40,7 @@ function client(options: { shortAnswer?: (requirements: { id: string }[]) => str
       const lines = request.input.split('\n').map((line) => line.replace(/^-\s*/u, '').trim()).filter((line) => line && !/^requirements$/iu.test(line));
       return { content: JSON.stringify({ requirements: lines.map((line) => ({ text: line, sourceQuote: line, origin: 'structural', label: line, kind: 'skill' })) }) };
     }
-    seen.push({ task: request.task, prefix: request.prefix, input: request.input });
+    seen.push({ task: request.task, prefix: request.prefix, input: request.input, firstLane: request.firstLane, patientVertex: request.patientVertex });
     if (request.task === 'vacancy-fit-shadow') {
       if (options.shortFails) throw new Error('short call failed');
       const { requirements } = JSON.parse(request.input) as { requirements: { id: string }[] };
@@ -135,12 +136,62 @@ describe('fit re-ask reasons and the shadow of the incremental question (02.12)'
     const failing = setup(); const broken = client({ shortFails: true });
     await run(failing, broken.fake, input(BASE));
     expect(await run(failing, broken.fake, input([...BASE, fact('f-k8s', 'Ran Kubernetes clusters')]))).toBeDefined();
-    expect(failing.takeStats().shadow.pairs).toBe(0);
+    const failedStats = failing.takeStats();
+    expect(failedStats.shadow.pairs).toBe(0);
+    expect(failedStats.shadowFailed).toEqual({ call_failed: 1 });
+    // the failed shadow call is not a worker call: the two full calls and the requirement reads are all that is counted
+    expect(failedStats.llmFailed).toBe(0);
 
     process.env.OPENQAREER_FIT_SHADOW_DAY_LIMIT = '1';
     const runtime = setup(); const { fake, seen } = client();
     for (const id of ['v1', 'v2']) await run(runtime, fake, input(BASE, { vacancyId: id }));
     for (const id of ['v1', 'v2']) await run(runtime, fake, input([...BASE, fact('f-k8s', 'Ran Kubernetes clusters')], { vacancyId: id }));
     expect(seen.filter((item) => item.task === 'vacancy-fit-shadow')).toHaveLength(1);
+  });
+
+  it('the short question goes down the same lane as the full one', async () => {
+    process.env.OPENQAREER_FIT_SHADOW_PERCENT = '100';
+    const runtime = setup(); const { fake, seen } = client();
+    await run(runtime, fake, input(BASE));
+    await run(runtime, fake, input([...BASE, fact('f-k8s', 'Ran Kubernetes clusters')]));
+    const full = seen.filter((item) => item.task === 'vacancy-fit').at(-1)!;
+    const short = seen.find((item) => item.task === 'vacancy-fit-shadow')!;
+    expect(full.firstLane).toBeTruthy();
+    expect(short.firstLane).toBe(full.firstLane);
+    expect(short.patientVertex).toBe(full.patientVertex);
+  });
+
+  it('OPENQAREER_FIT_REUSE_AFTER_REMOVAL=0 sends a removal to the model again', async () => {
+    const runtime = setup(); const { fake, fullCalls } = client();
+    await run(runtime, fake, input(BASE));
+    process.env.OPENQAREER_FIT_REUSE_AFTER_REMOVAL = '0';
+    await run(runtime, fake, input(BASE.filter((item) => item.id !== 'f-chess')));
+    expect(fullCalls()).toBe(2);
+    process.env.OPENQAREER_FIT_REUSE_AFTER_REMOVAL = '1';
+    await run(runtime, fake, input([...BASE.filter((item) => item.id !== 'f-chess'), fact('f-x', 'Reads books')]));
+    expect(fullCalls()).toBe(3);
+    await run(runtime, fake, input(BASE.filter((item) => item.id !== 'f-chess')));
+    expect(fullCalls()).toBe(3);
+  });
+
+  it('an exact hit reads only: a lineage row is not written, a legacy row gets its lineage once', async () => {
+    const runtime = setup(); const { fake } = client();
+    await run(runtime, fake, input(BASE));
+    const request = () => runtime.database.prepare('SELECT head_key, facts_cipher FROM vacancy_fit_answers').get() as { head_key: string | null; facts_cipher: string | null };
+    const before = request();
+    await run(runtime, fake, input(BASE, { checkedFactIds: ['f-ts'] }));
+    expect(request()).toEqual(before);
+    runtime.database.exec('UPDATE vacancy_fit_answers SET head_key=NULL, facts_cipher=NULL');
+    await run(runtime, fake, input(BASE, { checkedFactIds: ['f-ts', 'f-sql'] }));
+    expect(request().head_key).not.toBeNull();
+  });
+
+  it('the journal line carries counters only: no id, no text', () => {
+    const stats = { ...emptyVacancyMechanicsStats(), claimed: 1, fitReasons: { fact_added: 2, stored_exact: 1 }, shadowFailed: { call_failed: 1 }, shadow: { pairs: 3, matched: 2, mismatched: 1, requirements: 5, unaskedDrift: 0, tokensFull: 900, tokensShort: 120 } };
+    const line = formatVacancyMechanicsStats(stats, 60_000)!;
+    expect(line).toContain('fit_reasons=fact_added:2,stored_exact:1');
+    expect(line).toContain('shadow_failed=call_failed:1');
+    expect(line).toContain('fit_shadow pairs=3 matched=2 mismatched=1 requirements=5 unasked_drift=0 tokens_full=900 tokens_short=120');
+    expect(line).not.toMatch(/candidate|v-shadow|f-ts|[0-9a-f]{32}/u);
   });
 });
