@@ -46,7 +46,7 @@ describe('GET b640/application-quota', () => {
       plan: 'free',
       limit: TARIFF_QUOTAS.free.applications,
       used: 7,
-      remaining: TARIFF_QUOTAS.free.applications - 7,
+      remaining: Math.max(0, TARIFF_QUOTAS.free.applications - 7),
       renewsAt: period.endsAt,
     });
   });
