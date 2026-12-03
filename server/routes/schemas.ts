@@ -778,7 +778,7 @@ export const adminCleanupRefreshSchema = z
   .object({ afterKey: z.string().max(200).default('') })
   .strict();
 export const adminProposalListQuerySchema = z.object({
-  kind: z.enum(['rename', 'merge', 'group']).optional(),
+  kind: z.enum(['rename', 'merge', 'group', 'legal']).optional(),
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

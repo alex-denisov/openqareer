@@ -23,9 +23,15 @@ const KIND_LABEL: Readonly<Record<CleanupKind, string>> = {
   slug_agree: 'Вместо названия адрес; вакансии называют компанию одинаково',
   slug_single: 'Вместо названия адрес; одна вакансия',
   slug_conflict: 'Вместо названия адрес; вакансии называют по-разному',
+  slug_cased:
+    'Вместо названия адрес; вакансии пишут строчными, предложено с заглавных (решаете вы)',
+  held: 'Спорный хвост или кавычка: само не применится, уйдёт в предложения',
+  short: 'После очистки название очень короткое: само не применится, уйдёт в предложения',
+  collision: 'После очистки совпадёт с другой компанией: само не применится, уйдёт в предложения',
 };
 const PROPOSAL_LABEL: Readonly<Record<ProposalKind, string>> = {
   rename: 'Названия',
+  legal: 'Без «Inc», «AG», «ООО»',
   merge: 'Возможные дубли',
   group: 'Группы',
 };
@@ -57,13 +63,20 @@ interface Totals {
   readonly counts: Counts;
   readonly done: boolean;
 }
-const ZERO_COUNTS: Counts = { safe: 0, slug_agree: 0, slug_single: 0, slug_conflict: 0 };
-const addCounts = (a: Counts, b: Counts): Counts => ({
-  safe: a.safe + b.safe,
-  slug_agree: a.slug_agree + b.slug_agree,
-  slug_single: a.slug_single + b.slug_single,
-  slug_conflict: a.slug_conflict + b.slug_conflict,
-});
+const ZERO_COUNTS: Counts = {
+  safe: 0,
+  slug_agree: 0,
+  slug_single: 0,
+  slug_conflict: 0,
+  slug_cased: 0,
+  held: 0,
+  short: 0,
+  collision: 0,
+};
+const addCounts = (a: Counts, b: Counts): Counts =>
+  Object.fromEntries(
+    (Object.keys(ZERO_COUNTS) as CleanupKind[]).map((k) => [k, a[k] + (b[k] ?? 0)]),
+  ) as Counts;
 
 function TotalsLine({ totals }: { totals: Totals }) {
   const parts = (Object.keys(KIND_LABEL) as CleanupKind[]).map(
@@ -202,6 +215,21 @@ function Report() {
   );
 }
 
+function groupChildren(item: Proposal): string {
+  const children = (item.detail.children as string[] | undefined) ?? [];
+  return children.length > 0
+    ? `. Отдельные компании встанут под группу: ${children.join(', ')}`
+    : '';
+}
+
+const PROPOSAL_NOTE: Readonly<Record<string, string>> = {
+  lowercase: 'в вакансиях название строчными',
+  tail: 'отрезано последнее слово',
+  quotes: 'убрана кавычка без пары',
+  short: 'очень короткое название',
+  same_name: 'совпадёт с другой компанией',
+};
+
 function ProposalRow(props: { item: Proposal; checked: boolean; onToggle: () => void }) {
   const { item } = props;
   const text =
@@ -210,14 +238,16 @@ function ProposalRow(props: { item: Proposal; checked: boolean; onToggle: () => 
       : item.kind === 'group'
         ? `«${item.before}» станет группой «${item.after}», подразделения: ${(
             (item.detail.divisions as string[] | undefined) ?? []
-          ).join(', ')}`
+          ).join(', ')}${groupChildren(item)}`
         : `«${item.before}» → «${item.after}»`;
   const alternatives = (item.detail.alternatives as string[] | undefined) ?? [];
+  const note = PROPOSAL_NOTE[String(item.detail.note ?? '')];
   return (
     <li>
       <label>
         <input type="checkbox" checked={props.checked} onChange={props.onToggle} /> {text}
       </label>
+      {note ? <span className="admin-note"> Почему в предложениях: {note}.</span> : null}
       {alternatives.length > 0 ? (
         <span className="admin-note"> Ещё встречается: {alternatives.join(', ')}</span>
       ) : null}
@@ -322,7 +352,7 @@ function Proposals() {
           disabled={p.busy}
           onClick={() => void p.run(() => p.load(p.kind))}
         />
-        {(['rename', 'merge', 'group'] as const).map((k) => (
+        {(['rename', 'legal', 'merge', 'group'] as const).map((k) => (
           <Btn
             key={k}
             label={`${PROPOSAL_LABEL[k]}${p.page ? ` (${p.page.counts[k]})` : ''}`}

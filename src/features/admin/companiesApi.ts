@@ -296,13 +296,22 @@ export const checkLinkNow = (url: string, type?: LinkType) =>
   send<LinkCheckResult>('POST', `${BASE}/links/check`, { url, ...(type ? { type } : {}) });
 
 /** B817 stage 3: name clean-up, proposals and merge. */
-export type CleanupKind = 'safe' | 'slug_agree' | 'slug_single' | 'slug_conflict';
+export type CleanupKind =
+  | 'safe'
+  | 'slug_agree'
+  | 'slug_single'
+  | 'slug_conflict'
+  | 'slug_cased'
+  | 'held'
+  | 'short'
+  | 'collision';
 export interface CleanupItem {
   readonly companyKey: string;
   readonly before: string;
   readonly after: string;
   readonly kind: CleanupKind;
   readonly alternatives: readonly string[];
+  readonly note?: string;
 }
 export interface CleanupReportPage {
   readonly items: readonly CleanupItem[];
@@ -311,7 +320,7 @@ export interface CleanupReportPage {
   readonly scanned: number;
   readonly written: boolean;
 }
-export type ProposalKind = 'rename' | 'merge' | 'group';
+export type ProposalKind = 'rename' | 'merge' | 'group' | 'legal';
 export interface Proposal {
   readonly id: number;
   readonly kind: ProposalKind;
