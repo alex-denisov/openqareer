@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { applySqliteBusyTimeout } from '../data/sqliteBusyTimeout';
 import { BILLING_PLANS } from './billingPlans';
 import type { PaidPlanId } from './robokassaGateway';
+import { LadderRepository } from './ladderRepository';
 import {
   QUOTA_ENFORCED_TEST_USERNAMES, QUOTA_EXEMPT_USERNAMES, calendarMonthPeriod, consumeQuotaUnit, readQuotaSummary, releaseQuotaUnit,
   type QuotaConsumeResult, type QuotaKey, type QuotaSummary,
@@ -93,12 +94,15 @@ interface ReminderRow {
 
 export class SqliteBillingRepository {
   private readonly database: DatabaseSync;
+  /** Лестница тарифов: роли подбора, ручные проценты, расчёты подбора, журнал защиты. */
+  readonly ladder: LadderRepository;
 
   constructor(options: { databasePath: string }) {
     this.database = new DatabaseSync(options.databasePath, {
       timeout: 5_000, enableForeignKeyConstraints: true, defensive: true,
     });
     applySqliteBusyTimeout(this.database);
+    this.ladder = new LadderRepository(this.database, (candidateId, now) => this.quotaAccount(candidateId, now));
   }
 
   reserveCheckout(input: {

@@ -8,9 +8,10 @@ export type TariffQuotaPlanId = 'free' | 'basic' | 'pro' | 'max';
 export interface TariffQuotaStatus {
   readonly key: TariffQuotaKey;
   readonly label: string;
-  readonly limit: number;
+  /** `null` — без лимита (Max). */
+  readonly limit: number | null;
   readonly used: number;
-  readonly remaining: number;
+  readonly remaining: number | null;
   readonly upgradePlan: TariffQuotaPlanId | null;
 }
 
@@ -20,6 +21,26 @@ export interface TariffQuotaSummary {
   readonly period: { readonly startedAt: string; readonly endsAt: string } | null;
   readonly quotas: readonly TariffQuotaStatus[];
   readonly fitPercentLimit: number | null;
+  /** Лестница 03.12: роли подбора, ручные проценты Free, расчёты подбора платных тарифов. */
+  readonly ladder?: TariffLadderState | null;
+}
+
+export interface TariffLadderCounter {
+  readonly limit: number | null;
+  readonly used: number;
+  readonly remaining: number | null;
+  readonly resetsAt: string;
+}
+
+export interface TariffLadderState {
+  readonly roles: {
+    readonly selected: number;
+    readonly max: number | null;
+    readonly canChange: boolean;
+    readonly changeAvailableFrom: string | null;
+  };
+  readonly manualFit: TariffLadderCounter | null;
+  readonly fitCalculations: TariffLadderCounter | null;
 }
 
 export async function fetchTariffQuotas(): Promise<TariffQuotaSummary> {

@@ -4,6 +4,7 @@ import {
   type CandidateWorkspaceState,
 } from '../domain/candidateWorkspace';
 import type { Handler } from './candidateRoutes';
+import { checkCampaignRoles, sendCampaignRoleRefusal } from './campaignRoleGuard';
 import { authenticateCandidate, csrfError, hasSafeMutationOrigin, sendError } from './helpers';
 
 export const handleGetWorkspace: Handler = async (
@@ -35,6 +36,12 @@ function workspaceMutation(complete: boolean): Handler {
     if (!candidate) return undefined;
     const body = z.object({ workspace: candidateWorkspaceSchema }).strict().parse(request.body);
     const stored = candidateStore.getCandidateWorkspace(candidate.id);
+    // Кампанию пишет сервер; пришедшая от клиента при ещё не сохранённой кампании идёт через ворота ролей.
+    const incoming = !stored?.campaign ? body.workspace.campaign : undefined;
+    if (incoming) {
+      const guard = checkCampaignRoles(deps, candidate.id, incoming.roles, new Date().toISOString());
+      if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
+    }
     const workspace = { ...body.workspace, ...serverOwnedWorkspaceFields(stored) };
     if (complete && !candidateStore.completeCandidateWorkspace) {
       return sendError(reply, request, 503, 'unavailable', 'Завершение настройки временно недоступно.', true);

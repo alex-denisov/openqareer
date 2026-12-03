@@ -39,14 +39,14 @@ describe('GET b640/application-quota', () => {
   it('returns plan, limit, used, remaining and the next period start', async () => {
     const { get, databasePath, candidateIds } = await setup();
     const period = calendarMonthPeriod(new Date().toISOString());
-    seedUsed(databasePath, candidateIds['flagged.test'], 7, period.startedAt);
+    seedUsed(databasePath, candidateIds['flagged.test'], 1, period.startedAt);
     const response = await get(URL, 'flagged.test');
     expect(response.statusCode).toBe(200);
     expect(response.json().data).toEqual({
       plan: 'free',
-      limit: TARIFF_QUOTAS.free.applications,
-      used: 7,
-      remaining: TARIFF_QUOTAS.free.applications - 7,
+      limit: TARIFF_QUOTAS.free.applications!,
+      used: 1,
+      remaining: TARIFF_QUOTAS.free.applications! - 1,
       renewsAt: period.endsAt,
     });
   });
@@ -67,13 +67,13 @@ describe('GET b640/application-quota', () => {
     const previous = calendarMonthPeriod(new Date(Date.parse(period.startedAt) - 1).toISOString());
     seedUsed(databasePath, candidateIds['flagged.test'], 5, previous.startedAt);
     const data = (await get(URL, 'flagged.test')).json().data;
-    expect(data).toMatchObject({ used: 0, remaining: TARIFF_QUOTAS.free.applications });
+    expect(data).toMatchObject({ used: 0, remaining: TARIFF_QUOTAS.free.applications! });
   });
 
   it('remaining stops at zero past the limit', async () => {
     const { get, databasePath, candidateIds } = await setup();
     const period = calendarMonthPeriod(new Date().toISOString());
-    seedUsed(databasePath, candidateIds['flagged.test'], TARIFF_QUOTAS.free.applications + 3, period.startedAt);
+    seedUsed(databasePath, candidateIds['flagged.test'], TARIFF_QUOTAS.free.applications! + 3, period.startedAt);
     expect((await get(URL, 'flagged.test')).json().data.remaining).toBe(0);
   });
 
