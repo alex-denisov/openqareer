@@ -1,0 +1,286 @@
+import type { DatabaseSync } from 'node:sqlite';
+import {
+  ABUSE_GUARD,
+  TARIFF_LADDER,
+  consumeLadderUnit,
+  consumeLadderUnits,
+  fitCalculationLimitFor,
+  readLadderUsage,
+  readRoleSelectionState,
+  recordGuardEvent,
+  recordRoleChange,
+  releaseLadderUnit,
+  roleLimitFor,
+  type GuardKind,
+  type LadderBatchResult,
+  type LadderConsumeResult,
+  type RoleSelectionState,
+} from './tariffLadder';
+import { calendarMonthPeriod, type QuotaPeriod, type QuotaPlanId } from './tariffQuotas';
+
+export interface LadderAccount {
+  readonly plan: QuotaPlanId;
+  readonly unlimited: boolean;
+  readonly period: QuotaPeriod;
+}
+
+export interface LadderCounter {
+  readonly limit: number | null;
+  readonly used: number;
+  readonly remaining: number | null;
+  readonly resetsAt: string;
+}
+
+export interface LadderState {
+  readonly roles: RoleSelectionState;
+  /** Только Free: ручные проценты за календарный месяц. */
+  readonly manualFit: LadderCounter | null;
+  /** Платные тарифы: расчёты подбора за период подписки. */
+  readonly fitCalculations: LadderCounter | null;
+}
+
+export type FitCalculationResult =
+  | { readonly kind: 'allowed' }
+  | { readonly kind: 'busy' }
+  | {
+      readonly kind: 'exhausted' | 'guarded';
+      readonly used: number;
+      readonly limit: number;
+      readonly resetsAt: string;
+    };
+
+export type RoleSelectionRefusal =
+  | {
+      readonly kind: 'role_limit';
+      readonly max: number;
+      readonly plan: QuotaPlanId;
+      readonly upgradePlan: 'basic' | 'pro';
+    }
+  | { readonly kind: 'role_change_locked'; readonly changeAvailableFrom: string };
+
+/**
+ * Лестница тарифов (03.12.2026): роли подбора, ручные проценты Free, платные расчёты подбора,
+ * журнал защиты Max. Работает на базе биллинга; тариф и период берёт у него через `accountOf`.
+ */
+export class LadderRepository {
+  constructor(
+    private readonly database: DatabaseSync,
+    private readonly accountOf: (candidateId: string, now: string) => LadderAccount,
+  ) {}
+
+  getState(candidateId: string, selectedRoles: number, now: string): LadderState {
+    const account = this.accountOf(candidateId, now);
+    const roles = readRoleSelectionState(
+      this.database,
+      candidateId,
+      account.plan,
+      selectedRoles,
+      now,
+    );
+    const period = account.plan === 'free' ? calendarMonthPeriod(now) : account.period;
+    const counter = (limit: number | null, count: number): LadderCounter => ({
+      limit,
+      used: count,
+      remaining: limit === null ? null : Math.max(0, limit - count),
+      resetsAt: period.endsAt,
+    });
+    const used = (kind: 'manual_fit' | 'fit_calculation') =>
+      readLadderUsage(this.database, candidateId, kind, period);
+    return {
+      roles: account.unlimited
+        ? { ...roles, max: null, canChange: true, changeAvailableFrom: null }
+        : roles,
+      manualFit:
+        account.plan === 'free' && !account.unlimited
+          ? counter(TARIFF_LADDER.manualFitPerMonth, used('manual_fit'))
+          : null,
+      fitCalculations:
+        account.plan === 'free'
+          ? null
+          : counter(
+              account.unlimited ? null : fitCalculationLimitFor(account.plan),
+              used('fit_calculation'),
+            ),
+    };
+  }
+
+  /** Free: процент считается вручную при открытии карточки; повтор той же вакансии не тратит попытку. */
+  consumeManualFit(
+    candidateId: string,
+    vacancyId: string,
+    now: string,
+  ): LadderConsumeResult & { resetsAt: string } {
+    const account = this.accountOf(candidateId, now);
+    const period = calendarMonthPeriod(now);
+    if (account.plan !== 'free' || account.unlimited)
+      return { kind: 'allowed', resetsAt: period.endsAt };
+    const result = consumeLadderUnit(
+      this.database,
+      candidateId,
+      'manual_fit',
+      vacancyId,
+      TARIFF_LADDER.manualFitPerMonth,
+      period,
+      now,
+    );
+    return { ...result, resetsAt: period.endsAt };
+  }
+
+  /** Лимит платных расчётов с учётом защиты от автоматизации (действует и на Max). */
+  private fitLimit(plan: QuotaPlanId): number | null {
+    const own = fitCalculationLimitFor(plan);
+    return own === null
+      ? ABUSE_GUARD.fitCalculationsPerMonth
+      : Math.min(own, ABUSE_GUARD.fitCalculationsPerMonth);
+  }
+
+  /** Платный расчёт по новой или изменившейся паре; повтор пары не считается. */
+  consumeFitCalculation(candidateId: string, pairKey: string, now: string): FitCalculationResult {
+    const account = this.accountOf(candidateId, now);
+    if (account.plan === 'free' || account.unlimited) return { kind: 'allowed' };
+    const result = consumeLadderUnit(
+      this.database,
+      candidateId,
+      'fit_calculation',
+      pairKey,
+      this.fitLimit(account.plan),
+      account.period,
+      now,
+    );
+    if (result.kind !== 'exhausted') return result;
+    const guarded = fitCalculationLimitFor(account.plan) === null;
+    if (guarded) this.recordGuard(candidateId, 'fit_calculations_per_month', now);
+    return {
+      kind: guarded ? 'guarded' : 'exhausted',
+      used: result.used,
+      limit: result.limit,
+      resetsAt: account.period.endsAt,
+    };
+  }
+
+  /** Страница пар за одну транзакцию; `allowed` — пары, которым хватило квоты. */
+  consumeFitCalculations(
+    candidateId: string,
+    pairKeys: readonly string[],
+    now: string,
+  ): LadderBatchResult {
+    const account = this.accountOf(candidateId, now);
+    if (account.plan === 'free') return { allowed: new Set(), busy: false };
+    if (account.unlimited) return { allowed: new Set(pairKeys), busy: false };
+    return consumeLadderUnits(
+      this.database,
+      candidateId,
+      'fit_calculation',
+      pairKeys,
+      this.fitLimit(account.plan),
+      account.period,
+      now,
+    );
+  }
+
+  /** Возврат единицы, если расчёт не удалось поставить в очередь. */
+  releaseFitCalculation(candidateId: string, pairKey: string, now: string): void {
+    const account = this.accountOf(candidateId, now);
+    releaseLadderUnit(this.database, candidateId, 'fit_calculation', pairKey, account.period);
+  }
+
+  releaseManualFit(candidateId: string, vacancyId: string, now: string): void {
+    releaseLadderUnit(
+      this.database,
+      candidateId,
+      'manual_fit',
+      vacancyId,
+      calendarMonthPeriod(now),
+    );
+  }
+
+  /** Сколько ролей подбора действует на тарифе; `null` — все. */
+  roleLimit(candidateId: string, now: string): number | null {
+    const account = this.accountOf(candidateId, now);
+    return account.unlimited ? null : roleLimitFor(account.plan);
+  }
+
+  /**
+   * Проверка выбора ролей до записи кампании; `null` — можно. Набор, который не расширяется,
+   * проходит даже при превышении лимита (иначе нельзя поменять регионы); первый выбор из пустого
+   * набора сменой не считается.
+   */
+  checkRoleSelection(
+    candidateId: string,
+    current: readonly string[],
+    next: readonly string[],
+    now: string,
+  ): RoleSelectionRefusal | null {
+    const account = this.accountOf(candidateId, now);
+    if (account.unlimited) return null;
+    const max = roleLimitFor(account.plan);
+    if (max !== null && next.length > max && next.length > current.length) {
+      return {
+        kind: 'role_limit',
+        max,
+        plan: account.plan,
+        upgradePlan: account.plan === 'free' ? 'basic' : 'pro',
+      };
+    }
+    const changed = current.length !== next.length || next.some((role) => !current.includes(role));
+    if (!changed || current.length === 0) return null;
+    const state = readRoleSelectionState(
+      this.database,
+      candidateId,
+      account.plan,
+      current.length,
+      now,
+    );
+    if (state.canChange) return null;
+    return {
+      kind: 'role_change_locked',
+      changeAvailableFrom: state.changeAvailableFrom ?? calendarMonthPeriod(now).endsAt,
+    };
+  }
+
+  noteRoleChange(candidateId: string, now: string): void {
+    recordRoleChange(this.database, candidateId, now);
+  }
+
+  planOf(candidateId: string, now: string): QuotaPlanId {
+    return this.accountOf(candidateId, now).plan;
+  }
+
+  /** Тарифные квоты есть у аккаунта (не служебный и не тестовый без квот). */
+  isMetered(candidateId: string, now: string): boolean {
+    return !this.accountOf(candidateId, now).unlimited;
+  }
+
+  /** Единицы за текущие сутки (UTC): отклики из квот, ходы консультанта из `turns`. */
+  usedToday(candidateId: string, source: 'applications' | 'coach_turns', now: string): number {
+    const dayStart = `${now.slice(0, 10)}T00:00:00.000Z`;
+    const sql =
+      source === 'coach_turns'
+        ? "SELECT COUNT(*) AS n FROM turns WHERE candidate_id = ? AND status != 'failed' AND created_at >= ?"
+        : "SELECT COUNT(*) AS n FROM billing_quota_events WHERE candidate_id = ? AND quota_key = 'applications' AND created_at >= ?";
+    return (this.database.prepare(sql).get(candidateId, dayStart) as { n: number }).n;
+  }
+
+  /**
+   * Защита Max от автоматизации (мягкая блокировка и запись в журнал): больше 30 новых откликов
+   * в сутки. Повтор уже учтённой единицы не блокируется; аккаунты без квот не трогаем.
+   */
+  applicationsGuarded(candidateId: string, unitKey: string, now: string): boolean {
+    const account = this.accountOf(candidateId, now);
+    if (account.unlimited || account.plan !== 'max') return false;
+    if (this.usedToday(candidateId, 'applications', now) < ABUSE_GUARD.applicationsPerDay)
+      return false;
+    const counted = this.database
+      .prepare(
+        "SELECT 1 FROM billing_quota_events WHERE candidate_id = ? AND quota_key = 'applications' AND unit_key = ? AND period_started_at = ?",
+      )
+      .get(candidateId, unitKey, account.period.startedAt);
+    if (counted) return false;
+    this.recordGuard(candidateId, 'applications_per_day', now);
+    return true;
+  }
+
+  recordGuard(candidateId: string, kind: GuardKind, now: string): void {
+    recordGuardEvent(this.database, candidateId, kind, now);
+  }
+}

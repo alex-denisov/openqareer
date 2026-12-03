@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { TARIFF_QUOTAS, calendarMonthPeriod } from './tariffQuotas';
@@ -5,6 +8,9 @@ import {
   ABUSE_GUARD,
   TARIFF_LADDER,
   consumeLadderUnit,
+  consumeLadderUnits,
+  recordGuardEvent,
+  releaseLadderUnit,
   readLadderUsage,
   readRoleSelectionState,
   recordRoleChange,
@@ -124,5 +130,53 @@ describe('выбор роли для подбора', () => {
       selected: 7,
       max: null,
     });
+  });
+});
+
+describe('пакетное списание, возврат и защита', () => {
+  it('страница пар за одну транзакцию: лишнее сверх квоты не проходит, посчитанная пара проходит', () => {
+    const db = database();
+    consumeLadderUnit(db, 'c1', 'fit_calculation', 'old', 3, PERIOD, NOW);
+    const result = consumeLadderUnits(
+      db,
+      'c1',
+      'fit_calculation',
+      ['old', 'a', 'b', 'c'],
+      3,
+      PERIOD,
+      NOW,
+    );
+    expect([...result.allowed].sort()).toEqual(['a', 'b', 'old']);
+    expect(readLadderUsage(db, 'c1', 'fit_calculation', PERIOD)).toBe(3);
+  });
+
+  it('возврат единицы освобождает место', () => {
+    const db = database();
+    consumeLadderUnit(db, 'c1', 'manual_fit', 'v1', 1, PERIOD, NOW);
+    releaseLadderUnit(db, 'c1', 'manual_fit', 'v1', PERIOD);
+    expect(consumeLadderUnit(db, 'c1', 'manual_fit', 'v2', 1, PERIOD, NOW).kind).toBe('allowed');
+  });
+
+  it('занятая база — busy, а не исключение', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'ladder-busy-')), 'busy.db');
+    const first = new DatabaseSync(path);
+    first.exec(MIGRATION_TARIFF_LADDER);
+    const second = new DatabaseSync(path, { timeout: 0 });
+    first.exec('BEGIN IMMEDIATE');
+    expect(consumeLadderUnit(second, 'c1', 'manual_fit', 'v1', 20, PERIOD, NOW)).toEqual({
+      kind: 'busy',
+    });
+    expect(consumeLadderUnits(second, 'c1', 'manual_fit', ['v1'], 20, PERIOD, NOW).busy).toBe(true);
+    first.exec('ROLLBACK');
+    first.close();
+    second.close();
+  });
+
+  it('журнал защиты пишет кандидата, вид и время без содержимого', () => {
+    const db = database();
+    recordGuardEvent(db, 'c1', 'applications_per_day', NOW);
+    expect(
+      db.prepare('SELECT candidate_id, kind, created_at FROM automation_guard_events').all(),
+    ).toEqual([{ candidate_id: 'c1', kind: 'applications_per_day', created_at: NOW }]);
   });
 });

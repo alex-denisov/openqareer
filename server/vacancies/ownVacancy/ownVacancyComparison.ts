@@ -1,4 +1,5 @@
 import type { OwnVacancy, OwnVacancyDetail } from '../../../shared/b640OwnVacancy';
+import { admitFitCalculation } from '../../routes/fitCalculationGate';
 import type { VacancyFitResult, VacancyFitView } from '../../../shared/vacancyFit';
 import type { OwnVacancyRecord } from '../../data/sqliteOwnVacancyStore';
 import { fitFailure } from '../../domain/vacancyMechanicsRuntime';
@@ -35,9 +36,23 @@ export function shownOwnRequirements(requirements: readonly VacancyRequirement[]
   return requirements.map((item) => ({ ...labelVacancyRequirement(item), skill: isSkillRequirement(item) }));
 }
 
+/** Лестница 03.12: сравнение своей вакансии — ручной расчёт: Free тратит попытку, платные — квоту. */
+function enqueueOwnComparison(deps: RouteDeps, candidateId: string, input: VacancyFitInput): void {
+  const runtime = deps.vacancyMechanics;
+  if (!runtime) return;
+  const { refusal, ticket } = admitFitCalculation(deps, candidateId, input, 'not_requested');
+  if (refusal) return;
+  try {
+    runtime.fit.enqueue(input);
+  } catch (error) {
+    ticket.release();
+    throw error;
+  }
+}
+
 export function startOwnVacancyComparison(deps: RouteDeps, candidateId: string, record: OwnVacancyRecord): void {
   const input = fitInput(deps, candidateId, record);
-  if (input.requirements.length > 0) deps.vacancyMechanics?.fit.enqueue(input);
+  if (input.requirements.length > 0) enqueueOwnComparison(deps, candidateId, input);
 }
 
 function withoutPercent(result: VacancyFitResult): VacancyFitResult {
@@ -59,7 +74,7 @@ function fitView(deps: RouteDeps, candidateId: string, record: OwnVacancyRecord)
   const result = runtime.fit.getCache(input);
   if (result) return { state: 'ready', requirements, result: withoutPercent(result) };
   // Профиль изменился — у входа новый ключ: сравнение ставится заново, а не висит «идёт».
-  const job = runtime.fit.getJobStatus(input) ?? (runtime.fit.enqueue(input), runtime.fit.getJobStatus(input));
+  const job = runtime.fit.getJobStatus(input) ?? (enqueueOwnComparison(deps, candidateId, input), runtime.fit.getJobStatus(input));
   const state = jobState(job?.state);
   return { state, requirements, ...(state === 'failed' ? { failure: fitFailure(job?.lastError) } : {}) };
 }
