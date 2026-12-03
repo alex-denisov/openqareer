@@ -6,7 +6,7 @@ import { evaluateVacancyFit, isVacancyFitEvidence, sourcedRequirements, vacancyF
 import { syncSection } from '../observability/syncSections';
 import { SealedText } from './sealedText';
 import { addLateColumns } from './sqliteLateColumn';
-import { VacancyFitAnswerCache, type FitModelRequest } from './vacancyFitAnswerCache';
+import { VacancyFitAnswerCache, type FitAnswerLineage, type FitModelRequest } from './vacancyFitAnswerCache';
 import { VacancyFitSeals } from './vacancyFitSeals';
 import { MECHANICS_REQUEUE_REVISION } from './sqliteVacancyRequirementsStore';
 
@@ -509,11 +509,11 @@ export class SqliteVacancyFitStore {
    * Stores the model's answer only while this job still holds its lease: a candidate deleted or a
    * vacancy forgotten during the call removed the job row, and its answer must not outlive them.
    */
-  storeAnswer(job: VacancyFitJob, request: FitModelRequest, answer: string, now = new Date().toISOString()): boolean {
+  storeAnswer(job: VacancyFitJob, request: FitModelRequest, answer: string, now = new Date().toISOString(), lineage?: FitAnswerLineage): boolean {
     this.database.exec('BEGIN IMMEDIATE');
     try {
       const alive = this.database.prepare("SELECT 1 FROM vacancy_fit_queue WHERE cache_key=? AND status='leased' AND lease_token=?").get(job.key, job.leaseToken);
-      if (alive) this.answers.put(job.input.candidateId, job.input.vacancyId, request, answer, now);
+      if (alive) this.answers.put(job.input.candidateId, job.input.vacancyId, request, answer, now, lineage);
       this.database.exec('COMMIT');
       return Boolean(alive);
     } catch (error) { this.database.exec('ROLLBACK'); throw error; }
