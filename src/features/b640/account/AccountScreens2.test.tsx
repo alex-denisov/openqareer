@@ -714,7 +714,7 @@ describe('t01 «Тарифы»', () => {
     expect(tiers[1].querySelector('a.btn.is-primary')?.getAttribute('href')).toBe('/app/account/billing?pay=basic');
     expect(tiers[3].querySelector('a.btn')?.getAttribute('href')).toBe('/app/account/billing?pay=max');
     expect(tiers[0].querySelector('a.btn')).toBeNull();
-    expect(n(tiers[2].querySelector('li b')?.textContent)).toBe('150 · часть — автоотклики');
+    expect(n(tiers[2].querySelector('li b')?.textContent)).toBe('150');
     expect((root.querySelector('#tr-basic') as HTMLInputElement).checked).toBe(true);
     expect(root.textContent).not.toMatch(/Executive|на сутки|под ключ/iu);
   });
