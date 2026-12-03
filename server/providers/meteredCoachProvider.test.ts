@@ -150,4 +150,25 @@ describe('MeteredCoachProvider (B-H0)', () => {
     ]);
     expect(rows[1]!.attempts).toHaveLength(2);
   });
+
+  it('counts the short contract when the answering stage asked for the short schema', async () => {
+    const rows: CoachCallRecord[] = [];
+    const shaped = (schemaName: string) =>
+      new MeteredCoachProvider({
+        inner: {
+          createTurn: async () =>
+            ({
+              ...answer,
+              requestShape: { contractInInput: true, schemaName },
+            }) as CoachProviderResult,
+        },
+        sink: (row) => rows.push(row),
+      });
+    await shaped('career_coach_turn').createTurn(input, 'key-8');
+    await shaped('career_coach_reply').createTurn(input, 'key-9');
+    await settle();
+
+    expect(rows[1]!.schemaName).toBe('career_coach_reply');
+    expect(rows[1]!.blocks.outputContract!).toBeLessThan(rows[0]!.blocks.outputContract! * 0.4);
+  });
 });

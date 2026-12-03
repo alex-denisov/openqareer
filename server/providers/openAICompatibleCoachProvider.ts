@@ -6,13 +6,18 @@ import {
   RateLimitError,
 } from 'openai/error';
 import {
-  COACH_TURN_JSON_SCHEMA,
   coachProviderTurnResultSchema as coachTurnResultSchema,
   type CoachTurnInput,
 } from '../domain/coach';
 import { serializeCoachInput } from '../domain/coachInputSerialization';
+import { coachOutputSchemaFor } from '../domain/coachReplySchema';
 import { careerInstructionsForRole } from '../prompts/careerRolePrompts';
-import { CoachProviderError, type CoachProvider, type CoachProviderResult } from './coachProvider';
+import {
+  CoachProviderError,
+  type CoachProvider,
+  type CoachProviderResult,
+  type CoachTurnOptions,
+} from './coachProvider';
 import type { ProviderId } from './modelRegistry';
 import { outputBudgetForRole } from './openAICoachProvider';
 import { PROVIDER_STAGE_MAX_RETRIES, PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
@@ -67,8 +72,13 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
       });
   }
 
-  async createTurn(input: CoachTurnInput, idempotencyKey: string): Promise<CoachProviderResult> {
+  async createTurn(
+    input: CoachTurnInput,
+    idempotencyKey: string,
+    options?: CoachTurnOptions,
+  ): Promise<CoachProviderResult> {
     try {
+      const outputSchema = coachOutputSchemaFor(input, options);
       const request: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
         model: this.model,
         messages: [
@@ -78,7 +88,9 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
           },
           {
             role: 'user',
-            content: serializeCoachInput(input, { outputContract: !this.schemaOnce }),
+            content: serializeCoachInput(input, {
+              outputContract: this.schemaOnce ? false : outputSchema.schema,
+            }),
           },
         ],
         // Место под ответ по роли и под рассуждение — как у OpenAI: 2 400 резали стратега (28.10).
@@ -92,9 +104,9 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
               response_format: {
                 type: 'json_schema' as const,
                 json_schema: {
-                  name: 'career_coach_turn',
+                  name: outputSchema.name,
                   strict: true,
-                  schema: COACH_TURN_JSON_SCHEMA,
+                  schema: outputSchema.schema,
                 },
               },
             }
@@ -113,7 +125,7 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
         provider: this.provider,
         model: response.model,
         responseId: response.id,
-        requestShape: { contractInInput: !this.schemaOnce, schemaName: 'career_coach_turn' },
+        requestShape: { contractInInput: !this.schemaOnce, schemaName: outputSchema.name },
         usage: {
           inputTokens: response.usage?.prompt_tokens ?? 0,
           outputTokens: response.usage?.completion_tokens ?? 0,

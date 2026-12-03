@@ -6,11 +6,11 @@ import {
   RateLimitError,
 } from 'openai/error';
 import {
-  COACH_TURN_JSON_SCHEMA,
   coachProviderTurnResultSchema as coachTurnResultSchema,
   type CoachTurnInput,
 } from '../domain/coach';
 import { serializeCoachInput } from '../domain/coachInputSerialization';
+import { coachOutputSchemaFor } from '../domain/coachReplySchema';
 import { careerInstructionsForRole } from '../prompts/careerRolePrompts';
 import { outputBudgetForRole } from './openAICoachProvider';
 import {
@@ -103,6 +103,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
     const pinKey = `${input.conversationId ?? input.candidateReference}|${this.model}`;
     const preferredHost = this.hostPins.get(pinKey);
     try {
+      const outputSchema = coachOutputSchemaFor(input, options);
       const request: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
         model: this.model,
         messages: [
@@ -112,7 +113,9 @@ export class OpenRouterCoachProvider implements CoachProvider {
           },
           {
             role: 'user',
-            content: serializeCoachInput(input, { outputContract: !this.schemaOnce }),
+            content: serializeCoachInput(input, {
+              outputContract: this.schemaOnce ? false : outputSchema.schema,
+            }),
           },
         ],
         reasoning_effort: this.reasoningEffort,
@@ -126,9 +129,9 @@ export class OpenRouterCoachProvider implements CoachProvider {
               response_format: {
                 type: 'json_schema' as const,
                 json_schema: {
-                  name: 'career_coach_turn',
+                  name: outputSchema.name,
                   strict: true,
-                  schema: COACH_TURN_JSON_SCHEMA,
+                  schema: outputSchema.schema,
                 },
               },
             }
@@ -178,7 +181,7 @@ export class OpenRouterCoachProvider implements CoachProvider {
         model: response.model,
         responseId: response.id,
         usage: usageOf(response.usage),
-        requestShape: { contractInInput: !this.schemaOnce, schemaName: 'career_coach_turn' },
+        requestShape: { contractInInput: !this.schemaOnce, schemaName: outputSchema.name },
       };
     } catch (error) {
       if (error instanceof CoachProviderError) {

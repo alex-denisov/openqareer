@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { CoachTurnInput } from '../domain/coach';
 import { coachInputComposition } from '../domain/coachInputComposition';
 import { COACH_OUTPUT_SCHEMAS } from '../domain/coachOutputSchemas';
+import type { CoachTurnSplit } from '../domain/coachReplySchema';
 import {
   CoachProviderError,
   type CoachProvider,
@@ -21,7 +22,7 @@ export interface CoachCallAttempt {
 export interface CoachCallRecord {
   readonly turnKey: string | null;
   readonly role: string;
-  readonly split: 'reply' | 'analysis' | null;
+  readonly split: CoachTurnSplit | null;
   readonly purpose: string | null;
   readonly phase: string;
   readonly outcome: 'ok' | string;
