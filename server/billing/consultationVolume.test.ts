@@ -2,11 +2,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import {
   CONSULTATION,
-  consultationOnFull,
   consultationState,
   consultationWeight,
+  countConsultationToday,
   readConsultationUsed,
+  recordConsultationUsage,
 } from './consultationVolume';
+import { MIGRATION_CONSULTATION_USAGE } from './consultationUsageSchema';
 
 const NOW = '2026-12-10T10:00:00.000Z';
 
@@ -42,38 +44,56 @@ describe('объём консультации: конфигурация и со�
     expect(consultationState('max', 99_999, NOW)).toBeNull();
   });
 
-  it('поведение при полном объёме: warn по умолчанию, block по настройке', () => {
-    expect(consultationOnFull({})).toBe('warn');
-    expect(consultationOnFull({ OPENQAREER_CONSULTATION_ON_FULL: 'block' })).toBe('block');
-    expect(consultationOnFull({ OPENQAREER_CONSULTATION_ON_FULL: 'что-то' })).toBe('warn');
+  it('предохранитель вдвое выше прежних месячных квот, суточный потолок 100 для всех тарифов', () => {
+    expect(CONSULTATION.fuse).toEqual({ free: 60, basic: 600, pro: 2_000, max: null });
+    expect(CONSULTATION.dailyTurnCeiling).toBe(100);
+  });
+
+  it('процент — целая часть (used*100)/budget без накопления погрешности', () => {
+    expect(consultationState('basic', 44.9, NOW)?.usedPercent).toBe(29);
+    expect(consultationState('pro', 599.99, NOW)?.usedPercent).toBe(99);
   });
 });
 
-describe('использование из ходов за календарный месяц', () => {
+describe('журнал использования консультации', () => {
   function database() {
     const db = new DatabaseSync(':memory:');
-    db.exec(`CREATE TABLE turns (candidate_id TEXT, idempotency_key TEXT, status TEXT,
-      total_tokens INTEGER, created_at TEXT)`);
+    db.exec(MIGRATION_CONSULTATION_USAGE);
+    db.exec(
+      'CREATE TABLE turns (candidate_id TEXT, idempotency_key TEXT, status TEXT, created_at TEXT)',
+    );
     return db;
   }
-  const insert = (
-    db: DatabaseSync,
-    key: string,
-    status: string,
-    tokens: number | null,
-    at: string,
-  ) => db.prepare('INSERT INTO turns VALUES (?, ?, ?, ?, ?)').run('c1', key, status, tokens, at);
 
-  it('считает завершённые ходы месяца; другой месяц и чужие ходы не входят', () => {
+  it('пишет ход один раз; повтор того же ключа не удваивает вес', () => {
     const db = database();
-    insert(db, 'a', 'completed', CONSULTATION.averageTurnTokens * 2, '2026-12-02T00:00:00.000Z');
-    insert(db, 'b', 'completed', null, '2026-12-03T00:00:00.000Z');
-    insert(db, 'c', 'failed', 9_999, '2026-12-03T00:00:00.000Z');
-    insert(db, 'd', 'completed', 5_000, '2026-11-30T23:59:59.000Z');
-    db.prepare(
-      "INSERT INTO turns VALUES ('c2', 'e', 'completed', 100000, '2026-12-04T00:00:00.000Z')",
-    ).run();
-    expect(readConsultationUsed(db, 'c1', NOW)).toBe(3);
+    recordConsultationUsage(db, 'c1', 'k1', CONSULTATION.averageTurnTokens * 2, NOW);
+    recordConsultationUsage(db, 'c1', 'k1', CONSULTATION.averageTurnTokens * 2, NOW);
+    expect(readConsultationUsed(db, 'c1', NOW)).toBe(2);
+  });
+
+  it('ход без данных об usage — один средний ход; чужие кандидаты и другой месяц не входят', () => {
+    const db = database();
+    recordConsultationUsage(db, 'c1', 'a', null, NOW);
+    recordConsultationUsage(db, 'c2', 'b', 99_999, NOW);
+    recordConsultationUsage(db, 'c1', 'old', 6_000, '2026-11-30T23:59:59.000Z');
+    expect(readConsultationUsed(db, 'c1', NOW)).toBe(1);
     expect(readConsultationUsed(db, 'c1', '2027-01-01T00:00:00.000Z')).toBe(0);
+  });
+
+  it('удаление ходов вместе с беседой журнал не трогает', () => {
+    const db = database();
+    db.prepare("INSERT INTO turns VALUES ('c1', 'k1', 'completed', ?)").run(NOW);
+    recordConsultationUsage(db, 'c1', 'k1', 6_000, NOW);
+    db.exec('DELETE FROM turns');
+    expect(readConsultationUsed(db, 'c1', NOW)).toBe(1);
+    expect(countConsultationToday(db, 'c1', NOW)).toBe(1);
+  });
+
+  it('за сутки считает только события текущих суток', () => {
+    const db = database();
+    recordConsultationUsage(db, 'c1', 'today', 6_000, NOW);
+    recordConsultationUsage(db, 'c1', 'yesterday', 6_000, '2026-12-09T23:59:00.000Z');
+    expect(countConsultationToday(db, 'c1', NOW)).toBe(1);
   });
 });

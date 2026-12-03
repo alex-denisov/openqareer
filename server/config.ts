@@ -72,6 +72,8 @@ const configSchema = z.object({
   // Подбор по смыслу (B267 S3): по умолчанию старое поведение, включается
   // явно, пока не приняты срезы S4/S5 (план §7, риски §8).
   OPENQAREER_MATCH_MODE: z.enum(['legacy', 'semantic']).default('legacy'),
+  // Что делать, когда месячный объём консультации исчерпан: ответ продолжается (warn) или консультант не отвечает (block). Неверное значение — ошибка при старте.
+  OPENQAREER_CONSULTATION_ON_FULL: z.enum(['warn', 'block']).default('warn'),
   OPENQAREER_LINKEDIN_RUNTIME_ROOT: blankAsUnset(z.string().min(1).max(1_024)),
   OPENQAREER_AI_MODEL: z.enum(supportedModels).default('gpt-5.6-sol'),
   OPENQAREER_PERSONAL_AI_PROVIDER: z.enum(PROVIDER_IDS).default('openai'),
@@ -311,6 +313,8 @@ export interface ServerConfig {
   secureCookies: boolean;
   /** Runtime enforcement of paid AI entitlements; absent in test config literals. */
   billingEnforcement?: boolean;
+  /** Поведение при исчерпанном объёме консультации; по умолчанию warn. */
+  consultationOnFull?: 'warn' | 'block';
   allowedOrigins: string[];
   seedAccounts: Array<{
     username: string;
@@ -486,6 +490,7 @@ export function readServerConfig(
     emailVerificationFixedCode: parsed.OPENQAREER_TEST_FIXED_CODE,
     secureCookies,
     billingEnforcement: true,
+    consultationOnFull: parsed.OPENQAREER_CONSULTATION_ON_FULL,
     allowedOrigins: secureCookies
       ? [
           'https://openqareer.com',

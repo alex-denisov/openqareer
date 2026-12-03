@@ -1,30 +1,32 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { ABUSE_GUARD } from '../billing/tariffLadder';
-import { consultationOnFull } from '../billing/consultationVolume';
 import type { RouteDeps } from './deps';
 import { sendError } from './helpers';
 
-type GateDeps = Pick<RouteDeps, 'config' | 'billingRepository'>;
+type GateDeps = Partial<Pick<RouteDeps, 'config' | 'billingRepository'>>;
 
 /**
- * Перед ходом консультанта. Режим `block` (по настройке, решение владельца не принято): при
- * исчерпанном объёме консультант не отвечает. Режим `warn` (по умолчанию): ответ идёт, состояние
- * помечается в `meta.consultation`. Max: мягкая защита от автоматизации, 100 ходов в сутки.
- * Без включённого биллинга ворота открыты. Возвращает `false`, если ответ уже отправлен.
+ * Перед ходом консультанта. Суточный потолок (100 ходов) и месячный предохранитель действуют на всех
+ * тарифах и в режиме `warn`. Исчерпанный объём: `warn` (по умолчанию) — ответ идёт и помечается в
+ * `meta.consultation`; `block` — консультант не отвечает. Повтор с тем же Idempotency-Key отказа не
+ * получает. Без включённого биллинга ворота открыты. `false` — ответ уже отправлен.
  */
 export function gateConsultationTurn(
-  deps: Partial<GateDeps>,
+  deps: GateDeps,
   request: FastifyRequest,
   reply: FastifyReply,
   candidateId: string,
+  idempotencyKey: string,
 ): boolean {
   const billing = deps.config?.billingEnforcement === true ? deps.billingRepository : undefined;
   if (!billing) return true;
-  const now = new Date().toISOString();
-  if (
-    billing.planOfCandidate(candidateId, now) === 'max' &&
-    billing.usedToday(candidateId, 'coach_turns', now) >= ABUSE_GUARD.coachTurnsPerDay
-  ) {
+  const decision = billing.consultation.gate(
+    candidateId,
+    idempotencyKey,
+    new Date().toISOString(),
+    deps.config?.consultationOnFull ?? 'warn',
+  );
+  if (decision.kind === 'ok') return true;
+  if (decision.kind === 'daily') {
     request.log.warn({ guard: 'coach_turns_per_day' }, 'automation-guard');
     sendError(
       reply,
@@ -36,38 +38,30 @@ export function gateConsultationTurn(
     );
     return false;
   }
-  const state = billing.getConsultation(candidateId, now);
-  if (state?.state === 'full' && consultationOnFull() === 'block') {
-    sendError(
-      reply,
-      request,
-      402,
-      'consultation_full',
-      'Консультация этого месяца использована.',
-      false,
-      undefined,
-      {
-        state: 'full',
-        usedPercent: state.usedPercent,
-        resetsAt: state.resetsAt,
-      },
-    );
-    return false;
-  }
-  return true;
+  sendError(
+    reply,
+    request,
+    402,
+    'consultation_full',
+    'Консультация этого месяца использована.',
+    false,
+    undefined,
+    {
+      state: 'full',
+      usedPercent: decision.state.usedPercent,
+      resetsAt: decision.state.resetsAt,
+    },
+  );
+  return false;
 }
 
 /** Добавляет состояние шкалы в `meta` ответа хода; чужие формы ответа не трогает. */
-export function withConsultationMeta<T>(
-  deps: Partial<GateDeps>,
-  candidateId: string,
-  result: T,
-): T {
+export function withConsultationMeta<T>(deps: GateDeps, candidateId: string, result: T): T {
   const billing = deps.config?.billingEnforcement === true ? deps.billingRepository : undefined;
   if (!billing || typeof result !== 'object' || result === null || !('meta' in result))
     return result;
   const meta = (result as { meta?: unknown }).meta;
   if (typeof meta !== 'object' || meta === null) return result;
-  const consultation = billing.getConsultation(candidateId, new Date().toISOString());
+  const consultation = billing.consultation.getState(candidateId, new Date().toISOString());
   return { ...result, meta: { ...meta, consultation } };
 }

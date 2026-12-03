@@ -354,7 +354,7 @@ test.describe('B660: «Консультант» нового кабинета', 
     await field.fill('Как это сформулировать?');
     await field.press('Enter');
     const line = panel.locator('form.compose.is-off .cmp-line');
-    await expect(line).toContainText('Лимит сообщений исчерпан');
+    await expect(line).toContainText('Консультация в этом месяце использована');
     await expect(field).toBeDisabled();
     await expectGates(page);
     await line.getByRole('link', { name: /Перейти на/u }).click();

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CandidateMemory } from '../../coach/coachApi';
 import type { TariffQuotaSummary } from '../../tariffs/tariffQuotaApi';
 import {
+  consultationLine,
   conversationTitle,
   dayLabel,
   dayMarks,
@@ -167,5 +168,25 @@ describe('модель «Консультанта»', () => {
       ['c', 'Вчера, 18:05'],
       ['d', 'Сегодня, 15:02'],
     ]);
+  });
+});
+
+describe('шкала консультации и отказ consultation_full', () => {
+  const base = { plan: 'free', unlimited: false, period: null, quotas: [], fitPercentLimit: 0 } as const;
+
+  it('строка шкалы: проценты и дата, без слов «ход», «диалог», «токен»', () => {
+    const line = consultationLine({
+      ...base,
+      consultation: { usedPercent: 40, state: 'ok', resetsAt: '2027-01-01T00:00:00.000Z' },
+    });
+    expect(line).toMatch(/^Консультация в этом месяце: 40 % использовано, обновится /u);
+    expect(line).not.toMatch(/ход|диалог|токен/iu);
+    expect(consultationLine({ ...base, consultation: null })).toBeNull();
+  });
+
+  it('отказ consultation_full берёт дату обновления из ответа сервера', () => {
+    const refused = refusalOf({ resetsAt: '2027-01-01T00:00:00.000Z' });
+    expect(refused.resetsAt).toBe('2027-01-01T00:00:00.000Z');
+    expect(limitOf(null, refused)?.resetLabel).not.toBeNull();
   });
 });

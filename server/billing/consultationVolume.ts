@@ -13,21 +13,21 @@ export const CONSULTATION = {
   averageTurnTokens: 6_000,
   softAt: 0.8,
   fullAt: 1,
+  /** Жёсткий предохранитель: вдвое выше прежних месячных квот, действует и в режиме `warn`. */
+  fuse: { free: 60, basic: 600, pro: 2_000, max: null },
+  /** Суточный потолок ходов для всех тарифов. */
+  dailyTurnCeiling: 100,
 } as const satisfies {
   readonly budgets: Readonly<Record<QuotaPlanId, number | null>>;
   readonly averageTurnTokens: number;
   readonly softAt: number;
   readonly fullAt: number;
+  readonly fuse: Readonly<Record<QuotaPlanId, number | null>>;
+  readonly dailyTurnCeiling: number;
 };
 
-export type ConsultationOnFull = 'warn' | 'block';
-
 /** Решение владельца о поведении при 100 % ещё не принято: по умолчанию ответ продолжается. */
-export function consultationOnFull(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): ConsultationOnFull {
-  return env.OPENQAREER_CONSULTATION_ON_FULL === 'block' ? 'block' : 'warn';
-}
+export type ConsultationOnFull = 'warn' | 'block';
 
 export type ConsultationLevel = 'ok' | 'soft' | 'full';
 
@@ -54,24 +54,59 @@ export function consultationState(
   const state: ConsultationLevel =
     ratio >= CONSULTATION.fullAt ? 'full' : ratio >= CONSULTATION.softAt ? 'soft' : 'ok';
   return {
-    usedPercent: Math.min(100, Math.floor(ratio * 100)),
+    usedPercent: Math.min(100, Math.floor((used * 100) / budget)),
     state,
     resetsAt: calendarMonthPeriod(now).endsAt,
   };
 }
 
-/** Сумма весов завершённых ходов кандидата за календарный месяц; usage ответа лежит в `turns`. */
+/** Дописывает вес завершённого хода в журнал; повтор того же ключа ничего не меняет. */
+export function recordConsultationUsage(
+  database: DatabaseSync,
+  candidateId: string,
+  idempotencyKey: string,
+  totalTokens: number | null | undefined,
+  now: string,
+): void {
+  database
+    .prepare(
+      `INSERT OR IGNORE INTO consultation_usage_events
+         (candidate_id, idempotency_key, period_started_at, weight, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(
+      candidateId,
+      idempotencyKey,
+      calendarMonthPeriod(now).startedAt,
+      consultationWeight(totalTokens),
+      now,
+    );
+}
+
+/** Сумма весов ходов кандидата за календарный месяц из журнала. */
 export function readConsultationUsed(
   database: DatabaseSync,
   candidateId: string,
   now: string,
 ): number {
-  const period = calendarMonthPeriod(now);
-  const rows = database
+  const row = database
     .prepare(
-      `SELECT total_tokens AS tokens FROM turns
-       WHERE candidate_id = ? AND status = 'completed' AND created_at >= ? AND created_at < ?`,
+      'SELECT COALESCE(SUM(weight), 0) AS used FROM consultation_usage_events WHERE candidate_id = ? AND period_started_at = ?',
     )
-    .all(candidateId, period.startedAt, period.endsAt) as Array<{ tokens: number | null }>;
-  return rows.reduce((sum, row) => sum + consultationWeight(row.tokens), 0);
+    .get(candidateId, calendarMonthPeriod(now).startedAt) as { used: number };
+  return row.used;
+}
+
+/** Ходы за текущие сутки (UTC) для суточного потолка. */
+export function countConsultationToday(
+  database: DatabaseSync,
+  candidateId: string,
+  now: string,
+): number {
+  const row = database
+    .prepare(
+      'SELECT COUNT(*) AS n FROM consultation_usage_events WHERE candidate_id = ? AND created_at >= ?',
+    )
+    .get(candidateId, `${now.slice(0, 10)}T00:00:00.000Z`) as { n: number };
+  return row.n;
 }

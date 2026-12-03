@@ -434,4 +434,15 @@ describe('cabinet B640 flag configuration', () => {
     expect(() => read('ab')).toThrow();
     expect(() => read('first.test,*.test')).toThrow();
   });
+
+  it('поведение при исчерпанном объёме консультации: warn по умолчанию, block по настройке, неверное — ошибка', () => {
+    expect(readServerConfig(validEnvironment, import.meta.url).consultationOnFull).toBe('warn');
+    expect(
+      readServerConfig({ ...validEnvironment, OPENQAREER_CONSULTATION_ON_FULL: 'block' }, import.meta.url)
+        .consultationOnFull,
+    ).toBe('block');
+    expect(() =>
+      readServerConfig({ ...validEnvironment, OPENQAREER_CONSULTATION_ON_FULL: 'blok' }, import.meta.url),
+    ).toThrow();
+  });
 });

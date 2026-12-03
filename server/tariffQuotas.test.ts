@@ -25,6 +25,7 @@ async function createQuotaApp(
   username = 'quota.candidate',
   provider: CoachProvider = successProvider,
   extraDeps: { readonly coverLetterWriter?: CoverLetterWriter } = {},
+  consultationOnFull: 'warn' | 'block' = 'warn',
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'openqareer-quota-'));
   const databasePath = join(directory, 'quota.db');
@@ -50,6 +51,7 @@ async function createQuotaApp(
     allowedOrigins: ['http://localhost:3000'],
     seedAccounts: [],
     billingEnforcement: true,
+    consultationOnFull,
   };
   // Сеянные аккаунты — тестовые (без квот); кандидат приёмки квот — обычный.
   withDatabase(databasePath, (database) => database.exec('UPDATE users SET is_test = 0'));
@@ -92,25 +94,22 @@ function withDatabase<T>(databasePath: string, operation: (database: DatabaseSyn
   }
 }
 
-/** Заводит `count` завершённых ходов текущего месяца по одному среднему ходу каждый. */
-function seedUsedTurns(
-  databasePath: string,
-  count: number,
-  at = new Date().toISOString(),
-) {
+/** Заводит `count` ходов текущего месяца в журнале консультации, по одному среднему ходу каждый. */
+function seedUsedTurns(databasePath: string, count: number, at = new Date().toISOString()) {
   withDatabase(databasePath, (database) => {
-    database.exec('PRAGMA foreign_keys = OFF');
     const { candidate_id: candidateId } = database
       .prepare('SELECT candidate_id FROM users')
       .get() as { candidate_id: string };
+    const offset = (
+      database.prepare('SELECT COUNT(*) AS n FROM consultation_usage_events').get() as { n: number }
+    ).n;
     const insert = database.prepare(
-      `INSERT INTO turns (candidate_id, idempotency_key, conversation_id, user_message_id, phase,
-         status, total_tokens, created_at, updated_at)
-       VALUES (?, ?, 'seed-conversation', ?, 'discovery', 'completed', ?, ?, ?)`,
+      `INSERT INTO consultation_usage_events
+         (candidate_id, idempotency_key, period_started_at, weight, created_at)
+       VALUES (?, ?, ?, 1, ?)`,
     );
-    const offset = (database.prepare('SELECT COUNT(*) AS n FROM turns').get() as { n: number }).n;
     for (let index = offset; index < offset + count; index += 1)
-      insert.run(candidateId, `seed-${index}`, `m-${index}`, CONSULTATION.averageTurnTokens, at, at);
+      insert.run(candidateId, `seed-${index}`, calendarMonthPeriod(at).startedAt, at);
   });
 }
 
@@ -153,20 +152,15 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
         return successProvider.createTurn(input, key);
       },
     };
-    process.env.OPENQAREER_CONSULTATION_ON_FULL = 'block';
-    try {
-      const { turn, databasePath } = await createQuotaApp('quota.candidate', counting);
-      seedUsedTurns(databasePath, 45);
-      const response = await turn();
-      expect(response.statusCode).toBe(402);
-      expect(response.json().error).toMatchObject({
-        code: 'consultation_full',
-        details: { state: 'full', resetsAt: calendarMonthPeriod(new Date().toISOString()).endsAt },
-      });
-      expect(calls).toBe(0);
-    } finally {
-      delete process.env.OPENQAREER_CONSULTATION_ON_FULL;
-    }
+    const { turn, databasePath } = await createQuotaApp('quota.candidate', counting, {}, 'block');
+    seedUsedTurns(databasePath, 45);
+    const response = await turn();
+    expect(response.statusCode).toBe(402);
+    expect(response.json().error).toMatchObject({
+      code: 'consultation_full',
+      details: { state: 'full', resetsAt: calendarMonthPeriod(new Date().toISOString()).endsAt },
+    });
+    expect(calls).toBe(0);
   });
 
   it('переход на Standard меняет бюджет: 45 использованных — это 30 % от 150', async () => {
@@ -192,6 +186,41 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect((await read()).consultation).toBeNull();
   });
 
+  it('Free: предохранитель 60 ходов-эквивалентов действует и в режиме warn', async () => {
+    const { turn, databasePath } = await createQuotaApp();
+    seedUsedTurns(databasePath, 60);
+    const response = await turn();
+    expect(response.statusCode).toBe(402);
+    expect(response.json().error.code).toBe('consultation_full');
+  });
+
+  it('суточный потолок 100 ходов действует на Free; повтор уже учтённого ключа не получает отказ', async () => {
+    const { turn, databasePath } = await createQuotaApp();
+    seedUsedTurns(databasePath, 44);
+    const key = randomUUID();
+    const messageId = randomUUID();
+    expect((await turn(key, messageId)).statusCode).toBe(200);
+    seedUsedTurns(databasePath, 55);
+    withDatabase(databasePath, (database) => database.exec("UPDATE consultation_usage_events SET weight = 0.01"));
+    expect((await turn(key, messageId)).statusCode).toBe(200);
+    const next = await turn();
+    expect(next.statusCode).toBe(429);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare("SELECT kind FROM automation_guard_events WHERE kind = 'coach_turns_per_day'").all().length).toBeGreaterThan(0);
+    });
+  });
+
+  it('удаление беседы не обнуляет объём: журнал переживает ходы', async () => {
+    const { app, headers, turn, databasePath } = await createQuotaApp();
+    expect((await turn()).statusCode).toBe(200);
+    withDatabase(databasePath, (database) => database.exec('PRAGMA foreign_keys = OFF; DELETE FROM turns;'));
+    const data = (await app.inject({ method: 'GET', url: '/api/v1/candidate/billing/quotas', headers })).json().data;
+    expect(data.consultation.usedPercent).toBeGreaterThanOrEqual(0);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare('SELECT COUNT(*) AS n FROM consultation_usage_events').get()).toEqual({ n: 1 });
+    });
+  });
+
   it('Max: после 100 ходов за сутки — мягкая блокировка 429', async () => {
     const { turn, databasePath } = await createQuotaApp();
     activateBasic(databasePath);
@@ -209,7 +238,7 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect((await turn(key, messageId)).statusCode).toBe(200);
     expect((await turn(key, messageId)).statusCode).toBe(200);
     withDatabase(databasePath, (database) => {
-      expect(database.prepare('SELECT COUNT(*) AS n FROM turns').get()).toEqual({ n: 1 });
+      expect(database.prepare('SELECT COUNT(*) AS n FROM consultation_usage_events').get()).toEqual({ n: 1 });
     });
   });
 
@@ -230,20 +259,15 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
   });
 
   it('тестовый аккаунт без шкалы, adenisov.test — со шкалой (режим block)', async () => {
-    process.env.OPENQAREER_CONSULTATION_ON_FULL = 'block';
-    try {
-      const tester = await createQuotaApp('quota.tester');
-      withDatabase(tester.databasePath, (database) => database.exec('UPDATE users SET is_test = 1'));
-      seedUsedTurns(tester.databasePath, 45);
-      expect((await tester.turn()).statusCode).toBe(200);
+    const tester = await createQuotaApp('quota.tester', successProvider, {}, 'block');
+    withDatabase(tester.databasePath, (database) => database.exec('UPDATE users SET is_test = 1'));
+    seedUsedTurns(tester.databasePath, 45);
+    expect((await tester.turn()).statusCode).toBe(200);
 
-      const owner = await createQuotaApp('adenisov.test');
-      withDatabase(owner.databasePath, (database) => database.exec('UPDATE users SET is_test = 1'));
-      seedUsedTurns(owner.databasePath, 45);
-      expect((await owner.turn()).statusCode).toBe(402);
-    } finally {
-      delete process.env.OPENQAREER_CONSULTATION_ON_FULL;
-    }
+    const owner = await createQuotaApp('adenisov.test', successProvider, {}, 'block');
+    withDatabase(owner.databasePath, (database) => database.exec('UPDATE users SET is_test = 1'));
+    seedUsedTurns(owner.databasePath, 45);
+    expect((await owner.turn()).statusCode).toBe(402);
   });
 
   it('демо-аккаунт приёмки макетов работает без квот, не будучи тестовым, и остаётся на своём тарифе', async () => {

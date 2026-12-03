@@ -211,7 +211,8 @@ async function sendAfter(opening: Promise<void> | undefined, input: TurnInput) {
 }
 
 function refusalIn(error: unknown): TurnRefusal | null {
-  const spent = error instanceof CoachApiError && error.code === 'quota_exhausted';
+  const spent = error instanceof CoachApiError &&
+    (error.code === 'quota_exhausted' || error.code === 'consultation_full');
   return spent ? refusalOf(error.details) : null;
 }
 
