@@ -12,7 +12,7 @@ async function openCabinet(page: Page, path: string): Promise<void> {
 }
 
 /** Узлы, которые без своих данных в адресе уводят на соседний (d02l без ?import → d02k). */
-const REDIRECTS: Readonly<Record<string, string>> = { d02l: 'd02k' };
+const REDIRECTS: Readonly<Record<string, string>> = { d02l: 'd02k', o01e: 'o01' };
 
 function samplePath(path: string): string {
   return path.replace(/:[A-Za-z]+/gu, 'x1');
