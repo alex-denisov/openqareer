@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { REVIEW_TABLES } from '../readingRules/reviewSchema';
 
 /**
  * B817 stage 2: the admin's edit layer. It lives in the database, not in any
@@ -175,7 +176,13 @@ WHEN EXISTS (SELECT 1 FROM company_field_override WHERE company_key = OLD.compan
 BEGIN SELECT RAISE(IGNORE); END;`;
 
 export function curationLayerSql(): string {
-  return [CURATION_TABLES, restoreTrigger('INSERT'), restoreTrigger('UPDATE'), KEEP_ROW].join('\n');
+  return [
+    CURATION_TABLES,
+    REVIEW_TABLES,
+    restoreTrigger('INSERT'),
+    restoreTrigger('UPDATE'),
+    KEEP_ROW,
+  ].join('\n');
 }
 
 export function placementGuardSql(): string {

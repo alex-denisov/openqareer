@@ -19,6 +19,13 @@ import {
 } from './linkEdits';
 import { applyCurationLayer } from './curationSchema';
 import { mergeCompanies, revertMerge } from './companyMerge';
+import {
+  enqueueReview,
+  logReview,
+  ownerVerdict,
+  readReview,
+  type ReviewView,
+} from '../readingRules/reviewStore';
 
 /**
  * B817 stage 2: one entry point for every admin edit of a company. Routes
@@ -116,6 +123,58 @@ export class CompanyCuration {
       .run(sourceId, enabled ? 1 : 0, actor.name, this.now());
     this.hooks.visibilityChanged?.('', sourceId);
     if (enabled) this.hooks.linkChanged?.('', { placementId: '', sourceId }, true);
+  }
+
+  /** B817 stage 4: the placement's source, only for a link the platform reads as a page. */
+  private reviewSource(key: string, placementId: string): string {
+    const row = this.db
+      .prepare(
+        'SELECT source_id, type FROM company_placement WHERE placement_id = ? AND company_key = ?',
+      )
+      .get(placementId, key) as { source_id: string | null; type: string } | undefined;
+    if (!row) throw new CurationError('not_found', 'Ссылка не найдена.');
+    if (!row.source_id || !['employer_site', 'other'].includes(row.type))
+      throw new CurationError(
+        'bad_request',
+        'Разбор доступен для страниц вакансий, которые платформа читает.',
+      );
+    return row.source_id;
+  }
+
+  /** «Отдать на разбор»: the link joins the queue with the owner's comment. */
+  handOverForReview(key: string, placementId: string, comment: string | null): void {
+    const sourceId = this.reviewSource(key, placementId);
+    transaction(this.db, () => {
+      enqueueReview(this.db, {
+        sourceId,
+        companyKey: key,
+        origin: 'owner',
+        comment,
+        now: this.now(),
+      });
+    });
+  }
+
+  reviewOf(key: string, placementId: string): ReviewView {
+    return readReview(this.db, this.reviewSource(key, placementId));
+  }
+
+  answerReview(
+    key: string,
+    placementId: string,
+    verdict: 'right' | 'wrong',
+    comment: string | null,
+  ): void {
+    const sourceId = this.reviewSource(key, placementId);
+    const done = transaction(this.db, () =>
+      ownerVerdict(this.db, sourceId, verdict, comment, this.now()),
+    );
+    if (!done)
+      throw new CurationError(
+        'conflict',
+        'Для этой ссылки нет правила, на которое можно ответить.',
+      );
+    logReview(this.db, sourceId, 'answered', verdict, this.now());
   }
 
   revert(key: string, editId: number, actor: Actor): void {

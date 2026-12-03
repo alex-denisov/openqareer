@@ -54,6 +54,7 @@ export interface CompanyListFilters {
   readonly suspiciousName: boolean;
   readonly possibleDuplicate: boolean;
   readonly hasDemand: boolean;
+  readonly inReview: boolean;
   readonly sort: CompanySortKey;
 }
 
@@ -66,6 +67,7 @@ export const EMPTY_FILTERS: CompanyListFilters = {
   suspiciousName: false,
   possibleDuplicate: false,
   hasDemand: false,
+  inReview: false,
   sort: 'vacancies',
 };
 
@@ -203,6 +205,7 @@ export function filtersToParams(filters: CompanyListFilters): URLSearchParams {
   if (filters.suspiciousName) params.set('suspiciousName', '1');
   if (filters.possibleDuplicate) params.set('possibleDuplicate', '1');
   if (filters.hasDemand) params.set('hasDemand', '1');
+  if (filters.inReview) params.set('inReview', '1');
   return params;
 }
 
@@ -379,3 +382,49 @@ export const decideProposals = (ids: readonly number[], decision: 'accept' | 're
 
 export const mergeCompany = (key: string, intoKey: string) =>
   send<{ editId: number }>('POST', `${BASE}/companies/${enc(key)}/merge`, { intoKey });
+
+/** B817 stage 4: review of a hard link and the rule the platform found for it. */
+export interface ReviewSample {
+  readonly title: string;
+  readonly url: string;
+}
+export interface ReviewView {
+  readonly queue: {
+    readonly state: 'queued' | 'in_work' | 'done' | 'confirmed' | 'failed';
+    readonly label: string;
+    readonly comment: string | null;
+    readonly attempts: number;
+    readonly lastReason: string | null;
+  } | null;
+  readonly rule: {
+    readonly status: 'proposed' | 'active' | 'rejected' | 'degraded';
+    readonly plain: string;
+    readonly check: {
+      readonly verdict: string;
+      readonly reason: string;
+      readonly vacancies: number;
+      readonly samples: readonly ReviewSample[];
+    } | null;
+  } | null;
+  readonly log: readonly { at: number; kind: string; detail: string }[];
+}
+
+const reviewPath = (key: string, placementId: string) =>
+  `${BASE}/companies/${enc(key)}/links/${enc(placementId)}/review`;
+
+export const getLinkReview = (key: string, placementId: string) =>
+  send<ReviewView>('GET', reviewPath(key, placementId));
+
+export const handOverLink = (key: string, placementId: string, comment: string) =>
+  send<ReviewView>('POST', reviewPath(key, placementId), comment.trim() ? { comment } : {});
+
+export const answerLinkReview = (
+  key: string,
+  placementId: string,
+  verdict: 'right' | 'wrong',
+  comment: string,
+) =>
+  send<ReviewView>('POST', `${reviewPath(key, placementId)}/answer`, {
+    verdict,
+    ...(comment.trim() ? { comment } : {}),
+  });
