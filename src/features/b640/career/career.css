@@ -1,14 +1,360 @@
 /* «Карьера»: только то, чего нет в стилях макета. */
 @layer b640.sections {
+  /* К3 (v2): страница «Карьера» из карточек — «Ваши роли», «Роли по вашему опыту», «Условия поиска», «Проверка навыков». */
+  .b640 .cr-page {
+    gap: var(--career-space-6);
+  }
+  .b640 .cr-card {
+    display: grid;
+    gap: var(--career-space-4);
+    align-content: start;
+    min-inline-size: 0;
+    font-size: var(--career-text-sm);
+    padding: var(--career-space-6);
+    border: var(--career-border-width) solid var(--career-line);
+    border-radius: var(--career-radius-lg);
+    background: var(--career-bg-elevated);
+  }
+  .b640 .cr-card.cr-next {
+    border-color: var(--career-accent);
+    box-shadow: inset 0 0 0 1px var(--career-accent);
+  }
+  .b640 .cr-kicker {
+    margin: 0;
+    font-size: var(--career-text-xs);
+    font-weight: 600;
+    color: var(--career-accent);
+  }
+  .b640 .cr-sec-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--career-space-4);
+  }
+  .b640 .cr-sec-h h2 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    font-size: var(--career-text-lg);
+    line-height: 1.5;
+  }
+  /* Значок «Как посчитано» 44 px не растит заголовок выше макетных 30 px. */
+  .b640 .cr-sec-h h2 .tip {
+    margin-block: calc((30px - var(--career-target-min)) / 2);
+  }
+  .b640 .cr-sec-r {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--career-space-1);
+    color: var(--career-text-dim);
+    font-size: var(--career-text-xs);
+  }
+  .b640 .cr-sum {
+    margin: 0;
+    color: var(--career-text-soft);
+    font-size: var(--career-text-sm);
+  }
+  .b640 .cr-count {
+    margin: 0;
+    color: var(--career-text-dim);
+    font-size: var(--career-text-xs);
+  }
+  .b640 .cr-role-l {
+    display: grid;
+    gap: var(--career-space-3);
+    margin: var(--career-space-4) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .b640 .cr-next .cr-form-act {
+    margin-block-start: var(--career-space-6);
+  }
+  /* Главная кнопка «Смотреть вакансии» — крупная, как is-lg макета: 52 px, 16 px. */
+  .b640 .cr-form-act > .btn.is-primary.is-lg {
+    min-block-size: calc(var(--career-target-min) + var(--career-space-2));
+    padding-inline: var(--career-space-6);
+    font-size: var(--career-text-md);
+  }
+  .b640 .cr-role-l li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--career-space-1) var(--career-space-4);
+  }
+  .b640 .cr-role-l b {
+    flex: 1 1 260px;
+    min-inline-size: 0;
+    font-size: var(--career-text-lg);
+    font-weight: 700;
+  }
+  .b640 .cr-money {
+    font-size: var(--career-text-lg);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .b640 .cr-form-act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--career-space-3);
+  }
+  .b640 .cr-form-act > .btn.is-quiet:first-child {
+    margin-inline-start: calc(var(--career-space-3) * -1);
+  }
+  .b640 .cr-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--career-space-6);
+    align-items: stretch;
+  }
+  .b640 .cr-two > .cr-card:only-child {
+    grid-column: 1 / -1;
+  }
+  .b640 .cr-row-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--career-space-3);
+    padding-block: var(--career-space-4);
+  }
+  .b640 .cr-grow {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .b640 .cr-grow b {
+    font-weight: 600;
+  }
+  .b640 .cr-s {
+    display: block;
+    color: var(--career-text-dim);
+    font-size: var(--career-text-xs);
+  }
+  /* Таблица «Роль · Деньги · Вакансии» — столбцы макета (2fr / 160 / 160). */
+  .b640 .cr-rt-h,
+  .b640 .cr-rt-r {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) 160px 160px;
+    gap: var(--career-space-3);
+    align-items: center;
+  }
+  .b640 .cr-rt-h {
+    margin-block-start: calc(var(--career-space-3) - var(--career-space-4));
+    padding-block-end: var(--career-space-2);
+    border-block-end: var(--career-border-width) solid var(--career-line);
+    font-size: var(--career-text-xs);
+    font-weight: 600;
+    color: var(--career-text-dim);
+  }
+  .b640 .cr-rt-l {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .b640 .cr-rt-r {
+    padding-block: var(--career-space-3);
+    border-block-end: var(--career-border-width) solid var(--career-line);
+    font-size: var(--career-text-xs);
+  }
+  .b640 .cr-rt-r:last-child {
+    border-block-end: 0;
+  }
+  .b640 .cr-rt-n {
+    font-size: var(--career-text-sm);
+    font-weight: 600;
+  }
+  .b640 .cr-rt-act {
+    display: flex;
+    justify-content: flex-end;
+  }
+  @media (max-width: 767px) {
+    .b640 .cr-two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .b640 .cr-card {
+      padding: var(--career-space-4);
+    }
+  }
+  /* К3 (v2): s10 — три роли карточками, s11 и s12 — цель/путь из карточек. */
+  .b640 .cr-h-xl {
+    margin: 0;
+    font-size: var(--career-text-xl);
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .b640 .cr-next .cr-h-xl {
+    font-size: var(--career-text-lg);
+    line-height: 1.25;
+  }
+  .b640 .cr-two.cr-top {
+    align-items: start;
+  }
+  .b640 .cr-roles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--career-space-4);
+  }
+  .b640 .cr-role {
+    display: flex;
+    flex-direction: column;
+    gap: var(--career-space-4);
+    min-inline-size: 0;
+    padding: var(--career-space-6);
+    border: var(--career-border-width) solid var(--career-line);
+    border-radius: var(--career-radius-lg);
+    background: var(--career-bg-elevated);
+    font-size: var(--career-text-sm);
+  }
+  .b640 .cr-role.is-best {
+    border-color: var(--career-accent);
+    box-shadow: inset 0 0 0 1px var(--career-accent);
+  }
+  .b640 .cr-role h3 {
+    margin: 0;
+    font-size: var(--career-text-lg);
+    line-height: 1.25;
+  }
+  .b640 .cr-badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
+    padding-inline: var(--career-space-3);
+    border-radius: var(--career-radius-pill);
+    background: var(--career-accent-soft);
+    color: var(--career-accent);
+    font-size: var(--career-text-xs);
+    font-weight: 600;
+  }
+  .b640 .cr-badge.is-plain {
+    background: var(--career-surface);
+    color: var(--career-text-soft);
+  }
+  .b640 .cr-dl {
+    display: grid;
+    gap: var(--career-space-3);
+    margin: 0;
+  }
+  .b640 .cr-dl dt {
+    font-size: var(--career-text-xs);
+    color: var(--career-text-dim);
+    font-weight: 600;
+  }
+  .b640 .cr-dl dd {
+    margin: 2px 0 0;
+  }
+  .b640 .cr-pick {
+    display: flex;
+    align-items: center;
+    gap: var(--career-space-3);
+    min-block-size: var(--career-target-min);
+    margin-block-start: auto;
+    padding-inline: var(--career-space-4);
+    border: var(--career-border-width) solid var(--career-line-strong);
+    border-radius: var(--career-radius-ctl);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .b640 .cr-pick input {
+    inline-size: 20px;
+    block-size: 20px;
+    accent-color: var(--career-accent);
+  }
+  .b640 .cr-pick:has(input:checked) {
+    border-color: var(--career-accent);
+    background: var(--career-accent-soft);
+  }
+  .b640 .cr-pick-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--career-space-4);
+  }
+  .b640 .cr-lines,
+  .b640 .cr-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .b640 .cr-lines > li,
+  .b640 .cr-steps > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--career-space-3);
+    padding-block: var(--career-space-4);
+    border-block-end: var(--career-border-width) solid var(--career-line);
+  }
+  .b640 .cr-lines > li:last-child,
+  .b640 .cr-steps > li:last-child {
+    border-block-end: 0;
+  }
+  .b640 .cr-pill {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 28px;
+    padding-inline: var(--career-space-3);
+    border-radius: var(--career-radius-pill);
+    background: var(--career-accent-soft);
+    color: var(--career-accent);
+    font-size: var(--career-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .b640 .cr-pill.part {
+    background: var(--career-warning-soft);
+    color: var(--career-warning);
+  }
+  .b640 .cr-pill.miss {
+    background: var(--career-surface);
+    color: var(--career-text-dim);
+  }
+  .b640 .cr-steps > li {
+    padding-inline-start: 0;
+    min-block-size: 0;
+  }
+  .b640 .cr-steps > li::before,
+  .b640 .cr-steps > li::after {
+    content: none;
+    display: none;
+  }
+  .b640 .cr-next .cr-sec-h {
+    justify-content: flex-start;
+    gap: var(--career-space-1);
+  }
+  @media (max-width: 767px) {
+    .b640 .cr-roles {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   /* s09: место полосы навыков, пока она читается (B792). */
-  .b640 .sk-place { visibility: hidden; }
+  .b640 .sk-place {
+    visibility: hidden;
+  }
   /* s09: роль поиска и число вакансий, пока читаются (B792). */
-  .b640 .role-strip-sk { flex: 0 1 auto; inline-size: calc(var(--career-space-4) * 12); min-inline-size: 0; animation: b640-ls-fade var(--career-motion-pulse) ease-in-out infinite; }
-  .b640 .role-strip-sk-n { inline-size: calc(var(--career-space-4) * 8); }
-  @media (prefers-reduced-motion: reduce) { .b640 .role-strip-sk { animation: none; } }
+  .b640 .role-strip-sk {
+    flex: 0 1 auto;
+    inline-size: calc(var(--career-space-4) * 12);
+    min-inline-size: 0;
+    animation: b640-ls-fade var(--career-motion-pulse) ease-in-out infinite;
+  }
+  .b640 .role-strip-sk-n {
+    inline-size: calc(var(--career-space-4) * 8);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .b640 .role-strip-sk {
+      animation: none;
+    }
+  }
   /* s10: столбцы ролей равной ширины в любом движке (макет 166/166/172; WebKit делил 159/193). */
-  .b640 .cmp.cmp-roles { table-layout: fixed; }
-  .b640 .cmp.cmp-roles thead th:first-child { inline-size: var(--career-label-col); }
+  .b640 .cmp.cmp-roles {
+    table-layout: fixed;
+  }
+  .b640 .cmp.cmp-roles thead th:first-child {
+    inline-size: var(--career-label-col);
+  }
   /* s10: «Как посчитано» стоит сразу за последним словом длинного заголовка, а не строкой ниже.
      Место под значок — внутренний отступ заголовка: он не отрывается от последнего слова.
      Значок занимает его отрицательным полем и сам ширины строке не прибавляет, поэтому

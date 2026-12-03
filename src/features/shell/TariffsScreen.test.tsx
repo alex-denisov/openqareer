@@ -20,7 +20,7 @@ const basicSummary: billingApi.CandidateBillingSummary = {
     autoRenew: true,
   },
   plans: [
-    { id: 'basic', name: 'Basic', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
   ],
 };
 
@@ -28,7 +28,7 @@ const freeSummary: billingApi.CandidateBillingSummary = {
   currentPlan: 'free',
   subscription: null,
   plans: [
-    { id: 'basic', name: 'Basic', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
   ],
 };
 
@@ -93,7 +93,7 @@ describe('TariffsScreen billing management', () => {
     const desktop = container.querySelector('.career-tariffs-desktop') as HTMLElement;
     const text = desktop.textContent?.replace(/\u00a0/gu, ' ') ?? '';
     expect(text).toContain('Ваш тариф');
-    expect(text).toContain('Basic');
+    expect(text).toContain('Standard');
     expect(text).toContain('Следующее списание');
     expect(text).toContain('3 990 ₽');
     expect(text).toContain('История платежей');

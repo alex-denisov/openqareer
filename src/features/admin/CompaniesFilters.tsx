@@ -4,13 +4,13 @@ import {
   EMPTY_FIELD_KEYS,
   EMPTY_FILTERS,
   LINK_STATE_CODES,
-  LINK_TYPES,
+  SOURCE_TYPES,
   type CompanyListFilters,
   type CompanySortKey,
-  type LinkStateCode,
-  type LinkType,
+  type SourceStatus,
+  type SourceType,
 } from './companiesApi';
-import { EMPTY_FIELD_LABEL, LINK_STATE_LABEL, LINK_TYPE_LABEL, SORT_LABEL } from './companiesModel';
+import { EMPTY_FIELD_LABEL, SORT_LABEL, SOURCE_LABEL, SOURCE_STATUS_LABEL } from './companiesModel';
 
 /** B817 stage 1: the filter panel. Every control maps 1:1 to a query parameter (see `filtersToParams`). */
 interface Props {
@@ -56,19 +56,15 @@ function SelectField(props: {
   );
 }
 
-const LINK_TYPE_OPTIONS: readonly Option[] = [
+const SOURCE_STATUS_ORDER: readonly SourceStatus[] = [
+  'problem',
+  'none',
+  'working',
+  ...LINK_STATE_CODES.filter((c) => c !== 'working'),
+];
+const SOURCE_STATUS_OPTIONS: readonly Option[] = [
   ['', 'Любой'],
-  ...LINK_TYPES.map((t): Option => [t, LINK_TYPE_LABEL[t]]),
-];
-const LINK_MODE_OPTIONS: readonly Option[] = [
-  ['any', 'Не важно'],
-  ['has', 'Есть'],
-  ['none', 'Нет'],
-  ['state', 'В состоянии'],
-];
-const LINK_STATE_OPTIONS: readonly Option[] = [
-  ['', 'Выберите'],
-  ...LINK_STATE_CODES.map((c): Option => [c, LINK_STATE_LABEL[c]]),
+  ...SOURCE_STATUS_ORDER.map((c): Option => [c, SOURCE_STATUS_LABEL[c]]),
 ];
 const EMPTY_FIELD_OPTIONS: readonly Option[] = [
   ['', 'Любое'],
@@ -76,29 +72,20 @@ const EMPTY_FIELD_OPTIONS: readonly Option[] = [
 ];
 const SORT_OPTIONS: readonly Option[] = COMPANY_SORT_KEYS.map((k): Option => [k, SORT_LABEL[k]]);
 
-function LinkFilters({ filters, set }: { filters: CompanyListFilters; set: Setter }) {
+function SourceFilters({ filters, set }: { filters: CompanyListFilters; set: Setter }) {
+  const setSource = (type: SourceType, value: string) =>
+    set({ sources: { ...filters.sources, [type]: value as SourceStatus | '' } });
   return (
     <>
-      <SelectField
-        label="Тип ссылки"
-        value={filters.linkType}
-        options={LINK_TYPE_OPTIONS}
-        onChange={(v) => set({ linkType: v as LinkType | '' })}
-      />
-      <SelectField
-        label="Ссылка"
-        value={filters.linkMode}
-        options={LINK_MODE_OPTIONS}
-        onChange={(v) => set({ linkMode: v as CompanyListFilters['linkMode'] })}
-      />
-      {filters.linkMode === 'state' ? (
+      {SOURCE_TYPES.map((type) => (
         <SelectField
-          label="Состояние"
-          value={filters.linkState}
-          options={LINK_STATE_OPTIONS}
-          onChange={(v) => set({ linkState: v as LinkStateCode | '' })}
+          key={type}
+          label={`${SOURCE_LABEL[type]}: статус`}
+          value={filters.sources[type]}
+          options={SOURCE_STATUS_OPTIONS}
+          onChange={(v) => setSource(type, v)}
         />
-      ) : null}
+      ))}
     </>
   );
 }
@@ -134,6 +121,11 @@ function FlagFilters({ filters, set }: { filters: CompanyListFilters; set: Sette
         label="Есть спрос кандидатов"
         checked={filters.hasDemand}
         onChange={(v) => set({ hasDemand: v })}
+      />
+      <Check
+        label="В очереди на разбор"
+        checked={filters.inReview}
+        onChange={(v) => set({ inReview: v })}
       />
     </fieldset>
   );
@@ -187,7 +179,7 @@ export function CompaniesFilters({ filters, onChange }: Props) {
       onSubmit={(e) => e.preventDefault()}
     >
       <SearchField value={filters.q} onChange={(q) => set({ q })} />
-      <LinkFilters filters={filters} set={set} />
+      <SourceFilters filters={filters} set={set} />
       <AtsField value={filters.ats} onChange={(ats) => set({ ats })} />
       <SelectField
         label="Пустое поле"

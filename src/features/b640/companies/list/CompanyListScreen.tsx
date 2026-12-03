@@ -1,3 +1,4 @@
+import { CompanySeg } from '../CompanySeg';
 import type { CandidateCompanyFilter, CandidateCompanySort } from '../../../../../shared/candidateCompany';
 import { Button, Icon, Link, StatusLine } from '../../kit';
 import { buildNodePath } from '../../routes';
@@ -183,6 +184,7 @@ export function CompanyListScreen() {
   const all = list.counts?.all;
   return (
     <div className="page" data-b640-node="v10" data-b640-section="companies">
+      <CompanySeg current="v10" all={all} want={list.counts?.want} />
       <section className="col col-wide co-list" aria-labelledby="co-title">
         <h2 className="co-h" id="co-title">
           {list.query.relocation ? (

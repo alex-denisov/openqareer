@@ -384,7 +384,7 @@ function MobileComparisonGroup({
 function MobileComparisonView({ onBack }: { readonly onBack: () => void }) {
   const groups = [
     { title: 'Уже на Free', tierIndex: 0 },
-    { title: 'С уровня Basic', tierIndex: 1 },
+    { title: 'С уровня Standard', tierIndex: 1 },
     { title: 'С уровня Pro', tierIndex: 2 },
     { title: 'С уровня Max', tierIndex: 3 },
     { title: 'С уровня Executive', tierIndex: 4 },

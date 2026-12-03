@@ -1,4 +1,12 @@
-import { bestState, worstState } from './linkState';
+import {
+  PROBLEM_STATES,
+  SOURCE_RANK_NONE,
+  SOURCE_TYPES,
+  bestState,
+  stateRank,
+  worstState,
+  type SourceType,
+} from './linkState';
 import type { CompanyLink, DirectoryFields } from './companyLinks';
 import { duplicateKeyOf, suspiciousNameReasons } from './nameFlags';
 
@@ -31,6 +39,11 @@ export interface SummaryRow {
   readonly addedBy: string;
   readonly lastCheckedAt: number | null;
   readonly computedAt: number;
+  /** B817 stage 3b: worst-state rank per source (see `stateRank`), `,site:12,ats:0,` vacancies, view flags. */
+  readonly sourceRanks: Readonly<Record<SourceType, number>>;
+  readonly sourceVacancies: string;
+  readonly isReviewed: boolean;
+  readonly hasProblem: boolean;
 }
 
 const wrap = (items: readonly string[]): string =>
@@ -50,12 +63,32 @@ function emptyFieldsOf(dir: DirectoryFields, links: readonly CompanyLink[]): Emp
   return missing;
 }
 
-function hostOf(url: string | null): string {
-  if (!url) return '';
+function sourceCells(links: readonly CompanyLink[]) {
+  const ranks = {} as Record<SourceType, number>;
+  const vacancies: string[] = [];
+  let reviewed = false;
+  let problem = false;
+  for (const type of SOURCE_TYPES) {
+    const own = links.filter((l) => l.type === type);
+    const worst = worstState(own.map((l) => l.state.code));
+    ranks[type] = worst ? stateRank(worst) : SOURCE_RANK_NONE;
+    vacancies.push(`${type}:${own.reduce((sum, l) => sum + l.vacancies, 0)}`);
+    reviewed ||= own.length > 0;
+    problem ||= own.some((l) => PROBLEM_STATES.includes(l.state.code));
+  }
+  return { ranks, vacancies: wrap(vacancies), reviewed, problem };
+}
+
+/** Search terms of an address: the host and the whole address without the scheme, so a pasted link finds its company. */
+function addressTerms(url: string | null): string[] {
+  if (!url) return [];
   try {
-    return new URL(url).hostname.toLowerCase();
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    const full = `${host}${parsed.pathname}${parsed.search}`.replace(/\/$/, '').toLowerCase();
+    return full === host ? [host] : [host, full];
   } catch {
-    return '';
+    return [];
   }
 }
 
@@ -67,9 +100,10 @@ export function buildSummaryRow(
   const states = links.map((l) => l.state.code);
   const checked = links.map((l) => l.lastCheckedAt).filter((t): t is number => t !== null);
   const providers = links.flatMap((l) => (l.type === 'ats' && l.platform ? [l.platform] : []));
-  const addresses = [dir.websiteUrl, dir.careersUrl, ...links.map((l) => l.url)]
-    .map(hostOf)
-    .filter(Boolean);
+  const addresses = [dir.websiteUrl, dir.careersUrl, ...links.map((l) => l.url)].flatMap(
+    addressTerms,
+  );
+  const cells = sourceCells(links);
   return {
     companyKey: dir.companyKey,
     name: dir.name,
@@ -88,5 +122,9 @@ export function buildSummaryRow(
     addedBy: wrap(links.map((l) => l.addedBy)),
     lastCheckedAt: checked.length > 0 ? Math.max(...checked) : null,
     computedAt: extra.now,
+    sourceRanks: cells.ranks,
+    sourceVacancies: cells.vacancies,
+    isReviewed: cells.reviewed,
+    hasProblem: cells.problem,
   };
 }

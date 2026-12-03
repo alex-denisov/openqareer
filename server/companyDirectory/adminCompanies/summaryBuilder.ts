@@ -8,7 +8,7 @@ import {
 } from '../placement/placementBackfill';
 import { loadCompanyLinks, loadDirectoryRows } from './companyLinks';
 import { buildSummaryRow, type SummaryRow } from './summaryRow';
-import { COMPANY_ADMIN_SUMMARY_TABLE } from './summarySchema';
+import { ensureSummarySchema } from './summarySchema';
 
 /**
  * B817 stage 1: incremental recompute of `company_admin_summary`. A pass walks
@@ -41,7 +41,7 @@ export class CompanySummaryBuilder {
     private readonly options: { readonly chunk?: number; readonly now?: () => number } = {},
   ) {
     database.exec(PLACEMENT_TABLES);
-    database.exec(COMPANY_ADMIN_SUMMARY_TABLE);
+    ensureSummarySchema(database);
     // Each side takes its own first page by index, so the union never materialises a whole table.
     this.keyPage = database.prepare(`SELECT company_key FROM (
         SELECT company_key FROM (SELECT DISTINCT company_key FROM company_placement
@@ -103,14 +103,17 @@ export class CompanySummaryBuilder {
   private write(rows: readonly SummaryRow[]): void {
     const upsert = this.database.prepare(`INSERT INTO company_admin_summary
       (company_key, name, name_key, aliases, search_text, vacancies, demand, link_types, link_states, ats_providers,
-       worst_state, best_state, empty_fields, suspicious, added_by, last_checked_at, computed_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+       worst_state, best_state, empty_fields, suspicious, added_by, last_checked_at, computed_at,
+       src_site, src_ats, src_hh, src_linkedin, source_vacancies, is_reviewed, has_problem)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(company_key) DO UPDATE SET name=excluded.name, name_key=excluded.name_key, aliases=excluded.aliases,
         search_text=excluded.search_text, vacancies=excluded.vacancies, demand=excluded.demand,
         link_types=excluded.link_types, link_states=excluded.link_states, ats_providers=excluded.ats_providers,
         worst_state=excluded.worst_state, best_state=excluded.best_state, empty_fields=excluded.empty_fields,
         suspicious=excluded.suspicious, added_by=excluded.added_by, last_checked_at=excluded.last_checked_at,
-        computed_at=excluded.computed_at`);
+        computed_at=excluded.computed_at, src_site=excluded.src_site, src_ats=excluded.src_ats,
+        src_hh=excluded.src_hh, src_linkedin=excluded.src_linkedin, source_vacancies=excluded.source_vacancies,
+        is_reviewed=excluded.is_reviewed, has_problem=excluded.has_problem`);
     for (const r of rows) {
       upsert.run(
         r.companyKey,
@@ -130,6 +133,13 @@ export class CompanySummaryBuilder {
         r.addedBy,
         r.lastCheckedAt,
         r.computedAt,
+        r.sourceRanks.site,
+        r.sourceRanks.ats,
+        r.sourceRanks.hh,
+        r.sourceRanks.linkedin,
+        r.sourceVacancies,
+        r.isReviewed ? 1 : 0,
+        r.hasProblem ? 1 : 0,
       );
     }
   }
@@ -146,6 +156,27 @@ export class CompanySummaryBuilder {
          WHERE name_key IN (${unique.map(() => '?').join(',')})`,
       )
       .run(...unique);
+  }
+
+  private groupedThisPass = false;
+
+  /**
+   * B817 stage 3: a group's row shows the vacancies of the whole group (its own plus its
+   * child companies'). Runs once per pass, after every row carries its own count again.
+   */
+  private addGroupTotals(): void {
+    const linked = this.database
+      .prepare("SELECT 1 AS hit FROM sqlite_master WHERE type='table' AND name = 'company_parent'")
+      .get();
+    if (!linked) return;
+    this.database
+      .prepare(
+        `UPDATE company_admin_summary SET vacancies = vacancies + COALESCE((
+           SELECT SUM(c.vacancies) FROM company_parent cp JOIN company_admin_summary c ON c.company_key = cp.company_key
+           WHERE cp.parent_key = company_admin_summary.company_key), 0)
+         WHERE computed_at >= ? AND company_key IN (SELECT parent_key FROM company_parent)`,
+      )
+      .run(this.passStartedAt);
   }
 
   /** One batch of rows that were not seen in this pass (companies that left); returns how many went. */
@@ -194,6 +225,10 @@ export class CompanySummaryBuilder {
     try {
       this.write(rows);
       this.refreshDuplicates(rows.map((r) => r.nameKey));
+      if (keys.length === 0 && !this.groupedThisPass) {
+        this.addGroupTotals();
+        this.groupedThisPass = true;
+      }
       if (keys.length === 0) removed = this.removeStale();
       this.database.exec('COMMIT');
     } catch (error) {
@@ -203,7 +238,10 @@ export class CompanySummaryBuilder {
     // After the last key page the pass only drains stale rows, one batch per step.
     const done = keys.length === 0 && removed < DELETE_BATCH;
     this.cursor = keys.length === 0 ? '' : (keys[keys.length - 1] ?? '');
-    if (done) this.passStartedAt = 0;
+    if (done) {
+      this.passStartedAt = 0;
+      this.groupedThisPass = false;
+    }
     return {
       done,
       processed: keys.length,

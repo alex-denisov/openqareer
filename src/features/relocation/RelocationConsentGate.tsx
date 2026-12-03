@@ -117,7 +117,7 @@ function ConsentBody(props: RelocationConsentGateProps) {
         <LockKey aria-hidden="true" size={17} />
         <span>
           Это чувствительные данные: видите только вы, они хранятся в разделе «Страны и релокация»,
-          третьим лицам не передаются. Отзыв согласия удаляет данные анкеты.
+          не показываются другим людям и работодателям. Отзыв согласия удаляет данные анкеты.
         </span>
       </p>
       {props.consentTextStatus === 'approved' ? (

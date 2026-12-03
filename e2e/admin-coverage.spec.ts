@@ -30,6 +30,16 @@ const TOTALS = {
   },
 };
 
+const SOURCE_TYPES = ['site', 'ats', 'hh', 'linkedin'] as const;
+const sourcesOf = (linkStates: string[], vacancies: number) =>
+  Object.fromEntries(
+    SOURCE_TYPES.map((type) => {
+      const own = linkStates.find((s) => s.startsWith(`${type}:`));
+      const code = own ? own.split(':')[1] : null;
+      return [type, { code, vacancies: code === 'working' ? vacancies : 0 }];
+    }),
+  );
+
 const item = (
   companyKey: string,
   name: string,
@@ -41,6 +51,7 @@ const item = (
   companyKey,
   name,
   aliases: [],
+  sources: sourcesOf(linkStates, vacancies),
   vacancies,
   demand: 0,
   linkTypes: linkStates.map((s) => s.split(':')[0]),
@@ -132,9 +143,15 @@ async function stubCoverage(page: Page): Promise<string[]> {
   await page.route('**/api/v1/admin/directory/companies?*', (route) => {
     const url = new URL(route.request().url());
     companyRequests.push(url.search);
-    const filtered = url.searchParams.get('linkState') === 'site:unparsed';
+    const filtered = url.searchParams.get('source') === 'site:unparsed';
     const cursor = url.searchParams.get('cursor');
-    const freshness = { companies: 84_000, computedAt: NOW - 10 * MIN };
+    const freshness = {
+      companies: 84_000,
+      computedAt: NOW - 10 * MIN,
+      reviewed: 21_000,
+      problem: 3_400,
+      pending: 0,
+    };
     if (filtered)
       return route.fulfill({
         json: { data: { items: UNPARSED_PAGE, nextCursor: null, total: 1, freshness } },
@@ -175,7 +192,10 @@ test.describe('B643-11 company coverage', () => {
     await expect(page.getByRole('heading', { name: 'Покрытие компаний' })).toBeVisible();
     await expect(page.getByText('объявлений в пуле', { exact: true })).toBeVisible();
     await expect(page.getByText('Показано 3 из 4')).toBeVisible();
-    await expect(page.getByText('Страница вакансий: Не разобрана')).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Компании' }).getByText('Не разобрана').first(),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Разобранные/ })).toContainText('21000');
     await expect(page.getByText('в конце Careers/Jobs')).toBeVisible();
     await expectNoSideScroll(page);
     if (testInfo.project.name === 'desktop-1440') await expectMenuAtHeader(page);
@@ -200,21 +220,126 @@ test.describe('B643-11 company coverage', () => {
     await page.screenshot({ path: testInfo.outputPath('coverage.png'), fullPage: true });
 
     await page
-      .locator('label', { hasText: /^Ссылка/ })
-      .locator('select')
-      .selectOption('state');
-    await page
-      .locator('label', { hasText: /^Тип ссылки/ })
-      .locator('select')
-      .selectOption('site');
-    await page
-      .locator('label', { hasText: /^Состояние/ })
+      .locator('label', { hasText: /^Сайт: статус/ })
       .locator('select')
       .selectOption('unparsed');
     await expect(page.getByText('Показаны все: 1 компания')).toBeVisible();
     await expect(page.getByText('Сбер', { exact: true })).toHaveCount(0);
-    expect(requests.some((search) => search.includes('linkState=site%3Aunparsed'))).toBe(true);
+    expect(requests.some((search) => search.includes('source=site%3Aunparsed'))).toBe(true);
     await expectNoSideScroll(page);
+  });
+
+  test('the company list and the clean-up block stay visible when the totals fail; views and sorting go through the summary', async ({
+    page,
+  }) => {
+    const requests = await stubCoverage(page);
+    await page.route('**/api/v1/admin/directory/coverage', (route) =>
+      route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'x' } } }),
+    );
+    await page.goto('/admin?tab=coverage', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Автоочистка названий и дубли')).toBeVisible();
+    await expect(page.getByText('Показано 3 из 4')).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Компании' }).getByText('Нет ссылки').first(),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: /^С проблемой/ }).click();
+    await expect.poll(() => requests.some((q) => q.includes('view=problem'))).toBe(true);
+    await expectNoSideScroll(page);
+    await page.getByRole('button', { name: /^Все компании/ }).click();
+
+    const head = page.getByRole('group', { name: 'Порядок списка' });
+    if (await head.isVisible()) {
+      await head.getByRole('button', { name: 'Сортировать: ATS' }).click();
+      await expect.poll(() => requests.some((q) => q.includes('sort=ats'))).toBe(true);
+    }
+  });
+
+  test('name clean-up: the report only reads, applying needs a tick, proposals are decided in a batch', async ({
+    page,
+  }) => {
+    await stubCoverage(page);
+    const writes: string[] = [];
+    await page.route('**/api/v1/admin/directory/cleanup/report*', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            items: [
+              {
+                companyKey: 'axioma',
+                before: '«Аксиома-Софт» Careers',
+                after: 'Аксиома-Софт',
+                kind: 'safe',
+                rules: ['careers_tail'],
+                alternatives: [],
+              },
+              {
+                companyKey: '12jlkfsk',
+                before: '12jlkfsk',
+                after: 'Orion Global Solutions',
+                kind: 'slug_agree',
+                rules: [],
+                alternatives: [],
+              },
+            ],
+            counts: { safe: 1, slug_agree: 1, slug_single: 0, slug_conflict: 0 },
+            nextKey: null,
+            scanned: 2,
+            written: false,
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/admin/directory/cleanup/apply-safe', (route) => {
+      writes.push('apply');
+      return route.fulfill({ json: { data: { applied: 2, failed: 0, nextKey: null } } });
+    });
+    await page.route('**/api/v1/admin/directory/cleanup/proposals/decide', (route) => {
+      writes.push('decide');
+      return route.fulfill({
+        json: { data: { results: [{ id: 1, outcome: 'accepted' }] } },
+      });
+    });
+    await page.route('**/api/v1/admin/directory/cleanup/proposals?*', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            items: [
+              {
+                id: 1,
+                kind: 'group',
+                companyKey: 'x5',
+                targetKey: '',
+                before: 'Пятерочка',
+                after: 'X5',
+                detail: { divisions: ['Пятерочка', 'Перекрёсток'] },
+              },
+            ],
+            total: 1,
+            counts: { rename: 0, merge: 0, group: 1 },
+          },
+        },
+      }),
+    );
+    await page.goto('/admin?tab=coverage', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Автоочистка названий и дубли')).toBeVisible();
+    await page.getByRole('button', { name: 'Показать, что изменится' }).click();
+    await expect(page.getByText('Аксиома-Софт', { exact: true })).toBeVisible();
+    await expect(page.getByText('Orion Global Solutions', { exact: true })).toBeVisible();
+    expect(writes).toEqual([]);
+
+    const applyButton = page.getByRole('button', { name: 'Применить безопасные' });
+    await expect(applyButton).toBeDisabled();
+    await page.getByLabel(/Я просмотрел отчёт/).check();
+    await applyButton.click();
+    await expect(page.getByText('Исправлено названий: 2.')).toBeVisible();
+    expect(writes).toEqual(['apply']);
+
+    await page.getByRole('button', { name: 'Показать список' }).click();
+    await page.getByLabel(/станет группой «X5»/).check();
+    await page.getByRole('button', { name: 'Принять выбранные' }).click();
+    await expect(page.getByText('Готово: 1.')).toBeVisible();
+    expect(writes).toEqual(['apply', 'decide']);
   });
 
   test('a 403 shows the no-access state', async ({ page }) => {

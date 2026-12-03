@@ -28,7 +28,7 @@ export function FootprintLoad({
       <div className="page pf" {...pageAttrs(node)}>
         <div className="col">
           <StatusLine state="err" text="Не удалось загрузить цифровой след."
-            action={<Button size="sm" icon="repeat" onClick={load.retry}>Повторить</Button>} />
+            action={<Button icon="repeat" onClick={load.retry}>Повторить</Button>} />
         </div>
       </div>
     );

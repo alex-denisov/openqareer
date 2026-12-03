@@ -67,7 +67,7 @@ test.describe('B442 tariffs screen (Desktop 1440 & Mobile 390)', () => {
     await expect(page.locator('#lvl-free')).toContainText('0 ₽');
     await expect(page.locator('#lvl-free')).toContainText('Ваш тариф');
 
-    await expect(page.locator('#lvl-go')).toContainText('Basic');
+    await expect(page.locator('#lvl-go')).toContainText('Standard');
     await expect(page.locator('#lvl-go')).toContainText('3 990 ₽');
 
     await expect(page.locator('#lvl-pro')).toContainText('Pro');

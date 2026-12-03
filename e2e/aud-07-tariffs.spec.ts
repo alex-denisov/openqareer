@@ -78,8 +78,8 @@ test('AUD-07: paid downgrade stops at the provider boundary without changing the
   await page.goto('/app', { waitUntil: 'domcontentloaded' });
   await openTariffs(page);
 
-  if (isMobile) await page.getByRole('button', { name: /^Basic\b/u }).click();
-  await page.getByRole('button', { name: 'Понизить до Basic', exact: true }).click();
+  if (isMobile) await page.getByRole('button', { name: /^Standard\b/u }).click();
+  await page.getByRole('button', { name: 'Понизить до Standard', exact: true }).click();
   const unavailable = page.getByTestId('tariff-plan-change-unavailable');
   await expect(unavailable).toContainText('Текущий тариф не изменён');
   await expect(unavailable).not.toContainText('пока недоступн');
@@ -159,7 +159,7 @@ test('AUD-07: every paid level opens its matching offer without starting payment
   await page.goto('/app', { waitUntil: 'domcontentloaded' });
   await openTariffs(page);
 
-  for (const plan of ['Basic', 'Pro', 'Max']) {
+  for (const plan of ['Standard', 'Pro', 'Max']) {
     if (isMobile) {
       await page
         .locator('.career-tariffs-mobile:visible')

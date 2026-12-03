@@ -3,8 +3,9 @@ import { MultiSourceVacancyEngine } from './multiSourceVacancyEngine';
 import { MemoryVacancyPoolStore } from './memoryVacancyPoolStore';
 import type { UnifiedVacancy, VacancySourceConfig } from '../domain/unifiedVacancy';
 
-const BASE = Date.parse('2026-11-03T10:00:00Z');
 const HOUR = 3_600_000;
+// Relative to now: a fixed date ages out of the intake freshness window (failed on main from 2026-12-03).
+const BASE = Date.now() - 24 * HOUR;
 
 const vacancy = (sourceId: string): UnifiedVacancy => ({
   id: 'v-1',

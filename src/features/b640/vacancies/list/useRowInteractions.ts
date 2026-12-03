@@ -14,6 +14,7 @@ import type { SkipReasonId } from '../../../../../shared/skipReasons';
 import type { HiddenRow } from '../b640Api';
 import { hideVacancy, unhideVacancy } from '../skipApi';
 import type { VacancyLinks } from '../vacancyLinks';
+import { useSavedToggle } from './useSavedToggle';
 import { useHideMany } from './useHideMany';
 import type { HideMany } from './useTriage';
 import type { MenuView, RowMenuActions } from './RowMenu';
@@ -113,11 +114,16 @@ function useHiding(refresh: () => void) {
   const onHidden = useCallback(
     (item: MatchedVacancyItem, reason: SkipReasonId) => {
       const id = item.cluster.id;
-      const row: HiddenRow = { ...item, hidden: { reasonId: reason, at: new Date().toISOString() } };
+      const row: HiddenRow = {
+        ...item,
+        hidden: { reasonId: reason, at: new Date().toISOString() },
+      };
       setHiddenRows((rows) => [row, ...rows.filter((entry) => entry.cluster.id !== id)]);
       refresh();
       const onUndo = () => {
-        unhide(id).catch((failure: unknown) => toast.show({ text: errorText(failure, 'Не удалось вернуть вакансию') }));
+        unhide(id).catch((failure: unknown) =>
+          toast.show({ text: errorText(failure, 'Не удалось вернуть вакансию') }),
+        );
       };
       toast.show({ text: 'Скрыто', undo: { label: 'Отменить', onUndo } });
     },
@@ -140,25 +146,20 @@ function useHiding(refresh: () => void) {
 /** Раскрытая строка, окно действий, скрытие с отменой, «Хочу», «Уже откликнулись», ☆. */
 export function useRowInteractions(links: VacancyLinks): RowInteractions {
   const { navigate } = useShell();
-  const toast = useToast();
   const records = useWantRecords();
   const [openId, setOpenId] = useState<string | null>(null);
   const [menu, setMenu] = useState<TableMenu | null>(null);
   const { hiddenRows, hiddenIds, unhide, hideMany, onHidden } = useHiding(links.refresh);
   const wantedKeys = useMemo(() => new Set(records.keys()), [records]);
 
-  const toggleOpen = useCallback((id: string) => setOpenId((current) => (current === id ? null : id)), []);
+  const toggleOpen = useCallback(
+    (id: string) => setOpenId((current) => (current === id ? null : id)),
+    [],
+  );
   const openMenu = useCallback((id: string, view: MenuView) => setMenu({ id, view }), []);
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  const toggleSaved = useCallback(
-    (item: MatchedVacancyItem) => {
-      links.toggleSaved(item.cluster).catch((reason: unknown) =>
-        toast.show({ text: errorText(reason, 'Не удалось изменить сохранённые. Попробуйте ещё раз.') }),
-      );
-    },
-    [links, toast],
-  );
+  const toggleSaved = useSavedToggle(links);
 
   const actionsFor = useCallback(
     (item: MatchedVacancyItem): RowMenuActions =>
@@ -173,5 +174,18 @@ export function useRowInteractions(links: VacancyLinks): RowInteractions {
     [links, navigate, records, onHidden, wantedKeys, closeMenu],
   );
 
-  return { openId, menu, hiddenIds, hiddenRows, unhide, hideMany, wantedKeys, toggleOpen, openMenu, closeMenu, toggleSaved, actionsFor };
+  return {
+    openId,
+    menu,
+    hiddenIds,
+    hiddenRows,
+    unhide,
+    hideMany,
+    wantedKeys,
+    toggleOpen,
+    openMenu,
+    closeMenu,
+    toggleSaved,
+    actionsFor,
+  };
 }

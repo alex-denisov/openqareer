@@ -757,8 +757,8 @@ export function titleForUpgradeFlow(state: UpgradeDialogState): string {
 
 function featureCopy(feature: 'resume' | 'interview' | 'applications'): string {
   const labels = {
-    resume: 'Резюме под вакансию: тариф Basic',
-    interview: 'Мок-интервью: тариф Basic',
+    resume: 'Резюме под вакансию: тариф Standard',
+    interview: 'Мок-интервью: тариф Standard',
     applications: 'Отправка откликов платформой: тариф Pro',
   };
   return labels[feature];

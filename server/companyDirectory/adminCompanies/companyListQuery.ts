@@ -1,16 +1,34 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { readInWorker } from '../../data/readInWorker';
 import { ADMIN_VACANCY_PAGE_BYTE_BUDGET } from '../../vacancies/adminVacancyPage';
-import { COMPANY_ADMIN_SUMMARY_TABLE } from './summarySchema';
+import {
+  LINK_STATE_CODES,
+  PROBLEM_STATES,
+  SOURCE_RANK_NONE,
+  SOURCE_TYPES,
+  stateRank,
+  worstState,
+  type LinkStateCode,
+  type SourceType,
+} from './linkState';
+import { ensureSummarySchema } from './summarySchema';
 
 /**
  * B817 stage 1: the filtered, sorted, cursor-paged company list. It reads only
  * `company_admin_summary` (in a worker thread), never the pool.
  */
-export const COMPANY_SORTS = ['vacancies', 'demand', 'checked'] as const;
+const SOURCE_SORTS = SOURCE_TYPES.flatMap((t) => [t, `${t}_desc`] as const);
+export const COMPANY_SORTS = ['vacancies', 'demand', 'checked', ...SOURCE_SORTS] as const;
 export type CompanySort = (typeof COMPANY_SORTS)[number];
 
+/** The three views of the list: everything, companies with at least one source, those whose source needs a human. */
+export const COMPANY_VIEWS = ['all', 'reviewed', 'problem'] as const;
+export type CompanyView = (typeof COMPANY_VIEWS)[number];
+
 export interface CompanyListFilters {
+  readonly view?: CompanyView;
+  /** `type:status` pairs (status: a link state, `none` or `problem`); all pairs must hold. */
+  readonly source?: readonly string[];
   readonly q?: string;
   readonly hasLink?: readonly string[];
   readonly noLink?: readonly string[];
@@ -22,6 +40,8 @@ export interface CompanyListFilters {
   readonly suspiciousName?: boolean;
   readonly possibleDuplicate?: boolean;
   readonly hasDemand?: boolean;
+  /** B817 stage 4: a link of the company waits for, is in, or has just had a review. */
+  readonly inReview?: boolean;
 }
 
 export interface CompanyListInput extends CompanyListFilters {
@@ -30,7 +50,15 @@ export interface CompanyListInput extends CompanyListFilters {
   readonly cursor?: string;
 }
 
+export interface SourceCell {
+  /** `null` = the company has no link of this type. */
+  readonly code: LinkStateCode | null;
+  /** `null` while the summary row of the older release has not been recomputed. */
+  readonly vacancies: number | null;
+}
+
 export interface CompanyListItem {
+  readonly sources: Readonly<Record<SourceType, SourceCell>>;
   readonly companyKey: string;
   readonly name: string;
   readonly aliases: readonly string[];
@@ -62,6 +90,7 @@ interface SummaryRecord {
   demand: number;
   link_types: string;
   link_states: string;
+  source_vacancies: string;
   worst_state: string | null;
   best_state: string | null;
   empty_fields: string;
@@ -72,7 +101,15 @@ interface SummaryRecord {
   sort_value: number;
 }
 
+const SOURCE_SORT_EXPR = Object.fromEntries(
+  SOURCE_TYPES.flatMap((t) => [
+    [t, { expr: `src_${t}`, desc: false }],
+    [`${t}_desc`, { expr: `src_${t}`, desc: true }],
+  ]),
+) as Readonly<Record<(typeof SOURCE_SORTS)[number], { expr: string; desc: boolean }>>;
+
 const SORT_EXPR: Readonly<Record<CompanySort, { expr: string; desc: boolean }>> = {
+  ...SOURCE_SORT_EXPR,
   vacancies: { expr: 'vacancies', desc: true },
   demand: { expr: 'demand', desc: true },
   // Longest unchecked first; never checked is the oldest.
@@ -126,6 +163,29 @@ function stateClauses(pairs: readonly string[]): { sql: string; params: SQLInput
   });
 }
 
+const SOURCE_COLUMN: Readonly<Record<SourceType, string>> = {
+  site: 'src_site',
+  ats: 'src_ats',
+  hh: 'src_hh',
+  linkedin: 'src_linkedin',
+};
+
+/** `ats:unreachable` → `src_ats = 3`; `site:none` → `src_site = 11`; `hh:problem` → `src_hh IN (…)`. */
+function sourceClauses(pairs: readonly string[]): { sql: string; params: SQLInputValue[] }[] {
+  return pairs.flatMap((pair) => {
+    const [type, status, ...rest] = pair.split(':');
+    const column = SOURCE_COLUMN[type as SourceType];
+    if (rest.length > 0 || !column || !status) return [];
+    if (status === 'none') return [{ sql: `${column} = ?`, params: [SOURCE_RANK_NONE] }];
+    if (status === 'problem') {
+      const ranks = PROBLEM_STATES.map(stateRank);
+      return [{ sql: `${column} IN (${ranks.map(() => '?').join(',')})`, params: ranks }];
+    }
+    if (!(LINK_STATE_CODES as readonly string[]).includes(status)) return [];
+    return [{ sql: `${column} = ?`, params: [stateRank(status as LinkStateCode)] }];
+  });
+}
+
 export function buildFilterWhere(f: CompanyListFilters): {
   clauses: string[];
   params: SQLInputValue[];
@@ -133,6 +193,9 @@ export function buildFilterWhere(f: CompanyListFilters): {
   const parts: { sql: string; params: SQLInputValue[] }[] = [];
   const q = f.q?.trim().toLowerCase();
   if (q) parts.push({ sql: "search_text LIKE ? ESCAPE '\\'", params: [`%${likeEscape(q)}%`] });
+  if (f.view === 'reviewed') parts.push({ sql: 'is_reviewed = 1', params: [] });
+  if (f.view === 'problem') parts.push({ sql: 'has_problem = 1', params: [] });
+  parts.push(...sourceClauses(f.source ?? []));
   parts.push(...listLike('link_types', f.hasLink ?? []));
   parts.push(...listLike('link_types', f.noLink ?? [], true));
   parts.push(...stateClauses(f.linkState ?? []));
@@ -142,13 +205,34 @@ export function buildFilterWhere(f: CompanyListFilters): {
   if (f.suspiciousName) parts.push({ sql: "suspicious <> ','", params: [] });
   if (f.possibleDuplicate) parts.push({ sql: 'is_duplicate = 1', params: [] });
   if (f.hasDemand) parts.push({ sql: 'demand > 0', params: [] });
+  if (f.inReview)
+    parts.push({
+      sql: "company_key IN (SELECT company_key FROM link_review_queue WHERE state IN ('queued','in_work','done'))",
+      params: [],
+    });
   return { clauses: parts.map((p) => p.sql), params: parts.flatMap((p) => p.params) };
 }
 
 const split = (value: string): string[] => value.split(',').filter(Boolean);
 
+function sourceCells(row: SummaryRecord): Readonly<Record<SourceType, SourceCell>> {
+  const states = split(row.link_states).map((pair) => pair.split(':') as [string, string]);
+  const counts = new Map(
+    split(row.source_vacancies).map((pair) => {
+      const [type, n] = pair.split(':');
+      return [type, Number(n)] as const;
+    }),
+  );
+  const cell = (type: SourceType): SourceCell => ({
+    code: worstState(states.filter(([t]) => t === type).map(([, s]) => s as LinkStateCode)),
+    vacancies: counts.get(type) ?? null,
+  });
+  return { site: cell('site'), ats: cell('ats'), hh: cell('hh'), linkedin: cell('linkedin') };
+}
+
 function toItem(row: SummaryRecord): CompanyListItem {
   return {
+    sources: sourceCells(row),
     companyKey: row.company_key,
     name: row.name,
     aliases: row.aliases ? row.aliases.split('|') : [],
@@ -183,10 +267,18 @@ function fitBudget(rows: readonly SummaryRecord[]): {
   return { items, last: rows[items.length - 1] };
 }
 
+export interface CompanyListFreshness {
+  readonly companies: number;
+  readonly computedAt: number | null;
+  readonly reviewed: number;
+  readonly problem: number;
+  readonly pending: number;
+}
+
 export class CompanyListQuery {
   constructor(private readonly database: DatabaseSync) {
     // Idempotent: a read-only worker connection must find the table even before the first summary pass.
-    database.exec(COMPANY_ADMIN_SUMMARY_TABLE);
+    ensureSummarySchema(database);
   }
 
   async list(input: CompanyListInput): Promise<CompanyListPage> {
@@ -228,12 +320,31 @@ export class CompanyListQuery {
     return rows[0]?.n ?? 0;
   }
 
-  /** Companies in the summary and the oldest recompute time, for the "обновлено" line. */
-  async freshness(): Promise<{ companies: number; computedAt: number | null }> {
-    const rows = await readInWorker<{ n: number; t: number | null }>(
+  /**
+   * Companies in the summary, the latest recompute time and the view counters, all from the
+   * summary itself. `pending` = rows of an older release not yet rewritten (their source
+   * columns are still empty, so filters by source cannot see them).
+   */
+  async freshness(): Promise<CompanyListFreshness> {
+    const rows = await readInWorker<{
+      n: number;
+      t: number | null;
+      reviewed: number | null;
+      problem: number | null;
+      pending: number | null;
+    }>(
       this.database,
-      'SELECT COUNT(*) AS n, MAX(computed_at) AS t FROM company_admin_summary',
+      `SELECT COUNT(*) AS n, MAX(computed_at) AS t, SUM(is_reviewed) AS reviewed,
+              SUM(has_problem) AS problem, SUM(source_vacancies = '') AS pending
+       FROM company_admin_summary`,
     );
-    return { companies: rows[0]?.n ?? 0, computedAt: rows[0]?.t ?? null };
+    const row = rows[0];
+    return {
+      companies: row?.n ?? 0,
+      computedAt: row?.t ?? null,
+      reviewed: row?.reviewed ?? 0,
+      problem: row?.problem ?? 0,
+      pending: row?.pending ?? 0,
+    };
   }
 }

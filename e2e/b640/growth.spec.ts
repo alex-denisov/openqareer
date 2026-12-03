@@ -63,7 +63,7 @@ test.describe('B670: «Карьера» при «Работаю» (S12)', () => 
       screen.getByRole('heading', { name: 'Повышение в компании «Вектор Банк»' }),
     ).toBeVisible();
     const phone = (page.viewportSize()?.width ?? 0) < 768;
-    await expect(screen).toHaveCSS('padding-top', phone ? '12px' : '16px');
+    await expect(screen).toHaveCSS('padding-top', phone ? '12px' : '32px');
     const steps = screen.locator('.steps > li');
     await expect(steps).toHaveCount(3);
     await expect(steps.nth(0).locator('.tag')).toHaveText('есть');
@@ -90,7 +90,10 @@ test.describe('B670: «Карьера» при «Работаю» (S12)', () => 
       growthAfter: READY,
     });
     const pick = node(page, 's12a');
-    await expect(pick).toHaveCSS('padding-top', '16px');
+    await expect(pick).toHaveCSS(
+      'padding-top',
+      (page.viewportSize()?.width ?? 0) < 768 ? '20px' : '32px',
+    );
     await expect(
       pick.getByRole('heading', { name: 'Что для вас дальше в компании «Вектор Банк»?' }),
     ).toBeVisible();
@@ -107,7 +110,7 @@ test.describe('B670: «Карьера» при «Работаю» (S12)', () => 
     page,
   }) => {
     await openCareer(page, '/app/career/growth', WORKING);
-    const actions = node(page, 's12').locator('section.lead .actions');
+    const actions = node(page, 's12').locator('.cr-next .cr-form-act');
     await expect(actions.locator('.btn')).toHaveText(['Подготовить разговор о повышении']);
     await expect(node(page, 's12').getByRole('button', { name: 'Сменить цель' })).toHaveCount(0);
   });
