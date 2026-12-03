@@ -66,12 +66,12 @@ describe('a fit whose model request did not change is re-evaluated in code (01.1
     expect(runtime.fit.answeredBy(resolvedOf(runtime, changed))).toBe('stored answer');
   });
 
-  it('a new fact changes the request, so the model is asked again', async () => {
+  it('an edited fact the answer cites changes the request, so the model is asked again (a new unrelated fact: see vacancyFitIncrementalRecompute)', async () => {
     const runtime = setup(); const { client, fitCalls } = countingClient();
     const first = input();
     runtime.enqueue(first);
     await runtime.runNext(client);
-    const facts = [...first.facts, { ...first.facts[0], id: 'fact-2', statement: 'Wrote SQL queries' }];
+    const facts = [{ ...first.facts[0]!, statement: 'Built TypeScript services and Go tools' }];
     runtime.enqueue(input({ facts }));
     await runtime.runNext(client);
     expect(fitCalls()).toBe(2);
