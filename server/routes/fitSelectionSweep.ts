@@ -12,8 +12,11 @@ const SWEEP_WINDOW_MS = 10 * 60_000;
  * relevance first, until every row with text has a percent. Rows still counting keep the
  * selection's relevance order (shared compareFitPercent leaves their order to the caller).
  */
-/** B580: Free counts the 300 most relevant rows; the rest are counted when a card is opened. */
-export const FREE_SELECTION_FIT_LIMIT = 300;
+/**
+ * Лестница 03.12: на Free автоматического подсчёта нет — процент считается вручную при открытии
+ * карточки (не больше TARIFF_LADDER.manualFitPerMonth в месяц). Список по роли остаётся бесплатным.
+ */
+export const FREE_SELECTION_FIT_LIMIT = 0;
 
 export function selectionFitLimit(plan: 'free' | 'basic' | 'pro' | 'max'): number {
   return plan === 'free' ? FREE_SELECTION_FIT_LIMIT : Number.POSITIVE_INFINITY;

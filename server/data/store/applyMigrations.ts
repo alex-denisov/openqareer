@@ -45,6 +45,7 @@ import { MIGRATION_COACH_CALL_METRICS } from '../coachCallMetricsSchema';
 import { MIGRATION_BILLING } from '../../billing/billingSchema';
 import { MIGRATION_PRO_TRIAL } from '../../billing/proTrialSchema';
 import { MIGRATION_TARIFF_QUOTAS } from '../../billing/tariffQuotaSchema';
+import { MIGRATION_TARIFF_LADDER } from '../../billing/tariffLadderSchema';
 import { MIGRATION_41 as MIGRATION_EXECUTIVE_REQUEST } from '../executiveRequestSchema';
 import { MIGRATION_47 as MIGRATION_ROLE_SKILL_ASSESSMENT } from '../roleSkillAssessmentSchema';
 import { MIGRATION_48 as MIGRATION_STAR_STORIES } from '../starStoriesSchema';
@@ -118,6 +119,8 @@ export const MIGRATIONS = [
   MIGRATION_INTERVIEW_DESIGN_TASK,
   // B-H0: только новая таблица журнала состава входа консультанта.
   MIGRATION_COACH_CALL_METRICS,
+  // Лестница тарифов 03.12: только новые таблицы счётчиков и смены роли.
+  MIGRATION_TARIFF_LADDER,
 ] as const;
 
 export function applyMigrations(

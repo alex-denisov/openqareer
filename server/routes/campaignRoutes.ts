@@ -11,6 +11,7 @@ import {
   withDeps,
 } from './helpers';
 import { rebuildCampaignRoles } from '../vacancies/rebuildCampaignRoles';
+import { checkCampaignRoles, sendCampaignRoleRefusal } from './campaignRoleGuard';
 import { handleChangeCareerRole } from './careerRoleChangeRoute';
 
 type Handler = (
@@ -81,6 +82,12 @@ const handleSaveCampaign: Handler = async (deps, request, reply) => {
   }
   const previousRevision = stored.campaign?.revision ?? 0;
   const roles = body.roles.map((role) => (typeof role === 'string' ? role : role.title));
+  const now = new Date().toISOString();
+  const guard = checkCampaignRoles(deps, candidate.id, roles, now);
+  if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
+  const noteRoleChange = guard.changed
+    ? () => deps.billingRepository?.noteRoleChange(candidate.id, now)
+    : undefined;
   candidateStore.saveCandidateWorkspace(candidate.id, {
     ...stored,
     campaign: {
@@ -100,6 +107,7 @@ const handleSaveCampaign: Handler = async (deps, request, reply) => {
       ...(stored.campaign?.dismissed?.length ? { dismissed: stored.campaign.dismissed } : {}),
     },
   });
+  noteRoleChange?.();
   deps.matchedPoolPrecompute?.prioritizeCampaign(candidate.id);
   return {
     data: campaignMeta(readCampaign(candidateStore, candidate.id)),

@@ -1,4 +1,5 @@
 import { leanFitView } from '../vacancies/leanMatchedPage';
+import { admitBackgroundFit } from './fitCalculationGate';
 import { isCountedLine } from '../../shared/vacancyWorkTerm';
 import { VACANCY_FIT_ALGORITHM_VERSION } from '../../shared/vacancyFit';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
@@ -715,6 +716,7 @@ export async function requestFitForVacancyIds(
       // 01.11: `refreshing` shows the old version's percent; the sweep queues the current one too.
       const state = runtime.view(input).state;
       if (!['not_requested', 'failed', 'refreshing'].includes(state)) return;
+      if (!admitBackgroundFit(deps, candidateId, input)) return;
       // Only the background precompute passes a slot: a counted row keeps its old percent past the day's ceiling.
       // 04.11: a row with its job held spent a slot on every sweep and queued nothing.
       if (
@@ -754,7 +756,14 @@ export async function requestFitForShownPage(
     vacanciesAwaitingFit(items),
     (id) => {
       const target = readVacancyFitTarget(deps, id);
-      if (target) runtime.enqueue(context(target, []));
+      if (!target) return;
+      const input = context(target, []);
+      if (
+        runtime.view(input).state === 'not_requested' &&
+        !admitBackgroundFit(deps, candidateId, input)
+      )
+        return;
+      runtime.enqueue(input);
     },
     slicing,
   );
