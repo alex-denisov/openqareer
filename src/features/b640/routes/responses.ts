@@ -137,8 +137,6 @@ export const RESPONSES_ROWS: readonly NodeRow[] = [
 /** Вкладки раздела над страницей. */
 export const RESPONSES_TABS: B640TabSet = {
   label: 'Разделы откликов',
-  // На 390 экраны «Интервью» и «Офферов» возвращают к списку, как до v2.
-  mobileHub: 'o01',
   tabs: [
     { label: 'Отклики', code: 'o01' },
     // «next» — ближайшее интервью: раздел сам находит отклик.
