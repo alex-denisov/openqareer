@@ -7,11 +7,11 @@ import {
   RateLimitError,
 } from 'openai/error';
 import {
-  COACH_TURN_JSON_SCHEMA,
   coachProviderTurnResultSchema as coachTurnResultSchema,
   type CoachTurnInput,
 } from '../domain/coach';
 import { serializeCoachInput } from '../domain/coachInputSerialization';
+import { coachOutputSchemaFor } from '../domain/coachReplySchema';
 import { careerInstructionsForRole } from '../prompts/careerRolePrompts';
 import {
   CoachProviderError,
@@ -74,11 +74,14 @@ export class OpenAICoachProvider implements CoachProvider {
     options?: CoachTurnOptions,
   ): Promise<CoachProviderResult> {
     try {
+      const outputSchema = coachOutputSchemaFor(input, options);
       const request: OpenAI.Responses.ResponseCreateParamsNonStreaming = {
         model: this.model,
         store: false,
         instructions: careerInstructionsForRole(input.activeRole, input.internalPurpose),
-        input: serializeCoachInput(input, { outputContract: !this.schemaOnce }),
+        input: serializeCoachInput(input, {
+          outputContract: this.schemaOnce ? false : outputSchema.schema,
+        }),
         reasoning: {
           effort: reasoningEffortForRole(input.activeRole),
           context: 'all_turns',
@@ -88,9 +91,9 @@ export class OpenAICoachProvider implements CoachProvider {
         text: {
           format: {
             type: 'json_schema',
-            name: 'career_coach_turn',
+            name: outputSchema.name,
             strict: true,
-            schema: COACH_TURN_JSON_SCHEMA,
+            schema: outputSchema.schema,
           },
         },
       };
@@ -136,7 +139,7 @@ export class OpenAICoachProvider implements CoachProvider {
         provider: 'openai',
         model: response.model,
         responseId: response.id,
-        requestShape: { contractInInput: !this.schemaOnce, schemaName: 'career_coach_turn' },
+        requestShape: { contractInInput: !this.schemaOnce, schemaName: outputSchema.name },
         usage: {
           inputTokens: response.usage?.input_tokens ?? 0,
           outputTokens: response.usage?.output_tokens ?? 0,
