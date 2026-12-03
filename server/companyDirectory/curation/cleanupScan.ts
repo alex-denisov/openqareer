@@ -1,10 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { CompanyCuration } from './companyCuration';
 import type { Actor } from './companyFields';
+import { duplicateKeyOf } from '../adminCompanies/nameFlags';
 import {
+  heldClean,
+  isAllLowercase,
+  isShortResult,
   looksLikeSlug,
   nameFromVotes,
   safeClean,
+  titleCase,
   type CleanupRule,
   type NameVote,
 } from './nameCleanup';
@@ -16,7 +21,16 @@ import { ownSources } from './renameApply';
  */
 export const AUTO_ACTOR: Actor = { id: 'auto-cleanup', name: 'автоочистка' };
 
-export type ReportKind = 'safe' | 'slug_agree' | 'slug_single' | 'slug_conflict';
+export type ReportKind =
+  | 'safe'
+  | 'slug_agree'
+  | 'slug_single'
+  | 'slug_conflict'
+  /** Only offered, never applied by itself: */
+  | 'slug_cased'
+  | 'held'
+  | 'short'
+  | 'collision';
 export const SAFE_KINDS: readonly ReportKind[] = ['safe', 'slug_agree'];
 
 export interface ReportItem {
@@ -26,6 +40,8 @@ export interface ReportItem {
   readonly kind: ReportKind;
   readonly rules: readonly CleanupRule[];
   readonly alternatives: readonly string[];
+  /** Why it is only a proposal: `lowercase`, `tail`, `quotes`, `short`, `same_name`. */
+  readonly note?: string;
 }
 
 export interface ScanPage {
@@ -76,29 +92,72 @@ export function vacancyNameVotes(db: DatabaseSync, companyKey: string): NameVote
     .map((r) => ({ name: r.name, count: r.count }));
 }
 
-function classify(db: DatabaseSync, row: DirectoryRow): ReportItem | null {
-  const clean = safeClean(row.company_name);
-  if (clean)
-    return {
-      companyKey: row.company_key,
-      before: row.company_name,
-      after: clean.after,
-      kind: 'safe',
-      rules: clean.rules,
-      alternatives: [],
-    };
-  if (!looksLikeSlug(row.company_name, row.company_key)) return null;
-  const outcome = nameFromVotes(vacancyNameVotes(db, row.company_key), row.company_key);
-  if (outcome.kind === 'none') return null;
+function sameNameElsewhere(db: DatabaseSync, key: string, after: string): boolean {
+  if (!tableExists(db, 'company_admin_summary')) return false;
+  const nameKey = duplicateKeyOf(after);
+  if (nameKey === '') return false;
+  return Boolean(
+    db
+      .prepare(
+        'SELECT 1 AS hit FROM company_admin_summary WHERE name_key = ? AND company_key <> ? LIMIT 1',
+      )
+      .get(nameKey, key),
+  );
+}
+
+/** A cleaned result that is very short, a marker word or another company's name is offered, not applied. */
+function cleanedItem(
+  db: DatabaseSync,
+  row: DirectoryRow,
+  after: string,
+  rules: readonly CleanupRule[],
+): ReportItem {
   const base = {
     companyKey: row.company_key,
     before: row.company_name,
-    after: outcome.name,
-    rules: [] as CleanupRule[],
+    after,
+    rules,
+    alternatives: [],
   };
-  if (outcome.kind === 'agree') return { ...base, kind: 'slug_agree', alternatives: [] };
+  if (isShortResult(after)) return { ...base, kind: 'short', note: 'short' };
+  if (sameNameElsewhere(db, row.company_key, after))
+    return { ...base, kind: 'collision', note: 'same_name' };
+  return { ...base, kind: 'safe' };
+}
+
+function slugItem(db: DatabaseSync, row: DirectoryRow): ReportItem | null {
+  const outcome = nameFromVotes(vacancyNameVotes(db, row.company_key), row.company_key);
+  if (outcome.kind === 'none') return null;
+  // The pool may carry «orion global solutions»: offer the capitalised name, say so, never apply it.
+  const lower = isAllLowercase(outcome.name);
+  const base = {
+    companyKey: row.company_key,
+    before: row.company_name,
+    after: lower ? titleCase(outcome.name) : outcome.name,
+    rules: [] as CleanupRule[],
+    ...(lower ? { note: 'lowercase' } : {}),
+  };
+  if (outcome.kind === 'agree')
+    return { ...base, kind: lower ? 'slug_cased' : 'slug_agree', alternatives: [] };
   if (outcome.kind === 'single') return { ...base, kind: 'slug_single', alternatives: [] };
   return { ...base, kind: 'slug_conflict', alternatives: outcome.alternatives };
+}
+
+function classify(db: DatabaseSync, row: DirectoryRow): ReportItem | null {
+  const clean = safeClean(row.company_name);
+  if (clean) return cleanedItem(db, row, clean.after, clean.rules);
+  const held = heldClean(row.company_name);
+  if (held)
+    return {
+      companyKey: row.company_key,
+      before: row.company_name,
+      after: held.after,
+      kind: 'held',
+      rules: [],
+      alternatives: [],
+      note: held.reason,
+    };
+  return looksLikeSlug(row.company_name, row.company_key) ? slugItem(db, row) : null;
 }
 
 /**
@@ -175,6 +234,10 @@ export function countByKind(items: readonly ReportItem[]): Record<ReportKind, nu
     slug_agree: 0,
     slug_single: 0,
     slug_conflict: 0,
+    slug_cased: 0,
+    held: 0,
+    short: 0,
+    collision: 0,
   };
   for (const item of items) counts[item.kind] += 1;
   return counts;
