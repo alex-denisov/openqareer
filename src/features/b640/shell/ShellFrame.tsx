@@ -172,6 +172,12 @@ function hintOf(code: string | undefined) {
   return section ? <SectionHint section={section} /> : null;
 }
 
+/** Заголовок шапки: панель консультанта, заголовок экрана, витрина или заголовок узла. */
+function titleOf(consultant: boolean, own: string | undefined, isKit: boolean, node?: string) {
+  if (consultant) return 'ИИ-консультант';
+  return own ?? (isKit ? 'Общие компоненты' : (node ?? 'Кабинет'));
+}
+
 /** Большой заголовок «Сегодня» на 390: визуальная копия заголовка шапки. */
 function LargeTitle({ text }: { readonly text: string }) {
   return (
@@ -191,7 +197,7 @@ export function ShellFrame() {
   const tabs = match ? tabsOf(match) : null;
   const { back, mode } = mobileBarOf(match, trail);
   const scrolled = useScrolled();
-  const title = chrome.title ?? (isKit ? 'Общие компоненты' : (node?.title ?? 'Кабинет'));
+  const title = titleOf(panel?.kind === 'consultant', chrome.title, isKit, node?.title);
   const bellCount = chrome.bellCount ?? counted.count;
   const active = navOfTrail(journey?.trail) ?? node?.nav ?? null;
   const contextHead = chrome.hasContextHead || CONTEXT_NODES.has(node?.code ?? '');

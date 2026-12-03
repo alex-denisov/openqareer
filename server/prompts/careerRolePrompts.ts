@@ -1,4 +1,5 @@
 import type { CareerRole } from '../domain/coach';
+import { coachReplySchemaEnabled } from '../domain/coachReplySchema';
 import { CAREER_SUPER_PROMPT } from './careerSuperPrompt';
 
 export const CAREER_ROLE_PROMPT_REVISIONS: Record<CareerRole, string> = {
@@ -170,6 +171,27 @@ const STRUCTURED_STAGE_PROMPT = `
   nextSection = null.
 `.trim();
 
+const TRACK_FIELDS_RULE =
+  '- Верни careerTrack = null и actionProposals = []; итоговый трек оркестратор\n  берёт только из валидированного вклада стратега.';
+/** Только при `OPENQAREER_COACH_REPLY_SCHEMA=on`: в короткой схеме этих полей нет (B-H2). */
+const TRACK_FIELDS_RULE_SHORT_SCHEMA =
+  '- Поля careerTrack и actionProposals, если они есть в схеме ответа, верни как\n  null и []; если их в схеме нет, не добавляй. Итоговый трек оркестратор берёт\n  только из валидированного вклада стратега.';
+const CONSULTANT_REVISION_SHORT_SCHEMA = 'career-consultant-v1.10-2026-12-03';
+
+/** Ревизия промпта роли; с флагом короткой схемы у консультанта своя, без флага — прежняя. */
+export function careerPromptRevision(role: CareerRole): string {
+  return role === 'career_consultant' && coachReplySchemaEnabled()
+    ? CONSULTANT_REVISION_SHORT_SCHEMA
+    : CAREER_ROLE_PROMPT_REVISIONS[role];
+}
+
+function rolePrompt(role: CareerRole): string {
+  const text = CAREER_ROLE_PROMPTS[role];
+  return role === 'career_consultant' && coachReplySchemaEnabled()
+    ? text.replace(TRACK_FIELDS_RULE, TRACK_FIELDS_RULE_SHORT_SCHEMA)
+    : text;
+}
+
 export function careerInstructionsForRole(
   role: CareerRole = 'career_consultant',
   internalPurpose?: 'consultant-summary' | 'structured-stage' | 'dialog-summary',
@@ -183,10 +205,10 @@ export function careerInstructionsForRole(
   if (internalPurpose === 'structured-stage') {
     return [
       CAREER_SUPER_PROMPT,
-      CAREER_ROLE_PROMPTS[role],
+      rolePrompt(role),
       EXECUTION_BOUNDARY,
       STRUCTURED_STAGE_PROMPT,
     ].join('\n\n');
   }
-  return [CAREER_SUPER_PROMPT, CAREER_ROLE_PROMPTS[role], SELECTION_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
+  return [CAREER_SUPER_PROMPT, rolePrompt(role), SELECTION_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
 }

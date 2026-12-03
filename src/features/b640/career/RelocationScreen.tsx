@@ -127,6 +127,7 @@ function Head(props: {
 }) {
   return (
     <>
+      <p className="cr-kicker">Условия поиска</p>
       <div className="lead-head">
         <h2 className="lead-title is-long" id="rl-title">
           {props.title}

@@ -1,15 +1,16 @@
 import {
-  COACH_TURN_JSON_SCHEMA,
   coachProviderTurnResultSchema as coachTurnResultSchema,
   type CoachTurnInput,
 } from '../domain/coach';
 import { serializeCoachInput } from '../domain/coachInputSerialization';
+import { coachOutputSchemaFor } from '../domain/coachReplySchema';
 import { careerInstructionsForRole } from '../prompts/careerRolePrompts';
 import { geminiResponseSchema } from './geminiSchema';
 import {
   CoachProviderError,
   type CoachProvider,
   type CoachProviderResult,
+  type CoachTurnOptions,
 } from './coachProvider';
 import { outputBudgetForRole } from './openAICoachProvider';
 import { PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
@@ -31,6 +32,8 @@ interface NativeCoachProviderOptions {
    * Не задан — поле не отправляется вовсе: модели до 3.x его отвергают.
    */
   thinkingLevel?: 'low' | 'high';
+  /** B-H1: схема Gemini идёт только как `responseJsonSchema`, во входе её нет. */
+  schemaOnce?: boolean;
 }
 
 interface NativeResponse {
@@ -65,6 +68,29 @@ export function geminiOutputBudget(
   return answer;
 }
 
+/** B-H1: схему Gemini получает как `responseJsonSchema`, повтор текстом во входе не нужен. */
+const geminiMessages = (
+  input: CoachTurnInput,
+  options: CoachTurnOptions | undefined,
+  schemaOnce: boolean | undefined,
+) => ({
+  systemInstruction: {
+    parts: [{ text: careerInstructionsForRole(input.activeRole, input.internalPurpose) }],
+  },
+  contents: [
+    {
+      role: 'user',
+      parts: [
+        {
+          text: serializeCoachInput(input, {
+            outputContract: schemaOnce ? false : coachOutputSchemaFor(input, options).schema,
+          }),
+        },
+      ],
+    },
+  ],
+});
+
 export class NativeCoachProvider implements CoachProvider {
   private readonly options: NativeCoachProviderOptions;
   private readonly fetchImpl: typeof fetch;
@@ -77,9 +103,10 @@ export class NativeCoachProvider implements CoachProvider {
   async createTurn(
     input: CoachTurnInput,
     idempotencyKey: string,
+    options?: CoachTurnOptions,
   ): Promise<CoachProviderResult> {
     try {
-      const response = await this.request(input, idempotencyKey);
+      const response = await this.request(input, idempotencyKey, options);
       let parsed: unknown;
       try {
         parsed = JSON.parse(response.text);
@@ -93,6 +120,14 @@ export class NativeCoachProvider implements CoachProvider {
         provider: this.options.provider,
         model: response.model,
         responseId: response.responseId,
+        ...(this.options.provider === 'gemini'
+          ? {
+              requestShape: {
+                contractInInput: !this.options.schemaOnce,
+                schemaName: coachOutputSchemaFor(input, options).name,
+              },
+            }
+          : {}),
         usage: {
           inputTokens: response.inputTokens,
           outputTokens: response.outputTokens,
@@ -111,13 +146,14 @@ export class NativeCoachProvider implements CoachProvider {
   private async request(
     input: CoachTurnInput,
     idempotencyKey: string,
+    options?: CoachTurnOptions,
   ): Promise<NativeResponse> {
     const { provider } = this.options;
     if (provider === 'anthropic') {
       return this.requestAnthropic(input, idempotencyKey);
     }
     if (provider === 'gemini') {
-      return this.requestGemini(input, idempotencyKey);
+      return this.requestGemini(input, idempotencyKey, options);
     }
     if (provider === 'cohere') {
       return this.requestCohere(input, idempotencyKey);
@@ -152,7 +188,11 @@ export class NativeCoachProvider implements CoachProvider {
     const inputTokens = body.usage?.input_tokens ?? 0;
     const outputTokens = body.usage?.output_tokens ?? 0;
     return {
-      text: body.content?.map((item) => item.text ?? '').join('').trim() ?? '',
+      text:
+        body.content
+          ?.map((item) => item.text ?? '')
+          .join('')
+          .trim() ?? '',
       model: body.model ?? this.options.model,
       responseId: body.id ?? idempotencyKey,
       inputTokens,
@@ -172,21 +212,19 @@ export class NativeCoachProvider implements CoachProvider {
   private async requestGemini(
     input: CoachTurnInput,
     idempotencyKey: string,
+    options?: CoachTurnOptions,
   ): Promise<NativeResponse> {
     const payload = await this.postJson(
       `${trimSlash(this.options.baseUrl)}/models/${encodeURIComponent(this.options.model)}:generateContent`,
       this.geminiHeaders(idempotencyKey),
       {
-        systemInstruction: { parts: [{ text: careerInstructionsForRole(input.activeRole, input.internalPurpose) }] },
-        contents: [
-          { role: 'user', parts: [{ text: serializeCoachInput(input) }] },
-        ],
+        ...geminiMessages(input, options, this.options.schemaOnce),
         generationConfig: {
           maxOutputTokens: geminiOutputBudget(this.options.thinkingLevel, input.activeRole),
           responseMimeType: 'application/json',
           // Gemini отвергает ограничения длины и размера (B183): контракт
           // едет без них, а годность ответа всё равно решает zod.
-          responseJsonSchema: geminiResponseSchema(COACH_TURN_JSON_SCHEMA),
+          responseJsonSchema: geminiResponseSchema(coachOutputSchemaFor(input, options).schema),
           ...(this.options.thinkingLevel
             ? { thinkingConfig: { thinkingLevel: this.options.thinkingLevel } }
             : {}),
@@ -217,8 +255,7 @@ export class NativeCoachProvider implements CoachProvider {
       responseId: body.responseId ?? idempotencyKey,
       inputTokens,
       outputTokens,
-      totalTokens:
-        body.usageMetadata?.totalTokenCount ?? inputTokens + outputTokens,
+      totalTokens: body.usageMetadata?.totalTokenCount ?? inputTokens + outputTokens,
     };
   }
 
@@ -235,7 +272,10 @@ export class NativeCoachProvider implements CoachProvider {
       {
         model: this.options.model,
         messages: [
-          { role: 'system', content: careerInstructionsForRole(input.activeRole, input.internalPurpose) },
+          {
+            role: 'system',
+            content: careerInstructionsForRole(input.activeRole, input.internalPurpose),
+          },
           { role: 'user', content: serializeCoachInput(input) },
         ],
         max_tokens: outputBudgetForRole(input.activeRole),
@@ -284,7 +324,10 @@ export class NativeCoachProvider implements CoachProvider {
           maxTokens: String(outputBudgetForRole(input.activeRole)),
         },
         messages: [
-          { role: 'system', text: careerInstructionsForRole(input.activeRole, input.internalPurpose) },
+          {
+            role: 'system',
+            text: careerInstructionsForRole(input.activeRole, input.internalPurpose),
+          },
           { role: 'user', text: serializeCoachInput(input) },
         ],
       },

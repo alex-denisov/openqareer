@@ -90,7 +90,7 @@ export class ResilientCoachProvider implements CoachProvider {
         return this.settle(trace, turnDeadlineError(), held);
       executed += 1;
       const startedAt = this.now();
-      const stream = new StageStream(options.onMessageText);
+      const stream = new StageStream(options.onMessageText, options.split);
 
       try {
         const work = route.provider.createTurn(input, idempotencyKey, stream.options());
@@ -169,11 +169,17 @@ class StageStream {
   private open = true;
   private emitted = false;
 
-  constructor(private readonly sink: ((text: string) => void) | undefined) {}
+  constructor(
+    private readonly sink: ((text: string) => void) | undefined,
+    private readonly split?: CoachTurnOptions['split'],
+  ) {}
 
+  /** Ступень знает, ответ это или разбор: от этого зависит схема ответа (B-H2). */
   options(): CoachTurnOptions | undefined {
-    if (!this.sink) return undefined;
+    const split = this.split ? { split: this.split } : {};
+    if (!this.sink) return this.split ? split : undefined;
     return {
+      ...split,
       onMessageText: (text) => {
         if (!this.open) return;
         this.emitted = this.emitted || text.length > 0;
