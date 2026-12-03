@@ -1,0 +1,100 @@
+/* B828 (К6): «Цели и показатели» (d02) по v2. На 1440: шапка-карточка на всю ширину, ниже карточка
+   целей 610 px и справа карточка встречи 320 px. Обёртки `.gl-top` и `.gl-body` на телефоне и без
+   сетки не имеют своего блока (`display: contents`), порядок и отступы 390 прежние. */
+@layer b640.sections {
+  .b640 .gl-top,
+  .b640 .gl-body {
+    display: contents;
+  }
+  .b640 .gl-top > .lead-sub {
+    margin-block-start: calc(-1 * var(--career-space-3));
+  }
+  @media (min-width: 768px) {
+    .b640 .gl-add-m {
+      display: none;
+    }
+    .b640 .gl-add-d {
+      display: contents;
+    }
+    .b640 .gl-top,
+    .b640 .gl-body {
+      display: grid;
+      box-sizing: border-box;
+      gap: var(--career-space-4);
+      min-inline-size: 0;
+      padding: var(--career-space-6);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+      align-content: start;
+    }
+    .b640 .gl-top {
+      gap: var(--career-space-3);
+    }
+    .b640 .gl-top > .lead-sub {
+      margin: 0;
+    }
+    .b640 .gl-top .lead-title {
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+    }
+    .b640 .gl-top > .lead-head {
+      flex-wrap: nowrap;
+      justify-content: space-between;
+    }
+    /* Чипы горизонта: пилюли, выбранный — с зелёной рамкой и подложкой. */
+    .b640 .gl-body > .dn-seg {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--career-space-2);
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .b640 .gl-body > .dn-seg .seg-i {
+      min-block-size: var(--career-target-min);
+      padding-inline: var(--career-space-4);
+      border: var(--career-border-width) solid var(--career-line-strong);
+      border-radius: var(--career-radius-pill);
+      background: var(--career-bg-elevated);
+      font-weight: 600;
+    }
+    .b640 .gl-body > .dn-seg .seg-i[aria-pressed='true'] {
+      border-color: var(--career-accent);
+      background: color-mix(in srgb, var(--career-accent) 12%, var(--career-bg-elevated));
+    }
+    .b640 .gl-page > .col:last-child > .mod {
+      box-sizing: border-box;
+      padding: var(--career-space-5);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+    }
+    .b640 .gl-page > .col:last-child .mod-title {
+      font-size: var(--career-text-md);
+      font-weight: 700;
+    }
+  }
+  @container main (min-width: 1040px) {
+    .b640 .page.gl-page {
+      grid-template-columns: minmax(0, 38.125rem) 20rem;
+      column-gap: var(--career-space-6);
+      row-gap: var(--career-space-6);
+    }
+    .b640 .page.gl-page > .col,
+    .b640 .gl-lead {
+      display: contents;
+    }
+    .b640 .gl-top {
+      grid-column: 1 / -1;
+    }
+    .b640 .gl-body,
+    .b640 .gl-page > .col:first-child > .mod {
+      grid-column: 1;
+    }
+    .b640 .gl-page > .col:last-child > .mod {
+      grid-column: 2;
+      grid-row: 2;
+    }
+  }
+}

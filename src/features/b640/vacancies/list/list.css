@@ -102,6 +102,25 @@
       }
     }
   }
+  /* g14: «Все фильтры» и чипы выбранного в одну строку, чип с зелёной подложкой и границей. */
+  .b640 .vt-filters.is-wide {
+    flex-wrap: wrap;
+    gap: var(--career-space-2);
+  }
+  .b640 .vt-filters.is-wide .vt-allf {
+    border-radius: var(--career-radius-pill);
+  }
+  .b640 .vt-filters.is-wide > .vt-chips {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .b640 .vt-filters.is-wide .vt-chip {
+    border: var(--career-border-width) solid var(--career-accent);
+    background: var(--career-accent-soft);
+    font-size: var(--career-text-sm);
+    font-weight: 600;
+  }
   /* v2 (g14, 1440): «Совпадение» 116 px, «Дата» 64 px, подписи ячеек 14 px. Узкую область
      (панель консультанта) не трогаем: там действуют правила выше. */
   @media (min-width: 768px) {
