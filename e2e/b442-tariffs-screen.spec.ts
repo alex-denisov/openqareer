@@ -9,7 +9,7 @@ import type { TariffSubscriptionInfo } from '../src/features/tariffs/tariffsData
 const sampleSubscription: TariffSubscriptionInfo = {
   activeUntil: '08.11',
   autoRenew: true,
-  amount: '9 900 ₽',
+  amount: '2 400 ₽',
   nextChargeDate: '08.11',
   paymentMethod: 'Карта РФ или СБП',
   todayUsage: { used: 27, total: 35 },
@@ -68,13 +68,13 @@ test.describe('B442 tariffs screen (Desktop 1440 & Mobile 390)', () => {
     await expect(page.locator('#lvl-free')).toContainText('Ваш тариф');
 
     await expect(page.locator('#lvl-go')).toContainText('Standard');
-    await expect(page.locator('#lvl-go')).toContainText('3 990 ₽');
+    await expect(page.locator('#lvl-go')).toContainText('990 ₽');
 
     await expect(page.locator('#lvl-pro')).toContainText('Pro');
-    await expect(page.locator('#lvl-pro')).toContainText('9 900 ₽');
+    await expect(page.locator('#lvl-pro')).toContainText('2 400 ₽');
 
     await expect(page.locator('#lvl-max')).toContainText('Max');
-    await expect(page.locator('#lvl-max')).toContainText('39 900 ₽');
+    await expect(page.locator('#lvl-max')).toContainText('5 900 ₽');
 
     await expect(page.locator('#lvl-exec')).toContainText('Executive');
     await expect(page.locator('#lvl-exec')).toContainText('150–300 тыс. ₽');

@@ -95,7 +95,7 @@ test.describe('B661: «Аккаунт» и «Тарифы» нового каб�
     );
     expect(calls.deletions).toBe(1);
     await expect(screen).toContainText('Вход закрыт. Вернуть: privacy@openqareer.com');
-    await expect(screen.getByRole('button', { name: 'Выйти' })).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Выйти', exact: true })).toBeVisible();
     await expectGates(page);
   });
 
@@ -314,7 +314,7 @@ test.describe('B661: «Аккаунт» и «Тарифы» нового каб�
     await expect(page).toHaveURL(/\/app\/account\/billing\?pay=basic$/u);
     const pay = page.locator('[data-b640-view="checkout"]');
     await expect(pay.locator('.lead-title')).toHaveText('Перейти к оплате Standard');
-    await expect(pay.locator('dl.kv dd.num')).toContainText('3');
+    await expect(pay.locator('dl.kv dd.num')).toContainText('990 ₽');
     await expectGates(page);
     expect(calls.checkouts).toBe(0);
     await pay.getByRole('button', { name: 'Перейти к оплате' }).click();
