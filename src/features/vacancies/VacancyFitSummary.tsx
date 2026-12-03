@@ -10,6 +10,7 @@ const STATE_LABELS = {
   failed: 'Расчёт не завершился',
   refreshing: 'Пересчитывается',
   ready: 'Недостаточно подтверждённых данных для расчёта',
+  limited: 'Проценты этого периода посчитаны',
 };
 /** B562-r: «не ответил» only when the model was unreachable; the card button is the action. */
 const FAILURE_LABELS: Record<NonNullable<VacancyFitView['failure']>, string> = {
@@ -29,6 +30,13 @@ const REASONS = {
   too_few_skills: 'Мало требований к навыкам для расчёта',
   assessed: 'Недостаточно подтверждённых данных для расчёта',
 };
+/** «Проценты этого периода посчитаны · обновится 1 января»: без технических слов. */
+function limitedLabel(resetsAt?: string): string {
+  const date = resetsAt ? new Date(resetsAt) : null;
+  if (!date || Number.isNaN(date.getTime())) return STATE_LABELS.limited;
+  const day = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(date);
+  return `${STATE_LABELS.limited} · обновится ${day}`;
+}
 /** One rule with the row, the block and the order (shared/vacancyFitPercent). */
 export function fitHasNumber(view?: VacancyFitView) {
   return vacancyFitPercent(view) !== null;
@@ -59,7 +67,9 @@ export function VacancyFitSummary({
       ? REASONS[result.reason === 'assessed' && !numeric ? 'too_few_skills' : result.reason]
       : view?.state === 'failed' && view.failure
         ? FAILURE_LABELS[view.failure]
-        : STATE_LABELS[view?.state ?? 'not_requested']) ?? STATE_LABELS.ready;
+        : view?.state === 'limited'
+          ? limitedLabel(view.resetsAt)
+          : STATE_LABELS[view?.state ?? 'not_requested']) ?? STATE_LABELS.ready;
   return (
     <span
       className={`vacancy-fit-summary${compact ? ' is-compact' : ''}`}

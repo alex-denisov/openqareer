@@ -467,8 +467,6 @@ function assembleRouteDeps(
     runtimeMemory,
     matchedPoolPrecompute,
   } = options;
-  const billingDeps = createBillingRouteDependencies(options, config);
-  registerBillingRoleLimit(config, candidateStore, billingDeps.billingRepository);
 
   return {
     config,
@@ -476,7 +474,7 @@ function assembleRouteDeps(
     candidateStore,
     uploadStaging: createUploadStaging(),
     coachProvider,
-    ...billingDeps,
+    ...createBillingRouteDependencies(options, config, candidateStore),
     importProfile,
     resumeStructurer,
     roleNamer,
@@ -540,6 +538,7 @@ function registerBillingRoleLimit(
 function createBillingRouteDependencies(
   options: BuildAppOptions,
   config: ServerConfig,
+  candidateStore: RouteDeps['candidateStore'],
 ): Pick<RouteDeps, 'robokassaGateway' | 'billingRepository'> {
   const robokassaGateway = options.robokassaGateway
     ?? (config.robokassa?.recurringApproved ? createRobokassaGateway(config.robokassa) : undefined);
@@ -547,6 +546,7 @@ function createBillingRouteDependencies(
     ?? (config.databasePath === ':memory:'
       ? undefined
       : new SqliteBillingRepository({ databasePath: config.databasePath }));
+  registerBillingRoleLimit(config, candidateStore, billingRepository);
   return {
     ...(robokassaGateway ? { robokassaGateway } : {}),
     ...(billingRepository ? { billingRepository } : {}),

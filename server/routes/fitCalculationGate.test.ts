@@ -3,6 +3,7 @@ import {
   admitBackgroundBatch,
   admitBackgroundFit,
   admitFitCalculation,
+  enqueueTicketed,
   fitPairKey,
 } from './fitCalculationGate';
 
@@ -12,12 +13,16 @@ type PlanId = 'free' | 'basic' | 'pro' | 'max';
 
 function fakeDeps(plan: PlanId, overrides: Record<string, unknown> = {}) {
   const ladder = {
-    planOf: vi.fn(() => plan),
-    isMetered: vi.fn(() => true),
-    consumeManualFit: vi.fn(() => ({ kind: 'allowed', resetsAt: '2027-01-01T00:00:00.000Z' })),
-    consumeFitCalculation: vi.fn(() => ({ kind: 'allowed' })),
+    account: vi.fn(() => ({ plan, unlimited: false, period: { startedAt: 'a', endsAt: 'b' } })),
+    consumeManualFit: vi.fn(() => ({
+      kind: 'allowed',
+      charged: true,
+      resetsAt: '2027-01-01T00:00:00.000Z',
+    })),
+    consumeFitCalculation: vi.fn(() => ({ kind: 'allowed', charged: true })),
     consumeFitCalculations: vi.fn((_c: string, keys: readonly string[]) => ({
       allowed: new Set(keys.slice(0, 1)),
+      charged: new Set(keys.slice(0, 1)),
       busy: false,
     })),
     releaseFitCalculation: vi.fn(),
@@ -45,6 +50,7 @@ describe('ворота расчёта процента: фон', () => {
       'c1',
       fitPairKey(INPUT),
       expect.any(String),
+      expect.anything(),
     );
     ticket?.release();
     expect(ladder.releaseFitCalculation).toHaveBeenCalledWith(
@@ -58,6 +64,28 @@ describe('ворота расчёта процента: фон', () => {
     const { deps, ladder } = fakeDeps('pro');
     expect(admitBackgroundFit(deps, 'c1', INPUT, 'system')).not.toBeNull();
     expect(ladder.consumeFitCalculation).not.toHaveBeenCalled();
+  });
+
+  it('откат возвращает только то, что списал этот вызов', () => {
+    const { deps, ladder } = fakeDeps('basic', {
+      consumeFitCalculation: vi.fn(() => ({ kind: 'allowed', charged: false })),
+    });
+    admitBackgroundFit(deps, 'c1', INPUT)?.release();
+    expect(ladder.releaseFitCalculation).not.toHaveBeenCalled();
+  });
+
+  it('постановка со статусом failed тоже возвращает единицу', () => {
+    const release = vi.fn();
+    enqueueTicketed({ release }, () => ({ status: 'failed' }));
+    expect(release).toHaveBeenCalledTimes(1);
+    enqueueTicketed({ release }, () => ({ status: 'pending' }));
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(() =>
+      enqueueTicketed({ release }, () => {
+        throw new Error('x');
+      }),
+    ).toThrow();
+    expect(release).toHaveBeenCalledTimes(2);
   });
 
   it('исчерпанная квота или занятая база — расчёт не ставится', () => {
@@ -77,11 +105,22 @@ describe('ворота расчёта процента: фон', () => {
 
   it('страница: Free — пусто, платный — только то, что прошло квоту, одной транзакцией', () => {
     const free = fakeDeps('free');
-    expect(admitBackgroundBatch(free.deps, 'c1', [INPUT])).toEqual([]);
+    expect(admitBackgroundBatch(free.deps, 'c1', [INPUT]).admitted).toEqual([]);
     const paid = fakeDeps('pro');
     const second = { vacancyId: 'v2', profileContextHash: 'h1' };
-    expect(admitBackgroundBatch(paid.deps, 'c1', [INPUT, second])).toEqual([INPUT]);
+    const batch = admitBackgroundBatch(paid.deps, 'c1', [INPUT, second]);
+    expect(batch.admitted).toEqual([INPUT]);
     expect(paid.ladder.consumeFitCalculations).toHaveBeenCalledTimes(1);
+    // Допущена, но не поставлена в очередь — единица возвращается.
+    batch.releaseUnqueued(new Set());
+    expect(paid.ladder.releaseFitCalculation).toHaveBeenCalledWith(
+      'c1',
+      fitPairKey(INPUT),
+      expect.any(String),
+    );
+    paid.ladder.releaseFitCalculation.mockClear();
+    batch.releaseUnqueued(new Set([fitPairKey(INPUT)]));
+    expect(paid.ladder.releaseFitCalculation).not.toHaveBeenCalled();
   });
 });
 

@@ -47,7 +47,7 @@ export async function handleChangeCareerRole(
     return sendError(reply, request, 409, 'workspace_required', message, false);
   }
   const now = new Date().toISOString();
-  const guard = checkCampaignRoles(deps, candidate.id, nextRoles(stored, parsed.data), now);
+  const guard = checkCampaignRoles(deps, candidate.id, (current) => nextRoles(current, parsed.data), now);
   if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
   const applied = applyRoleChange(deps, candidate.id, stored, parsed.data);
   if (!applied) {
@@ -93,12 +93,12 @@ function applyRoleChange(
   return true;
 }
 
-/** Набор ролей после действия: по нему проверяется лимит тарифа. */
+/** Набор ролей после действия, от тех же ролей, что видит проверка тарифа. */
 function nextRoles(
-  stored: CandidateWorkspaceState,
+  current: readonly string[],
   { action, title }: z.infer<typeof careerRoleChangeSchema>,
 ): string[] {
   const id = careerRoleId(title);
-  const others = (stored.campaign?.roles ?? []).filter((role) => careerRoleId(role) !== id);
+  const others = current.filter((role) => careerRoleId(role) !== id);
   return action === 'add' ? [...others, title] : others;
 }

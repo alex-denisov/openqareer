@@ -40,7 +40,7 @@ export interface LadderState {
 }
 
 export type FitCalculationResult =
-  | { readonly kind: 'allowed' }
+  | { readonly kind: 'allowed'; readonly charged: boolean }
   | { readonly kind: 'busy' }
   | {
       readonly kind: 'exhausted' | 'guarded';
@@ -67,6 +67,11 @@ export class LadderRepository {
     private readonly database: DatabaseSync,
     private readonly accountOf: (candidateId: string, now: string) => LadderAccount,
   ) {}
+
+  /** Тариф и период одним чтением: вызывающий передаёт его дальше, не читая базу заново. */
+  account(candidateId: string, now: string): LadderAccount {
+    return this.accountOf(candidateId, now);
+  }
 
   getState(candidateId: string, selectedRoles: number, now: string): LadderState {
     const account = this.accountOf(candidateId, now);
@@ -109,11 +114,12 @@ export class LadderRepository {
     candidateId: string,
     vacancyId: string,
     now: string,
+    known?: LadderAccount,
   ): LadderConsumeResult & { resetsAt: string } {
-    const account = this.accountOf(candidateId, now);
+    const account = known ?? this.accountOf(candidateId, now);
     const period = calendarMonthPeriod(now);
     if (account.plan !== 'free' || account.unlimited)
-      return { kind: 'allowed', resetsAt: period.endsAt };
+      return { kind: 'allowed', charged: false, resetsAt: period.endsAt };
     const result = consumeLadderUnit(
       this.database,
       candidateId,
@@ -135,9 +141,14 @@ export class LadderRepository {
   }
 
   /** Платный расчёт по новой или изменившейся паре; повтор пары не считается. */
-  consumeFitCalculation(candidateId: string, pairKey: string, now: string): FitCalculationResult {
-    const account = this.accountOf(candidateId, now);
-    if (account.plan === 'free' || account.unlimited) return { kind: 'allowed' };
+  consumeFitCalculation(
+    candidateId: string,
+    pairKey: string,
+    now: string,
+    known?: LadderAccount,
+  ): FitCalculationResult {
+    const account = known ?? this.accountOf(candidateId, now);
+    if (account.plan === 'free' || account.unlimited) return { kind: 'allowed', charged: false };
     const result = consumeLadderUnit(
       this.database,
       candidateId,
@@ -163,10 +174,11 @@ export class LadderRepository {
     candidateId: string,
     pairKeys: readonly string[],
     now: string,
+    known?: LadderAccount,
   ): LadderBatchResult {
-    const account = this.accountOf(candidateId, now);
-    if (account.plan === 'free') return { allowed: new Set(), busy: false };
-    if (account.unlimited) return { allowed: new Set(pairKeys), busy: false };
+    const account = known ?? this.accountOf(candidateId, now);
+    if (account.plan === 'free') return { allowed: new Set(), charged: new Set(), busy: false };
+    if (account.unlimited) return { allowed: new Set(pairKeys), charged: new Set(), busy: false };
     return consumeLadderUnits(
       this.database,
       candidateId,
@@ -251,14 +263,30 @@ export class LadderRepository {
     return !this.accountOf(candidateId, now).unlimited;
   }
 
-  /** Единицы за текущие сутки (UTC): отклики из квот, ходы консультанта из `turns`. */
-  usedToday(candidateId: string, source: 'applications' | 'coach_turns', now: string): number {
+  /** Отклики за текущие сутки (UTC) из квот. */
+  usedToday(candidateId: string, now: string): number {
     const dayStart = `${now.slice(0, 10)}T00:00:00.000Z`;
     const sql =
-      source === 'coach_turns'
-        ? "SELECT COUNT(*) AS n FROM turns WHERE candidate_id = ? AND status != 'failed' AND created_at >= ?"
-        : "SELECT COUNT(*) AS n FROM billing_quota_events WHERE candidate_id = ? AND quota_key = 'applications' AND created_at >= ?";
+      "SELECT COUNT(*) AS n FROM billing_quota_events WHERE candidate_id = ? AND quota_key = 'applications' AND created_at >= ?";
     return (this.database.prepare(sql).get(candidateId, dayStart) as { n: number }).n;
+  }
+
+  /** Дата обновления, если расчёты исчерпаны; `null` — можно считать. Ничего не списывает. */
+  limitedUntil(candidateId: string, now: string): string | null {
+    const account = this.accountOf(candidateId, now);
+    if (account.unlimited) return null;
+    if (account.plan === 'free') {
+      const period = calendarMonthPeriod(now);
+      return readLadderUsage(this.database, candidateId, 'manual_fit', period) >=
+        TARIFF_LADDER.manualFitPerMonth
+        ? period.endsAt
+        : null;
+    }
+    const limit = this.fitLimit(account.plan);
+    return limit !== null &&
+      readLadderUsage(this.database, candidateId, 'fit_calculation', account.period) >= limit
+      ? account.period.endsAt
+      : null;
   }
 
   /**
@@ -268,8 +296,7 @@ export class LadderRepository {
   applicationsGuarded(candidateId: string, unitKey: string, now: string): boolean {
     const account = this.accountOf(candidateId, now);
     if (account.unlimited || account.plan !== 'max') return false;
-    if (this.usedToday(candidateId, 'applications', now) < ABUSE_GUARD.applicationsPerDay)
-      return false;
+    if (this.usedToday(candidateId, now) < ABUSE_GUARD.applicationsPerDay) return false;
     const counted = this.database
       .prepare(
         "SELECT 1 FROM billing_quota_events WHERE candidate_id = ? AND quota_key = 'applications' AND unit_key = ? AND period_started_at = ?",

@@ -42,18 +42,55 @@
 
   /* B822 (К0): оболочка v2 на 1440 и 1176. Эталон: v2/g2.css. Ширину до 768 px не трогаем (B821). */
   @media (min-width: 768px) {
-    .b640 .rail { padding-block: var(--career-space-4); }
-    .b640 .brand { inline-size: var(--career-target-min); block-size: var(--career-target-min); }
-    .b640 .topbar { padding-inline: var(--career-space-10) var(--career-space-8); gap: var(--career-space-4); }
-    .b640 .top-actions { gap: var(--career-space-4); }
-    .b640 .skip { font-size: var(--career-text-sm); font-weight: 400; }
+    .b640 .rail {
+      padding-block: var(--career-space-4);
+    }
+    .b640 .brand {
+      inline-size: var(--career-target-min);
+      block-size: var(--career-target-min);
+      font-size: var(--career-text-sm);
+      font-weight: 400;
+    }
+    /* Заголовок полосы по макету v2 (84×30): подсказка «Кто видит» рядом, не внутри его коробки. */
+    .b640 .topbar h1:has(.top-tip) {
+      display: block;
+      position: relative;
+    }
+    .b640 .topbar h1 .top-tip {
+      position: absolute;
+      inset-inline-start: 100%;
+      inset-block-start: 50%;
+      translate: 0 -50%;
+    }
+    .b640 .topbar {
+      padding-inline: var(--career-space-10) var(--career-space-8);
+      gap: var(--career-space-4);
+    }
+    .b640 .top-actions {
+      gap: var(--career-space-4);
+    }
+    .b640 .skip {
+      font-size: var(--career-text-sm);
+      font-weight: 400;
+    }
     /* Вторичные кнопки: 44 px и 14 px по всему кабинету. */
-    .b640 .btn.is-sm { min-block-size: var(--career-target-min); font-size: var(--career-text-sm); }
+    .b640 .btn.is-sm {
+      min-block-size: var(--career-target-min);
+      font-size: var(--career-text-sm);
+    }
     /* Ряд действий черновика hh.ru: рядом иконки 36 px, кнопка того же роста. */
-    .b640 .hh2-acts .btn.is-sm { min-block-size: var(--career-control-md); font-size: var(--career-text-xs); }
-    .b640 .row-act { font-size: var(--career-text-sm); }
+    .b640 .hh2-acts .btn.is-sm {
+      min-block-size: var(--career-control-md);
+      font-size: var(--career-text-xs);
+    }
+    .b640 .row-act {
+      font-size: var(--career-text-sm);
+    }
     /* Вкладки LinkedIn «Профиль · Публикации» и фильтр «Все · Посты · Комментарии». */
     .b640 .li-seg a,
-    .b640 .li-pub-chips .chip { min-block-size: var(--career-target-min); font-size: var(--career-text-sm); }
+    .b640 .li-pub-chips .chip {
+      min-block-size: var(--career-target-min);
+      font-size: var(--career-text-sm);
+    }
   }
 }

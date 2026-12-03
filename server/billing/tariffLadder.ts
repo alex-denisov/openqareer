@@ -23,7 +23,6 @@ export const TARIFF_LADDER = {
 export const ABUSE_GUARD = {
   fitCalculationsPerMonth: 26_000,
   applicationsPerDay: 30,
-  coachTurnsPerDay: 100,
 } as const;
 
 export type LadderEventKind = 'manual_fit' | 'fit_calculation';
@@ -37,7 +36,8 @@ export function fitCalculationLimitFor(plan: QuotaPlanId): number | null {
 }
 
 export type LadderConsumeResult =
-  | { readonly kind: 'allowed' }
+  /** `charged` — единицу списал именно этот вызов (повтор уже учтённой её не списывает). */
+  | { readonly kind: 'allowed'; readonly charged: boolean }
   | { readonly kind: 'exhausted'; readonly used: number; readonly limit: number }
   /** База занята: единица не списана, расчёт не ставим (не 500). */
   | { readonly kind: 'busy' };
@@ -86,7 +86,7 @@ export function consumeLadderUnit(
          WHERE candidate_id = ? AND kind = ? AND period_started_at = ? AND unit_key = ?`,
       )
       .get(candidateId, kind, period.startedAt, unitKey);
-    let result: LadderConsumeResult = { kind: 'allowed' };
+    let result: LadderConsumeResult = { kind: 'allowed', charged: false };
     if (!counted) {
       const used = readLadderUsage(database, candidateId, kind, period);
       if (limit !== null && used >= limit) {
@@ -98,6 +98,7 @@ export function consumeLadderUnit(
              VALUES (?, ?, ?, ?, ?)`,
           )
           .run(candidateId, kind, period.startedAt, unitKey, now);
+        result = { kind: 'allowed', charged: true };
       }
     }
     database.exec('COMMIT');
@@ -154,16 +155,22 @@ export function releaseLadderUnit(
   unitKey: string,
   period: QuotaPeriod,
 ): void {
-  database
-    .prepare(
-      'DELETE FROM billing_ladder_events WHERE candidate_id = ? AND kind = ? AND period_started_at = ? AND unit_key = ?',
-    )
-    .run(candidateId, kind, period.startedAt, unitKey);
+  try {
+    database
+      .prepare(
+        'DELETE FROM billing_ladder_events WHERE candidate_id = ? AND kind = ? AND period_started_at = ? AND unit_key = ?',
+      )
+      .run(candidateId, kind, period.startedAt, unitKey);
+  } catch (error) {
+    if (!isSqliteBusy(error)) throw error;
+  }
 }
 
 export interface LadderBatchResult {
   /** Единицы, которым хватило квоты (включая уже посчитанные). */
   readonly allowed: ReadonlySet<string>;
+  /** Из них списанные именно этим вызовом: только их можно вернуть. */
+  readonly charged: ReadonlySet<string>;
   readonly busy: boolean;
 }
 
@@ -180,11 +187,12 @@ export function consumeLadderUnits(
   try {
     database.exec('BEGIN IMMEDIATE');
   } catch (error) {
-    if (isSqliteBusy(error)) return { allowed: new Set(), busy: true };
+    if (isSqliteBusy(error)) return { allowed: new Set(), charged: new Set(), busy: true };
     throw error;
   }
   try {
     const allowed = new Set<string>();
+    const charged = new Set<string>();
     let used = readLadderUsage(database, candidateId, kind, period);
     const has = database.prepare(
       'SELECT 1 FROM billing_ladder_events WHERE candidate_id = ? AND kind = ? AND period_started_at = ? AND unit_key = ?',
@@ -199,10 +207,11 @@ export function consumeLadderUnits(
         add.run(candidateId, kind, period.startedAt, key, now);
         used += 1;
         allowed.add(key);
+        charged.add(key);
       }
     }
     database.exec('COMMIT');
-    return { allowed, busy: false };
+    return { allowed, charged, busy: false };
   } catch (error) {
     database.exec('ROLLBACK');
     throw error;
@@ -212,16 +221,30 @@ export function consumeLadderUnits(
 export type GuardKind =
   'applications_per_day' | 'coach_turns_per_day' | 'fit_calculations_per_month';
 
-/** Постоянный журнал мягких блокировок: кандидат, вид, время; без содержимого. */
+/** Одна запись на кандидата и вид не чаще раза в 10 минут: журнал не раздувается повторными отказами. */
+const GUARD_DEDUP_MS = 10 * 60_000;
+
+/** Постоянный журнал мягких блокировок: кандидат, вид, время; без содержимого. Не даёт 500 при занятой базе. */
 export function recordGuardEvent(
   database: DatabaseSync,
   candidateId: string,
   kind: GuardKind,
   now: string,
 ): void {
-  database
-    .prepare(
-      'INSERT INTO automation_guard_events (candidate_id, kind, created_at) VALUES (?, ?, ?)',
-    )
-    .run(candidateId, kind, now);
+  try {
+    const since = new Date(Date.parse(now) - GUARD_DEDUP_MS).toISOString();
+    const recent = database
+      .prepare(
+        'SELECT 1 FROM automation_guard_events WHERE candidate_id = ? AND kind = ? AND created_at >= ? LIMIT 1',
+      )
+      .get(candidateId, kind, since);
+    if (recent) return;
+    database
+      .prepare(
+        'INSERT INTO automation_guard_events (candidate_id, kind, created_at) VALUES (?, ?, ?)',
+      )
+      .run(candidateId, kind, now);
+  } catch (error) {
+    if (!isSqliteBusy(error)) throw error;
+  }
 }
