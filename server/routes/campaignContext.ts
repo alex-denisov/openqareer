@@ -78,7 +78,11 @@ export function readCampaign(
     ...(vacancyCountsByRole ? { vacancyCountsByRole } : {}),
   });
   // Понижение тарифа сразу сужает подбор: роли сверх лимита тарифа в подборе не участвуют.
-  const limit = options.noRoleLimit ? null : (roleLimits.get(candidateStore)?.(candidateId) ?? null);
+  // Лимит тарифа читается из базы, только когда ролей больше одной: меньше любого лимита среза нет.
+  const limit =
+    options.noRoleLimit || resolution.roles.value.length <= 1
+      ? null
+      : (roleLimits.get(candidateStore)?.(candidateId) ?? null);
   return limit !== null && resolution.roles.value.length > limit
     ? { ...resolution, roles: { ...resolution.roles, value: resolution.roles.value.slice(0, limit) } }
     : resolution;

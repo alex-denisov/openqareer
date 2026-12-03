@@ -4,7 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import Fastify from 'fastify';
 import { buildApp } from './app';
+import { requireTariffQuota } from './routes/tariffQuotaGuard';
 import type { ServerConfig } from './config';
 import { AuthService } from './auth/authService';
 import { SqliteCandidateStore } from './data/sqliteCandidateStore';
@@ -346,17 +348,18 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     });
   });
 
-  it('Free: смена роли раз в месяц — вторая смена 409 role_change_locked с датой', async () => {
+  it('Free: смена роли раз в месяц — после первой смены следующая 409 role_change_locked с датой', async () => {
     const { app, headers, candidates, databasePath } = await createQuotaApp();
     seedWorkspace(candidates, databasePath);
     expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
+    expect((await saveCampaign(app, headers, ['Head of Product'])).statusCode).toBe(200);
     const again = await saveCampaign(app, headers, ['COO']);
     expect(again.statusCode).toBe(409);
     expect(again.json().error).toMatchObject({
       code: 'role_change_locked',
       details: { changeAvailableFrom: calendarMonthPeriod(new Date().toISOString()).endsAt },
     });
-    expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
+    expect((await saveCampaign(app, headers, ['Head of Product'])).statusCode).toBe(200);
   });
 
   it('Standard: три роли проходят, четвёртая — 402 role_limit с тарифом Pro', async () => {
@@ -436,13 +439,20 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect((await saveCampaign(app, headers, ['Product manager', 'Head of Product', 'Chief of staff', 'Delivery manager'])).statusCode).toBe(402);
   });
 
-  it('первый выбор роли сменой не считается: после него Free меняет роль только раз в месяц', async () => {
+  it('первый выбор роли сменой не считается: после него таблица смен пуста, вторая смена проходит, третья — 409', async () => {
     const { app, headers, candidates, databasePath } = await createQuotaApp();
     seedWorkspace(candidates, databasePath);
+    expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
     withDatabase(databasePath, (database) => {
       expect(database.prepare('SELECT COUNT(*) AS n FROM candidate_role_changes').get()).toEqual({ n: 0 });
     });
-    expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
+    expect((await saveCampaign(app, headers, ['Chief of staff'])).statusCode).toBe(200);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare('SELECT COUNT(*) AS n FROM candidate_role_changes').get()).toEqual({ n: 1 });
+    });
+    const third = await saveCampaign(app, headers, ['Delivery manager']);
+    expect(third.statusCode).toBe(409);
+    expect(third.json().error.code).toBe('role_change_locked');
   });
 
   it('Max: 31-й отклик за сутки получает 429 и запись в журнал защиты', async () => {
@@ -471,6 +481,35 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
       expect(database.prepare('SELECT kind FROM automation_guard_events').all()).toContainEqual({ kind: 'applications_per_day' });
     });
     void app;
+  });
+  it('Max: 31-й новый отклик за сутки получает 429 по настоящему маршруту, повтор учтённого проходит, в журнале одна запись', async () => {
+    const { databasePath } = await createQuotaApp();
+    activateBasic(databasePath);
+    withDatabase(databasePath, (database) => database.exec("UPDATE billing_subscriptions SET plan_id = 'max'"));
+    const repo = new SqliteBillingRepository({ databasePath });
+    const candidateId = withDatabase(databasePath, (database) =>
+      (database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string }).candidate_id);
+    const probe = Fastify({ logger: false });
+    probe.post('/apply/:unit', async (request, reply) => {
+      const { unit } = request.params as { unit: string };
+      const allowed = requireTariffQuota(
+        { config: { billingEnforcement: true }, billingRepository: repo } as never,
+        request, reply, candidateId, 'applications', unit,
+      );
+      return allowed ? { ok: true } : reply;
+    });
+    resources.push({ close: () => probe.close() });
+    for (let index = 0; index < 30; index += 1) {
+      expect((await probe.inject({ method: 'POST', url: `/apply/u${index}` })).statusCode).toBe(200);
+    }
+    const thirtyFirst = await probe.inject({ method: 'POST', url: '/apply/u30' });
+    expect(thirtyFirst.statusCode).toBe(429);
+    expect(thirtyFirst.json().error.code).toBe('too_many_requests');
+    expect((await probe.inject({ method: 'POST', url: '/apply/u3' })).statusCode).toBe(200);
+    expect((await probe.inject({ method: 'POST', url: '/apply/u31' })).statusCode).toBe(429);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare("SELECT kind FROM automation_guard_events WHERE kind = 'applications_per_day'").all()).toHaveLength(1);
+    });
   });
 });
 

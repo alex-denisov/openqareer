@@ -58,7 +58,6 @@ describe('лестница тарифов: единая конфигурация
     expect(ABUSE_GUARD).toEqual({
       fitCalculationsPerMonth: 26_000,
       applicationsPerDay: 30,
-      coachTurnsPerDay: 100,
     });
   });
 });
@@ -70,7 +69,10 @@ describe('счётчики лестницы', () => {
       const result = consumeLadderUnit(db, 'c1', 'manual_fit', `v${index}`, 20, PERIOD, NOW);
       expect(result.kind).toBe('allowed');
     }
-    expect(consumeLadderUnit(db, 'c1', 'manual_fit', 'v0', 20, PERIOD, NOW).kind).toBe('allowed');
+    expect(consumeLadderUnit(db, 'c1', 'manual_fit', 'v0', 20, PERIOD, NOW)).toEqual({
+      kind: 'allowed',
+      charged: false,
+    });
     const refused = consumeLadderUnit(db, 'c1', 'manual_fit', 'v20', 20, PERIOD, NOW);
     expect(refused).toMatchObject({ kind: 'exhausted', used: 20, limit: 20 });
     expect(readLadderUsage(db, 'c1', 'manual_fit', PERIOD)).toBe(20);

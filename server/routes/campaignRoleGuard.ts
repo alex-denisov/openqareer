@@ -12,16 +12,21 @@ export type CampaignRoleGuard =
 export function checkCampaignRoles(
   deps: RouteDeps,
   candidateId: string,
-  next: readonly string[],
+  /** Набор после действия; функция получает текущие роли из той же выборки, что видит проверка. */
+  nextOf: readonly string[] | ((current: readonly string[]) => readonly string[]),
   now: string,
 ): CampaignRoleGuard {
   const billing = deps.config.billingEnforcement === true ? deps.billingRepository : undefined;
   if (!billing) return { refused: false, changed: false };
   const current = readCampaign(deps.candidateStore, candidateId, undefined, { noRoleLimit: true })
     .roles.value;
+  const next = typeof nextOf === 'function' ? nextOf(current) : nextOf;
   const refusal = billing.ladder.checkRoleSelection(candidateId, current, next, now);
   if (refusal) return { refused: true, refusal };
-  const changed = current.length !== next.length || next.some((role) => !current.includes(role));
+  // Первый выбор из пустого набора сменой не считается: счётчик месяца не трогаем.
+  const changed =
+    current.length > 0 &&
+    (current.length !== next.length || next.some((role) => !current.includes(role)));
   return { refused: false, changed };
 }
 
