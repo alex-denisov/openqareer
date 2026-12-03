@@ -2,6 +2,9 @@
 .admin-companies {
   margin-top: var(--career-space-6, 24px);
   min-width: 0;
+  /* caret | name | site, ATS, hh.ru, LinkedIn | vacancies | checked */
+  --admin-companies-cols: 16px minmax(0, 1.8fr) repeat(4, minmax(0, 1fr)) minmax(4.5rem, 0.5fr)
+    minmax(4.5rem, 0.5fr);
 }
 .admin-companies-filters {
   display: grid;
@@ -50,11 +53,6 @@
   align-items: center;
   gap: 6px;
   min-height: 32px;
-}
-.admin-companies {
-  /* caret | name | site, ATS, hh.ru, LinkedIn | vacancies | checked */
-  --admin-companies-cols: 16px minmax(0, 1.8fr) repeat(4, minmax(0, 1fr)) minmax(4.5rem, 0.5fr)
-    minmax(4.5rem, 0.5fr);
 }
 .admin-companies-views {
   display: flex;
