@@ -426,6 +426,7 @@ export const adminCompaniesQuerySchema = z.object({
   suspiciousName: flag.optional(),
   possibleDuplicate: flag.optional(),
   hasDemand: flag.optional(),
+  inReview: flag.optional(),
   sort: z
     .enum([
       'vacancies',
@@ -751,6 +752,14 @@ export const adminCompanyEditParamsSchema = z.object({
   companyKey: z.string().min(1).max(200),
   editId: z.coerce.number().int().positive(),
 });
+
+export const adminLinkReviewSchema = z
+  .object({ comment: z.string().trim().max(1000).nullish() })
+  .strict();
+
+export const adminLinkReviewVerdictSchema = z
+  .object({ verdict: z.enum(['right', 'wrong']), comment: z.string().trim().max(1000).nullish() })
+  .strict();
 
 export const adminLinkCheckSchema = z
   .object({ url: z.string().trim().min(1).max(2000), type: adminLinkTypeSchema.optional() })
