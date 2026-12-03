@@ -2,7 +2,7 @@ import type { RenewalReminderSenderInput } from './renewalRunner';
 import type { ServerConfig } from '../config';
 import { isValidTimezone } from '../../shared/timezoneUtils';
 
-const PLAN_NAMES = { basic: 'Basic', pro: 'Pro', max: 'Max' } as const;
+const PLAN_NAMES = { basic: 'Standard', pro: 'Pro', max: 'Max' } as const;
 
 export async function sendBillingRenewalReminder(
   emailConfig: NonNullable<ServerConfig['accountEmail']>,

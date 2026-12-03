@@ -5369,10 +5369,10 @@ body[data-tabs][data-template="settings"] .page { margin-inline: auto; }
   .tf-seg .seg-i { flex: 1 1 0; justify-content: center; padding-inline: var(--career-space-1); cursor: pointer; }
   .tf-seg input:checked + .seg-i { background: var(--career-surface-raised); color: var(--career-text); font-weight: 600; }
   .tf-seg input:focus-visible + .seg-i { outline: 2px solid var(--career-accent); outline-offset: -2px; }
-  .tf-wrap:has(#tr-Free:checked) .tier:not([data-t="Free"]),
-  .tf-wrap:has(#tr-Basic:checked) .tier:not([data-t="Basic"]),
-  .tf-wrap:has(#tr-Pro:checked) .tier:not([data-t="Pro"]),
-  .tf-wrap:has(#tr-Max:checked) .tier:not([data-t="Max"]) { display: none; }
+  .tf-wrap:has(#tr-free:checked) .tier:not([data-t="free"]),
+  .tf-wrap:has(#tr-basic:checked) .tier:not([data-t="basic"]),
+  .tf-wrap:has(#tr-pro:checked) .tier:not([data-t="pro"]),
+  .tf-wrap:has(#tr-max:checked) .tier:not([data-t="max"]) { display: none; }
   .decide .seg-ctl span { padding-inline: var(--career-space-1); }
   .decide .seg-ctl .ico { display: none; }
 }

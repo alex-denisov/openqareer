@@ -46,6 +46,12 @@ export function FitCell({ item, env }: { item: MatchedVacancyItem; env: RowEnv }
         {mark.percent}
         <small>%</small>
         <span className="vh"> совпадение, {fitTierWord(mark.tier)}</span>
+        <span className="vt-lv" aria-hidden="true">
+          {[1, 2, 3, 4].map((tick) => (
+            <i key={tick} className={tick <= Math.min(4, Math.max(1, Math.floor(mark.percent / 20))) ? 'on' : ''} />
+          ))}
+        </span>
+        <small className="vt-fit-n" aria-hidden="true">{mark.caption}</small>
       </span>
     );
   }
@@ -147,7 +153,7 @@ function Actions(props: VacancyRowProps) {
 }
 
 /** Ячейка «Роль»: название, метка «Хочу», в режиме «Помочь выбрать» ещё флажок и причина. */
-function RoleCell({ item, wanted, open, pick, onToggleOpen }: VacancyRowProps) {
+function RoleCell({ item, application, wanted, open, pick, onToggleOpen }: VacancyRowProps) {
   const { cluster } = item;
   return (
     <td className="vt-c vt-role">
@@ -173,6 +179,9 @@ function RoleCell({ item, wanted, open, pick, onToggleOpen }: VacancyRowProps) {
           </Link>
         ) : null}
       </div>
+      <div className="vt-co-u">
+        <CompanyCell item={item} application={application} />
+      </div>
     </td>
   );
 }
@@ -197,6 +206,7 @@ export function VacancyRow(props: VacancyRowProps) {
       </td>
       <td className="vt-c vt-geo" title={geo}>
         {geo}
+        {rowFormat(item) && rowFormat(item).toLowerCase() !== geo.toLowerCase() ? <small className="vt-fmt-u">{rowFormat(item)}</small> : null}
       </td>
       <td className="vt-c vt-format">{rowFormat(item)}</td>
       <td className="vt-c vt-date num">{rowDate(item)}</td>

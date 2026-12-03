@@ -60,7 +60,7 @@ export const QUOTA_LABELS: Readonly<Record<QuotaKey, string>> = {
 
 const PLAN_NAMES: Readonly<Record<QuotaPlanId, string>> = {
   free: 'Free',
-  basic: 'Basic',
+  basic: 'Standard',
   pro: 'Pro',
   max: 'Max',
 };

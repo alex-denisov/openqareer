@@ -122,7 +122,7 @@ export function publicPages(): PublicPage[] {
     {
       path: '/tariffs',
       title: 'Тарифы',
-      description: 'Тарифы Free, Basic, Pro, Max и Executive: цена и что входит в каждый.',
+      description: 'Тарифы Free, Standard, Pro, Max и Executive: цена и что входит в каждый.',
       updatedAt: '2026-10-27',
       group: 'Продукт',
     },

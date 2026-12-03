@@ -39,7 +39,7 @@ describe('B778: черновики LinkedIn — как обещает стран
     expect(TARIFF_QUOTAS.max.linkedin_drafts).toBe(Number(tierOf('max').posts));
   });
 
-  it('Free/Basic — ничего; день есть только там, где есть месячная квота', () => {
+  it('Free/Standard — ничего; день есть только там, где есть месячная квота', () => {
     for (const plan of ['free', 'basic', 'pro', 'max'] as const) {
       const perDay = LINKEDIN_DRAFTS_PER_DAY[plan];
       if (TARIFF_QUOTAS[plan].linkedin_drafts === 0) {

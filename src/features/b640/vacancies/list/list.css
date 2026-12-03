@@ -25,6 +25,83 @@
       }
     }
   }
+  /* Макет v2 (g14): «Компания» уходит под название роли, «Формат» под город. Колонки не убираем
+     (раскрытая строка занимает восемь), а сводим к нулю, как в узкой области выше. */
+  .b640 .vt-co-u,
+  .b640 .vt-fmt-u,
+  .b640 .vt-lbl-w,
+  .b640 .vt-lv,
+  .b640 .vt-fit-n {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    @container main (min-width: 1200px) {
+      .b640 .vt-th.vt-company,
+      .b640 .vt-row > .vt-company,
+      .b640 .vt-th.vt-format,
+      .b640 .vt-row > .vt-format {
+        inline-size: 0;
+        padding: 0;
+        border-inline: 0;
+        overflow: hidden;
+        visibility: hidden;
+      }
+      .b640 .vt-th.vt-money,
+      .b640 .vt-th.vt-geo {
+        inline-size: 9.375rem;
+      }
+      .b640 .vt-th.vt-acts-h {
+        inline-size: 9.25rem;
+      }
+      .b640 .vt-lbl-n {
+        display: none;
+      }
+      .b640 .vt-lbl-w {
+        display: inline;
+      }
+      .b640 .vt-co-u {
+        display: block;
+        margin-block-start: calc(var(--career-space-2) * -1);
+      }
+      .b640 .vt-co-u .vt-co {
+        color: var(--career-text-soft);
+        font-size: var(--career-text-sm);
+      }
+      .b640 .vt-row > .vt-geo {
+        white-space: normal;
+        line-height: 1.4;
+      }
+      .b640 .vt-fmt-u {
+        display: block;
+        color: var(--career-text-soft);
+        font-size: var(--career-text-xs);
+      }
+      .b640 .vt-fit-n {
+        display: block;
+        color: var(--career-text-soft);
+        font-size: var(--career-text-xs);
+        font-weight: 400;
+      }
+      .b640 .vt-lv {
+        display: inline-flex;
+        gap: 2px;
+        margin-inline-start: var(--career-space-2);
+        vertical-align: middle;
+      }
+      .b640 .vt-lv i {
+        inline-size: 3px;
+        block-size: 12px;
+        border-radius: 1px;
+        background: var(--career-line-strong);
+      }
+      .b640 .vt-lv i.on {
+        background: currentColor;
+      }
+      .b640 .vt-fitc .fit {
+        display: inline-block;
+      }
+    }
+  }
   /* g14: «Все фильтры» и чипы выбранного в одну строку, чип с зелёной подложкой и границей. */
   .b640 .vt-filters.is-wide {
     flex-wrap: wrap;
