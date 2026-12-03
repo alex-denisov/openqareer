@@ -36,6 +36,7 @@ test.describe('B653 C06: «Релокация»', () => {
   test('страны: на руки, налоги, право работать, компании; гейты', async ({ page }) => {
     await openCareer(page, PATH, OPTIONS);
     const screen = screenOf(page);
+    await expect(screen.getByText('Условия поиска', { exact: true })).toBeVisible();
     const serbia = screen.locator('.rl-row').filter({ hasText: 'Сербия' });
     await expect(serbia).toBeVisible({ timeout: 15_000 });
     await expect(serbia.locator('.row-sub').first()).toHaveText('Белград');

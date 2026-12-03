@@ -8,12 +8,12 @@ import { loadCampaign, loadRoles, loadStatusId } from './careerApi';
 import { isConditionsView } from './careerPaths';
 import { CompareView } from './CompareView';
 import { ConditionsScreen } from './ConditionsScreen';
-import { GrowthScreen } from './GrowthScreen';
 import { RelocationScreen } from './RelocationScreen';
 import { RolesLoad } from './RolesScreen';
-import { ProfessionScreen } from './ProfessionScreen';
 import { SkillCheckScreen } from './SkillCheckScreen';
 import { useB640Title } from '../kit/useB640Title';
+import { useEffect } from 'react';
+import { buildNodePath, nodeByCode } from '../routes';
 
 /** B792: статус, роль поиска и роли — рядом с вопросом о сессии, а не друг за другом. */
 export function preload(code: string, search: string): void {
@@ -23,6 +23,18 @@ export function preload(code: string, search: string): void {
     startEarlyRead(loadRoles);
   }
   if (code === 's10') startEarlyRead(loadRoles);
+}
+
+/**
+ * v2: «Карьера» — одна страница, экран задаёт статус кандидата. Прежние адреса `/change` и `/growth`
+ * открывают её же, а адрес в строке заменяется на `/app/career` (без лишней записи в истории).
+ */
+function LegacyCareerAddress() {
+  useEffect(() => {
+    window.history.replaceState(window.history.state, '', buildNodePath('s09'));
+  }, []);
+  const root = nodeByCode('s09');
+  return root ? <CareerRoot node={root} /> : null;
 }
 
 /** Вход раздела «Карьера»: экран по коду узла (см. ../README.md). */
@@ -39,8 +51,7 @@ export default function Section({ node }: SectionProps) {
       </RolesLoad>
     );
   }
-  if (node.code === 's11') return <ProfessionScreen node={node} />;
-  if (node.code === 's12') return <GrowthScreen node={node} />;
+  if (node.code === 's11' || node.code === 's12') return <LegacyCareerAddress />;
   if (node.code === 'c04') return <SkillCheckScreen node={node} />;
   if (node.code === 'c06') return <RelocationScreen node={node} />;
   return <NodeStub node={node} />;

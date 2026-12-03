@@ -53,9 +53,9 @@ export function OwnRole({ onAdded }: { readonly onAdded: () => void }) {
     return (
       <>
         {state === 'done' ? <ResultLine text="Роль добавлена в поиск" /> : null}
-        <RowAction small icon="edit" onClick={() => setState('open')}>
+        <button className="btn is-quiet" type="button" onClick={() => setState('open')}>
           Назвать свою роль
-        </RowAction>
+        </button>
       </>
     );
   }
