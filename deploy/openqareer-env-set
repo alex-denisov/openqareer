@@ -10,7 +10,7 @@ set -Eeuo pipefail
 
 readonly ENV_FILE="${OPENQAREER_ENV_FILE:-/etc/openqareer/openqareer.env}"
 readonly ENV_OWNER="${OPENQAREER_ENV_OWNER:-root:openqareer-deploy}"
-readonly ALLOWED_KEYS='^(CLUSTER_SPLIT_ENABLED|OPENQAREER_(ANTHROPIC_API_KEY|TELEGRAM_(BOT_TOKEN|OWNER_CHAT_ID)|SMM_(CHAT_ID|ENABLED|AUTOPOST)|GSC_SERVICE_ACCOUNT_B64|VERTEX_(SERVICE_ACCOUNT_B64|MODEL|LOCATION|CREDIT_(USD|SINCE|UNTIL)|DAY_USD|CATALOG_SUMMARY_DAY_USD)|MATCH_MODE|LINKEDIN_POOL_EXECUTOR_(ENABLED|ACCOUNT_ID|TIMEZONE|MODE)|EXA_API_KEY|YOUTUBE_API_KEY|CABINET_B640_USERNAMES|BULK_LLM_(ENABLED|BATCH_ENABLED|MODEL|PROVIDER|QUANTIZATION|RUN_USD|DAY_USD|MONTH_USD|TOTAL_USD|REQUEST_USD|INPUT_PER_MILLION_USD|OUTPUT_PER_MILLION_USD)))$'
+readonly ALLOWED_KEYS='^(CLUSTER_SPLIT_ENABLED|OPENQAREER_(ANTHROPIC_API_KEY|TELEGRAM_(BOT_TOKEN|OWNER_CHAT_ID)|SMM_(CHAT_ID|ENABLED|AUTOPOST)|GSC_SERVICE_ACCOUNT_B64|VERTEX_(SERVICE_ACCOUNT_B64|MODEL|LOCATION|CREDIT_(USD|SINCE|UNTIL)|DAY_USD|CATALOG_SUMMARY_DAY_USD)|MATCH_MODE|LINKEDIN_POOL_EXECUTOR_(ENABLED|ACCOUNT_ID|TIMEZONE|MODE)|EXA_API_KEY|YOUTUBE_API_KEY|CABINET_B640_USERNAMES|LINK_REVIEW_(AGENT_ON|DAILY_CALLS|DAILY_USD)|BULK_LLM_(ENABLED|BATCH_ENABLED|MODEL|PROVIDER|QUANTIZATION|RUN_USD|DAY_USD|MONTH_USD|TOTAL_USD|REQUEST_USD|INPUT_PER_MILLION_USD|OUTPUT_PER_MILLION_USD)))$'
 readonly VALUE_PATTERN='^[A-Za-z0-9:_.-]{1,200}$'
 # Часовой пояс IANA содержит «/» (Europe/Moscow).
 readonly TIMEZONE_KEY='^OPENQAREER_LINKEDIN_POOL_EXECUTOR_TIMEZONE$'
@@ -29,6 +29,14 @@ readonly SLUG_PATTERN='^[a-z0-9][a-z0-9./_,-]{1,200}$'
 readonly USERNAMES_KEY='^OPENQAREER_CABINET_B640_USERNAMES$'
 readonly USERNAMES_PATTERN='^(\*|[A-Za-z0-9][A-Za-z0-9._-]{2,79}(,[A-Za-z0-9][A-Za-z0-9._-]{2,79})*)$'
 readonly USERNAMES_MAX_LENGTH=2000
+# Агент разбора трудных ссылок (B817, этап 4): флаг 1/0, целый предел вызовов
+# 1–1000 и предел расходов в долларах до 100 (допустима одна точка: 0.5).
+readonly LINK_REVIEW_FLAG_KEY='^OPENQAREER_LINK_REVIEW_AGENT_ON$'
+readonly LINK_REVIEW_FLAG_PATTERN='^[01]$'
+readonly LINK_REVIEW_CALLS_KEY='^OPENQAREER_LINK_REVIEW_DAILY_CALLS$'
+readonly LINK_REVIEW_CALLS_PATTERN='^([1-9][0-9]{0,2}|1000)$'
+readonly LINK_REVIEW_USD_KEY='^OPENQAREER_LINK_REVIEW_DAILY_USD$'
+readonly LINK_REVIEW_USD_PATTERN='^((0|[1-9][0-9]{0,1})(\.[0-9]{1,4})?|100(\.0{1,4})?)$'
 
 fail() {
   printf 'openqareer-env-set: %s\n' "$1" >&2
@@ -55,6 +63,12 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   elif [[ "$key" =~ $USERNAMES_KEY ]]; then
     [[ "$value" =~ $USERNAMES_PATTERN ]] && ((${#value} <= USERNAMES_MAX_LENGTH)) ||
       fail "value for $key has an unexpected shape"
+  elif [[ "$key" =~ $LINK_REVIEW_FLAG_KEY ]]; then
+    [[ "$value" =~ $LINK_REVIEW_FLAG_PATTERN ]] || fail "value for $key has an unexpected shape"
+  elif [[ "$key" =~ $LINK_REVIEW_CALLS_KEY ]]; then
+    [[ "$value" =~ $LINK_REVIEW_CALLS_PATTERN ]] || fail "value for $key has an unexpected shape"
+  elif [[ "$key" =~ $LINK_REVIEW_USD_KEY ]]; then
+    [[ "$value" =~ $LINK_REVIEW_USD_PATTERN && "$value" =~ [1-9] ]] || fail "value for $key has an unexpected shape"
   elif [[ "$key" =~ $TIMEZONE_KEY ]]; then
     [[ "$value" =~ $TIMEZONE_PATTERN ]] || fail "value for $key has an unexpected shape"
   else
