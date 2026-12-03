@@ -49,7 +49,7 @@ interface LandingPageProps {
   readonly stats?: LandingStats;
 }
 
-export const LANDING_HERO_TITLE = 'Узнайте, кем вам работать. Резюме, поиск и отклики — за вас';
+export const LANDING_HERO_TITLE = 'Не знаете, кем работать? Покажем, на что вы проходите';
 
 /** Snapshot embedded by the server; the last approved reading otherwise. */
 export function readEmbeddedLandingStats(): LandingStats {
@@ -154,12 +154,12 @@ function Hero({ stats, onNavigate }: HeroProps) {
       <div className="wrap">
         <div>
           <h1 id="hero-heading">
-            Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за&nbsp;вас</span>
+            Не знаете, кем работать? <span>Покажем, на что вы&nbsp;проходите</span>
           </h1>
           <p className="lead">
             Загрузите резюме или расскажите о себе. Покажем должности, на которые вы проходите,
             зарплаты по ним и свежие вакансии с процентом совпадения. Резюме и письмо под вакансию
-            готовим мы.
+            готовим мы, отправляете вы.
           </p>
           <div className="cta">
             <SessionCta onNavigate={onNavigate} />

@@ -1,7 +1,10 @@
-/** Mockup 05 copy unified with Country Fit (13 countries + monthly budget, 2026 tax data). */
-export const CALC_TITLE = 'Калькулятор зарплаты на руки и НДФЛ в 13 странах · openqareer';
-export const CALC_DESCRIPTION =
-  'Расчёт зарплаты на руки в 2026 году: НДФЛ РФ по месяцам, налоги и взносы ещё в 12 странах, личный бюджет расходов и сравнение двух стран.';
+import { CALC_COUNTRIES } from '../../../shared/salaryCalculator';
+
+/** The number of countries comes from the calculator data, never typed by hand. */
+export const CALC_COUNTRY_COUNT = CALC_COUNTRIES.length;
+export const CALC_H1 = 'Калькулятор зарплаты на руки после вычета налогов';
+export const CALC_TITLE = 'Калькулятор зарплаты на руки и НДФЛ 2026 | openqareer';
+export const CALC_DESCRIPTION = `Расчёт зарплаты на руки после вычета налогов. НДФЛ 2026 по месяцам и ещё ${CALC_COUNTRY_COUNT - 1} стран. Личный бюджет расходов и сравнение двух стран.`;
 
 export const CALC_SCALE: readonly { readonly rate: string; readonly range: string }[] = [
   { rate: '13 %', range: 'до 2,4 млн ₽' },
@@ -28,8 +31,8 @@ export const CALC_NEXT: readonly {
   },
   {
     href: '/tools/relocation',
-    title: 'На руки в другой стране',
-    text: 'Пути переезда, которые подходят вам, и зарплата после налогов.',
+    title: 'Куда переехать работать',
+    text: 'Пути переезда, которые открыты вам, с требованиями и зарплатой после налогов.',
   },
   {
     href: '/signup?from=calc',
@@ -39,6 +42,10 @@ export const CALC_NEXT: readonly {
 ];
 
 export const CALC_FAQ: readonly { readonly q: string; readonly a: string }[] = [
+  {
+    q: 'Как рассчитать зарплату на руки после вычета налогов?',
+    a: 'Выберите страну, укажите сумму до налогов или нужную на руки. Калькулятор покажет налоги и взносы по ставкам 2026 года и зарплату на руки в месяц. Для России расчёт идёт по месяцам, с учётом прогрессивной ставки НДФЛ.',
+  },
   {
     q: 'Сколько будет на руки со 150 000 ₽?',
     a: '130 500 ₽ в месяц, НДФЛ 13 % составляет 19 500 ₽. За год выходит 1,8 млн ₽, это меньше 2,4 млн ₽, поэтому ставка не повышается.',
@@ -81,7 +88,7 @@ export const CALC_STRUCTURED_DATA = {
     },
     {
       '@type': 'WebApplication',
-      name: 'Калькулятор зарплаты на руки в 13 странах',
+      name: CALC_H1,
       url: `${SITE}/tools/salary-calculator`,
       description: CALC_DESCRIPTION,
       applicationCategory: 'FinanceApplication',

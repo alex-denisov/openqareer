@@ -25,11 +25,11 @@ import { renderGuideDocument } from './guideRoutes';
 const ORGANIZATION = { '@type': 'Organization', name: 'openqareer', url: `${SITE_ORIGIN}/` };
 
 export function marketReportsTitle(report: MarketReport): string {
-  return `${marketReportTitle(report.year)} · openqareer`;
+  return `Рынок труда и статистика вакансий ${report.year} | openqareer`;
 }
 
 export function marketReportsDescription(report: MarketReport): string {
-  return `Сколько вакансий сейчас в каталоге openqareer, доля удалённых, медианы зарплатных вилок с периодом оплаты и роли с наибольшим спросом в ${report.year} году.`;
+  return `Рынок труда в ${report.year} году по вакансиям каталога. Сколько вакансий, доля удалённых, медианы зарплатных вилок с периодом оплаты и частые роли.`;
 }
 
 function breadcrumbs(): Record<string, unknown> {
@@ -133,7 +133,9 @@ export function registerMarketReportRoutes(
     );
   });
   // The per-month pages are retired: every old address leads to the yearly report.
-  app.get(`${MARKET_REPORTS_ROOT}/:slug`, (_request, reply) =>
-    reply.redirect(MARKET_REPORTS_ROOT, 301),
+  app.get<{ Params: { slug: string } }>(`${MARKET_REPORTS_ROOT}/:slug`, (request, reply) =>
+    /^(job-market|rynok-vakansiy)-/u.test(request.params.slug)
+      ? reply.redirect(MARKET_REPORTS_ROOT, 301)
+      : reply.code(404).header('X-Robots-Tag', 'noindex').send('Страницы нет'),
   );
 }

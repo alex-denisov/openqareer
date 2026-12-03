@@ -10,11 +10,11 @@ const noop = () => {};
 describe('/faq page', () => {
   const html = renderToStaticMarkup(<FaqPage onNavigate={noop} />);
 
-  it('shows 52 questions in eight topics with the first answer of each open on desktop', () => {
+  it('shows 55 questions in eight topics with the first answer of each open on desktop', () => {
     expect(FAQ_TOPICS).toHaveLength(8);
-    expect(FAQ_TOPICS.flatMap((topic) => topic.items)).toHaveLength(52);
+    expect(FAQ_TOPICS.flatMap((topic) => topic.items)).toHaveLength(55);
     expect((html.match(/class="pg-qa[^"]*is-first/gu) ?? []).length).toBe(8);
-    expect(html).toContain('Вопросы о поиске работы: короткие ответы');
+    expect(html).toContain('Какую работу выбрать и как её найти');
   });
 
   it('keeps the button inside h3, no anchor mark, and says nothing about trials', () => {
@@ -29,7 +29,7 @@ describe('/faq page', () => {
     const faq = graph.find((node) => node['@type'] === 'FAQPage') as {
       mainEntity: { name: string; acceptedAnswer: { text: string } }[];
     };
-    expect(faq.mainEntity).toHaveLength(52);
+    expect(faq.mainEntity).toHaveLength(55);
     faq.mainEntity.forEach((entity) => {
       expect(html).toContain(entity.name);
       expect(html).toContain(entity.acceptedAnswer.text);
@@ -44,7 +44,9 @@ describe('/tariffs page', () => {
     ['Free', 'Standard', 'Pro', 'Max', 'Executive'].forEach((name) => expect(html).toContain(name));
     expect(html).toContain('Рекомендуем');
     expect(html).toContain('pg-btn is-primary" href="/signup?plan=pro&amp;from=tariffs"');
-    expect(html).toContain('Консультант на самой сильной модели: 3 000 ходов в месяц');
+    expect(html).toContain('150 откликов в месяц с резюме и письмом под вакансию');
+    expect(html).toContain('Консультант без ограничений');
+    expect(html).not.toMatch(/ходов|токен|анонимный режим|автоматически|по вашим правилам/iu);
     expect(html).not.toContain('Эксперт проверит');
     expect(html).toContain('/signup?from=tariffs-doubt');
   });
@@ -54,8 +56,10 @@ describe('/tariffs page', () => {
     expect(html).toContain('Все возможности тарифов');
   });
 
-  it('promises no trial, card-free sign-up or refund', () => {
-    expect(html).not.toMatch(/пробн|без карты|возврат|24 час/iu);
+  it('promises no trial or card-free sign-up and keeps refund by letter only', () => {
+    expect(html).not.toMatch(/пробн|без карты|24 час|в течение \d+ дн/iu);
+    expect(html).toContain('Можно ли вернуть деньги?');
+    expect(html).toContain('support@openqareer.com');
     expect(JSON.stringify(tariffsStructuredData())).toContain('SoftwareApplication');
   });
 });

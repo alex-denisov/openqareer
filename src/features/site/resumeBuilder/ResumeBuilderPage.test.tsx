@@ -48,7 +48,7 @@ describe('/tools/resume first paint (B567)', () => {
     expect(html).not.toContain('Загрузить старое');
     expect((html.match(/aria-pressed=/gu) ?? []).length).toBe(3);
     expect(html).toContain('3/4');
-    expect((html.match(/itemProp="mainEntity"/gu) ?? []).length).toBe(7);
+    expect((html.match(/itemProp="mainEntity"/gu) ?? []).length).toBe(8);
   });
 
   it('links to interview questions and resume FAQ, as on the mockup', () => {

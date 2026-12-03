@@ -40,6 +40,7 @@ import { deferEntryScript, landingTokenStats } from '../shared/landingStats';
 import { LegalDocumentPage, legalDocumentTitle } from '../src/features/legal/LegalDocumentPage';
 import { buildLlmsFullTxt, buildLlmsTxt } from '../shared/aeoSurface';
 import { CATALOG_STYLE, CATALOG_STYLESHEET_PATH } from '../server/vacancies/vacancyCatalogDocument';
+import { publicPages } from '../shared/publicPages';
 import { publicPathViolation } from '../shared/seoSlugPolicy';
 import { interviewSitemapUrls } from '../server/seo/sitemapXml';
 import {
@@ -142,23 +143,23 @@ function escapeHtml(value: string): string {
 
 /** Every public URL this release publishes, newest documents included. */
 export function buildSitemap(): string {
+  // Одна дата на страницу, из одного источника: shared/publicPages.ts.
+  const dates = new Map(publicPages().map((page) => [page.path, page.updatedAt]));
+  const dated = (path: string, fallback?: string) => ({
+    loc: `${SITE_ORIGIN}${path}`,
+    lastmod: dates.get(path) ?? fallback,
+  });
   const urls = [
-    { loc: `${SITE_ORIGIN}/`, lastmod: undefined as string | undefined },
-    ...HELP_PAGES.map((page) => ({
-      loc: `${SITE_ORIGIN}${page.path}`,
-      lastmod: undefined as string | undefined,
-    })),
-    { loc: `${SITE_ORIGIN}${RESUME_BUILDER_PATH}`, lastmod: RESUME_BUILDER_PUBLISHED_AT },
+    dated('/'),
+    ...HELP_PAGES.map((page) => dated(page.path)),
+    dated(RESUME_BUILDER_PATH, RESUME_BUILDER_PUBLISHED_AT),
     ...interviewSitemapUrls().map((row) => ({
       loc: `${SITE_ORIGIN}${row.path}`,
       lastmod: row.lastmod as string | undefined,
     })),
-    { loc: `${SITE_ORIGIN}/tools/relocation`, lastmod: '2026-10-27' },
-    { loc: `${SITE_ORIGIN}/tools/salary-calculator`, lastmod: '2026-10-27' },
-    ...LEGAL_DOCS.map((doc) => ({
-      loc: `${SITE_ORIGIN}${legalPath(doc.slug)}`,
-      lastmod: LEGAL_PACK_PUBLISHED_AT,
-    })),
+    dated('/tools/relocation'),
+    dated('/tools/salary-calculator'),
+    ...LEGAL_DOCS.map((doc) => dated(legalPath(doc.slug), LEGAL_PACK_PUBLISHED_AT)),
   ];
   const body = urls
     .map(
@@ -269,7 +270,7 @@ async function writeResumeBuilderPage(
 ): Promise<void> {
   const structured = toolStructuredData({
     path: RESUME_BUILDER_PATH,
-    name: 'Конструктор резюме онлайн с проверкой на ATS',
+    name: 'Конструктор резюме онлайн с образцом и проверкой на ATS',
     description: RESUME_BUILDER_DESCRIPTION,
     applicationCategory: 'BusinessApplication',
   });
@@ -280,7 +281,8 @@ async function writeResumeBuilderPage(
           path: RESUME_BUILDER_PATH,
           title: RESUME_BUILDER_TITLE,
           description: RESUME_BUILDER_DESCRIPTION,
-          shareDescription: 'Резюме по шагам с подсказками и проверкой на ATS. PDF и DOCX.',
+          shareDescription:
+            'Составьте резюме онлайн по образцу, с подсказками и проверкой на ATS. PDF и DOCX.',
         }),
         styles,
       ),
@@ -305,6 +307,12 @@ async function writeRelocationPage(
   distDirectory: string,
   styles: string,
 ): Promise<void> {
+  const structured = toolStructuredData({
+    path: '/tools/relocation',
+    name: 'Работа за границей и релокация: оценка путей переезда',
+    description: RELOCATION_DESCRIPTION,
+    applicationCategory: 'BusinessApplication',
+  });
   const document = compactCountryFitDocument(
     deferEntryScript(
       withPageStyles(
@@ -313,14 +321,16 @@ async function writeRelocationPage(
           title: RELOCATION_TITLE,
           description: RELOCATION_DESCRIPTION,
           shareDescription:
-            'Пути переезда по работе в выбранные страны с официальными порогами 2026 года.',
+            'Работа за границей и релокация. Пути переезда в выбранные страны с официальными порогами 2026 года.',
         }),
         styles,
       ),
-    ).replace(
-      EMPTY_ROOT,
-      bootstrapRoot(renderToStaticMarkup(<RelocationPage onNavigate={() => {}} />)),
-    ),
+    )
+      .replace('</head>', () => `${structured}</head>`)
+      .replace(
+        EMPTY_ROOT,
+        bootstrapRoot(renderToStaticMarkup(<RelocationPage onNavigate={() => {}} />)),
+      ),
   );
   await writeFile(`${distDirectory}/relocation.html`, document);
 }
@@ -372,7 +382,9 @@ async function writeHelpPages(
     `${distDirectory}/faq.html`,
     deferEntryScript(withPageStyles(helpHead(html, HELP_PAGES[0]), docStyles)).replace(
       EMPTY_ROOT,
-      bootstrapRoot(renderToStaticMarkup(<FaqPage onNavigate={() => {}} stats={landingTokenStats()} />)),
+      bootstrapRoot(
+        renderToStaticMarkup(<FaqPage onNavigate={() => {}} stats={landingTokenStats()} />),
+      ),
     ),
   );
   await writeFile(

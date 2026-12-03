@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
-Disallow: /app
+Disallow: /app/
+Disallow: /app$
 Disallow: /api/
 Disallow: /admin
 Disallow: /login
@@ -10,7 +11,8 @@ Disallow: /verify-email
 
 User-agent: Yandex
 Allow: /
-Disallow: /app
+Disallow: /app/
+Disallow: /app$
 Disallow: /api/
 Disallow: /admin
 Disallow: /login
@@ -33,7 +35,8 @@ User-agent: Applebot-Extended
 User-agent: YandexAdditional
 User-agent: YandexGPT
 Allow: /
-Disallow: /app
+Disallow: /app/
+Disallow: /app$
 Disallow: /api/
 Disallow: /admin
 Disallow: /login

@@ -253,13 +253,13 @@ export function renderListingMain(
     crumbs(page, names) +
     '<section class="lv-phero"><div class="ps-wrap"><div class="cat-vh"><div>' +
     `<h1>${escapeHtml(heading(page, names))}</h1>${factsLine(page, names, extras.stats)}</div>` +
-    `<a class="ps-btn is-primary is-lg" href="/signup?from=catalog${role ? `&amp;role=${encodeURIComponent(role)}` : ''}">Подобрать под моё резюме</a></div>` +
+    `<a class="ps-btn is-primary is-lg" href="/signup?from=catalog${role ? `&amp;role=${encodeURIComponent(role)}` : ''}">Загрузить резюме</a></div>` +
     `${searchForm(page, names)}${chipRow(extras.chips)}</div></section>` +
     '<div class="ps-wrap lv-grid"><div>' +
     fewCard(page, extras.nearby) +
     jobsCard(page, now) +
     answer(page, names, extras.stats) +
-    '<div class="lv-sticky"><a class="ps-btn is-primary is-lg" href="/signup?from=catalog">Показать мой процент совпадения · бесплатно</a></div>' +
+    '<div class="lv-sticky"><a class="ps-btn is-primary is-lg" href="/signup?from=catalog">Загрузить резюме</a></div>' +
     pager(page) +
     `</div><aside class="lv-side">${salaryCard(page, names, extras.stats)}${alertCard(page, names)}</aside></div>` +
     listingIntroBlock(

@@ -103,7 +103,7 @@ function ReplyModes() {
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard scroll of the card row
       tabIndex={0}
       role="group"
-      aria-label="Режимы, листаются вбок"
+      aria-label="Шаги, листаются вбок"
     >
       {REPLY_MODES.map((mode) => (
         <div key={mode.title} className={`pg-mode${mode.accent ? ' is-accent' : ''}`}>
@@ -146,10 +146,11 @@ function TariffsHero() {
     <section className="pg-hero is-short">
       <div className="ps-wrap">
         <span className="pg-eyebrow">Тарифы</span>
-        <h1>Выберите, сколько работы отдать openqareer</h1>
+        <h1>От выбора роли до откликов: тарифы openqareer</h1>
         <p className="pg-lead">
-          Free показывает ваш рынок. Каждый следующий тариф забирает ещё часть поиска: резюме под
-          каждую вакансию, сами отклики, больше ходов консультанта на самой сильной модели.
+          Free показывает ваш рынок и готовит первые два отклика. Дальше тарифы различаются числом
+          ролей в подборе, откликами с резюме и письмом, тренировками собеседования и объёмом
+          консультации.
         </p>
       </div>
     </section>
@@ -162,13 +163,10 @@ function ReplyModesSection() {
       <div className="ps-wrap">
         <div className="pg-sh">
           <div>
-            <span className="pg-label">Отклики: сколько контроля оставить себе</span>
-            <h2>Сколько контроля оставить себе — решаете вы</h2>
+            <span className="pg-label">Как работают отклики</span>
+            <h2>Вы решаете, что отправить</h2>
           </div>
-          <p>
-            Три режима: от черновиков до полностью автоматических. Режим можно сменить в любой
-            момент; в режимах Pro виден каждый отправленный отклик.
-          </p>
+          <p>На любом тарифе openqareer готовит отклик, а вы проверяете и отправляете его сами.</p>
         </div>
         <ReplyModes />
       </div>

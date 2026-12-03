@@ -178,19 +178,19 @@ function SaveEstimate({ shareHref }: { readonly shareHref: string }) {
     <>
       <div className="rl-notcount">
         <p>
-          <b>Что ещё не учтено:</b> признание диплома, документы для партнёра, вакансии в стране под
+          <b>Что ещё не учтено.</b> признание диплома, документы для партнёра, вакансии в стране под
           вашу профессию и сколько стоит жизнь. Это следующий шаг — ваши 6 ответов перенесутся в
           полную анкету.
         </p>
         <div className="rl-save">
           <a className="ps-btn is-primary is-lg" href="/signup?from=relocation">
-            Сохранить оценку — бесплатно
+            Загрузить резюме
           </a>
           <CopyLinkButton href={shareHref} />
         </div>
       </div>
       <p className="rl-pro">
-        Полная оценка переезда — документы и ограничения профиля — в Pro.{' '}
+        Полная оценка переезда с документами и ограничениями профиля доступна в Pro.{' '}
         <a href="/signup?plan=pro&from=relocation">Полная оценка в Pro</a>
       </p>
     </>

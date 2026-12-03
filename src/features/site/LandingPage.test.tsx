@@ -39,7 +39,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
   it('leads with the approved hero, lead and both actions', () => {
     const html = render();
     expect(html).toContain(
-      'Узнайте, кем вам работать. <span>Резюме, поиск и отклики — за\u00a0вас</span>',
+      'Не знаете, кем работать? <span>Покажем, на что вы\u00a0проходите</span>',
     );
     expect(html).toContain('Загрузите резюме или расскажите о себе. Покажем должности');
     expect(html).toMatch(
@@ -117,7 +117,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     expect(HOME_TIERS.map((tier) => tier.name)).toEqual(TARIFF_LEVELS.map((level) => level.name));
     expect(html).toContain('<span class="chip blue">Рекомендуем</span>');
     expect(html).toMatch(
-      /class="btn primary" href="\/signup\?plan=pro&amp;from=home">Подключить Pro</u,
+      /class="btn primary" href="\/signup\?plan=pro&amp;from=home">Выбрать Pro</u,
     );
     expect(html).toContain('9 900 ₽');
     expect(html).toContain('от 150 тыс. ₽');

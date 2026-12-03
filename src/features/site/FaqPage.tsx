@@ -2,7 +2,8 @@ import React from 'react';
 import { ArrowRight, MagnifyingGlass } from '@phosphor-icons/react';
 import { DocCrumbs, PublicDocShell, type DocPageProps } from './PublicDocShell';
 import { SiteLink } from './SiteLink';
-import { FAQ_TOPICS, type FaqEntry, type FaqTopic } from './faqPageContent';
+import { FAQ_COUNT, FAQ_TOPICS, type FaqEntry, type FaqTopic } from './faqPageContent';
+import { pluralRu } from '../../../shared/pluralRu';
 import { faqStructuredData } from './publicSiteStructuredData';
 import {
   LANDING_STATS_SNAPSHOT,
@@ -14,9 +15,8 @@ import {
 import { LANDING_STATS_SCRIPT_ID } from '../../../shared/landingStatsScriptId';
 import { capturedLandingStats } from './embeddedLandingStats';
 
-export const FAQ_TITLE = 'Какую работу выбрать и как её найти: ответы на вопросы | openqareer';
-export const FAQ_DESCRIPTION =
-  'Ответы на 52 вопроса о поиске работы: какую работу выбрать, кем можно работать, почему не берут, что писать в отклике, что такое оффер и ATS, как найти работу без опыта и за границей.';
+export const FAQ_TITLE = 'Какую работу выбрать: ответы на вопросы | openqareer';
+export const FAQ_DESCRIPTION = `Ответы на ${pluralRu(FAQ_COUNT, ['вопрос', 'вопроса', 'вопросов'])} о поиске работы: какую работу выбрать, кем можно работать, что писать в отклике, как найти работу и пройти собеседование.`;
 const SIGNUP = '/signup?from=faq';
 const PHONE_QUERY = '(max-width: 760px)';
 
@@ -196,11 +196,14 @@ function FaqHero({
   return (
     <section className="pg-hero">
       <div className="ps-wrap">
-        <span className="pg-eyebrow">Ответы на 52 главных вопроса о поиске работы</span>
-        <h1>Вопросы о поиске работы: короткие ответы</h1>
+        <span className="pg-eyebrow">
+          Ответы на {pluralRu(FAQ_COUNT, ['главный вопрос', 'главных вопроса', 'главных вопросов'])}{' '}
+          о поиске работы
+        </span>
+        <h1>Какую работу выбрать и как её найти</h1>
         <p className="pg-lead">
-          Кем работать с вашим опытом, почему нет ответа на отклики, что говорить на собеседовании и
-          как не продешевить с оффером.
+          Кем можно работать с вашим опытом, как найти работу, почему нет ответа на отклики, что
+          говорить на собеседовании и как не продешевить с оффером.
         </p>
         <form className="pg-search" role="search" onSubmit={(event) => event.preventDefault()}>
           <MagnifyingGlass size={18} aria-hidden="true" />

@@ -208,7 +208,7 @@ describe('bounded salary SSR', () => {
     try {
       const response = await app.inject('/salaries/germany');
       expect(response.statusCode).toBe(200);
-      expect(response.body).toContain('Зарплата в Германии: сколько остаётся на руки');
+      expect(response.body).toContain('Сколько зарабатывают в Германии и сколько остаётся на руки');
       expect(response.body).toContain('"@type":"FAQPage"');
       expect(response.body).toContain('4 225 €');
       expect(response.body).toContain('href="/signup?from=salaries&amp;country=DE&amp;next=match"');
@@ -246,7 +246,7 @@ describe('bounded salary SSR', () => {
     try {
       const usa = await app.inject('/salaries/usa');
       expect(usa.statusCode).toBe(200);
-      expect(usa.body).toContain('Зарплаты в США в 2026 году');
+      expect(usa.body).toContain('Сколько зарабатывают в США по вакансиям в 2026 году');
       expect(usa.body).toMatch(/140\s000\s\$/u);
       expect(usa.body).toContain('64\u00a0вакансии с вилкой');
       expect(usa.body).toContain('08.11.2026');
@@ -298,7 +298,7 @@ describe('bounded salary SSR', () => {
     });
     try {
       const city = await app.inject('/salaries/accountant');
-      expect(city.body).toContain('Зарплата бухгалтера в 2026 году по городам');
+      expect(city.body).toContain('Сколько зарабатывает бухгалтер в 2026 году');
       expect(city.body).toContain('105 000–140 000 ₽');
       expect(city.body).toContain('href="/vacancies/moscow/accountant"');
       expect(city.body).toContain('"@type":"FAQPage"');

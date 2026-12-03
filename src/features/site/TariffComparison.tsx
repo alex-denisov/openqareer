@@ -106,7 +106,7 @@ export function TariffComparison() {
           <a className="pg-link" href="/signup?from=tariffs-doubt">
             Начните с Free
           </a>
-          : резюме, подходящие должности и вакансии со всего рынка без срока.
+          : оценка профиля и ролей, подбор вакансий и два отклика без срока.
         </p>
       </div>
     </section>

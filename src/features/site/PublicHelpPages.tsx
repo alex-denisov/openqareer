@@ -2,11 +2,7 @@ import React from 'react';
 import { SiteLink } from './SiteLink';
 import { preloadAuthPages } from './authPagesLoader';
 import { PublicFooter, PublicHeader } from './PublicSiteChrome';
-import {
-  SUPPORT_EMAIL,
-  TELEGRAM_BOT_URL,
-  TELEGRAM_COMMUNITY_URL,
-} from './publicSiteContent';
+import { SUPPORT_EMAIL, TELEGRAM_BOT_URL, TELEGRAM_COMMUNITY_URL } from './publicSiteContent';
 import { supportStructuredData } from './publicSiteStructuredData';
 
 export const SUPPORT_TITLE = 'Поддержка openqareer: почта, Telegram-бот и сообщество';
@@ -82,8 +78,8 @@ function SupportChannels() {
         <div className="ps-channel">
           <h3>Почта</h3>
           <p>
-            Для вопросов по оплате, данным и аккаунту. Пишите с адреса, на который зарегистрирован
-            аккаунт.
+            Для вопросов по оплате, данным и аккаунту. Возврат денег тоже по письму. Пишите с
+            адреса, на который зарегистрирован аккаунт.
           </p>
           <a className="ps-btn is-primary" href={`mailto:${SUPPORT_EMAIL}`}>
             {SUPPORT_EMAIL}
