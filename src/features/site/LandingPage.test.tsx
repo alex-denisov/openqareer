@@ -54,7 +54,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     const html = render();
     expect(html.match(/class="scr[ "]/gu)).toHaveLength(7);
     expect(html).toContain('id="abilities"');
-    expect(html).toContain('Мастер-резюме');
+    expect(html).toContain('Импорт из LinkedIn и hh.ru');
     expect(html).toContain('id="tools"');
     expect(html).toContain('Попробуйте без регистрации');
     for (const href of ['/tools/salary-calculator', '/tools/resume', '/salaries', '/vacancies']) {
