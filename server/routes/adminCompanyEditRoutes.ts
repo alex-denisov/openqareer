@@ -26,6 +26,8 @@ import {
   adminCompanyLinkPatchSchema,
   adminCompanyPatchSchema,
   adminLinkCheckSchema,
+  adminLinkReviewSchema,
+  adminLinkReviewVerdictSchema,
 } from './schemas';
 
 /**
@@ -262,6 +264,57 @@ async function handleRevert(deps: RouteDeps, request: FastifyRequest, reply: Fas
   }
 }
 
+async function handleReviewRead(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) {
+  const ctx = ready(deps, request, reply);
+  if (!ctx) return;
+  const { companyKey, placementId } = adminCompanyLinkParamsSchema.parse(request.params ?? {});
+  try {
+    return {
+      data: ctx.curation.reviewOf(companyKey, placementId),
+      meta: { requestId: request.id },
+    };
+  } catch (error) {
+    return fail(reply, request, error);
+  }
+}
+
+async function handleReviewHandOver(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) {
+  const ctx = ready(deps, request, reply);
+  if (!ctx) return;
+  const { companyKey, placementId } = adminCompanyLinkParamsSchema.parse(request.params ?? {});
+  const body = adminLinkReviewSchema.parse(request.body ?? {});
+  try {
+    ctx.curation.handOverForReview(companyKey, placementId, body.comment ?? null);
+    audit(deps, ctx.principal, 'company.link.review', companyKey, { placementId });
+    return {
+      data: ctx.curation.reviewOf(companyKey, placementId),
+      meta: { requestId: request.id },
+    };
+  } catch (error) {
+    return fail(reply, request, error);
+  }
+}
+
+async function handleReviewVerdict(deps: RouteDeps, request: FastifyRequest, reply: FastifyReply) {
+  const ctx = ready(deps, request, reply);
+  if (!ctx) return;
+  const { companyKey, placementId } = adminCompanyLinkParamsSchema.parse(request.params ?? {});
+  const body = adminLinkReviewVerdictSchema.parse(request.body ?? {});
+  try {
+    ctx.curation.answerReview(companyKey, placementId, body.verdict, body.comment ?? null);
+    audit(deps, ctx.principal, 'company.link.review.answer', companyKey, {
+      placementId,
+      verdict: body.verdict,
+    });
+    return {
+      data: ctx.curation.reviewOf(companyKey, placementId),
+      meta: { requestId: request.id },
+    };
+  } catch (error) {
+    return fail(reply, request, error);
+  }
+}
+
 const checkLimiter = new CheckRateLimiter();
 const MAX_PARALLEL_CHECKS = 2;
 let checksRunning = 0;
@@ -305,6 +358,13 @@ export function registerAdminCompanyEditRoutes(app: FastifyInstance, deps: Route
   app.post(`${base}/links`, { config }, withDeps(deps, handleLinkAdd));
   app.patch(`${base}/links/:placementId`, { config }, withDeps(deps, handleLinkPatch));
   app.delete(`${base}/links/:placementId`, { config }, withDeps(deps, handleLinkDelete));
+  app.get(`${base}/links/:placementId/review`, { config }, withDeps(deps, handleReviewRead));
+  app.post(`${base}/links/:placementId/review`, { config }, withDeps(deps, handleReviewHandOver));
+  app.post(
+    `${base}/links/:placementId/review/answer`,
+    { config },
+    withDeps(deps, handleReviewVerdict),
+  );
   app.post('/api/v1/admin/directory/links/check', { config }, withDeps(deps, handleLinkCheck));
   app.post(`${base}/edits/:editId/revert`, { config }, withDeps(deps, handleRevert));
 }
