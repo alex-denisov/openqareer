@@ -4,11 +4,13 @@ import type { DatabaseSync } from 'node:sqlite';
  * Потолок массовых возвратов в работу на UTC-сутки (02.11: пересчёт всей базы стоил $9.9 и $13.4
  * при обычных $1-3). Счётчик в базе: обработчик перезапускается при каждом пуше, память его бы обнулила.
  */
-export type MassRecountKind = 'requirements' | 'fit' | 'fit_refresh';
+export type MassRecountKind = 'requirements' | 'fit' | 'fit_refresh' | 'fit_shadow';
 
 export const MASS_REQUIREMENTS_DAY_LIMIT = 5000;
 export const MASS_FIT_DAY_LIMIT = 5000;
 export const MASS_FIT_REFRESH_DAY_LIMIT = 1000;
+/** Shadow calls of the incremental question per UTC day (02.12). */
+export const FIT_SHADOW_DAY_LIMIT = 200;
 
 export function ensureMassRecountTable(database: DatabaseSync): void {
   database.exec(`CREATE TABLE IF NOT EXISTS mass_recount_daily (

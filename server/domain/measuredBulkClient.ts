@@ -11,6 +11,8 @@ export function measuredBulkClient(
 ): BulkCompletion {
   return {
     async complete(input: BulkLlmInput): Promise<BulkLlmResult> {
+      // The shadow of the incremental question is counted by its own counters, not as worker calls (02.12).
+      if (input.task === 'vacancy-fit-shadow') return client.complete(input);
       const startedAt = now();
       const record = stats();
       record.llmCalls += 1;

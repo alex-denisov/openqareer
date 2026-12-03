@@ -6,6 +6,11 @@ import { COACH_TURN_JSON_SCHEMA, type CoachTurnInput } from './coach';
  * ниже (B580). Всё, что зависит от реплики, — фаза, найденные прошлые
  * сообщения, срез рынка, сама переписка — стоит в хвосте.
  */
+const contractOf = (contract: boolean | object | undefined) =>
+  contract === false
+    ? {}
+    : { outputContract: typeof contract === 'object' ? contract : COACH_TURN_JSON_SCHEMA };
+
 export interface SerializeCoachInputOptions {
   /**
    * `false` — схема ответа не кладётся во вход: провайдер и так шлёт её как структурный
@@ -29,20 +34,8 @@ export function serializeCoachInput(
     ? { ...knowledge, consultantHistory: { summaries: history.summaries } }
     : knowledge;
   return JSON.stringify({
-    task:
-      input.internalPurpose === 'consultant-summary'
-        ? 'Summarize the closed candidate conversation'
-        : input.internalPurpose === 'structured-stage'
-          ? 'Do the stageContext task and return its JSON result as message'
-          : 'Continue the candidate discovery interview',
-    ...(options.outputContract === false
-      ? {}
-      : {
-          outputContract:
-            typeof options.outputContract === 'object'
-              ? options.outputContract
-              : COACH_TURN_JSON_SCHEMA,
-        }),
+    task: taskFor(input),
+    ...contractOf(options.outputContract),
     dataClass: input.dataClass,
     locale: input.locale,
     activeRole: input.activeRole ?? 'career_consultant',
@@ -51,6 +44,7 @@ export function serializeCoachInput(
     ...(input.resumeContext ? { resumeContext: input.resumeContext } : {}),
     ...(input.careerContext ? { careerContext: input.careerContext } : {}),
     knowledgeContext: stableKnowledge,
+    ...(input.dialogSummary ? { earlierDialogSummary: input.dialogSummary.text } : {}),
     phase: input.phase,
     ...(input.rejectedProposals && input.rejectedProposals.length > 0
       ? { rejectedProposals: input.rejectedProposals }
@@ -62,4 +56,15 @@ export function serializeCoachInput(
     ...(input.resumeEditCard ? { resumeEditCard: input.resumeEditCard } : {}),
     conversation: input.messages,
   });
+}
+
+function taskFor(input: CoachTurnInput): string {
+  if (input.internalPurpose === 'consultant-summary')
+    return 'Summarize the closed candidate conversation';
+  if (input.internalPurpose === 'dialog-summary')
+    return 'Update the running summary of this candidate conversation';
+  if (input.internalPurpose === 'structured-stage') {
+    return 'Do the stageContext task and return its JSON result as message';
+  }
+  return 'Continue the candidate discovery interview';
 }

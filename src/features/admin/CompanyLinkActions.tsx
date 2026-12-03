@@ -12,6 +12,7 @@ import {
 import { LINK_TYPE_LABEL } from './companiesModel';
 import { Btn, ErrorLine } from './cardControls';
 import { useCardAction } from './useCardAction';
+import { LinkReviewPanel } from './LinkReviewPanel';
 
 /** B817 stage 2: add a link, check an address, switch off, change the address, remove. */
 function safeHref(url: string): string | undefined {
@@ -287,6 +288,7 @@ export function LinkActions({
       {link.comment ? <p className="admin-note">Комментарий: {link.comment}</p> : null}
       <ErrorLine text={error} />
       <Checked checking={checking} problem={problem} result={result} />
+      <LinkReviewPanel companyKey={companyKey} link={link} />
     </div>
   );
 }

@@ -160,4 +160,29 @@ describe('admin company edit routes (B817 stage 2)', () => {
     expect(statuses).toContain(429);
     expect(statuses[0]).toBe(200);
   });
+
+  it('review: hand over with a comment, then answer «неверно» on a rule the agent saved', async () => {
+    const { app, databasePath } = await createApp();
+    const headers = { cookie: await signIn(app, ADMIN), ...ORIGIN };
+    const added = await app.inject({ method: 'POST', url: `${URL_BASE}/links`, headers, payload: { type: 'site', url: 'https://acme.com/careers' } });
+    const placementId = added.json().data.placementId as string;
+    const base = `${URL_BASE}/links/${encodeURIComponent(placementId)}/review`;
+    expect((await app.inject({ method: 'GET', url: base })).statusCode).toBe(401);
+    const empty = (await app.inject({ method: 'GET', url: base, headers })).json().data;
+    expect(empty.queue).toBeNull();
+    const handed = await app.inject({ method: 'POST', url: base, headers, payload: { comment: 'вакансии внизу, под кнопкой' } });
+    expect(handed.json().data.queue).toMatchObject({ state: 'queued', comment: 'вакансии внизу, под кнопкой', label: 'В очереди на разбор' });
+    const early = await app.inject({ method: 'POST', url: `${base}/answer`, headers, payload: { verdict: 'right' } });
+    expect(early.statusCode).toBe(409);
+    const db = new DatabaseSync(databasePath);
+    const sourceId = (db.prepare('SELECT source_id AS id FROM company_placement WHERE placement_id = ?').get(placementId) as { id: string }).id;
+    db.prepare(`INSERT INTO link_reading_rule (source_id, company_key, rule_json, status, plain, proposed_by, created_at, updated_at)
+      VALUES (?, 'orion', ?, 'active', 'правило', 'agent', 1, 1)`).run(sourceId, JSON.stringify({ kind: 'html_list', pageUrl: 'https://acme.com/careers', hrefPrefix: '/jobs/', hrefExcludes: [], titleFrom: 'text' }));
+    db.prepare("UPDATE link_review_queue SET state = 'done' WHERE source_id = ?").run(sourceId);
+    db.close();
+    const wrong = await app.inject({ method: 'POST', url: `${base}/answer`, headers, payload: { verdict: 'wrong', comment: 'берёт лишнее' } });
+    expect(wrong.json().data).toMatchObject({ queue: { state: 'queued', comment: 'берёт лишнее' }, rule: { status: 'rejected' } });
+    const listed = await app.inject({ method: 'GET', url: '/api/v1/admin/directory/companies?inReview=1', headers });
+    expect(listed.statusCode).toBe(200);
+  });
 });

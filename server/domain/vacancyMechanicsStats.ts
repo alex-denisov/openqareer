@@ -25,6 +25,12 @@ export interface VacancyMechanicsStats {
   fallbackReason: string | null;
   /** B642: old-but-alive requirement jobs moved to the next UTC day by the $2/day catch-up cap. */
   catchupDeferred: number;
+  /** Why the model was asked about a fit pair again (02.12): reason class → calls. Never ids or text. */
+  fitReasons: Record<string, number>;
+  /** Shadow of the incremental question (02.12): agreement on open requirements, tokens of both calls. */
+  /** Shadow calls that failed, by error class (02.12). */
+  shadowFailed: Record<string, number>;
+  shadow: { pairs: number; matched: number; mismatched: number; requirements: number; unaskedDrift: number; tokensFull: number; tokensShort: number };
 }
 
 export function emptyVacancyMechanicsStats(): VacancyMechanicsStats {
@@ -49,6 +55,9 @@ export function emptyVacancyMechanicsStats(): VacancyMechanicsStats {
     fallbackCalls: 0,
     fallbackReason: null,
     catchupDeferred: 0,
+    fitReasons: {},
+    shadowFailed: {},
+    shadow: { pairs: 0, matched: 0, mismatched: 0, requirements: 0, unaskedDrift: 0, tokensFull: 0, tokensShort: 0 },
   };
 }
 
@@ -81,6 +90,13 @@ function modelPart(stats: VacancyMechanicsStats): string {
   );
 }
 
+function fitPart(stats: VacancyMechanicsStats): string {
+  const reasons = Object.entries(stats.fitReasons).sort(([a], [b]) => a.localeCompare(b)).map(([reason, count]) => `${reason}:${count}`);
+  const { shadow } = stats;
+  const failed = Object.entries(stats.shadowFailed).sort(([a], [b]) => a.localeCompare(b)).map(([kind, count]) => `${kind}:${count}`);
+  return `${reasons.length ? ` fit_reasons=${reasons.join(',')}` : ''}${failed.length ? ` shadow_failed=${failed.join(',')}` : ''}${shadow.pairs ? ` fit_shadow pairs=${shadow.pairs} matched=${shadow.matched} mismatched=${shadow.mismatched} requirements=${shadow.requirements} unasked_drift=${shadow.unaskedDrift} tokens_full=${shadow.tokensFull} tokens_short=${shadow.tokensShort}` : ''}`;
+}
+
 /** null when nothing happened: an idle worker does not flood the journal. */
 export function formatVacancyMechanicsStats(
   stats: VacancyMechanicsStats,
@@ -96,6 +112,6 @@ export function formatVacancyMechanicsStats(
   return (
     `vacancy-mechanics batch ${Math.round(periodMs / 1000)}s: requirements=${stats.requirementsDone} ` +
     `fit_claimed=${stats.claimed} completed=${stats.completed} deferred=${stats.deferred} ` +
-    `retried=${stats.retried} failed=${stats.failed}${reason}${modelPart(stats)}`
+    `retried=${stats.retried} failed=${stats.failed}${reason}${modelPart(stats)}${fitPart(stats)}`
   );
 }

@@ -252,25 +252,52 @@ test.describe('B656: «Отклики» нового кабинета', () => {
     await expect(page.locator('tr.ot-row')).toHaveCount(7);
   });
 
-  test('воронка: числа без черновиков, напомнить компании, площадки', async ({ page }) => {
-    await open(page, '/app/responses/funnel', 'o01e');
-    await expect(page.getByRole('heading', { name: '1 компания пока молчит' })).toBeVisible();
-    await expect(page.locator('.fv-mini')).toContainText('6 отправлено');
-    await expect(page.getByRole('link', { name: 'Напомнить 1 компании' })).toHaveAttribute(
+  test('воронка над списком: числа без черновиков, напомнить компании, площадки', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop-1440', 'полоса воронки — от 768 px');
+    await open(page, '/app/responses', 'o01');
+    const strip = page.getByRole('region', { name: 'Отклики в цифрах' });
+    await expect(strip.locator('.rw-fn-n div').first()).toHaveText(/Отправлено\s*6/u);
+    await expect(strip.getByRole('link', { name: 'Напомнить 1 компании' })).toHaveAttribute(
       'href',
       '/app/responses/a-silent',
     );
-    await expect(page.getByRole('rowheader', { name: 'hh.ru' })).toBeVisible();
-    await expect(page.getByRole('rowheader', { name: 'LinkedIn' })).toBeVisible();
+    await strip.getByText('По площадкам').click();
+    await expect(strip.getByRole('rowheader', { name: 'hh.ru' })).toBeVisible();
+    await expect(strip.getByRole('rowheader', { name: 'LinkedIn' })).toBeVisible();
     await expectGates(page);
   });
 
-  test('воронка: автоотклики не входят в числа и названы в подсказке (B645)', async ({ page }) => {
-    await open(page, '/app/responses/funnel', 'o01e', { autoIds: ['a-interview'] });
-    await expect(page.locator('.fv-mini')).toContainText('5 отправлено');
-    await expect(page.locator('.fv-mini')).toContainText('1 интервью');
-    await expect(page.getByRole('button', { name: 'Что не входит в числа' })).toBeVisible();
+  test('воронка над списком: автоотклики не входят в числа и названы в подсказке (B645)', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop-1440', 'полоса воронки — от 768 px');
+    await open(page, '/app/responses', 'o01', { autoIds: ['a-interview'] });
+    const strip = page.getByRole('region', { name: 'Отклики в цифрах' });
+    await expect(strip.locator('.rw-fn-n div').first()).toHaveText(/Отправлено\s*5/u);
+    await expect(strip.getByRole('button', { name: 'Что не входит в числа' })).toBeVisible();
     await expect(page.getByText(/не входят 1 автоотклик и 1 ответ на них/u)).toBeAttached();
+  });
+
+  test('старые адреса ведут на новое место, «Назад» не зацикливается', async ({ page }) => {
+    await mockResponses(page, {});
+    await page.goto('/app/responses', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-b640-node="o01"]')).toBeVisible({ timeout: 15_000 });
+    const before = await page.evaluate(() => window.history.length);
+    await page.evaluate(() => {
+      window.history.pushState(null, '', '/app/responses/funnel');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.locator('[data-b640-node="o01"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/app\/responses$/u);
+    await page.evaluate(() => {
+      window.history.pushState(null, '', '/app/responses/wanted');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.locator('[data-b640-node="o08"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/app\/vacancies\/companies\/wanted$/u);
+    expect(await page.evaluate(() => window.history.length)).toBe(before + 2);
   });
 
   test('разбор отказов: мало данных, отказ с догадкой, первый шаг', async ({ page }) => {
@@ -560,7 +587,6 @@ test.describe('B656: «Отклики» нового кабинета', () => {
       for (const [name, path, node] of [
         ['o01-otkliki', '/app/responses', 'o01'],
         ['o01c-otklik-raskryt', '/app/responses/a-interview', 'o01c'],
-        ['o01e-voronka', '/app/responses/funnel', 'o01e'],
         ['o07-razbor', '/app/responses/review', 'o07'],
         ['o08-hochu-v-kompaniyu', '/app/vacancies/companies/wanted', 'o08'],
       ] as const) {
