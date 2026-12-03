@@ -23,6 +23,8 @@ export interface TariffQuotaSummary {
   readonly fitPercentLimit: number | null;
   /** Лестница 03.12: роли подбора, ручные проценты Free, расчёты подбора платных тарифов. */
   readonly ladder?: TariffLadderState | null;
+  /** Шкала консультации за месяц; `null` — у тарифа шкалы нет (Max). */
+  readonly consultation?: TariffConsultation | null;
 }
 
 export interface TariffLadderCounter {
@@ -57,4 +59,10 @@ export const QUOTA_PLAN_NAMES: Readonly<Record<TariffQuotaPlanId, string>> = {
 /** Счётчики в тексте — с неразрывным пробелом тысяч: «3 000». */
 export function formatQuotaNumber(value: number): string {
   return new Intl.NumberFormat('ru-RU').format(value);
+}
+
+export interface TariffConsultation {
+  readonly usedPercent: number;
+  readonly state: 'ok' | 'soft' | 'full';
+  readonly resetsAt: string;
 }

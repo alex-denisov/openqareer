@@ -65,7 +65,7 @@ import { ConsultantMessage } from './ConsultantMessage';
 import { VoiceInput } from '../coach/VoiceInput';
 import type { VoiceInputState } from '../coach/voiceInputMachine';
 import { HhSkillQuizSimulator } from '../skills/HhSkillQuizSimulator';
-import { TariffQuotaNote } from '../tariffs/TariffQuotaNote';
+import { TariffConsultationNote } from '../tariffs/TariffConsultationNote';
 import { getSkillQuizById, type QuizEvaluationResult } from '../../services/hhSkillQuizzes';
 export {
   STAGE_TITLE,
@@ -897,7 +897,7 @@ export function CareerExpertPanel({
         </form>
       ) : null}
       {user && !loadingSession && !historicalConversation ? (
-        <TariffQuotaNote quota="coach_turns" refreshKey={sending} onlyWhenLow />
+        <TariffConsultationNote refreshKey={sending} />
       ) : null}
       {error ? (
         <p className="career-expert-error" role="alert">

@@ -1,4 +1,5 @@
 import { ImportSourceStore } from './importSourceStore';
+import { recordConsultationUsage } from '../../billing/consultationVolume';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   type CoachMessage,
@@ -268,6 +269,8 @@ export class ConversationController {
         candidateId,
         idempotencyKey,
       );
+    // Журнал объёма консультации дописывается вместе с ходом и переживает удаление беседы.
+    recordConsultationUsage(this.database, candidateId, idempotencyKey, output.usage.totalTokens, now);
   }
 
   failTurn(

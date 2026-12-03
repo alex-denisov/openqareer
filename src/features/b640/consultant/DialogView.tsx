@@ -8,6 +8,7 @@ import { FactCard } from './FactCard';
 import {
   dayMarks,
   factsByMessage,
+  consultationLine,
   limitOf,
   pendingLabel,
   proposedFacts,
@@ -151,8 +152,10 @@ function LimitLine({ limit, tariffsPath }: { limit: ConsultantLimit; tariffsPath
   return (
     <>
       <span className="cmp-line-t">
-        Лимит сообщений исчерпан
-        {limit.resetLabel ? (
+        {limit.reason === 'day'
+          ? 'На сегодня консультация закрыта · продолжим завтра'
+          : 'Консультация в этом месяце использована'}
+        {limit.reason === 'month' && limit.resetLabel ? (
           <>
             {' · '}
             <span className="cmp-line-d">
@@ -236,6 +239,9 @@ export function DialogView({
         resumeFactId={resumeFactId}
         resumeReason={resumeReason}
       />
+      {consultationLine(quotas) && !limitOf(quotas, dialog.refused) ? (
+        <p className="career-quota-note">{consultationLine(quotas)}</p>
+      ) : null}
       <Ask
         onSubmit={dialog.send}
         busy={dialog.reply !== null || dialog.sendFailed}

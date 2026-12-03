@@ -8,7 +8,13 @@ const freeSummary: TariffQuotaSummary = {
   plan: 'free',
   unlimited: false,
   period: { startedAt: '2026-10-01T00:00:00.000Z', endsAt: '2026-11-01T00:00:00.000Z' },
-  fitPercentLimit: 300,
+  fitPercentLimit: 0,
+  ladder: {
+    roles: { selected: 1, max: 1, canChange: true, changeAvailableFrom: null },
+    manualFit: { limit: 20, used: 3, remaining: 17, resetsAt: '2026-11-01T00:00:00.000Z' },
+    fitCalculations: null,
+  },
+  consultation: { usedPercent: 40, state: 'ok', resetsAt: '2026-11-01T00:00:00.000Z' },
   quotas: [
     {
       key: 'applications',
@@ -60,8 +66,11 @@ describe('остаток квот тарифа (B579)', () => {
     expect(html).toContain('обновится 1 ноября');
     expect(html).toContain('Отклики с резюме и письмом');
     expect(html).toContain('18 из 20');
-    expect(html).toContain('0 из 30');
-    expect(html).toContain('первые 300 вакансий');
+    expect(html).toContain('Консультация');
+    expect(html).toContain('40 % использовано');
+    expect(html).not.toContain('Ходы консультанта');
+    expect(html).not.toContain('0 из 30');
+    expect(html).toContain('17 из 20');
     expect(html).not.toContain('Автоотклики');
     expect(html).not.toContain('Тренировки интервью');
   });

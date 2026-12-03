@@ -370,7 +370,7 @@ describe('панель консультанта: разговор (K1)', () => {
     await settle();
     const form = root.querySelector('form.compose.cmp.is-off') as HTMLFormElement;
     expect(form.querySelector('.cmp-line-t')?.textContent).toBe(
-      'Лимит сообщений исчерпан · обновится 20 ноября',
+      'Консультация в этом месяце использована · обновится 20 ноября',
     );
     const link = form.querySelector('a.cmp-line-a') as HTMLAnchorElement;
     expect(link.textContent).toBe('Перейти на Standard');

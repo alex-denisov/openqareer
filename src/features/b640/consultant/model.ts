@@ -85,7 +85,11 @@ export function factsByMessage(
   return placed;
 }
 
+export { consultationLine } from '../../tariffs/consultationLine';
+
 export interface ConsultantLimit {
+  /** `day` — суточный потолок: продолжение завтра, тарифы не помогут. */
+  readonly reason: 'month' | 'day';
   /** «20 ноября»; `null` — дата неизвестна. */
   readonly resetLabel: string | null;
   /** Название тарифа, на который можно перейти; `null` — выше тарифа нет. */
@@ -102,7 +106,10 @@ function parseDate(iso: string): Date | null {
 
 /** Отказ сервера на отправку: тариф, который он назвал для перехода. */
 export interface TurnRefusal {
+  readonly reason: 'month' | 'day';
   readonly upgradePlan: TariffQuotaPlanId | null;
+  /** ISO-дата обновления объёма консультации; `null` — сервер её не назвал. */
+  readonly resetsAt: string | null;
 }
 
 const PLAN_IDS = Object.keys(QUOTA_PLAN_NAMES);
@@ -111,7 +118,8 @@ const PLAN_IDS = Object.keys(QUOTA_PLAN_NAMES);
 export function refusalOf(details: Readonly<Record<string, unknown>>): TurnRefusal {
   const plan = details.upgradePlan;
   const known = typeof plan === 'string' && PLAN_IDS.includes(plan);
-  return { upgradePlan: known ? (plan as TariffQuotaPlanId) : null };
+  const resetsAt = typeof details.resetsAt === 'string' ? details.resetsAt : null;
+  return { reason: 'month', upgradePlan: known ? (plan as TariffQuotaPlanId) : null, resetsAt };
 }
 
 /** Предел сообщений: по остатку квоты или по отказу сервера на отправку. */
@@ -125,8 +133,10 @@ export function limitOf(
   );
   if (!refused && !spent) return null;
   const upgrade = quota?.upgradePlan ?? refused?.upgradePlan ?? null;
-  const endsAt = summary?.period ? parseDate(summary.period.endsAt) : null;
+  const resetsAt = refused?.resetsAt ?? summary?.consultation?.resetsAt ?? summary?.period?.endsAt ?? null;
+  const endsAt = resetsAt ? parseDate(resetsAt) : null;
   return {
+    reason: refused?.reason ?? 'month',
     resetLabel: endsAt ? DAY_MONTH.format(endsAt) : null,
     upgradePlan: upgrade ? QUOTA_PLAN_NAMES[upgrade] : null,
   };
