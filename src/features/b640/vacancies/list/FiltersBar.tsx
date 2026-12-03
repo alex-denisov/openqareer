@@ -17,6 +17,8 @@ import {
 
 export interface FiltersBarProps extends PaneProps, HiddenChipProps {
   readonly openKind: FilterKind | null;
+  /** Боковой лист фильтров открыт (от 1280 px). */
+  readonly sheetOpen?: boolean;
   /** `null` — подборка ещё читается и число неполное (B728): кнопка без числа. */
   readonly shown: number | null;
   readonly onOpenKind: (kind: FilterKind | null) => void;
@@ -168,7 +170,7 @@ interface BarParts {
 
 /** Окно от 1280 px: одна кнопка «Все фильтры», чипы выбранного и «Сбросить всё» (g14). */
 function WideBar({ props, root, more }: BarParts) {
-  const { filters, currency, openKind, onOpenKind } = props;
+  const { filters, currency } = props;
   return (
     <div ref={root} className="vt-filters is-wide" role="group" aria-label="Фильтры вакансий">
       <div className="vt-fwrap">
@@ -176,13 +178,12 @@ function WideBar({ props, root, more }: BarParts) {
           className="vt-fbtn vt-allf"
           type="button"
           aria-haspopup="dialog"
-          aria-expanded={openKind !== null}
-          onClick={() => onOpenKind(openKind === null ? 'roles' : null)}
+          aria-expanded={props.sheetOpen === true}
+          onClick={props.onOpenSheet}
         >
           <Icon name="funnel" />
           Все фильтры
         </button>
-        {openKind !== null ? <Popover {...props} kind={openKind} /> : null}
       </div>
       <RelocChip filters={filters} onChange={props.onChange} />
       <Chips
