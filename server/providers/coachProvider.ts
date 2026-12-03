@@ -10,6 +10,8 @@ export interface ProviderUsage {
   totalTokens: number;
   /** Сколько входа модель прочла из кэша; есть только у провайдеров, которые это сообщают (B580). */
   cachedInputTokens?: number;
+  /** Сколько выхода ушло на рассуждение модели, а не на ответ (H0); часть `outputTokens`. */
+  reasoningTokens?: number;
   /** Цена хода по счёту провайдера, USD; OpenRouter присылает её в `usage.cost`. */
   costUsd?: number;
 }
@@ -20,6 +22,11 @@ export interface CoachProviderResult {
   model: string;
   responseId: string;
   usage: ProviderUsage;
+  /**
+   * Что ответившая ступень реально отправила модели: схема ответа во входе или только как
+   * структурный вывод, и какая именно (B-H1/H2). Без поля — схема была во входе, полная.
+   */
+  requestShape?: { contractInInput: boolean; schemaName: string };
   routing?: {
     fallbackUsed: boolean;
     attempts: Array<{
@@ -59,6 +66,11 @@ export interface CoachTurnOptions {
    * строка — сброс: ступень упала посреди потока, следующая начнёт заново.
    */
   readonly onMessageText?: (text: string) => void;
+  /**
+   * Общий ключ хода для всех вызовов ролей одного хода: по нему журнал состава входа (H0)
+   * считает вызовов на ход. В журнал уходит только его хэш.
+   */
+  readonly turnKey?: string;
 }
 
 export interface CoachProvider {

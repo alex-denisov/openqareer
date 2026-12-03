@@ -395,6 +395,7 @@ describe('OpenRouter usage (B580)', () => {
               total_tokens: 9_700,
               cost: 0.0042,
               prompt_tokens_details: { cached_tokens: 8_192 },
+              completion_tokens_details: { reasoning_tokens: 310 },
             },
           }),
         },
@@ -409,6 +410,7 @@ describe('OpenRouter usage (B580)', () => {
       outputTokens: 700,
       totalTokens: 9_700,
       cachedInputTokens: 8_192,
+      reasoningTokens: 310,
       costUsd: 0.0042,
     });
   });

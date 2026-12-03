@@ -24,7 +24,7 @@ const MAX_REQUIREMENT_LENGTH = 160;
 const SNAPSHOT_PREFIX = 'approved-resume-';
 
 /**
- * `targeted` — резюме под вакансию (Basic и выше), `master` — снимок общего резюме без подгонки (Free),
+ * `targeted` — резюме под вакансию (Standard и выше), `master` — снимок общего резюме без подгонки (Free),
  * `general` — уже готовое общее резюме кандидата, которое он приложил сам, когда снимок не создался.
  */
 export type AttachedResumeKind = 'targeted' | 'master' | 'general';
@@ -65,7 +65,7 @@ export function hasAttachableResume(document: ResumeDocument): boolean {
   return document.experience.length > 0;
 }
 
-/** Резюме под вакансию — функция Basic и выше; Free прикладывает общее резюме. Тариф — `candidatePlan`. */
+/** Резюме под вакансию — функция Standard и выше; Free прикладывает общее резюме. Тариф — `candidatePlan`. */
 export function letterResumeKind(deps: RouteDeps, candidateId: string): LetterResumeState['kind'] {
   return candidatePlan(deps, candidateId) === 'free' ? 'master' : 'targeted';
 }

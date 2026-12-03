@@ -260,7 +260,7 @@ function encodeReceipt(value: string): string {
 }
 
 function planLabel(planId: BillingCheckoutInput['planId']): string {
-  return planId === 'basic' ? 'Basic' : planId === 'pro' ? 'Pro' : 'Max';
+  return planId === 'basic' ? 'Standard' : planId === 'pro' ? 'Pro' : 'Max';
 }
 
 function isRobokassaPaymentUrl(value: string): boolean {

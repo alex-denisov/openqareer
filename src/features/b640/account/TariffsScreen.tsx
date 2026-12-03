@@ -42,7 +42,7 @@ function TierCard({ tier, summary, state }: TierProps) {
   const canBuy = isPaidPlan(tier.id) && price !== null && (state === 'next' || state === 'above');
   const stateClass = state === 'now' || state === 'next' ? state : '';
   return (
-    <article className={`tier ${stateClass}`.trim()} data-t={tier.name} aria-labelledby={headingId}>
+    <article className={`tier ${stateClass}`.trim()} data-t={tier.id} aria-labelledby={headingId}>
       <h3 id={headingId}>
         {tier.name}
         {state === 'now' ? <span className="tag">Ваш тариф</span> : null}
@@ -105,8 +105,8 @@ function Tiers({ summary }: { readonly summary: CandidateBillingSummary }) {
       <div className="seg tf-seg" role="radiogroup" aria-label="Тариф">
         {TARIFF_TIERS.map((tier) => (
           <Fragment key={tier.id}>
-            <input className="vh" type="radio" name="tier" id={`tr-${tier.name}`} defaultChecked={tier.name === shown} />
-            <label className="seg-i" htmlFor={`tr-${tier.name}`}>
+            <input className="vh" type="radio" name="tier" id={`tr-${tier.id}`} defaultChecked={tier.name === shown} />
+            <label className="seg-i" htmlFor={`tr-${tier.id}`}>
               {tier.name}
             </label>
           </Fragment>

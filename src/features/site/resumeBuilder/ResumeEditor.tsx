@@ -142,7 +142,7 @@ export function ResumeEditor({ model }: { readonly model: ResumeBuilderModel }) 
         <a className="link" href="/signup?from=resume&next=match">
           Вакансии, где подойдёт это резюме, — показать процент совпадения →
         </a>
-        <span>Резюме под каждую вакансию — в Basic</span>
+        <span>Резюме под каждую вакансию — в Standard</span>
       </p>
     </div>
   );

@@ -16,7 +16,7 @@ export interface TariffLevel {
 
 export const TARIFF_NAMES: Record<TariffTierId, string> = {
   free: 'Free',
-  go: 'Basic',
+  go: 'Standard',
   pro: 'Pro',
   max: 'Max',
   exec: 'Executive',
@@ -45,7 +45,7 @@ export const TARIFF_LEVELS: readonly TariffLevel[] = [
   },
   {
     id: 'go',
-    name: 'Basic',
+    name: 'Standard',
     sub: 'Материалы и подготовка',
     price: '3 990 ₽',
     term: 'в месяц, автопродление',
@@ -75,7 +75,7 @@ export const TARIFF_LEVELS: readonly TariffLevel[] = [
     promise:
       'Пока openqareer откликается, вы готовитесь к встречам: отклики за вас каждый день по вашим правилам.',
     vol: [
-      'Всё из Basic в большем объёме: 1 000 ходов консультанта, 30 тренировок интервью',
+      'Всё из Standard в большем объёме: 1 000 ходов консультанта, 30 тренировок интервью',
       'Отклики за вас каждый день по вашим правилам: 500 в месяц',
       '90 черновиков LinkedIn в месяц',
       'Настройка режима: окна тишины, паузы, лимит дня',
