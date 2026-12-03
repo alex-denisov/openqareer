@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { RoleTitlesRu } from '../../career/roleLabel';
 import { Icon } from '../../kit';
 import { vacanciesWord, type MoneyCurrency } from '../format';
@@ -28,7 +28,12 @@ export interface FiltersBarProps extends PaneProps, HiddenChipProps {
 
 export function RelocChip({ filters, onChange }: Pick<PaneProps, 'filters' | 'onChange'>) {
   return (
-    <button className="chip vt-reloc" type="button" aria-pressed={filters.reloc} onClick={() => onChange({ ...filters, reloc: !filters.reloc })}>
+    <button
+      className="chip vt-reloc"
+      type="button"
+      aria-pressed={filters.reloc}
+      onClick={() => onChange({ ...filters, reloc: !filters.reloc })}
+    >
       <Icon name="plane" />
       Релокация
     </button>
@@ -42,7 +47,14 @@ function Popover(props: FiltersBarProps & { kind: FilterKind }) {
     <div className="vt-pop" id={`pop-${kind}`} role="dialog" aria-label={`Фильтры: ${search}`}>
       <div className="vt-pop-tabs" role="tablist" aria-label="Фильтры">
         {FILTER_KINDS.map((entry) => (
-          <button key={entry.kind} className="vt-pop-tab" type="button" role="tab" aria-selected={entry.kind === kind} onClick={() => onOpenKind(entry.kind)}>
+          <button
+            key={entry.kind}
+            className="vt-pop-tab"
+            type="button"
+            role="tab"
+            aria-selected={entry.kind === kind}
+            onClick={() => onOpenKind(entry.kind)}
+          >
             {entry.name}
           </button>
         ))}
@@ -61,7 +73,16 @@ function Popover(props: FiltersBarProps & { kind: FilterKind }) {
   );
 }
 
-function Chips({ filters, roleTitlesRu, currency, onChange, onReset, onMore }: Pick<FiltersBarProps, 'filters' | 'roleTitlesRu' | 'currency' | 'onChange' | 'onReset'> & { onMore: () => void }) {
+function Chips({
+  filters,
+  roleTitlesRu,
+  currency,
+  onChange,
+  onReset,
+  onMore,
+}: Pick<FiltersBarProps, 'filters' | 'roleTitlesRu' | 'currency' | 'onChange' | 'onReset'> & {
+  onMore: () => void;
+}) {
   const chips = chipsOf(filters, currency, roleTitlesRu);
   const shown = chips.slice(0, CHIP_LIMIT);
   const rest = chips.length - shown.length;
@@ -74,7 +95,11 @@ function Chips({ filters, roleTitlesRu, currency, onChange, onReset, onMore }: P
         <li key={`${chip.kind}:${chip.id}`}>
           <span className="vt-chip">
             {chip.label}
-            <button type="button" aria-label={`Убрать: ${chip.label}`} onClick={() => onChange(withoutChip(filters, chip))}>
+            <button
+              type="button"
+              aria-label={`Убрать: ${chip.label}`}
+              onClick={() => onChange(withoutChip(filters, chip))}
+            >
               <Icon name="close" />
             </button>
           </span>
@@ -121,16 +146,60 @@ function useCloseOnOutside(active: boolean, root: RefObject<HTMLElement>, close:
   }, [active, root]);
 }
 
-/** Панель фильтров: кнопки с поповером (1440/1176), «Фильтры · N» и чипы (390). */
-export function FiltersBar(props: FiltersBarProps) {
+const WIDE_QUERY = '(min-width: 1280px)';
+
+/** Окно от 1280 px: макет v2 (g14), одна кнопка «Все фильтры» и чипы выбранного. */
+function useWideFilters(): boolean {
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE_QUERY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(WIDE_QUERY);
+    const sync = () => setWide(query.matches);
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  return wide;
+}
+
+interface BarParts {
+  readonly props: FiltersBarProps;
+  readonly root: RefObject<HTMLDivElement>;
+  readonly more: () => void;
+}
+
+/** Окно от 1280 px: одна кнопка «Все фильтры», чипы выбранного и «Сбросить всё» (g14). */
+function WideBar({ props, root, more }: BarParts) {
   const { filters, currency, openKind, onOpenKind } = props;
-  const root = useRef<HTMLDivElement>(null);
-  useCloseOnOutside(openKind !== null, root, () => onOpenKind(null));
-  const more = () => {
-    const first = chipsOf(filters, currency)[CHIP_LIMIT];
-    props.onOpenSheet();
-    if (first && !window.matchMedia('(max-width: 767px)').matches) onOpenKind(first.kind);
-  };
+  return (
+    <div ref={root} className="vt-filters is-wide" role="group" aria-label="Фильтры вакансий">
+      <div className="vt-fwrap">
+        <button
+          className="vt-fbtn vt-allf"
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={openKind !== null}
+          onClick={() => onOpenKind(openKind === null ? 'roles' : null)}
+        >
+          <Icon name="funnel" />
+          Все фильтры
+        </button>
+        {openKind !== null ? <Popover {...props} kind={openKind} /> : null}
+      </div>
+      <RelocChip filters={filters} onChange={props.onChange} />
+      <Chips
+        filters={filters}
+        roleTitlesRu={props.roleTitlesRu}
+        currency={currency}
+        onChange={props.onChange}
+        onReset={props.onReset}
+        onMore={more}
+      />
+    </div>
+  );
+}
+
+/** Панель фильтров: кнопки с поповером (до 1280), «Фильтры · N» и чипы (390). */
+function DropBar({ props, root, more }: BarParts) {
+  const { filters, currency, openKind, onOpenKind } = props;
   return (
     <div ref={root} className="vt-filters" role="group" aria-label="Фильтры вакансий">
       <div className="vt-fbar">
@@ -138,7 +207,14 @@ export function FiltersBar(props: FiltersBarProps) {
           const open = openKind === entry.kind;
           return (
             <div className="vt-fwrap" key={entry.kind}>
-              <button className="vt-fbtn" type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={`pop-${entry.kind}`} onClick={() => onOpenKind(open ? null : entry.kind)}>
+              <button
+                className="vt-fbtn"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                aria-controls={`pop-${entry.kind}`}
+                onClick={() => onOpenKind(open ? null : entry.kind)}
+              >
                 {labelOf(entry.kind, filters, currency as MoneyCurrency)}
                 <Icon name="down" className="vt-chev" />
               </button>
@@ -150,11 +226,38 @@ export function FiltersBar(props: FiltersBarProps) {
           <RelocChip filters={filters} onChange={props.onChange} />
         </div>
       </div>
-      <button className="vt-mfilter" type="button" aria-haspopup="dialog" aria-controls="vt-sheet" onClick={props.onOpenSheet}>
+      <button
+        className="vt-mfilter"
+        type="button"
+        aria-haspopup="dialog"
+        aria-controls="vt-sheet"
+        onClick={props.onOpenSheet}
+      >
         <Icon name="funnel" />
         Фильтры · {activeCount(filters)}
       </button>
-      <Chips filters={filters} roleTitlesRu={props.roleTitlesRu} currency={currency} onChange={props.onChange} onReset={props.onReset} onMore={more} />
+      <Chips
+        filters={filters}
+        roleTitlesRu={props.roleTitlesRu}
+        currency={currency}
+        onChange={props.onChange}
+        onReset={props.onReset}
+        onMore={more}
+      />
     </div>
   );
+}
+
+export function FiltersBar(props: FiltersBarProps) {
+  const { filters, currency, openKind, onOpenKind } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const wide = useWideFilters();
+  useCloseOnOutside(openKind !== null, root, () => onOpenKind(null));
+  const more = () => {
+    const first = chipsOf(filters, currency)[CHIP_LIMIT];
+    props.onOpenSheet();
+    if (first && !window.matchMedia('(max-width: 767px)').matches) onOpenKind(first.kind);
+  };
+  const Bar = wide ? WideBar : DropBar;
+  return <Bar props={props} root={root} more={more} />;
 }
