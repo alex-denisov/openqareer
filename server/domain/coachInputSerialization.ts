@@ -29,12 +29,7 @@ export function serializeCoachInput(
     ? { ...knowledge, consultantHistory: { summaries: history.summaries } }
     : knowledge;
   return JSON.stringify({
-    task:
-      input.internalPurpose === 'consultant-summary'
-        ? 'Summarize the closed candidate conversation'
-        : input.internalPurpose === 'structured-stage'
-          ? 'Do the stageContext task and return its JSON result as message'
-          : 'Continue the candidate discovery interview',
+    task: taskFor(input),
     ...(options.outputContract === false
       ? {}
       : {
@@ -51,6 +46,7 @@ export function serializeCoachInput(
     ...(input.resumeContext ? { resumeContext: input.resumeContext } : {}),
     ...(input.careerContext ? { careerContext: input.careerContext } : {}),
     knowledgeContext: stableKnowledge,
+    ...(input.dialogSummary ? { earlierDialogSummary: input.dialogSummary.text } : {}),
     phase: input.phase,
     ...(input.rejectedProposals && input.rejectedProposals.length > 0
       ? { rejectedProposals: input.rejectedProposals }
@@ -62,4 +58,13 @@ export function serializeCoachInput(
     ...(input.resumeEditCard ? { resumeEditCard: input.resumeEditCard } : {}),
     conversation: input.messages,
   });
+}
+
+function taskFor(input: CoachTurnInput): string {
+  if (input.internalPurpose === 'consultant-summary') return 'Summarize the closed candidate conversation';
+  if (input.internalPurpose === 'dialog-summary') return 'Update the running summary of this candidate conversation';
+  if (input.internalPurpose === 'structured-stage') {
+    return 'Do the stageContext task and return its JSON result as message';
+  }
+  return 'Continue the candidate discovery interview';
 }

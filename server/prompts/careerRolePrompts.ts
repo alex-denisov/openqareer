@@ -148,6 +148,15 @@ const CONSULTANT_SUMMARY_PROMPT = `
 - Если раздел пуст, напиши «не указано». Не добавляй выводы, которых нет в беседе.
 `.trim();
 
+const DIALOG_SUMMARY_PROMPT = `
+ЗАДАЧА: СКОЛЬЗЯЩАЯ СВОДКА ДИАЛОГА
+- В stageContext лежит прежняя сводка (может быть пустой), в сообщениях — реплики, которые выпали из окна беседы.
+- Влей реплики в сводку и верни обновлённую целиком. Сводка заменяет эти реплики в следующих ходах.
+- Сохраняй только то, что прямо есть в беседе: факты о кандидате, принятые решения, отклонённые предложения с причиной, договорённости, открытые вопросы. Числа, названия и сроки оставляй точными.
+- Не отвечай кандидату, не задавай вопрос, не предлагай действие и не создавай факт памяти. Верни пустой массив quickReplies и nextSection = null.
+- Четыре раздела с заголовками: «Факты», «Решения и договорённости», «Отклонено», «Открыто». Если раздел пуст, напиши «не указано». Не длиннее 1 800 символов: сожми старое, но не теряй факты.
+`.trim();
+
 /**
  * A server step (B461 suggestions, case grading) reads JSON from message. The constitution asks
  * for prose there, and models followed it: every live answer on 25.10 was prose (B564).
@@ -163,10 +172,13 @@ const STRUCTURED_STAGE_PROMPT = `
 
 export function careerInstructionsForRole(
   role: CareerRole = 'career_consultant',
-  internalPurpose?: 'consultant-summary' | 'structured-stage',
+  internalPurpose?: 'consultant-summary' | 'structured-stage' | 'dialog-summary',
 ): string {
   if (internalPurpose === 'consultant-summary') {
     return [CAREER_SUPER_PROMPT, CONSULTANT_SUMMARY_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
+  }
+  if (internalPurpose === 'dialog-summary') {
+    return [CAREER_SUPER_PROMPT, DIALOG_SUMMARY_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
   }
   if (internalPurpose === 'structured-stage') {
     return [
