@@ -18,8 +18,10 @@ export function checkCampaignRoles(
 ): CampaignRoleGuard {
   const billing = deps.config.billingEnforcement === true ? deps.billingRepository : undefined;
   if (!billing) return { refused: false, changed: false };
-  const current = readCampaign(deps.candidateStore, candidateId, undefined, { noRoleLimit: true })
-    .roles.value;
+  // Сравнение идёт с сохранённым ЯВНЫМ набором: запасные роли (автоподбор, цель резюме, гипотезы)
+  // выбором кандидата не являются, иначе первое явное сохранение считалось бы сменой.
+  const resolved = readCampaign(deps.candidateStore, candidateId, undefined, { noRoleLimit: true });
+  const current = resolved.roles.origin === 'explicit' ? resolved.roles.value : [];
   const next = typeof nextOf === 'function' ? nextOf(current) : nextOf;
   const refusal = billing.ladder.checkRoleSelection(candidateId, current, next, now);
   if (refusal) return { refused: true, refusal };
@@ -28,6 +30,12 @@ export function checkCampaignRoles(
     current.length > 0 &&
     (current.length !== next.length || next.some((role) => !current.includes(role)));
   return { refused: false, changed };
+}
+
+/** Смена роли не записалась (база занята): кампания уже сохранена, ответ не ломаем, но пишем в журнал. */
+export function warnIfRoleChangeLost(request: FastifyRequest, recorded: boolean | undefined): void {
+  if (recorded === false)
+    request.log.warn({ guard: 'role_change_not_recorded' }, 'role-change-lost');
 }
 
 export function sendCampaignRoleRefusal(

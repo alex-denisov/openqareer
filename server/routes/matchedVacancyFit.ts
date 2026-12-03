@@ -259,7 +259,7 @@ function createFitViewReader(
       ),
     );
     const stale = view.state === 'not_requested' || view.state === 'refreshing';
-    return { id, view: compact, staleInput: stale ? { input, system: view.state === 'refreshing' } : undefined };
+    return { id, view: compact, staleInput: stale ? { input, system: view.state === 'refreshing' && (runtime.hasPreviousVersionResult?.(input) ?? false) } : undefined };
   };
   const collect = (rows: readonly ReturnType<typeof readRow>[]) => {
     const present = rows.flatMap((row) => (row ? [row] : []));
@@ -679,7 +679,7 @@ export async function requestFitForVacancyIds(
       )
         return;
       // Лестница 03.12: квота списывается после проверок очереди и возвращается, если постановка не удалась.
-      const ticket = admitBackgroundFit(deps, candidateId, input, state === 'refreshing' ? 'system' : 'charge');
+      const ticket = admitBackgroundFit(deps, candidateId, input, state === 'refreshing' && (runtime.hasPreviousVersionResult?.(input) ?? false) ? 'system' : 'charge');
       if (!ticket) return;
       enqueueTicketed(ticket, () =>
         runtime.enqueue(input, {

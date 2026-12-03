@@ -3,7 +3,7 @@ import type { RouteDeps } from './deps';
 import { retryOnSqliteBusy } from '../data/sqliteBusyRetry';
 import { authenticateCandidate, hasSafeMutationOrigin, csrfError, sendError } from './helpers';
 import { readVacancyFitTarget, vacancyFitContext } from './vacancyFitContext';
-import { admitFitCalculation, enqueueTicketed, sendFitRefusal } from './fitCalculationGate';
+import { admitFitCalculation, sendFitRefusal } from './fitCalculationGate';
 import { vacancyFitCitedView } from './vacancyFitCitedView';
 
 export async function registerVacancyFitRoutes(app: FastifyInstance, deps: RouteDeps) {
@@ -24,7 +24,17 @@ export async function registerVacancyFitRoutes(app: FastifyInstance, deps: Route
       if (request.method === 'POST' && !['ready', 'no_description', 'no_requirements'].includes(runtime.view(input).state)) {
         const { refusal, ticket } = admitFitCalculation(deps, candidate.id, input, runtime.view(input).state);
         if (refusal) return sendFitRefusal(reply, request, refusal);
-        const queued = await retryOnSqliteBusy(() => enqueueTicketed(ticket, () => runtime.enqueue(input)));
+        const queued = await retryOnSqliteBusy(() => runtime.enqueue(input)).then(
+          (result) => {
+            if (result.status === 'failed') ticket.release();
+            return result;
+          },
+          (error: unknown) => {
+            // Единица возвращается один раз — после того, как повторы при занятой базе исчерпаны.
+            ticket.release();
+            throw error;
+          },
+        );
         return reply.code(202).send({ data: { ...runtime.view(input), state: queued.status === 'failed' ? 'failed' : 'processing' } });
       }
       return { data: await vacancyFitCitedView(deps, reply, candidate.id, runtime.view(input)) };

@@ -42,9 +42,13 @@ export function requeueStaleRows<Input extends { readonly input: unknown }>(
       queueRowsYielding(rows, (entry) => {
         // B794: a reread selection spends the day's ceiling too; the shown page and the card do not.
         if (runtime.fitJobHoldsKey?.(entry.input)) return;
-        if (!(runtime.takeFitRefreshSlot?.() ?? true)) return;
+        // Сначала допуск: Free его не проходит, и общий дневной слот пересчётов не сгорает впустую.
         const ticket = admit(entry);
         if (!ticket) return;
+        if (!(runtime.takeFitRefreshSlot?.() ?? true)) {
+          ticket.release();
+          return;
+        }
         enqueueTicketed(ticket, () => runtime.enqueue(entry.input));
       }),
     )
@@ -97,7 +101,12 @@ export async function requestFitForShownPage(
   const context = createVacancyFitContextReader(deps, candidateId);
   const inputs = vacanciesAwaitingFit(items).flatMap((id) => {
     const target = readVacancyFitTarget(deps, id);
-    return target ? [{ input: context(target, []), refreshing: refreshingIds.has(id) }] : [];
+    if (!target) return [];
+    const input = context(target, []);
+    // Бесплатен только пересчёт по смене версии: у пары есть результат старой версии под тем же профилем.
+    const versionBump =
+      refreshingIds.has(id) && (runtime.hasPreviousVersionResult?.(input) ?? false);
+    return [{ input, refreshing: versionBump }];
   });
   const system = inputs
     .filter((entry) => entry.refreshing)

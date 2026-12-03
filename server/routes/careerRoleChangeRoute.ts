@@ -4,7 +4,7 @@ import { careerRoleId } from '../../shared/roleProposals';
 import type { CandidateWorkspaceState } from '../domain/candidateWorkspace';
 import { campaignMeta, readCampaign } from './campaignContext';
 import type { RouteDeps } from './deps';
-import { checkCampaignRoles, sendCampaignRoleRefusal } from './campaignRoleGuard';
+import { checkCampaignRoles, sendCampaignRoleRefusal, warnIfRoleChangeLost } from './campaignRoleGuard';
 import { authenticateCandidate, csrfError, hasSafeMutationOrigin, sendError } from './helpers';
 
 const MAX_WIZARD_ROLES = 10;
@@ -54,7 +54,9 @@ export async function handleChangeCareerRole(
     const message = 'В подборе уже десять ролей. Уберите одну, чтобы добавить новую.';
     return sendError(reply, request, 409, 'too_many_roles', message, false);
   }
-  if (guard.changed) deps.billingRepository?.ladder.noteRoleChange(candidate.id, now);
+  if (guard.changed) {
+    warnIfRoleChangeLost(request, deps.billingRepository?.ladder.noteRoleChange(candidate.id, now));
+  }
   deps.matchedPoolPrecompute?.prioritizeCampaign(candidate.id);
   return {
     data: campaignMeta(readCampaign(deps.candidateStore, candidate.id)),

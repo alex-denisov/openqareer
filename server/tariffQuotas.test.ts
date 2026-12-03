@@ -4,9 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import Fastify from 'fastify';
 import { buildApp } from './app';
-import { requireTariffQuota } from './routes/tariffQuotaGuard';
 import type { ServerConfig } from './config';
 import { AuthService } from './auth/authService';
 import { SqliteCandidateStore } from './data/sqliteCandidateStore';
@@ -563,58 +561,77 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect(third.json().error.code).toBe('role_change_locked');
   });
 
-  it('Max: 31-й отклик за сутки получает 429 и запись в журнал защиты', async () => {
-    const { app, headers, databasePath } = await createQuotaApp();
-    activateBasic(databasePath);
-    withDatabase(databasePath, (database) => database.exec("UPDATE billing_subscriptions SET plan_id = 'max'"));
-    const now = new Date().toISOString();
-    withDatabase(databasePath, (database) => {
-      const { candidate_id: candidateId } = database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string };
-      const period = calendarMonthPeriod(now).startedAt;
-      const insert = database.prepare(
-        "INSERT INTO billing_quota_events (candidate_id, quota_key, period_started_at, unit_key, created_at) VALUES (?, 'applications', ?, ?, ?)");
-      const startedAt = new SqliteBillingRepository({ databasePath }).getQuotaSummary(candidateId, now).period.startedAt;
-      for (let index = 0; index < 30; index += 1) insert.run(candidateId, startedAt || period, `a${index}`, now);
-    });
-    const response = await app.inject({
-      method: 'POST', url: '/api/v1/candidate/vacancies/v-new/pitch', headers, payload: {},
-    });
-    expect([429, 404, 400]).toContain(response.statusCode);
-    const repo = new SqliteBillingRepository({ databasePath });
-    const candidateId = withDatabase(databasePath, (database) =>
-      (database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string }).candidate_id);
-    expect(repo.ladder.applicationsGuarded(candidateId, 'brand-new', now)).toBe(true);
-    expect(repo.ladder.applicationsGuarded(candidateId, 'a1', now)).toBe(false);
-    withDatabase(databasePath, (database) => {
-      expect(database.prepare('SELECT kind FROM automation_guard_events').all()).toContainEqual({ kind: 'applications_per_day' });
-    });
-    void app;
+  it('PUT workspace без сохранённой кампании идёт через ворота ролей: десять ролей у Free — 402', async () => {
+    const { app, headers } = await createQuotaApp();
+    const workspace = {
+      resumeText: '', resumeSource: 'text', targetDirection: 'Product manager', regions: ['ru'],
+      currentSituation: '', constraints: '', urgency: 'active',
+      campaign: {
+        roles: Array.from({ length: 10 }, (_, index) => `Product role ${index}`),
+        regions: ['ru'], revision: 1, updatedAt: new Date().toISOString(),
+      },
+    };
+    const response = await app.inject({ method: 'PUT', url: '/api/v1/candidate/workspace', headers, payload: { workspace } });
+    expect(response.statusCode).toBe(402);
+    expect(response.json().error.code).toBe('role_limit');
   });
-  it('Max: 31-й новый отклик за сутки получает 429 по настоящему маршруту, повтор учтённого проходит, в журнале одна запись', async () => {
-    const { databasePath } = await createQuotaApp();
-    activateBasic(databasePath);
-    withDatabase(databasePath, (database) => database.exec("UPDATE billing_subscriptions SET plan_id = 'max'"));
-    const repo = new SqliteBillingRepository({ databasePath });
+
+  it('запасные роли (автоподбор) выбором не считаются: первое явное сохранение не смена, вторая смена проходит', async () => {
+    const { app, headers, candidates, databasePath } = await createQuotaApp();
     const candidateId = withDatabase(databasePath, (database) =>
       (database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string }).candidate_id);
-    const probe = Fastify({ logger: false });
-    probe.post('/apply/:unit', async (request, reply) => {
-      const { unit } = request.params as { unit: string };
-      const allowed = requireTariffQuota(
-        { config: { billingEnforcement: true }, billingRepository: repo } as never,
-        request, reply, candidateId, 'applications', unit,
-      );
-      return allowed ? { ok: true } : reply;
+    const proposal = (title: string) => ({
+      id: title.toLowerCase().replace(/\s+/gu, '.'), title, titleRu: title, functions: ['product'],
+      level: 'vp' as const, kind: 'primary' as const, synonyms: [], evidenceRefs: ['memory:1'], reason: 'Выбрано по фактам.',
     });
-    resources.push({ close: () => probe.close() });
+    candidates.saveCandidateWorkspace(candidateId, {
+      resumeText: '', resumeSource: 'text', targetDirection: 'Product manager', regions: ['ru'],
+      currentSituation: '', constraints: '', urgency: 'active',
+      campaign: {
+        roles: [], regions: ['ru'], revision: 1, updatedAt: new Date().toISOString(),
+        auto: {
+          roles: [proposal('Head of Product'), proposal('VP Product'), proposal('Chief of staff')],
+          factsDigest: 'digest', generatedAt: new Date().toISOString(), model: 'test',
+        },
+      },
+    } as never);
+    expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare('SELECT COUNT(*) AS n FROM candidate_role_changes').get()).toEqual({ n: 0 });
+    });
+    expect((await saveCampaign(app, headers, ['Delivery manager'])).statusCode).toBe(200);
+  });
+
+  it('Max: 31-й новый отклик за сутки получает 429 по настоящему маршруту письма, повтор учтённого проходит, в журнале одна запись', async () => {
+    const writer: CoverLetterWriter = {
+      writeCoverLetter: async () => ({ body: 'Письмо модели.', stage: 'first' }),
+    };
+    const { app, headers, candidates, databasePath } = await createQuotaApp(
+      'quota.max', successProvider, { coverLetterWriter: writer },
+    );
+    activateBasic(databasePath);
+    withDatabase(databasePath, (database) => database.exec("UPDATE billing_subscriptions SET plan_id = 'max'"));
+    const candidateId = withDatabase(databasePath, (database) =>
+      (database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string }).candidate_id);
+    candidates.importResumeEvidence(candidateId, {
+      sourceLabel: 'test-import',
+      entries: [{ memoryId: 'mem-max', domain: 'outcome', statement: 'Вырастил выручку до 2 млрд рублей' }],
+    } as never);
+    candidates.reviewMemories(candidateId, ['mem-max'], 'confirm');
+    const pitch = (id: string) => app.inject({
+      method: 'POST',
+      url: `/api/v1/candidate/vacancies/${id}/pitch`,
+      headers,
+      payload: { vacancy: { title: 'CTO', company: 'Synthetic' } },
+    });
     for (let index = 0; index < 30; index += 1) {
-      expect((await probe.inject({ method: 'POST', url: `/apply/u${index}` })).statusCode).toBe(200);
+      expect((await pitch(`v-max-${index}`)).statusCode).toBe(200);
     }
-    const thirtyFirst = await probe.inject({ method: 'POST', url: '/apply/u30' });
+    const thirtyFirst = await pitch('v-max-30');
     expect(thirtyFirst.statusCode).toBe(429);
     expect(thirtyFirst.json().error.code).toBe('too_many_requests');
-    expect((await probe.inject({ method: 'POST', url: '/apply/u3' })).statusCode).toBe(200);
-    expect((await probe.inject({ method: 'POST', url: '/apply/u31' })).statusCode).toBe(429);
+    expect((await pitch('v-max-3')).statusCode).toBe(200);
+    expect((await pitch('v-max-31')).statusCode).toBe(429);
     withDatabase(databasePath, (database) => {
       expect(database.prepare("SELECT kind FROM automation_guard_events WHERE kind = 'applications_per_day'").all()).toHaveLength(1);
     });

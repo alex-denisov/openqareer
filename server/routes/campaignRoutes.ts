@@ -11,7 +11,7 @@ import {
   withDeps,
 } from './helpers';
 import { rebuildCampaignRoles } from '../vacancies/rebuildCampaignRoles';
-import { checkCampaignRoles, sendCampaignRoleRefusal } from './campaignRoleGuard';
+import { checkCampaignRoles, sendCampaignRoleRefusal, warnIfRoleChangeLost } from './campaignRoleGuard';
 import { handleChangeCareerRole } from './careerRoleChangeRoute';
 
 type Handler = (
@@ -86,7 +86,7 @@ const handleSaveCampaign: Handler = async (deps, request, reply) => {
   const guard = checkCampaignRoles(deps, candidate.id, roles, now);
   if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
   const noteRoleChange = guard.changed
-    ? () => deps.billingRepository?.ladder.noteRoleChange(candidate.id, now)
+    ? () => warnIfRoleChangeLost(request, deps.billingRepository?.ladder.noteRoleChange(candidate.id, now))
     : undefined;
   candidateStore.saveCandidateWorkspace(candidate.id, {
     ...stored,

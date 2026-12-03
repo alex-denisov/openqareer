@@ -73,12 +73,17 @@ function fitView(deps: RouteDeps, candidateId: string, record: OwnVacancyRecord)
   if (!runtime) return { state: 'not_requested', requirements };
   const result = runtime.fit.getCache(input);
   if (result) return { state: 'ready', requirements, result: withoutPercent(result) };
-  // Профиль изменился — у входа новый ключ: платный тариф пересчитывает без списания квоты,
+  // Профиль изменился — у входа новый ключ: платный тариф пересчитывает и списывает квоту на новую пару,
   // Free ждёт нового действия; исчерпанный период — состояние `limited` с датой, а не вечное «идёт».
   const existing = runtime.fit.getJobStatus(input);
   const limitedUntil = existing ? null : limitedUntilOf(deps, candidateId);
   if (limitedUntil) return { state: 'limited', requirements, resetsAt: limitedUntil };
-  if (!existing && admitBackgroundFit(deps, candidateId, input, 'system')) runtime.fit.enqueue(input);
+  if (!existing) {
+    // Смена версии алгоритма бесплатна, правка профиля списывает квоту платного тарифа (Free не считает).
+    const mode = runtime.fit.hasPreviousVersionCache?.(input) ? 'system' : 'charge';
+    const ticket = admitBackgroundFit(deps, candidateId, input, mode);
+    if (ticket) enqueueTicketed(ticket, () => runtime.fit.enqueue(input));
+  }
   const job = runtime.fit.getJobStatus(input);
   const state = jobState(job?.state);
   return { state, requirements, ...(state === 'failed' ? { failure: fitFailure(job?.lastError) } : {}) };
