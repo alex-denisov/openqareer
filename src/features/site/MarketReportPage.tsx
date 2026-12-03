@@ -17,6 +17,12 @@ const PERIOD: Readonly<Record<string, string>> = {
   year: 'в год',
 };
 
+/** Bar width in steps of 5 %: a class, because an inline style is blocked by the page CSP. */
+function fillClass(count: number, max: number): string {
+  const step = Math.min(20, Math.max(1, Math.round((count / Math.max(1, max)) * 20)));
+  return `mr-fill mr-w-${step * 5}`;
+}
+
 function num(value: number): string {
   return value.toLocaleString('ru-RU').replace(/\u00a0/gu, ' ');
 }
@@ -177,10 +183,7 @@ function SourcesPanel({ extras }: { readonly extras: MarketDashboardExtras | nul
               </span>
             </div>
             <div className="mr-track">
-              <div
-                className="mr-fill"
-                style={{ width: `${Math.max(4, Math.round((group.count / max) * 100))}%` }}
-              />
+              <div className={fillClass(group.count, max)} />
             </div>
           </li>
         ))}
@@ -239,10 +242,7 @@ function RolesPanel({
               </span>
             </div>
             <div className="mr-track">
-              <div
-                className="mr-fill"
-                style={{ width: `${Math.max(4, Math.round((role.count / max) * 100))}%` }}
-              />
+              <div className={fillClass(role.count, max)} />
             </div>
           </li>
         ))}
