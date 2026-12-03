@@ -19,6 +19,7 @@ import { HORIZONS, archiveNote, goalsLead, quarterLabel } from './goalsModel';
 import { today } from './model';
 import { RetryButton } from './parts';
 import './diary.css';
+import './goalsList.css';
 
 type Loaded =
   | { readonly state: 'loading' }
@@ -45,9 +46,9 @@ const SOURCE_TEXT =
   'Значения вносите вы: в итоге недели или в карточке цели; рядом — дата замера. ' +
   '«Отстаёт» — если по последнему замеру цель не успевает к сроку при равномерном темпе.';
 
-function AddActions() {
+function AddButtons() {
   return (
-    <div className="actions">
+    <>
       <Link className="btn" to={buildNodePath('d02b')}>
         <Icon name="plus" />
         Добавить цель
@@ -56,6 +57,14 @@ function AddActions() {
         <Icon name="upload" />
         Загрузить KPI
       </Link>
+    </>
+  );
+}
+
+function AddActions({ className }: { readonly className?: string }) {
+  return (
+    <div className={className ? `actions ${className}` : 'actions'}>
+      <AddButtons />
     </div>
   );
 }
@@ -228,33 +237,40 @@ function GoalsLead({ data }: { readonly data: CareerDiaryGoalCards }) {
         ]
       : data.items.filter((card) => card.horizon === horizon);
   return (
-    <section className="lead" aria-labelledby="kp-title">
-      <div className="lead-head">
-        <h2 className="lead-title is-long" id="kp-title">
-          {lead.title}
-        </h2>
-        <InfoTip label="Откуда цифры" text={SOURCE_TEXT} />
-      </div>
-      <p className="lead-sub">{quarterLabel(now)}</p>
-      {lead.focus ? (
-        <div className="actions">
-          <Link className="btn is-primary" to={buildNodePath('d02a', { goalId: lead.focus.id })}>
-            <Icon name="target" />
-            Разобрать
-          </Link>
+    <section className="lead gl-lead" aria-labelledby="kp-title">
+      <div className="gl-top">
+        <div className="lead-head">
+          <h2 className="lead-title is-long" id="kp-title">
+            {lead.title}
+          </h2>
+          <InfoTip label="Откуда цифры" text={SOURCE_TEXT} />
         </div>
-      ) : null}
-      <HorizonSeg value={horizon} onChange={setHorizon} />
-      {shown.length > 0 ? (
-        <ul className="dn-goals">
-          {shown.map((card) => (
-            <GoalItem key={card.id} card={card} now={now} quarterView={horizon === 'quarter'} />
-          ))}
-        </ul>
-      ) : (
-        <p className="vl-empty">На этот срок целей нет.</p>
-      )}
-      <AddActions />
+        <p className="lead-sub">{quarterLabel(now)}</p>
+        <div className={lead.focus ? 'actions' : 'actions only-desk'}>
+          {lead.focus ? (
+            <Link className="btn is-primary" to={buildNodePath('d02a', { goalId: lead.focus.id })}>
+              <Icon name="target" />
+              Разобрать
+            </Link>
+          ) : null}
+          <span className="gl-add-d only-desk">
+            <AddButtons />
+          </span>
+        </div>
+      </div>
+      <div className="gl-body">
+        <HorizonSeg value={horizon} onChange={setHorizon} />
+        {shown.length > 0 ? (
+          <ul className="dn-goals">
+            {shown.map((card) => (
+              <GoalItem key={card.id} card={card} now={now} quarterView={horizon === 'quarter'} />
+            ))}
+          </ul>
+        ) : (
+          <p className="vl-empty">На этот срок целей нет.</p>
+        )}
+        <AddActions className="gl-add-m" />
+      </div>
     </section>
   );
 }
@@ -268,7 +284,7 @@ export function GoalsScreen({ node }: { readonly node: B640Node }) {
     loaded.state === 'ready' && loaded.data.items.length === 0 && loaded.data.archived.length === 0;
   return (
     <div
-      className={empty ? 'page' : 'page two'}
+      className={empty ? 'page' : 'page two gl-page'}
       data-b640-node={node.code}
       data-b640-section={node.section}
     >

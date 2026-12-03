@@ -9,6 +9,12 @@ const ITEM: CompanyListItem = {
   companyKey: 'aksioma-soft',
   name: 'Аксиома-Софт Careers',
   aliases: [],
+  sources: {
+    site: { code: 'unparsed', vacancies: 0 },
+    ats: { code: 'working', vacancies: 7 },
+    hh: { code: null, vacancies: 0 },
+    linkedin: { code: 'waiting', vacancies: 0 },
+  },
   vacancies: 0,
   demand: 2,
   linkTypes: ['site'],
@@ -30,6 +36,7 @@ function model(patch: Partial<AdminCompaniesModel> = {}): AdminCompaniesModel {
       nextCursor: 'c',
       total: 84_000,
       computedAt: NOW - 600_000,
+      counts: { companies: 84_000, computedAt: NOW, reviewed: 21_000, problem: 3_400, pending: 0 },
       status: 'ready',
     },
     card: { status: 'closed' },
@@ -46,12 +53,34 @@ function model(patch: Partial<AdminCompaniesModel> = {}): AdminCompaniesModel {
 describe('AdminCompaniesSection', () => {
   it('shows state as text with the type, flags and empty fields', () => {
     const html = renderToStaticMarkup(<AdminCompaniesSection model={model()} />);
-    expect(html).toContain('Страница вакансий: Не разобрана');
+    expect(html).toContain('Сайт: </span>Не разобрана');
+    expect(html).toContain('Работает, 7 вакансий');
+    expect(html).toContain('Нет ссылки');
+    expect(html).toContain('Ждёт обхода');
     expect(html).toContain('в конце Careers/Jobs');
     expect(html).toContain('возможный дубль');
     expect(html).toContain('Нет: отрасль');
     expect(html).toContain('Показано 1 из 84000');
     expect(html).not.toContain('corporate_source_quality_failed');
+  });
+
+  it('shows the three views with counters and the clean-up block', () => {
+    const html = renderToStaticMarkup(<AdminCompaniesSection model={model()} />);
+    expect(html).toContain('Все компании');
+    expect(html).toContain('>84000<');
+    expect(html).toContain('Разобранные');
+    expect(html).toContain('>21000<');
+    expect(html).toContain('С проблемой');
+    expect(html).toContain('>3400<');
+    expect(html).toContain('Автоочистка названий и дубли');
+  });
+
+  it('says when source statuses are still being recomputed', () => {
+    const counts = { companies: 10, computedAt: NOW, reviewed: 0, problem: 0, pending: 9 };
+    const html = renderToStaticMarkup(
+      <AdminCompaniesSection model={model({ list: { ...model().list, counts } })} />,
+    );
+    expect(html).toContain('осталось 9');
   });
 
   it('keeps raw codes inside "Подробнее" of an open card', () => {
@@ -117,7 +146,14 @@ describe('AdminCompaniesSection', () => {
     const empty = renderToStaticMarkup(
       <AdminCompaniesSection
         model={model({
-          list: { items: [], nextCursor: null, total: 0, computedAt: null, status: 'ready' },
+          list: {
+            items: [],
+            nextCursor: null,
+            total: 0,
+            computedAt: null,
+            counts: null,
+            status: 'ready',
+          },
         })}
       />,
     );
@@ -125,7 +161,14 @@ describe('AdminCompaniesSection', () => {
     const all = renderToStaticMarkup(
       <AdminCompaniesSection
         model={model({
-          list: { items: [ITEM], nextCursor: null, total: 1, computedAt: null, status: 'ready' },
+          list: {
+            items: [ITEM],
+            nextCursor: null,
+            total: 1,
+            computedAt: null,
+            counts: null,
+            status: 'ready',
+          },
         })}
       />,
     );
@@ -133,7 +176,14 @@ describe('AdminCompaniesSection', () => {
     const failed = renderToStaticMarkup(
       <AdminCompaniesSection
         model={model({
-          list: { items: [ITEM], nextCursor: null, total: 1, computedAt: null, status: 'error' },
+          list: {
+            items: [ITEM],
+            nextCursor: null,
+            total: 1,
+            computedAt: null,
+            counts: null,
+            status: 'error',
+          },
         })}
       />,
     );
