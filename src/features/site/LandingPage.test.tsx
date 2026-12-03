@@ -119,7 +119,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     );
     expect(html).toContain('9 900 ₽');
     expect(html).toContain('от 150 тыс. ₽');
-    expect(html.match(/aria-label="(Free|Basic|Pro|Max|Executive)"/gu)).toHaveLength(5);
+    expect(html.match(/aria-label="(Free|Standard|Pro|Max|Executive)"/gu)).toHaveLength(5);
     expect(html).not.toMatch(/пробн|24 час|без карты|возврат/iu);
   });
 

@@ -86,7 +86,7 @@ function TrainerStrip({ role, title }: { role?: string; title: string }) {
         <h2>{title}</h2>
         <p>
           Тренажёр задаёт вопросы из требований выбранной вакансии, разбирает ваш ответ и собирает
-          истории по методу STAR из вашего опыта. Тренажёр — в Basic и выше.
+          истории по методу STAR из вашего опыта. Тренажёр — в Standard и выше.
         </p>
       </div>
       <a className="ps-btn is-primary is-lg" href={signupHref(role)}>
@@ -103,7 +103,7 @@ export const INTERVIEW_HUB_FAQ: readonly { question: string; answer: string }[] 
   },
   {
     question: 'Нужна ли регистрация?',
-    answer: `Нет: первые ${INTERVIEW_OPEN_QUESTIONS} вопросов с разбором и тест самопроверки открыты. Регистрация нужна для остальных вопросов профессии; тренажёр под конкретную вакансию — в Basic и выше.`,
+    answer: `Нет: первые ${INTERVIEW_OPEN_QUESTIONS} вопросов с разбором и тест самопроверки открыты. Регистрация нужна для остальных вопросов профессии; тренажёр под конкретную вакансию — в Standard и выше.`,
   },
   {
     question: 'Для каких профессий есть вопросы?',
@@ -164,7 +164,7 @@ function HubProfessions({ entries }: { entries: readonly InterviewHubEntry[] }) 
           lockedMax(entries) ? `, ещё ${lockedMax(entries)} — после бесплатной регистрации` : ''
         }. `}{' '}
         <a href={signupHref('trainer')}>Отрепетировать ответы под вашу профессию</a> — тренажёр с ИИ
-        в Basic.
+        в Standard.
       </p>
       <div className="iq-tools">
         <label className="iq-visually-hidden" htmlFor="iq-search">
@@ -308,7 +308,7 @@ function OpenQuestion({
         </a>
         {first ? (
           <p className="ps-soft iq-train-note">
-            ИИ разберёт ваш ответ по тем же критериям, что и работодатель. Тренажёр — в Basic.
+            ИИ разберёт ваш ответ по тем же критериям, что и работодатель. Тренажёр — в Standard.
           </p>
         ) : null}
       </div>

@@ -1750,7 +1750,7 @@ export async function mockSignedInCabinet(
             plans: [
               {
                 id: 'basic',
-                name: 'Basic',
+                name: 'Standard',
                 amountKopecks: 399000,
                 currency: 'RUB',
                 interval: 'month',

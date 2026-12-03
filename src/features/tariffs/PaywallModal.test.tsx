@@ -10,7 +10,7 @@ const freeSummary: CandidateBillingSummary = {
   currentPlan: 'free',
   subscription: null,
   plans: [
-    { id: 'basic', name: 'Basic', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
     { id: 'pro', name: 'Pro', amountKopecks: 990_000, currency: 'RUB', interval: 'month' },
     { id: 'max', name: 'Max', amountKopecks: 3_990_000, currency: 'RUB', interval: 'month' },
   ],
@@ -54,12 +54,12 @@ describe('PaywallModal B470', () => {
     expect(host.textContent).toBe('');
   });
 
-  it('offers server-priced Basic and Pro and keeps Free capabilities visible', () => {
+  it('offers server-priced Standard and Pro and keeps Free capabilities visible', () => {
     render();
     const dialog = host.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     expect(dialog?.getAttribute('aria-labelledby')).toBe(host.querySelector('h2')?.id);
-    expect(host.textContent).toContain('Basic');
+    expect(host.textContent).toContain('Standard');
     expect(host.textContent?.replace(/[\u00a0\u202f]/gu, ' ')).toContain('3 990');
     expect(host.textContent).toContain('Pro');
     expect(host.textContent).toContain('Профиль, роли и подборка вакансий');
@@ -85,7 +85,7 @@ describe('PaywallModal B470', () => {
       emailVerified: true,
     });
     render();
-    click('Перейти на Basic');
+    click('Перейти на Standard');
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

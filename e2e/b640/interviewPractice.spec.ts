@@ -223,11 +223,11 @@ test.describe('B750: «Тренировка System Design» (I3)', () => {
     );
   });
 
-  test('B801 t04: на Free вместо «Начать» — переход на Basic', async ({ page }) => {
+  test('B801 t04: на Free вместо «Начать» — переход на Standard', async ({ page }) => {
     await open(page, { free: true });
     const block = page.locator('.pm-block');
-    await expect(block).toContainText('Пробные интервью — с Basic · 10 в месяц');
-    await expect(block.getByRole('link', { name: 'Перейти на Basic' })).toBeVisible();
+    await expect(block).toContainText('Пробные интервью — с Standard · 10 в месяц');
+    await expect(block.getByRole('link', { name: 'Перейти на Standard' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Начать' })).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: 'Как отвечать' })).toBeVisible();
   });

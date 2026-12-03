@@ -37,8 +37,8 @@ describe('строка остатка откликов: модель', () => {
     expect(quotaLine(null)).toBeNull();
   });
 
-  it('следующий тариф по сетке Free → Basic → Pro → Max', () => {
-    expect(quotaLine(quota({ plan: 'free' }))?.link).toBe('Перейти на Basic');
+  it('следующий тариф по сетке Free → Standard → Pro → Max', () => {
+    expect(quotaLine(quota({ plan: 'free' }))?.link).toBe('Перейти на Standard');
     expect(quotaLine(quota({ plan: 'basic' }))?.link).toBe('Перейти на Pro');
     expect(quotaLine(quota({ plan: 'pro' }))?.link).toBe('Перейти на Max');
   });
@@ -60,7 +60,7 @@ describe('строка остатка откликов в карточке', () 
     await flush();
     const line = view.container.querySelector('p.pm-line')!;
     expect(line.querySelector('b.num')?.textContent).toBe('Осталось 3 отклика');
-    expect(line.querySelector('a')?.textContent).toBe('Перейти на Basic');
+    expect(line.querySelector('a')?.textContent).toBe('Перейти на Standard');
     expect(line.querySelector('a')?.getAttribute('href')).toBe('/app/tariffs');
     view.unmount();
   });
