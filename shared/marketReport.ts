@@ -1,7 +1,6 @@
-/** GEO 09.11: monthly vacancy market report — shared shape and addresses. */
+/** Yearly vacancy market report: one living page, `/reports`. Shared shape and helpers. */
 
 export const MARKET_REPORTS_ROOT = '/reports';
-export const MARKET_REPORT_PREFIX = 'rynok-vakansiy-';
 /** A figure from fewer observations is an anecdote; it is not printed. */
 export const MIN_REPORT_SAMPLE = 5;
 
@@ -19,16 +18,49 @@ export interface MarketReportRole {
   readonly count: number;
 }
 
+export interface MarketSourceGroup {
+  readonly category: string;
+  readonly count: number;
+  readonly sources: number;
+}
+
+export interface MarketNamedSource {
+  readonly name: string;
+  readonly count: number;
+}
+
+export interface MarketDashboardRoleLink {
+  readonly role: string;
+  readonly label: string;
+  readonly sampleSize: number;
+  readonly indexable: boolean;
+}
+
+export interface MarketSkillAggregate {
+  readonly name: string;
+  readonly mentions: number;
+}
+
+export interface MarketDashboardExtras {
+  readonly updatedAt: string;
+  readonly activePoolVacancies: number;
+  readonly sourcesCount: number;
+  readonly sourceGroups: readonly MarketSourceGroup[];
+  readonly topSources: readonly MarketNamedSource[];
+  readonly topSalaryRoles: readonly MarketDashboardRoleLink[];
+  readonly topSkills: readonly MarketSkillAggregate[];
+}
+
 export interface MarketReport {
-  /** `YYYY-MM` */
-  readonly month: string;
-  /** `YYYY-MM-DD` — date of computation. */
+  /** `YYYY`: the calendar year the report covers. */
+  readonly year: string;
+  /** `YYYY-MM-DD`: date of computation. */
   readonly generatedAt: string;
-  /** Deduplicated vacancies (clusters) first published in the month. */
+  /** Deduplicated vacancies (clusters) first published since 1 January of the year. */
   readonly vacancies: number;
   /** Source records behind them; one vacancy may appear on several boards. */
   readonly sourceRecords: number;
-  /** Remote vacancies; absent when the month is below the sample floor. */
+  /** Remote vacancies; absent when the year is below the sample floor. */
   readonly remote?: number;
   readonly withPeriodisedRange: number;
   readonly salaryGroups: readonly MarketReportSalaryGroup[];
@@ -37,42 +69,27 @@ export interface MarketReport {
   readonly topRoles: readonly MarketReportRole[];
 }
 
-const MONTHS_PREPOSITIONAL = [
-  'январе',
-  'феврале',
-  'марте',
-  'апреле',
-  'мае',
-  'июне',
-  'июле',
-  'августе',
-  'сентябре',
-  'октябре',
-  'ноябре',
-  'декабре',
-];
-
-export function isReportMonth(value: string): boolean {
-  return /^\d{4}-(0[1-9]|1[0-2])$/u.test(value);
+/** A reading of the open catalog taken now (landing stats): the stock, not the flow. */
+export interface MarketLiveCounts {
+  readonly updatedAt: string;
+  readonly activeCount: number;
+  readonly remoteCount: number;
+  readonly companies?: number;
+  readonly newToday?: number;
 }
 
-export function marketReportPath(month: string): string {
-  return `${MARKET_REPORTS_ROOT}/${MARKET_REPORT_PREFIX}${month}`;
+export function isReportYear(value: string): boolean {
+  return /^20\d{2}$/u.test(value);
 }
 
-/** «в октябре 2026» */
-export function monthPhrase(month: string): string {
-  const [year, mon] = month.split('-');
-  return `в ${MONTHS_PREPOSITIONAL[Number(mon) - 1]} ${year}`;
+export function marketReportTitle(year: string): string {
+  return `Рынок вакансий в ${year} году`;
 }
 
-export function marketReportTitle(month: string): string {
-  return `Рынок вакансий ${monthPhrase(month)}: число, зарплаты, удалёнка`;
-}
-
-/** «2026-10-01»…«2026-10-31» */
-export function monthRange(month: string): { start: string; end: string } {
-  const [year, mon] = month.split('-').map(Number) as [number, number];
-  const last = new Date(Date.UTC(year, mon, 0)).getUTCDate();
-  return { start: `${month}-01`, end: `${month}-${String(last).padStart(2, '0')}` };
+/** «2026-01-01»…«2026-12-02»: from 1 January to the day of computation. */
+export function yearRange(year: string, generatedAt: string): { start: string; end: string } {
+  return {
+    start: `${year}-01-01`,
+    end: generatedAt.startsWith(year) ? generatedAt : `${year}-12-31`,
+  };
 }

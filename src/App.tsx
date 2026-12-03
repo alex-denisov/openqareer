@@ -80,10 +80,6 @@ const resumeBuilderPage = preloadablePage(() =>
   })),
 );
 const ResumeBuilderPage = resumeBuilderPage.Page;
-const countryFitPage = preloadablePage(() =>
-  import('./features/site/CountryFitPage').then((module) => ({ default: module.CountryFitPage })),
-);
-const CountryFitPage = countryFitPage.Page;
 const relocationPage = preloadablePage(() =>
   import('./features/site/relocationRoute').then((module) => ({ default: module.RelocationPage })),
 );
@@ -113,7 +109,7 @@ const PUBLIC_PAGE_PRELOADS: Readonly<Record<string, () => Promise<void>>> = {
   '/': landingPage.preload,
   '/index.html': landingPage.preload,
   [RESUME_BUILDER_PATH]: resumeBuilderPage.preload,
-  '/tools/country-fit': countryFitPage.preload,
+  '/tools/country-fit': salaryCalculatorPage.preload,
   '/tools/relocation': relocationPage.preload,
   '/tools/salary-calculator': salaryCalculatorPage.preload,
   '/faq': faqPage.preload,
@@ -686,8 +682,7 @@ export default function App() {
       : null;
   // Пока сессия неизвестна, устройство, где новый кабинет уже открывался, видит
   // нейтральный кадр, а не прежнюю оболочку; ошибку сессии показывает прежний экран.
-  const b640Expected =
-    state.session === undefined && !sessionError && readRememberedCabinetB640();
+  const b640Expected = state.session === undefined && !sessionError && readRememberedCabinetB640();
   const renderLegacyWorkspace = (pending: boolean) => (
     <Suspense fallback={<WorkspaceLoadingFallback />}>
       <CareerWorkspaceShell
@@ -784,11 +779,14 @@ export default function App() {
       </AppErrorBoundary>
     );
   }
-  if (helpPath === '/tools/country-fit' && !isDesktop) {
+  if (
+    (helpPath === '/tools/salary-calculator' || helpPath === '/tools/country-fit') &&
+    !isDesktop
+  ) {
     return (
       <AppErrorBoundary>
         <Suspense fallback={null}>
-          <CountryFitPage
+          <SalaryCalculatorPage
             onNavigate={navigate}
             signedIn={Boolean(state.session)}
             isAdmin={state.session?.role === 'admin'}
@@ -802,19 +800,6 @@ export default function App() {
       <AppErrorBoundary>
         <Suspense fallback={null}>
           <RelocationPage
-            onNavigate={navigate}
-            signedIn={Boolean(state.session)}
-            isAdmin={state.session?.role === 'admin'}
-          />
-        </Suspense>
-      </AppErrorBoundary>
-    );
-  }
-  if (helpPath === '/tools/salary-calculator' && !isDesktop) {
-    return (
-      <AppErrorBoundary>
-        <Suspense fallback={null}>
-          <SalaryCalculatorPage
             onNavigate={navigate}
             signedIn={Boolean(state.session)}
             isAdmin={state.session?.role === 'admin'}
