@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FaqPage } from './FaqPage';
+import { COMPARE_ROWS } from './tariffsPageContent';
 import { TariffsPage } from './TariffsPage';
 import { FAQ_TOPICS } from './faqPageContent';
 import { faqStructuredData, tariffsStructuredData } from './publicSiteStructuredData';
@@ -52,9 +53,11 @@ describe('/tariffs page', () => {
     expect(html).toContain('/signup?from=tariffs-doubt');
   });
 
-  it('folds the comparison table at the first group boundary', () => {
-    expect((html.match(/<tr/gu) ?? []).length).toBe(1 + 9);
-    expect(html).toContain('Все возможности тарифов');
+  it('shows every mechanic of the comparison table without a fold button', () => {
+    expect((html.match(/<tr/gu) ?? []).length).toBe(1 + COMPARE_ROWS.length);
+    expect(html).not.toContain('Все возможности тарифов');
+    expect(html).toContain('Хочу в компанию');
+    expect(html).toContain('Отклики на сайтах работодателей и ATS');
   });
 
   it('promises no trial or card-free sign-up and keeps refund by letter only', () => {

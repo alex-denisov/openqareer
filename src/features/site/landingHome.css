@@ -509,54 +509,6 @@ html:has(.hm) {
   line-height: 1.5;
 }
 
-/* What openqareer does: named mechanics in six groups */
-.hm .abil {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s4);
-}
-.hm .abil-g {
-  padding: var(--s5) var(--s6);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.hm .abil-g h3 {
-  font-size: var(--t-md);
-  line-height: 1.35;
-  margin-bottom: var(--s3);
-}
-.hm .abil-g ul {
-  display: grid;
-  gap: var(--s3);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.hm .abil-g li {
-  display: grid;
-  gap: 2px;
-}
-.hm .abil-g li b {
-  font-size: var(--t-sm);
-  line-height: 1.4;
-}
-.hm .abil-g li span {
-  font-size: var(--t-sm);
-  color: var(--soft);
-  line-height: 1.5;
-}
-@media (max-width: 1100px) {
-  .hm .abil {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 760px) {
-  .hm .abil {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* macOS and Windows download badges */
 .hm .macbadge {
   display: inline-flex;

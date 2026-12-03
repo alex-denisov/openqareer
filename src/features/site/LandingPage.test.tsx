@@ -50,11 +50,10 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     expect(html.match(/class="macbadge"/gu)).toHaveLength(2);
   });
 
-  it('has the seven screens with abilities and the tools anchor', () => {
+  it('has the six screens and the tools anchor', () => {
     const html = render();
-    expect(html.match(/class="scr[ "]/gu)).toHaveLength(7);
-    expect(html).toContain('id="abilities"');
-    expect(html).toContain('Импорт данных из LinkedIn и hh.ru');
+    expect(html.match(/class="scr[ "]/gu)).toHaveLength(6);
+    expect(html).not.toContain('Что умеет openqareer');
     expect(html).toContain('id="tools"');
     expect(html).toContain('Попробуйте без регистрации');
     for (const href of ['/tools/salary-calculator', '/tools/resume', '/salaries', '/vacancies']) {

@@ -34,13 +34,7 @@ import { preloadAuthPages } from './authPagesLoader';
 import { FaqAnswer, PublicFooter, PublicHeader } from './PublicSiteChrome';
 import { LandingFeed } from './LandingFeed';
 import { LandingTiers } from './LandingTiers';
-import {
-  HOME_ABILITIES,
-  HOME_FAQ,
-  HOME_TOOLS,
-  HOW_STEPS,
-  type ToolIcon,
-} from './landingHomeContent';
+import { HOME_FAQ, HOME_TOOLS, HOW_STEPS, type ToolIcon } from './landingHomeContent';
 import { landingStructuredData } from './publicSiteStructuredData';
 import { LANDING_TITLE } from './siteTitles';
 
@@ -225,36 +219,6 @@ function How({ onNavigate }: { onNavigate: Navigate }) {
   );
 }
 
-function Abilities() {
-  return (
-    <section className="scr" id="abilities" aria-labelledby="abilities-heading">
-      <div className="wrap">
-        <div className="sh one">
-          <div>
-            <span className="label">Возможности</span>
-            <h2 id="abilities-heading">Что умеет openqareer</h2>
-          </div>
-        </div>
-        <div className="abil">
-          {HOME_ABILITIES.map((group) => (
-            <div className="abil-g" key={group.title}>
-              <h3>{group.title}</h3>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item.name}>
-                    <b>{item.name}</b>
-                    <span>{item.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 const TOOL_ICONS: Record<ToolIcon, React.ElementType> = {
   list: ListBullets,
   calc: Calculator,
@@ -406,7 +370,6 @@ export function LandingPage({ session, onNavigate, stats }: LandingPageProps) {
       <main id="main" className="hm">
         <Hero stats={current} onNavigate={onNavigate} />
         <How onNavigate={onNavigate} />
-        <Abilities />
         <Tariffs />
         <Faq />
         <Tools />

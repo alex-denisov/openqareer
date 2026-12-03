@@ -2,9 +2,6 @@ import React from 'react';
 import { Check } from '@phosphor-icons/react';
 import { COMPARE_ROWS, PLAN_CARDS, type CompareRow } from './tariffsPageContent';
 
-/** Rows shown while folded: the first group, up to the next group heading. */
-const FOLDED_ROWS = 9;
-const FOLD_LABEL = 'Все возможности тарифов';
 const PRO_COLUMN = PLAN_CARDS.findIndex((card) => card.recommended) + 1;
 
 function cellClass(column: number, tab: number): string | undefined {
@@ -67,9 +64,7 @@ function CompareTable({ rows, tab }: Readonly<{ rows: readonly CompareRow[]; tab
 }
 
 export function TariffComparison() {
-  const [expanded, setExpanded] = React.useState(false);
   const [tab, setTab] = React.useState(PRO_COLUMN);
-  const rows = expanded ? COMPARE_ROWS : COMPARE_ROWS.slice(0, FOLDED_ROWS);
   return (
     <section className="pg-sec">
       <div className="ps-wrap">
@@ -78,6 +73,10 @@ export function TariffComparison() {
             <span className="pg-label">Сравнение</span>
             <h2>Что входит в каждый тариф</h2>
           </div>
+          <p>
+            Роли, резюме и отклики есть на каждом тарифе. Платные добавляют больше ролей в подборе,
+            откликов, тренировки собеседований, полные разборы и LinkedIn.
+          </p>
         </div>
         <div className="pg-tabs" role="group" aria-label="Тариф для сравнения">
           {PLAN_CARDS.map((card, index) => (
@@ -91,15 +90,7 @@ export function TariffComparison() {
             </button>
           ))}
         </div>
-        <CompareTable rows={rows} tab={tab} />
-        <button
-          type="button"
-          className="pg-btn pg-fold-more"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded ? 'Свернуть' : FOLD_LABEL}
-        </button>
+        <CompareTable rows={COMPARE_ROWS} tab={tab} />
         <p className="pg-small pg-doubt">
           Не уверены, что нужно платить?{' '}
           <a className="pg-link" href="/signup?from=tariffs-doubt">
