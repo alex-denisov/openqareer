@@ -1,7 +1,7 @@
 /* B569: /tariffs body, mockup 09-tariffs. */
 .pg-tp {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   overflow: hidden;
   border: 1px solid var(--ps-line);
   border-radius: var(--pg-r);
@@ -193,6 +193,10 @@
 }
 .pg-no {
   color: var(--ps-mute);
+}
+.pg-val {
+  font-size: var(--pg-t-xs);
+  line-height: 1.35;
 }
 .pg-doubt {
   margin-top: 14px;
@@ -448,9 +452,6 @@
   }
   .pg-two {
     grid-template-columns: minmax(0, 1fr);
-  }
-  #executive-form {
-    padding: 20px 0;
   }
   .pg-exec form .pg-small:last-child {
     display: none;

@@ -2,7 +2,6 @@ import React from 'react';
 import { Check } from '@phosphor-icons/react';
 import { DocCrumbs, PublicDocShell, type DocPageProps } from './PublicDocShell';
 import { TariffComparison } from './TariffComparison';
-import { ExecutiveRequest } from './ExecutiveRequest';
 import {
   PAYMENT_FAQ,
   PLAN_CARDS,
@@ -15,9 +14,8 @@ import { tariffsStructuredData } from './publicSiteStructuredData';
 const PROMOTED = PLAN_CARDS.findIndex((card) => card.recommended);
 
 function Plan({ card }: Readonly<{ card: PlanCard }>) {
-  const exec = card.id === 'exec';
   return (
-    <div className={`pg-tc${card.recommended ? ' is-hl' : ''}`} id={exec ? 'executive' : undefined}>
+    <div className={`pg-tc${card.recommended ? ' is-hl' : ''}`}>
       <span className="pg-nm">
         {card.name}
         {card.recommended ? <span className="pg-chip is-blue">Рекомендуем</span> : null}
@@ -146,11 +144,11 @@ function TariffsHero() {
     <section className="pg-hero is-short">
       <div className="ps-wrap">
         <span className="pg-eyebrow">Тарифы</span>
-        <h1>От выбора роли до откликов: тарифы openqareer</h1>
+        <h1>От выбора роли до оффера: тарифы openqareer</h1>
         <p className="pg-lead">
-          Free показывает ваш рынок и готовит 2 отклика в месяц. Дальше тарифы различаются числом
-          ролей в подборе, откликами с резюме и письмом, тренировками собеседования и объёмом
-          консультации.
+          Начните бесплатно: узнайте, на какие должности вы проходите, и откройте подходящие
+          вакансии. Когда понадобится больше откликов, ролей и тренировок собеседований, перейдите
+          на платный тариф.
         </p>
       </div>
     </section>
@@ -224,7 +222,6 @@ export function TariffsPage({ onNavigate, signedIn, isAdmin }: DocPageProps) {
       </section>
       <ReplyModesSection />
       <TariffComparison />
-      <ExecutiveRequest />
       <PaymentSection />
     </PublicDocShell>
   );

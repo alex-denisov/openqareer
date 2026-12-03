@@ -54,7 +54,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     const html = render();
     expect(html.match(/class="scr[ "]/gu)).toHaveLength(7);
     expect(html).toContain('id="abilities"');
-    expect(html).toContain('Импорт из LinkedIn и hh.ru');
+    expect(html).toContain('Импорт данных из LinkedIn и hh.ru');
     expect(html).toContain('id="tools"');
     expect(html).toContain('Попробуйте без регистрации');
     for (const href of ['/tools/salary-calculator', '/tools/resume', '/salaries', '/vacancies']) {
@@ -113,14 +113,16 @@ describe('LandingPage (B569, mockup 01-home)', () => {
 
   it('shows the tariffs of tariffsData in order, Pro recommended first on a phone', () => {
     const html = render();
-    expect(HOME_TIERS.map((tier) => tier.name)).toEqual(TARIFF_LEVELS.map((level) => level.name));
+    expect(HOME_TIERS.map((tier) => tier.name)).toEqual(
+      TARIFF_LEVELS.filter((level) => level.id !== 'exec').map((level) => level.name),
+    );
     expect(html).toContain('<span class="chip blue">Рекомендуем</span>');
     expect(html).toMatch(
       /class="btn primary" href="\/signup\?plan=pro&amp;from=home">Выбрать Pro</u,
     );
     expect(html).toContain('9 900 ₽');
-    expect(html).toContain('от 150 тыс. ₽');
-    expect(html.match(/aria-label="(Free|Standard|Pro|Max|Executive)"/gu)).toHaveLength(5);
+    expect(html).not.toContain('Executive');
+    expect(html.match(/aria-label="(Free|Standard|Pro|Max)"/gu)).toHaveLength(4);
     expect(html).not.toMatch(/пробн|24 час|без карты|возврат/iu);
   });
 
@@ -135,7 +137,6 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     const html = render();
     expect(html).toContain('"@type":"WebSite"');
     expect(html).toContain('"operatingSystem":"Web, macOS, Windows"');
-    expect(html).toContain('"minPrice":150000');
     expect(html).not.toContain('"@type":"FAQPage"');
   });
 

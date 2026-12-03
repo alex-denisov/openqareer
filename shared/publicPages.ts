@@ -126,7 +126,7 @@ export function publicPages(): PublicPage[] {
       path: '/tariffs',
       title: 'Тарифы',
       description:
-        'Тарифы Free, Standard, Pro, Max и Executive: цена, число ролей в подборе, откликов с резюме и письмом, тренировок и объём консультации.',
+        'Тарифы Free, Standard, Pro и Max: цена, число ролей в подборе, откликов с резюме и письмом, тренировок и объём консультации.',
       updatedAt: '2026-12-03',
       group: 'Продукт',
     },

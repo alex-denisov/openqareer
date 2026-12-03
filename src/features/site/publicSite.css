@@ -1503,7 +1503,7 @@ html[data-oq-admin] .ps-top-actions .ps-member {
   .ps-loop li {
     padding-bottom: 12px;
   }
-  /* Tariffs read as a price ladder: Free, Standard, Pro, Max, Executive. */
+  /* Tariffs read as a price ladder: Free, Standard, Pro, Max. */
   .ps-tier:first-child,
   .ps-tier.is-hl {
     order: 0;

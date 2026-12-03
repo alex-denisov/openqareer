@@ -5,11 +5,11 @@
  * and the published privacy policy. No company names of real vacancies, no
  * long dashes, no invented metrics or support response times.
  */
-import { TARIFF_LEVELS } from '../tariffs/tariffsData';
+import { PUBLIC_TARIFF_LEVELS } from './publicTariffs';
 
 /** «Standard 990 ₽, Pro 2 400 ₽, Max 5 900 ₽» from tariffsData.ts, so prices never drift. */
 function tierPrices(): string {
-  return TARIFF_LEVELS.filter((level) => ['go', 'pro', 'max'].includes(level.id))
+  return PUBLIC_TARIFF_LEVELS.filter((level) => ['go', 'pro', 'max'].includes(level.id))
     .map((level) => `${level.name} ${level.price}`)
     .join(', ');
 }
@@ -89,7 +89,6 @@ const TARIFF_BLURB: Record<string, string> = {
   go: 'Резюме и письма под вакансию, подготовка к собеседованию.',
   pro: 'Всё из Standard, подбор по всем ролям, 150 откликов в месяц и подготовка к торгу.',
   max: 'Всё из Pro без ограничений по откликам, тренировкам и консультации.',
-  exec: 'Поиск командой: вакансии вне открытых источников и представления работодателю через связи.',
 };
 
 const TARIFF_TERM: Record<string, string> = {
@@ -97,7 +96,6 @@ const TARIFF_TERM: Record<string, string> = {
   go: 'в месяц',
   pro: 'в месяц',
   max: 'в месяц',
-  exec: 'разово, по заявке',
 };
 
 const TARIFF_ACTION: Record<string, { label: string; href: string }> = {
@@ -105,7 +103,6 @@ const TARIFF_ACTION: Record<string, { label: string; href: string }> = {
   go: { label: 'Выбрать Standard', href: '/signup?plan=basic' },
   pro: { label: 'Выбрать Pro', href: '/signup?plan=pro' },
   max: { label: 'Выбрать Max', href: '/signup?plan=max' },
-  exec: { label: 'Оставить заявку', href: '/signup?plan=executive' },
 };
 
 export interface LandingTariff {
@@ -119,7 +116,7 @@ export interface LandingTariff {
   readonly recommended: boolean;
 }
 
-export const LANDING_TARIFFS: readonly LandingTariff[] = TARIFF_LEVELS.map((level) => ({
+export const LANDING_TARIFFS: readonly LandingTariff[] = PUBLIC_TARIFF_LEVELS.map((level) => ({
   id: level.id,
   name: level.name,
   sub: level.sub,
@@ -273,13 +270,13 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
       {
         id: 'price',
         question: 'Сколько это стоит?',
-        answer: `Free бесплатный и без срока, карта не нужна: профиль, роли, подбор по одной роли и 2 отклика в месяц. ${tierPrices()} в месяц, отмена в один клик. Executive от 150 до 300 тыс. ₽ разово, по заявке. Начните с Free: платный уровень можно включить позже.`,
+        answer: `Free бесплатный и без срока, карта не нужна: профиль, роли, подбор по одной роли и 2 отклика в месяц. ${tierPrices()} в месяц, отмена в один клик. Начните с Free: платный уровень можно включить позже.`,
       },
       {
         id: 'plans-diff',
         question: 'Чем отличаются тарифы?',
         answer:
-          'Free: профиль, роли, подбор по одной роли и 2 отклика в месяц. Standard: до трёх ролей, 30 откликов с резюме и письмом, тренировки собеседования. Pro: всё из Standard, подбор по всем ролям и 150 откликов в месяц. Max: всё из Pro без ограничений. В каждом тарифе платформа готовит резюме и письмо, а проверяете и отправляете отклик вы. Executive: поиск командой по заявке. Не уверены, какой нужен: начните с Free.',
+          'Free: профиль, роли, подбор по одной роли и 2 отклика в месяц. Standard: до трёх ролей, 30 откликов с резюме и письмом, тренировки собеседования. Pro: всё из Standard, подбор по всем ролям и 150 откликов в месяц. Max: всё из Pro без ограничений. В каждом тарифе платформа готовит резюме и письмо, а проверяете и отправляете отклик вы. Не уверены, какой нужен: начните с Free.',
       },
       {
         id: 'cancel',

@@ -40,8 +40,9 @@ describe('/faq page', () => {
 describe('/tariffs page', () => {
   const html = renderToStaticMarkup(<TariffsPage onNavigate={noop} />);
 
-  it('lists the five tariffs with Pro recommended and filled', () => {
-    ['Free', 'Standard', 'Pro', 'Max', 'Executive'].forEach((name) => expect(html).toContain(name));
+  it('lists the four tariffs with Pro recommended and filled', () => {
+    ['Free', 'Standard', 'Pro', 'Max'].forEach((name) => expect(html).toContain(name));
+    expect(html).not.toContain('Executive');
     expect(html).toContain('Рекомендуем');
     expect(html).toContain('pg-btn is-primary" href="/signup?plan=pro&amp;from=tariffs"');
     expect(html).toContain('Отклики: 150 в месяц, с резюме и письмом под вакансию');
@@ -52,7 +53,7 @@ describe('/tariffs page', () => {
   });
 
   it('folds the comparison table at the first group boundary', () => {
-    expect((html.match(/<tr/gu) ?? []).length).toBe(1 + 5);
+    expect((html.match(/<tr/gu) ?? []).length).toBe(1 + 9);
     expect(html).toContain('Все возможности тарифов');
   });
 

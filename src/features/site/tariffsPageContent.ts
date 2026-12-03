@@ -76,7 +76,7 @@ export const PLAN_CARDS: readonly PlanCard[] = [
       'Отклики: 150 в месяц, с резюме и письмом под вакансию',
       'Тренировки собеседований: 15 в месяц',
       'ИИ карьерный консультант: большой объём, около 40 разборов',
-      'Аудит LinkedIn и черновики постов',
+      'Оптимизация профиля и ведение аккаунта LinkedIn',
     ],
     cta: { label: 'Выбрать Pro', href: '/signup?plan=pro&from=tariffs' },
     recommended: true,
@@ -94,19 +94,6 @@ export const PLAN_CARDS: readonly PlanCard[] = [
       'ИИ карьерный консультант: без ограничений',
     ],
     cta: { label: 'Выбрать Max', href: '/signup?plan=max&from=tariffs' },
-  },
-  {
-    id: 'exec',
-    name: name('exec'),
-    who: 'Для руководителей: позиции, которых нет в вакансиях',
-    price: 'от 150 тыс. ₽',
-    term: 'разово, по заявке: 150–300 тыс. ₽',
-    points: [
-      'Поиск командой под ключ',
-      'Закрытый рынок и рекрутеры',
-      'Знакомство с работодателем через связи',
-    ],
-    cta: { label: 'Оставить заявку', href: '#executive-form' },
   },
 ];
 
@@ -137,29 +124,55 @@ export const REPLY_MODES: readonly ReplyMode[] = [
   },
 ];
 
+/** A cell is «y» (included), «n» (not included) or its own short text, e.g. «3 в месяц». */
 export type CompareRow =
-  { readonly group: string } | { readonly label: string; readonly marks: string };
+  { readonly group: string } | { readonly label: string; readonly cells: readonly string[] };
 
-/** `marks`: one letter per tariff (Free, Standard, Pro, Max, Executive): y = included. */
+/** `cells`: one value per tariff, in the order Free, Standard, Pro, Max. */
 export const COMPARE_ROWS: readonly CompareRow[] = [
-  { group: 'Профиль и подбор' },
-  { label: 'Оценка профиля и ролей, проверка резюме на ATS', marks: 'yyyyy' },
-  { label: 'Подбор вакансий с процентом совпадения по одной роли', marks: 'yyyyy' },
-  { label: 'Подбор по трём ролям', marks: 'nyyyy' },
-  { label: 'Подбор по всем ролям', marks: 'nnyyy' },
+  { group: 'Роли и вакансии' },
+  { label: 'Подбор подходящих должностей', cells: ['y', 'y', 'y', 'y'] },
+  {
+    label: 'Подходящие вам вакансии',
+    cells: ['1 роль', '3 роли', 'все роли', 'все роли'],
+  },
+  { label: 'Оценка переезда', cells: ['краткая', 'краткая', 'полная', 'полная'] },
+  { group: 'Резюме' },
+  { label: 'Конструктор резюме', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Импорт данных из LinkedIn и hh.ru', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Улучшение резюме и профиля', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Проверка на ATS', cells: ['y', 'y', 'y', 'y'] },
   { group: 'Отклики' },
-  { label: 'Резюме и письмо под вакансию', marks: 'yyyyy' },
-  { label: 'Все отклики и ответы в одном месте', marks: 'yyyyy' },
-  { group: 'Консультант и подготовка' },
-  { label: 'Консультант: небольшой объём', marks: 'yyyyy' },
-  { label: 'Консультант: расширенный и большой объём', marks: 'nyyyy' },
-  { label: 'Консультант без ограничений', marks: 'nnnyy' },
-  { label: 'Тренажёр собеседования', marks: 'nyyyy' },
-  { label: 'Черновики постов и разбор профиля LinkedIn', marks: 'nnyyn' },
-  { group: 'Другое' },
-  { label: 'Калькулятор зарплаты на руки', marks: 'yyyyy' },
-  { label: 'Дневник целей', marks: 'yyyyy' },
-  { label: 'Поиск командой и закрытый рынок', marks: 'nnnny' },
+  {
+    label: 'Отклики: резюме под вакансию и ATS, сопроводительное письмо',
+    cells: ['2 в месяц', '30 в месяц', '150 в месяц', 'без лимита'],
+  },
+  {
+    label: 'Отклики на сайтах работодателей и ATS',
+    cells: ['в лимите', 'в лимите', 'в лимите', 'в лимите'],
+  },
+  { group: 'Собеседование' },
+  {
+    label: 'Тренировки собеседований',
+    cells: ['n', '3 в месяц', '15 в месяц', 'без лимита'],
+  },
+  { label: 'Вопросы к собеседованиям', cells: ['y', 'y', 'y', 'y'] },
+  { label: 'Разбор записи интервью', cells: ['базовый', 'полный', 'полный', 'полный'] },
+  { label: 'Подготовка к торгу по офферу', cells: ['n', 'n', 'y', 'y'] },
+  { group: 'Карьерный рост' },
+  { label: 'Адаптация на новом месте', cells: ['y', 'y', 'y', 'y'] },
+  {
+    label: 'Цели и KPI в карьерном дневнике',
+    cells: ['базовые', 'полные', 'полные', 'полные'],
+  },
+  { label: 'Проверка навыков', cells: ['базовая', 'y', 'y', 'y'] },
+  { group: 'Консультант и LinkedIn' },
+  {
+    label: 'ИИ карьерный консультант',
+    cells: ['небольшой объём', 'расширенный объём', 'большой объём', 'без ограничений'],
+  },
+  { label: 'Ведение аккаунта LinkedIn', cells: ['n', 'n', 'y', 'y'] },
+  { label: 'Оптимизация профиля LinkedIn', cells: ['n', 'n', 'y', 'y'] },
 ];
 
 export interface PaymentQuestion {

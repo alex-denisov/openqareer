@@ -3,7 +3,7 @@ import { Check } from '@phosphor-icons/react';
 import { COMPARE_ROWS, PLAN_CARDS, type CompareRow } from './tariffsPageContent';
 
 /** Rows shown while folded: the first group, up to the next group heading. */
-const FOLDED_ROWS = 5;
+const FOLDED_ROWS = 9;
 const FOLD_LABEL = 'Все возможности тарифов';
 const PRO_COLUMN = PLAN_CARDS.findIndex((card) => card.recommended) + 1;
 
@@ -18,27 +18,26 @@ function Row({ row, tab }: Readonly<{ row: CompareRow; tab: number }>) {
   if ('group' in row) {
     return (
       <tr className="is-grp">
-        <td colSpan={6}>{row.group}</td>
+        <td colSpan={PLAN_CARDS.length + 1}>{row.group}</td>
       </tr>
     );
   }
   return (
     <tr>
       <td>{row.label}</td>
-      {Array.from(row.marks).map((mark, index) => {
-        const included = mark === 'y';
-        return (
-          <td key={index} className={cellClass(index + 1, tab)}>
-            {included ? (
-              <Check size={16} className="pg-icon pg-yes" aria-label="Входит" />
-            ) : (
-              <span className="pg-no" aria-label="Не входит">
-                —
-              </span>
-            )}
-          </td>
-        );
-      })}
+      {row.cells.map((cell, index) => (
+        <td key={index} className={cellClass(index + 1, tab)}>
+          {cell === 'y' ? (
+            <Check size={16} className="pg-icon pg-yes" aria-label="Входит" />
+          ) : cell === 'n' ? (
+            <span className="pg-no" aria-label="Не входит">
+              —
+            </span>
+          ) : (
+            <span className="pg-val">{cell}</span>
+          )}
+        </td>
+      ))}
     </tr>
   );
 }
@@ -49,7 +48,7 @@ function CompareTable({ rows, tab }: Readonly<{ rows: readonly CompareRow[]; tab
       <table className="pg-cmp" id="cmp">
         <thead>
           <tr>
-            <th>Что делает openqareer</th>
+            <th>Что умеет openqareer</th>
             {PLAN_CARDS.map((card, index) => (
               <th key={card.id} className={cellClass(index + 1, tab)}>
                 {card.name}

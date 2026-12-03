@@ -94,7 +94,9 @@ const SUMMARY =
   'openqareer — ИИ-платформа для управляемого поиска работы: собирает вакансии с прямых ATS-досок компаний (Greenhouse, Lever, Ashby) и площадок без дублей, проверяет соответствие ролей, адаптирует резюме и письма по фактам опыта, находит путь внутрь компаний по контактам, готовит отклики для проверки кандидатом и готовит к интервью по STAR и торгу за оффер.';
 
 function tariffLine(): string {
-  return TARIFF_LEVELS.map((level) => `${level.name} ${level.price}`).join(', ');
+  return TARIFF_LEVELS.filter((level) => level.id !== 'exec')
+    .map((level) => `${level.name} ${level.price}`)
+    .join(', ');
 }
 
 function bullet(lines: readonly string[]): string {
@@ -210,9 +212,9 @@ export function buildLlmsFullTxt(
     '- Возврат денег по письму на support@openqareer.com.',
     '- Цены:',
     bullet(
-      TARIFF_LEVELS.map(
-        (level) => `${level.name} — ${level.price}${level.term ? ` ${level.term}` : ''}`,
-      ).map((line) => `  ${line}`),
+      TARIFF_LEVELS.filter((level) => level.id !== 'exec')
+        .map((level) => `${level.name} — ${level.price}${level.term ? ` ${level.term}` : ''}`)
+        .map((line) => `  ${line}`),
     ),
     '- Веб-приложение на openqareer.com; профили с площадок (LinkedIn, hh.ru и другие) подключаются в приложении для компьютера.',
     '- Данные кандидата можно выгрузить и удалить вместе с аккаунтом в настройках.',

@@ -5,7 +5,7 @@
  * questions repeat /faq, and duplicated FAQ markup is discouraged).
  * `dateModified` is the date the page copy changed.
  */
-import { TARIFF_LEVELS } from '../tariffs/tariffsData';
+import { PUBLIC_TARIFF_LEVELS } from './publicTariffs';
 import { DESKTOP_DOWNLOAD_PATH } from './DesktopDownload';
 import { LANDING_TITLE } from './siteTitles';
 import { FAQ_TOPICS } from './faqPageContent';
@@ -71,21 +71,9 @@ function digits(price: string): number {
 }
 
 function offers(): Node[] {
-  return TARIFF_LEVELS.map((level) => {
+  return PUBLIC_TARIFF_LEVELS.map((level) => {
     if (level.id === 'free') {
       return { '@type': 'Offer', name: level.name, price: '0', priceCurrency: 'RUB' };
-    }
-    if (level.id === 'exec') {
-      return {
-        '@type': 'Offer',
-        name: level.name,
-        priceSpecification: {
-          '@type': 'PriceSpecification',
-          minPrice: 150000,
-          maxPrice: 300000,
-          priceCurrency: 'RUB',
-        },
-      };
     }
     return {
       '@type': 'Offer',

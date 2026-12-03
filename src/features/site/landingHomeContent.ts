@@ -4,7 +4,8 @@
  * here, because the mockup words them for the landing.
  */
 import { CALC_COUNTRIES } from '../../../shared/salaryCalculator';
-import { TARIFF_LEVELS, TARIFF_NAMES, type TariffTierId } from '../tariffs/tariffsData';
+import { TARIFF_LEVELS, TARIFF_NAMES } from '../tariffs/tariffsData';
+import { PUBLIC_TARIFF_LEVELS, type PublicTierId } from './publicTariffs';
 
 export const HOW_STEPS = [
   [
@@ -21,11 +22,11 @@ export const HOW_STEPS = [
   ],
   [
     'Откликнитесь',
-    'Резюме и письмо под вакансию из ваших фактов, вы проверяете, правите и отправляете сами. На Free 2 отклика в месяц, больше на платных тарифах.',
+    'Резюме под вакансию и ATS и сопроводительное письмо из ваших фактов. Вы проверяете, правите и отправляете сами.',
   ],
   [
-    'Подготовьтесь к собеседованию',
-    'Тренажёр собеседования с ИИ и подготовка к разговору о деньгах: какую сумму назвать и как её обосновать. Тренировки со Standard.',
+    'Пройдите собеседование и обсудите оффер',
+    'Тренировки собеседований, разбор записи интервью и подготовка к разговору о деньгах: какую сумму назвать и как её обосновать.',
   ],
 ] as const;
 
@@ -59,8 +60,12 @@ export const HOME_ABILITIES: readonly HomeAbilityGroup[] = [
     title: 'Резюме',
     items: [
       {
-        name: 'Импорт из LinkedIn и hh.ru',
+        name: 'Импорт данных из LinkedIn и hh.ru',
         text: 'Один источник на профиль: LinkedIn или hh.ru, остальное соберём из него.',
+      },
+      {
+        name: 'Конструктор резюме',
+        text: 'Резюме по шагам, с шаблонами и примерами. Скачать в PDF и DOCX.',
       },
       { name: 'Улучшение резюме и профиля', text: 'Оценка и подсказки, что усилить.' },
       {
@@ -78,6 +83,10 @@ export const HOME_ABILITIES: readonly HomeAbilityGroup[] = [
         name: 'Отклики',
         text: 'Готовим отклик: письмо и резюме под вакансию. Вы проверяете, правите и отправляете сами.',
       },
+      {
+        name: 'Отклики на сайтах работодателей и ATS',
+        text: 'Отклик для формы на сайте работодателя и в его ATS-системе.',
+      },
       { name: 'Хочу в компанию', text: 'Путь к людям внутри нужной вам компании.' },
     ],
   },
@@ -87,7 +96,7 @@ export const HOME_ABILITIES: readonly HomeAbilityGroup[] = [
       { name: 'Тренировки собеседований', text: 'Вопросы и разбор ваших ответов по схеме STAR.' },
       { name: 'Вопросы к собеседованиям', text: 'Вопросы по профессии и по вашей вакансии.' },
       {
-        name: 'Разбор интервью',
+        name: 'Разбор записи интервью',
         text: 'Расшифровка записи и разбор: что прошло хорошо и что подтянуть.',
       },
       { name: 'Подготовка к торгу', text: 'Какую сумму назвать и как её обосновать.' },
@@ -97,8 +106,8 @@ export const HOME_ABILITIES: readonly HomeAbilityGroup[] = [
     title: 'Рост на новой роли',
     items: [
       {
-        name: 'Адаптация на новой роли',
-        text: 'Старт на новом месте, проверка на 30-й день и итоги 90 дней.',
+        name: 'Адаптация на новом месте',
+        text: 'Раздел карьерного дневника для работы на новом месте.',
       },
       {
         name: 'Цели и KPI в дневнике',
@@ -111,7 +120,8 @@ export const HOME_ABILITIES: readonly HomeAbilityGroup[] = [
     title: 'Консультант и LinkedIn',
     items: [
       { name: 'ИИ карьерный консультант', text: 'Знает ваш профиль и помогает с каждым решением.' },
-      { name: 'Аудит LinkedIn', text: 'Разбор профиля и тем для постов.' },
+      { name: 'Оптимизация профиля LinkedIn', text: 'Разбор профиля и что в нём усилить.' },
+      { name: 'Ведение аккаунта LinkedIn', text: 'Темы и черновики постов, комментарии.' },
     ],
   },
 ];
@@ -165,7 +175,7 @@ export const HOME_TOOLS: readonly HomeTool[] = [
 ];
 
 export interface HomeTier {
-  readonly id: TariffTierId;
+  readonly id: PublicTierId;
   readonly name: string;
   readonly who: string;
   readonly price: string;
@@ -188,7 +198,7 @@ interface TierText {
   readonly memberAction?: { readonly label: string; readonly href: string };
 }
 
-const TIER_TEXT: Record<TariffTierId, TierText> = {
+const TIER_TEXT: Record<PublicTierId, TierText> = {
   free: {
     who: 'Узнайте, кем и где вам работать',
     term: 'навсегда',
@@ -222,7 +232,7 @@ const TIER_TEXT: Record<TariffTierId, TierText> = {
       'Отклики: 150 в месяц',
       'Тренировки собеседований: 15 в месяц',
       'ИИ карьерный консультант: большой объём, около 40 разборов',
-      'Аудит LinkedIn и темы постов',
+      'Оптимизация профиля и ведение аккаунта LinkedIn',
     ],
     action: { label: `Выбрать ${TARIFF_NAMES.pro}`, href: '/signup?plan=pro&from=home' },
   },
@@ -237,21 +247,10 @@ const TIER_TEXT: Record<TariffTierId, TierText> = {
     ],
     action: { label: `Выбрать ${TARIFF_NAMES.max}`, href: '/signup?plan=max&from=home' },
   },
-  exec: {
-    who: 'Для руководителей: позиции, которых нет в вакансиях',
-    term: 'разово, по заявке',
-    price: 'от 150 тыс. ₽',
-    items: [
-      'Поиск командой под ключ',
-      'Закрытый рынок и рекрутеры',
-      'Знакомство с работодателем через связи',
-    ],
-    action: { label: 'Оставить заявку', href: '/tariffs#executive-form' },
-  },
 };
 
 /** Tiers in the order and with the names and prices of tariffsData.ts. */
-export const HOME_TIERS: readonly HomeTier[] = TARIFF_LEVELS.map((level) => {
+export const HOME_TIERS: readonly HomeTier[] = PUBLIC_TARIFF_LEVELS.map((level) => {
   const text = TIER_TEXT[level.id];
   return {
     id: level.id,
