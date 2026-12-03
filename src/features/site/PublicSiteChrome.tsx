@@ -6,7 +6,6 @@ import {
   FOOTER_ABOUT,
   MENU_ID,
   MENU_LABEL,
-  OPERATOR_LINE,
   PLAN_BAR,
   PUBLIC_FOOTER_COLUMNS,
   PUBLIC_NAV,
@@ -228,7 +227,6 @@ export function PublicFooter({
           ))}
           <div className="ps-footer-legal">
             <span>© {new Date().getFullYear()} openqareer</span>
-            <span>{OPERATOR_LINE}</span>
             <span>{SUPPORT_CONTACT}</span>
             {/* Opens the cookie notice from public/assets/oq-analytics-3.js. */}
             <button type="button" className="ps-footer-cookie" data-oq-consent-open="">

@@ -5,6 +5,7 @@ import {
   getCompanyCard,
   type CompanyCardData,
   type CompanyListFilters,
+  type CompanyListFreshness,
   type CompanyListItem,
 } from './companiesApi';
 
@@ -16,6 +17,8 @@ export interface CompaniesListState {
   readonly nextCursor: string | null;
   readonly total: number | null;
   readonly computedAt: number | null;
+  /** View counters from the summary; kept while further pages load. */
+  readonly counts: CompanyListFreshness | null;
   readonly status: 'loading' | 'ready' | 'error';
 }
 
@@ -43,6 +46,7 @@ const INITIAL: CompaniesListState = {
   nextCursor: null,
   total: null,
   computedAt: null,
+  counts: null,
   status: 'loading',
 };
 
@@ -72,6 +76,7 @@ function useCompaniesList(filters: CompanyListFilters) {
           nextCursor: page.nextCursor,
           total: page.total ?? start.total,
           computedAt: page.freshness?.computedAt ?? start.computedAt,
+          counts: page.freshness ?? start.counts,
           status: 'ready',
         });
       })

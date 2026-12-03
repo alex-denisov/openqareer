@@ -20,7 +20,7 @@ test.describe('B686: «Дневник» — загрузка и проверка
     const upload = page.locator('[data-b640-node="d02k"]');
     await expectGates(page);
     if (testInfo.project.name === 'desktop-1440') {
-      // B645: подпись и поле как в макете d02k — 20 px от шапки, подпись 14/600, поле 96 px.
+      // B828: подпись и поле как в макете v2 d02k — подпись 13/600, поле 194 px.
       const rect = (selector: string) =>
         upload.locator(selector).evaluate((element) => {
           const box = element.getBoundingClientRect();
@@ -31,9 +31,9 @@ test.describe('B686: «Дневник» — загрузка и проверка
       const label = await rect('label[for="kd-text"]');
       const field = await rect('#kd-text');
       expect(Math.round(label.top - head.bottom)).toBe(20);
-      expect(label.size).toBe('14px');
+      expect(label.size).toBe('13px');
       expect(Math.round(field.top - label.bottom)).toBe(8);
-      expect(Math.round(field.height)).toBe(96);
+      expect(Math.round(field.height)).toBe(194);
     } else {
       // B645 (f4ca81f9) d02k на 390: поле 110 с y 177, «Разобрать» — правая половина панели (195, 179).
       const field = await upload.locator('#kd-text').boundingBox();

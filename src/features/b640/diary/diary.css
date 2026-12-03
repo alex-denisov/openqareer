@@ -179,4 +179,199 @@
   .b640 .dn-flag.is-done > .ico {
     color: var(--career-success);
   }
+
+  /* B828 (К6) на 1440 по v2: «Новая цель», «Загрузить KPI» и «Итог недели» — карточка 610 px
+     у левого края колонки (x 238), внутри колонка 560 px, заголовок 28/700 в теле экрана.
+     От 768 px; на 390 раскладка прежняя (её ведёт B821). */
+  @media (min-width: 768px) {
+    .b640 .page.gb-page:is([data-b640-node='d02b'], [data-b640-node='d02k']),
+    .b640 .page.two[data-b640-node='d00d'] > .col {
+      box-sizing: border-box;
+      inline-size: 100%;
+      max-inline-size: 38.125rem;
+      padding: var(--career-space-6);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+    }
+    /* Карточка начинается там, где строка вкладок: поле страницы 40 px + отступ колонки. */
+    .b640 .page.gb-page:is([data-b640-node='d02b'], [data-b640-node='d02k']) {
+      margin-inline: calc(max(0px, (100% - var(--career-page-max)) / 2) + var(--career-space-10))
+        auto;
+      margin-block-start: var(--career-space-6);
+    }
+    .b640 .page.two[data-b640-node='d00d'] {
+      grid-template-columns: minmax(0, 38.125rem);
+    }
+    .b640 .page.gb-page:is([data-b640-node='d02b'], [data-b640-node='d02k']) .gb-form,
+    .b640 .page.gb-page:is([data-b640-node='d02b'], [data-b640-node='d02k']) .kd-f {
+      max-inline-size: none;
+    }
+    .b640
+      .page:is([data-b640-node='d02b'], [data-b640-node='d02k'], [data-b640-node='d00d'])
+      .lead-title {
+      font-size: var(--career-text-xl);
+      font-weight: 700;
+    }
+    /* d02b: «Срок» и «Кто поставил» друг под другом, срок 200 px; показатели в рамке. */
+    .b640 .page[data-b640-node='d02b'] .gb-row {
+      flex-direction: column;
+      gap: var(--career-space-5);
+    }
+    .b640 .page[data-b640-node='d02b'] .gb-date input {
+      inline-size: 12.5rem;
+    }
+    .b640 .page[data-b640-node='d02b'] .gb-inds {
+      padding: var(--career-space-4);
+      border: var(--career-border-width) solid var(--career-line-strong);
+      border-radius: var(--career-radius-md);
+    }
+    .b640 .page[data-b640-node='d02b'] .gb-name,
+    .b640 .page[data-b640-node='d02b'] .gb-name input,
+    .b640 .page[data-b640-node='d02b'] .gb-inds {
+      box-sizing: border-box;
+      inline-size: 100%;
+    }
+    .b640 .page[data-b640-node='d02b'] .gb-name {
+      justify-items: stretch;
+    }
+    .b640 .page[data-b640-node='d02b'] .gb-ind {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 6.25rem 6.25rem;
+      inline-size: 100%;
+    }
+    .b640 .page[data-b640-node='d02b'] .gb-ind .gb-f {
+      justify-items: stretch;
+    }
+    .b640 .page[data-b640-node='d02b'] .gb-ind input {
+      inline-size: 100%;
+    }
+    /* d02k: поле текста 194 px, подпись 13/600, как в макете v2. */
+    .b640 .page[data-b640-node='d02k'] .kd-text {
+      block-size: 12.125rem;
+    }
+    .b640 .page[data-b640-node='d02k'] .kd-f label {
+      font-size: var(--career-text-xs);
+      font-weight: 600;
+    }
+    /* d00d: разделы без номеров и линий, замеры по два в ряд, подпись над полем 220 px. */
+    .b640 .page[data-b640-node='d00d'] .dn-flow {
+      gap: var(--career-space-6);
+    }
+    .b640 .page[data-b640-node='d00d'] .dn-flow > .dn-fs h3::before {
+      content: none;
+    }
+    .b640 .page[data-b640-node='d00d'] .dn-fs {
+      padding-block-start: 0;
+      border-block-start: 0;
+    }
+    .b640 .page[data-b640-node='d00d'] .dn-fs h3 {
+      font-weight: 700;
+    }
+    .b640 .page[data-b640-node='d00d'] .dn-fs:has(> .dn-kpi-in) {
+      grid-template-columns: repeat(2, minmax(0, 13.75rem));
+      column-gap: var(--career-space-4);
+      row-gap: var(--career-space-4);
+    }
+    .b640 .page[data-b640-node='d00d'] .dn-fs:has(> .dn-kpi-in) > h3 {
+      grid-column: 1 / -1;
+      margin-block-end: calc(var(--career-space-2) * -1);
+    }
+    .b640 .page[data-b640-node='d00d'] .dn-kpi-in {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--career-space-1);
+      align-items: start;
+    }
+    .b640 .page[data-b640-node='d00d'] .dn-kpi-in label {
+      color: var(--career-text-soft);
+      font-size: var(--career-text-xs);
+    }
+    /* d00 «Записи»: колонка 610 + боковая карточка 320, быстрая запись и лента карточками. */
+    .b640 .page.two.dn-page {
+      grid-template-columns: minmax(0, 38.125rem) 20rem;
+      column-gap: var(--career-space-6);
+    }
+    .b640 .dn-page .dn-next-m {
+      display: none;
+    }
+    .b640 .dn-page .dn-quick,
+    .b640 .dn-page .dn-side {
+      box-sizing: border-box;
+      padding: var(--career-space-4);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+    }
+    .b640 .dn-page .dn-side {
+      padding: var(--career-space-5);
+    }
+    .b640 .dn-page .dn-side:last-child {
+      border-block-end: var(--career-border-width) solid var(--career-line);
+    }
+    .b640 .dn-page .dn-side-h {
+      color: var(--career-text);
+      font-size: var(--career-text-md);
+      font-weight: 700;
+    }
+    .b640 .dn-page .dn-side-t {
+      font-size: var(--career-text-sm);
+      font-weight: 400;
+    }
+    .b640 .dn-page .dn-kinds .chip {
+      block-size: var(--career-target-min);
+      font-weight: 600;
+    }
+    /* Неделя: заголовок слева, «Подвести итог» справа в той же строке. */
+    .b640 .dn-page .dn-week {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    .b640 .dn-page .dn-week > * {
+      grid-column: 1 / -1;
+    }
+    .b640 .dn-page .dn-week > .dn-week-top {
+      grid-column: 1;
+      grid-row: 1;
+      border-block-end: 0;
+    }
+    .b640 .dn-page .dn-week > .dn-week-act {
+      grid-column: 2;
+      grid-row: 1;
+      margin: 0;
+    }
+    .b640 .dn-page .dn-week-h {
+      border-block-end: 0;
+      padding-block: 0;
+      font-size: var(--career-text-md);
+      font-weight: 700;
+    }
+    .b640 .dn-page .dn-list {
+      overflow: hidden;
+      padding-inline: var(--career-space-4);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-md);
+      background: var(--career-bg-elevated);
+    }
+    /* Путь «Дневник › Цели и показатели › Новая цель» в макете — одна ссылка «‹ Цели и показатели». */
+    .b640
+      .main
+      > .crumbs:has(+ .page:is([data-b640-node='d02b'], [data-b640-node='d02k']))
+      li:not(:nth-child(2)) {
+      display: none;
+    }
+    .b640
+      .main
+      > .crumbs:has(+ .page:is([data-b640-node='d02b'], [data-b640-node='d02k']))
+      li:nth-child(2)
+      > .ico {
+      display: none;
+    }
+    .b640
+      .main
+      > .crumbs:has(+ .page:is([data-b640-node='d02b'], [data-b640-node='d02k']))
+      li:nth-child(2)
+      > a::before {
+      content: '‹ ';
+    }
+  }
 }

@@ -1,7 +1,7 @@
 import type { LegalSection } from '../../src/features/legal/legalContent';
 
 /**
- * PRB-014 / B195 — раздел 9 политики опубликован и обещает сроки хранения.
+ * PRB-014 / B195 — раздел 10 политики опубликован и обещает сроки хранения.
  * Пока эти сроки жили только в тексте, продукт хранил дольше обещанного.
  * Здесь каждая строка опубликованной таблицы названа исполнимым правилом, а
  * тест сверяет два списка дословно: правка срока в документе роняет тест, пока
@@ -35,7 +35,7 @@ export interface RetentionPolicy {
   readonly rule: RetentionRule;
 }
 
-const RETENTION_HEADING = '9. Сроки хранения';
+const RETENTION_HEADING = '10. Сроки хранения';
 
 export const RETENTION_POLICIES: readonly RetentionPolicy[] = [
   {
@@ -103,7 +103,7 @@ export const RETENTION_POLICIES: readonly RetentionPolicy[] = [
     // Cookie ставят Яндекс Метрика и GA4 в браузере посетителя после согласия
     // (public/assets/oq-analytics-3.js); на сервере openqareer их нет.
     subject: 'cookie счётчиков посещаемости',
-    period: 'не более 2 лет; данные в самих счётчиках — по срокам хранения провайдера',
+    period: 'не более 2 лет; данные в самих счётчиках по срокам хранения провайдера',
     rule: { kind: 'not-stored' },
   },
   {

@@ -2,6 +2,7 @@ import {
   Check,
   CircleDashed,
   Clock,
+  LinkBreak,
   MinusCircle,
   PauseCircle,
   Prohibit,
@@ -10,7 +11,15 @@ import {
   XCircle,
   type Icon,
 } from '@phosphor-icons/react';
-import type { LinkStateCode, LinkType } from './companiesApi';
+import { pluralRu } from '../../../shared/pluralRu';
+import type {
+  CompanySortKey,
+  LinkStateCode,
+  LinkType,
+  SourceCell,
+  SourceStatus,
+  SourceType,
+} from './companiesApi';
 
 /** B817 stage 1: Russian labels and icons for the company screen. State is always text, not colour alone. */
 export const LINK_STATE_LABEL: Readonly<Record<LinkStateCode, string>> = {
@@ -71,10 +80,57 @@ export const SUSPICIOUS_LABEL: Readonly<Record<string, string>> = {
   careers_tail: 'в конце Careers/Jobs',
 };
 
-export const SORT_LABEL = {
+/** The four sources, in the order of the columns. */
+export const SOURCE_LABEL: Readonly<Record<SourceType, string>> = {
+  site: 'Сайт',
+  ats: 'ATS',
+  hh: 'hh.ru',
+  linkedin: 'LinkedIn',
+};
+
+export const SOURCE_STATUS_LABEL: Readonly<Record<SourceStatus, string>> = {
+  ...LINK_STATE_LABEL,
+  none: 'Нет ссылки',
+  problem: 'Нужно внимание',
+};
+
+const VACANCY_FORMS: [string, string, string] = ['вакансия', 'вакансии', 'вакансий'];
+
+/** Text of one source cell; state is always words, never colour alone. */
+export function sourceCellText(cell: SourceCell): string {
+  if (cell.code === null) return SOURCE_STATUS_LABEL.none;
+  const label = LINK_STATE_LABEL[cell.code];
+  return cell.code === 'working' && cell.vacancies !== null
+    ? `${label}, ${pluralRu(cell.vacancies, VACANCY_FORMS)}`
+    : label;
+}
+
+export function sourceCellIcon(cell: SourceCell): Icon {
+  return cell.code === null ? LinkBreak : LINK_STATE_ICON[cell.code];
+}
+
+export function sourceCellTone(cell: SourceCell): 'ok' | 'warn' | 'bad' | 'muted' {
+  return cell.code === null ? 'muted' : stateTone(cell.code);
+}
+
+export const SORT_LABEL: Readonly<Record<CompanySortKey, string>> = {
   vacancies: 'По вакансиям',
   demand: 'По спросу «Хочу»',
   checked: 'Давно не проверялись',
+  site: 'Сайт: проблемные сверху',
+  site_desc: 'Сайт: рабочие сверху',
+  ats: 'ATS: проблемные сверху',
+  ats_desc: 'ATS: рабочие сверху',
+  hh: 'hh.ru: проблемные сверху',
+  hh_desc: 'hh.ru: рабочие сверху',
+  linkedin: 'LinkedIn: проблемные сверху',
+  linkedin_desc: 'LinkedIn: рабочие сверху',
+};
+
+export const VIEW_LABEL = {
+  all: 'Все компании',
+  reviewed: 'Разобранные',
+  problem: 'С проблемой',
 } as const;
 
 /** `site:working` → "Страница вакансий: Работает". */

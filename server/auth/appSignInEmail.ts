@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AppSignInDelivery } from './authTypes';
 import { escapeHtml } from './passkeyAddedEmail';
+import { privacyFooterHtml } from './emailPrivacyFooter';
 
 interface AppSignInNotifierOptions {
   readonly apiKey: string;
@@ -72,6 +73,7 @@ function appSignInHtml(
       <p style="margin:0 0 24px;font-size:16px;line-height:1.5">Выполнен вход в ваш аккаунт openqareer: «${escapeHtml(deviceLabel)}», ${escapeHtml(when)}.</p>
       <a href="${escapeHtml(securityUrl)}" style="display:inline-block;padding:12px 18px;border-radius:12px;background:#2f6f62;color:#ffffff;text-decoration:none;font-weight:700">Вход и безопасность</a>
       <p style="margin:24px 0 0;color:#60736e;font-size:13px;line-height:1.5">Если это были не вы, завершите эту сессию в «Вход и безопасность» и смените пароль.</p>
+      ${privacyFooterHtml()}
     </main>
   </body>
 </html>`;

@@ -120,6 +120,30 @@ test.describe('B819: поле ввода консультанта', () => {
     });
   }
 
+  test('К7: панель 400, шапка и поле по координатам макета v2 (1440)', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-1440', 'координаты 1440');
+    const form = await openConsultant(page);
+    const panel = form.locator('xpath=ancestor::aside[1]');
+    const pick = async (selector: string) => box(panel.locator(selector).first());
+    const p = await box(panel);
+    expect([p.x, p.width]).toEqual([1040, 400]);
+    const head = await pick('.panel-head');
+    expect(Math.round(head.height)).toBe(61);
+    const back = await pick('.ph-back');
+    expect([back.x, back.y, back.height]).toEqual([1057, 8, 44]);
+    const fresh = await pick('.ph-new');
+    // Ширина подписи зависит от шрифта ОС: держим правый край (1376 = «Свернуть» 1384 − зазор 8) и высоту.
+    expect(Math.abs(fresh.x + fresh.width - 1376)).toBeLessThanOrEqual(0.5);
+    expect(fresh.height).toBe(44);
+    expect(Math.abs(fresh.width - 167.5)).toBeLessThanOrEqual(12);
+    const close = await pick('.head-acts .icon-btn');
+    expect([close.x, close.width]).toEqual([1384, 44]);
+    const field = await box(form.locator('.cmp-field'));
+    expect([field.x, field.width]).toEqual([1053, 327]);
+    const mic = await box(form.getByRole('button', { name: 'Надиктовать' }));
+    expect(mic.x).toBe(1336);
+  });
+
   test('обводка поля только с клавиатуры, мышь и касание её не включают', async ({ page }) => {
     const form = await openConsultant(page);
     const field = form.locator('.cmp-field');

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { EmailVerificationDelivery } from './emailVerification';
+import { privacyFooterText } from './emailPrivacyFooter';
 
 interface EmailVerificationNotifierOptions {
   readonly apiKey: string;
@@ -61,7 +62,7 @@ export function buildEmailVerificationNotifier({
 }
 
 export function emailVerificationEmailText(code: string): string {
-  return `Ваш код подтверждения: ${code}. Он действует 15 минут. Если это были не вы — просто проигнорируйте письмо.`;
+  return `Ваш код подтверждения: ${code}. Он действует 15 минут. Если это были не вы, проигнорируйте письмо.\n\n${privacyFooterText()}`;
 }
 
 function emailVerificationIdempotencyKey(input: EmailVerificationDelivery): string {

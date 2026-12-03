@@ -193,6 +193,8 @@ interface Mocks {
   readonly signal?: keyof typeof SIGNALS;
   /** День в форме прода вместо общей фикстуры. */
   readonly prodDay?: boolean;
+  /** День без дел: очередь пуста, напоминаний нет. */
+  readonly emptyDay?: boolean;
   /** Сколько первых чтений дня оборвать, как при истёкшем ожидании. */
   readonly dayFailures?: number;
   readonly status?: StatusId;
@@ -266,6 +268,18 @@ async function openCabinet(page: Page, path: string, mocks: Mocks = {}): Promise
     if (dayFailures > 0) {
       dayFailures -= 1;
       return route.abort('timedout');
+    }
+    if (mocks.emptyDay) {
+      return route.fulfill({
+        json: {
+          data: {
+            ...PROD_DAY,
+            queue: [],
+            queueTotal: 0,
+            digest: { ...PROD_DAY.digest, waitingForYou: 0, followUpsOverdue: 0 },
+          },
+        },
+      });
     }
     return mocks.prodDay ? route.fulfill({ json: { data: PROD_DAY } }) : route.fallback();
   });
@@ -424,6 +438,21 @@ test.describe('B650: «Сегодня» нового кабинета', () => {
     await expectGates(page);
   });
 
+  test('«Ищу, кем работать»: «Пропустить» убирает выбор роли, вакансии остаются главным', async ({
+    page,
+  }) => {
+    await openCabinet(page, '/app/today', { status: 'choosing_role' });
+    const screen = today(page);
+    await expect(
+      screen.locator('.lead').first().getByRole('button', { name: 'Пропустить' }),
+    ).toBeVisible();
+    await screen.getByRole('button', { name: 'Пропустить' }).click();
+    await expect(screen.getByRole('button', { name: 'Пропустить' })).toHaveCount(0);
+    await expect(screen.locator('.lead .lead-title')).toHaveText('Вакансии по этой роли');
+    await page.reload();
+    await expect(today(page).getByRole('button', { name: 'Пропустить' })).toHaveCount(0);
+  });
+
   test('«Ищу, кем работать» и «Присматриваюсь» показывают вакансии с совпадением', async ({
     page,
   }) => {
@@ -431,6 +460,17 @@ test.describe('B650: «Сегодня» нового кабинета', () => {
     await expect(today(page).locator('.lead-title')).toContainText('Ближе всего — роль');
     await expect(today(page).locator('.mod .rows .row').first()).toBeVisible();
     await expectGates(page);
+  });
+
+  test('день без дел: спокойная карточка с пояснением и «Смотреть вакансии» без залитой кнопки', async ({
+    page,
+  }) => {
+    await openCabinet(page, '/app/today', { status: 'job_search', emptyDay: true });
+    const idle = today(page).locator('.lead.is-idle');
+    await expect(idle.getByRole('heading', { name: 'На сегодня дел нет' })).toBeVisible();
+    await expect(idle).toContainText('Напишем, как только появятся новые вакансии по вашим ролям.');
+    await expect(idle.getByRole('link', { name: 'Смотреть вакансии' })).toBeVisible();
+    await expect(idle.locator('.is-primary')).toHaveCount(0);
   });
 
   test('ошибка чтения: строка на месте и «Повторить»', async ({ page }) => {
