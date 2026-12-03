@@ -22,9 +22,9 @@ export const OPERATOR_TAX_ID = '774315089677';
 export const ORG_ID = `${SITE_ORIGIN}/#org`;
 export const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
 
-export const LANDING_TITLE_SEO = 'Кем работать: должности по опыту и вакансии · openqareer';
+export const LANDING_TITLE_SEO = 'Какую работу выбрать и кем работать по резюме · openqareer';
 export const LANDING_DESCRIPTION =
-  'Загрузите резюме и узнайте, кем вам работать: должности по опыту, зарплаты и вакансии с процентом совпадения. Резюме и письмо под вакансию.';
+  'Загрузите резюме и узнайте, какую работу выбрать и кем можно работать: должности по опыту, зарплаты и вакансии с процентом совпадения.';
 
 export interface PipelineStep {
   readonly title: string;

@@ -44,7 +44,7 @@ describe('/tariffs page', () => {
     ['Free', 'Standard', 'Pro', 'Max', 'Executive'].forEach((name) => expect(html).toContain(name));
     expect(html).toContain('Рекомендуем');
     expect(html).toContain('pg-btn is-primary" href="/signup?plan=pro&amp;from=tariffs"');
-    expect(html).toContain('150 откликов в месяц с резюме и письмом под вакансию');
+    expect(html).toContain('Отклики: 150 в месяц, с резюме и письмом под вакансию');
     expect(html).toContain('Консультант без ограничений');
     expect(html).not.toMatch(/ходов|токен|анонимный режим|автоматически|по вашим правилам/iu);
     expect(html).not.toContain('Эксперт проверит');

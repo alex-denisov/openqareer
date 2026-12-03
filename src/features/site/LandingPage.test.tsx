@@ -38,24 +38,23 @@ function render(session?: AuthUser | null, stats: LandingStats = FEED_STATS) {
 describe('LandingPage (B569, mockup 01-home)', () => {
   it('leads with the approved hero, lead and both actions', () => {
     const html = render();
-    expect(html).toContain(
-      'Не знаете, кем работать? <span>Покажем, на что вы\u00a0проходите</span>',
-    );
-    expect(html).toContain('Загрузите резюме или расскажите о себе. Покажем должности');
-    expect(html).toMatch(
-      /href="\/signup\?from=home" class="btn primary lg ps-guest">Загрузить резюме</u,
-    );
+    expect(html).toContain('Выберите роль. <span>Остальное подготовим\u00a0мы</span>');
+    expect(html).toContain('Не ищите работу. Выбирайте');
+    expect(html).toContain('Загрузите резюме или расскажите о себе');
+    expect(html).toMatch(/href="\/signup\?from=home" class="btn primary lg ps-guest">Найти роль</u);
     expect(html).toMatch(/href="\/app" class="btn primary lg ps-member">Открыть кабинет</u);
-    expect(html).toMatch(/class="btn lg" href="\/vacancies">Смотреть вакансии</u);
+    expect(html).toContain('<a href="/vacancies">свежие вакансии</a>');
     expect(html).toContain('Скачать для');
     expect(html).toContain('/downloads/openqareer-macos.dmg');
     expect(html).toContain('/downloads/openqareer-windows.exe');
     expect(html.match(/class="macbadge"/gu)).toHaveLength(2);
   });
 
-  it('has the six screens of the mockup and the tools anchor', () => {
+  it('has the seven screens with abilities and the tools anchor', () => {
     const html = render();
-    expect(html.match(/class="scr[ "]/gu)).toHaveLength(6);
+    expect(html.match(/class="scr[ "]/gu)).toHaveLength(7);
+    expect(html).toContain('id="abilities"');
+    expect(html).toContain('Мастер-резюме');
     expect(html).toContain('id="tools"');
     expect(html).toContain('Попробуйте без регистрации');
     for (const href of ['/tools/salary-calculator', '/tools/resume', '/salaries', '/vacancies']) {

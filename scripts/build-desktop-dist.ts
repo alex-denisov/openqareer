@@ -24,7 +24,7 @@ const LANDING_PAGE_CHUNK = /^LandingPage-.+\.js$/u;
 const TEXT_FILE = /\.(?:js|mjs|css|html|json|txt|svg|map)$/u;
 
 /** A landing leak in the bundle stops the build rather than reach the window. */
-export const FORBIDDEN_IN_DESKTOP = ['Не знаете, кем работать', '%%OQ_'] as const;
+export const FORBIDDEN_IN_DESKTOP = ['Выберите роль', '%%OQ_'] as const;
 
 export function isDesktopFile(name: string): boolean {
   return name === 'index.html' || !SITE_ONLY.test(name);

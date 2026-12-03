@@ -62,7 +62,7 @@ describe('landing tariffs Free action (B574)', () => {
   it('carries a guest sign-up link and a member cabinet link', () => {
     const html = renderToStaticMarkup(<LandingPage onNavigate={onNavigate} session={null} />);
     expect(html).toMatch(
-      /<a class="btn ps-guest" href="\/signup\?from=home-tariffs">Загрузить резюме<\/a>/u,
+      /<a class="btn ps-guest" href="\/signup\?from=home-tariffs">Начать бесплатно<\/a>/u,
     );
     expect(html).toMatch(/<a class="btn ps-member" href="\/app">Открыть кабинет<\/a>/u);
   });

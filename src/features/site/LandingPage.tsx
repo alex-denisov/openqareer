@@ -34,7 +34,13 @@ import { preloadAuthPages } from './authPagesLoader';
 import { FaqAnswer, PublicFooter, PublicHeader } from './PublicSiteChrome';
 import { LandingFeed } from './LandingFeed';
 import { LandingTiers } from './LandingTiers';
-import { HOME_FAQ, HOME_TOOLS, HOW_STEPS, type ToolIcon } from './landingHomeContent';
+import {
+  HOME_ABILITIES,
+  HOME_FAQ,
+  HOME_TOOLS,
+  HOW_STEPS,
+  type ToolIcon,
+} from './landingHomeContent';
 import { landingStructuredData } from './publicSiteStructuredData';
 import { LANDING_TITLE } from './siteTitles';
 
@@ -49,7 +55,7 @@ interface LandingPageProps {
   readonly stats?: LandingStats;
 }
 
-export const LANDING_HERO_TITLE = 'Не знаете, кем работать? Покажем, на что вы проходите';
+export const LANDING_HERO_TITLE = 'Выберите роль. Остальное подготовим мы';
 
 /** Snapshot embedded by the server; the last approved reading otherwise. */
 export function readEmbeddedLandingStats(): LandingStats {
@@ -101,11 +107,17 @@ function Cta({
  * B577: both variants are in the markup and CSS shows one by the
  * `data-oq-signed-in` mark on <html>, so the session answer never redraws it.
  */
-function SessionCta({ onNavigate }: { readonly onNavigate: Navigate }) {
+function SessionCta({
+  onNavigate,
+  label,
+}: {
+  readonly onNavigate: Navigate;
+  readonly label: string;
+}) {
   return (
     <>
       <Cta to="/signup?from=home" className="btn primary lg ps-guest" onNavigate={onNavigate}>
-        Загрузить резюме
+        {label}
       </Cta>
       <Cta to="/app" className="btn primary lg ps-member" onNavigate={onNavigate}>
         Открыть кабинет
@@ -153,19 +165,18 @@ function Hero({ stats, onNavigate }: HeroProps) {
     <section className="scr hero" aria-labelledby="hero-heading">
       <div className="wrap">
         <div>
+          <span className="label">Не ищите работу. Выбирайте</span>
           <h1 id="hero-heading">
-            Не знаете, кем работать? <span>Покажем, на что вы&nbsp;проходите</span>
+            Выберите роль. <span>Остальное подготовим&nbsp;мы</span>
           </h1>
           <p className="lead">
-            Загрузите резюме или расскажите о себе. Покажем должности, на которые вы проходите,
-            зарплаты по ним и свежие вакансии с процентом совпадения. Резюме и письмо под вакансию
-            готовим мы, отправляете вы.
+            Не знаете, кем работать или какую работу выбрать? Загрузите резюме или расскажите о
+            себе: покажем должности, на которые вы проходите, зарплаты по ним и{' '}
+            <a href="/vacancies">свежие вакансии</a> с процентом совпадения. Резюме и письмо под
+            вакансию готовим мы, отправляете вы.
           </p>
           <div className="cta">
-            <SessionCta onNavigate={onNavigate} />
-            <a className="btn lg" href="/vacancies">
-              Смотреть вакансии
-            </a>
+            <SessionCta onNavigate={onNavigate} label="Найти роль" />
           </div>
           <Count active={c.active} companies={c.reach[0] ?? ''} />
         </div>
@@ -187,7 +198,7 @@ function How({ onNavigate }: { onNavigate: Navigate }) {
         <div className="sh one">
           <div>
             <span className="label">Как это работает</span>
-            <h2 id="how-heading">Пять шагов от резюме до откликов</h2>
+            <h2 id="how-heading">Как выбрать работу: пять шагов</h2>
             <p className="lead hide-m">
               Вы загружаете резюме и выбираете, что отдать нам. Остальное делаем мы.
             </p>
@@ -203,10 +214,40 @@ function How({ onNavigate }: { onNavigate: Navigate }) {
           ))}
         </ol>
         <div className="after">
-          <SessionCta onNavigate={onNavigate} />
+          <SessionCta onNavigate={onNavigate} label="Загрузить резюме" />
           <a className="link" href="#tariffs">
             Сравнить тарифы <ArrowRight className="ic" aria-hidden="true" />
           </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Abilities() {
+  return (
+    <section className="scr" id="abilities" aria-labelledby="abilities-heading">
+      <div className="wrap">
+        <div className="sh one">
+          <div>
+            <span className="label">Возможности</span>
+            <h2 id="abilities-heading">Что умеет openqareer</h2>
+          </div>
+        </div>
+        <div className="abil">
+          {HOME_ABILITIES.map((group) => (
+            <div className="abil-g" key={group.title}>
+              <h3>{group.title}</h3>
+              <ul>
+                {group.items.map((item) => (
+                  <li key={item.name}>
+                    <b>{item.name}</b>
+                    <span>{item.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </div>
     </section>
@@ -315,13 +356,13 @@ function End({ onNavigate, appVersion }: { onNavigate: Navigate; appVersion: str
     <section className="scr end" aria-labelledby="end-heading">
       <div className="wrap">
         <div>
-          <h2 id="end-heading">Начните с резюме</h2>
-          <p>Загрузите резюме и посмотрите, куда вы проходите прямо сейчас.</p>
+          <h2 id="end-heading">Какую работу выбрать? Начните с резюме</h2>
+          <p>
+            Загрузите резюме и посмотрите, на какие должности вы проходите прямо сейчас.{' '}
+            <a href="/faq">Какую работу выбрать и как её найти</a>
+          </p>
           <div className="cta">
-            <SessionCta onNavigate={onNavigate} />
-            <a className="btn lg" href="/vacancies">
-              Смотреть вакансии
-            </a>
+            <SessionCta onNavigate={onNavigate} label="Начать бесплатно" />
           </div>
           <div className="getapp" id="download">
             <AppBadges />
@@ -364,6 +405,7 @@ export function LandingPage({ session, onNavigate, stats }: LandingPageProps) {
       <main id="main" className="hm">
         <Hero stats={current} onNavigate={onNavigate} />
         <How onNavigate={onNavigate} />
+        <Abilities />
         <Tariffs />
         <Faq />
         <Tools />
