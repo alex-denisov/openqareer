@@ -132,8 +132,10 @@ test.describe('B819: поле ввода консультанта', () => {
     const back = await pick('.ph-back');
     expect([back.x, back.y, back.height]).toEqual([1057, 8, 44]);
     const fresh = await pick('.ph-new');
-    expect(Math.abs(fresh.x - 1208.5)).toBeLessThanOrEqual(1);
-    expect(Math.abs(fresh.width - 167.5)).toBeLessThanOrEqual(1);
+    // Ширина подписи зависит от шрифта ОС: держим правый край (1376 = «Свернуть» 1384 − зазор 8) и высоту.
+    expect(Math.abs(fresh.x + fresh.width - 1376)).toBeLessThanOrEqual(0.5);
+    expect(fresh.height).toBe(44);
+    expect(Math.abs(fresh.width - 167.5)).toBeLessThanOrEqual(12);
     const close = await pick('.head-acts .icon-btn');
     expect([close.x, close.width]).toEqual([1384, 44]);
     const field = await box(form.locator('.cmp-field'));
