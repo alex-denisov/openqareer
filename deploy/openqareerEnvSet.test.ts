@@ -133,3 +133,48 @@ describe('openqareer-env-set: B752', () => {
     expect(readFileSync(file, 'utf8')).toBe('CLUSTER_SPLIT_ENABLED=false\n');
   });
 });
+
+describe('openqareer-env-set: агент разбора ссылок (B817)', () => {
+  const setup = () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'env-set-')), 'openqareer.env');
+    writeFileSync(file, '');
+    return file;
+  };
+
+  it.each([
+    ['OPENQAREER_LINK_REVIEW_AGENT_ON', '1'],
+    ['OPENQAREER_LINK_REVIEW_AGENT_ON', '0'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_CALLS', '1'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_CALLS', '200'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_CALLS', '1000'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '0.5'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '5'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '99.99'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '100'],
+  ])('принимает %s=%s', (key, value) => {
+    const file = setup();
+    expect(run(`${key}=${value}\n`, file)).toContain(`${key} set`);
+    expect(readFileSync(file, 'utf8')).toBe(`${key}=${value}\n`);
+  });
+
+  it.each([
+    ['OPENQAREER_LINK_REVIEW_AGENT_ON', 'true'],
+    ['OPENQAREER_LINK_REVIEW_AGENT_ON', '2'],
+    ['OPENQAREER_LINK_REVIEW_AGENT_ON', '11'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_CALLS', '0'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_CALLS', '1001'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_CALLS', '10.5'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_CALLS', '-5'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '0'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '0.0'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '100.5'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '101'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '-1'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', '1,5'],
+    ['OPENQAREER_LINK_REVIEW_DAILY_USD', 'abc'],
+  ])('отклоняет %s=%s и не пишет в файл', (key, value) => {
+    const file = setup();
+    expect(() => run(`${key}=${value}\n`, file)).toThrow();
+    expect(readFileSync(file, 'utf8')).toBe('');
+  });
+});
