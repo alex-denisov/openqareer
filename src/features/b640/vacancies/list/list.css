@@ -25,6 +25,155 @@
       }
     }
   }
+  /* Макет v2 (g14): «Компания» уходит под название роли, «Формат» под город. Колонки не убираем
+     (раскрытая строка занимает восемь), а сводим к нулю, как в узкой области выше. */
+  .b640 .vt-co-u,
+  .b640 .vt-fmt-u,
+  .b640 .vt-lbl-w,
+  .b640 .vt-lv,
+  .b640 .vt-fit-n {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    @container main (min-width: 1200px) {
+      .b640 .vt-th.vt-company,
+      .b640 .vt-row > .vt-company,
+      .b640 .vt-th.vt-format,
+      .b640 .vt-row > .vt-format {
+        inline-size: 0;
+        padding: 0;
+        border-inline: 0;
+        overflow: hidden;
+        visibility: hidden;
+      }
+      .b640 .vt-th.vt-money,
+      .b640 .vt-th.vt-geo {
+        inline-size: 9.375rem;
+      }
+      .b640 .vt-th.vt-acts-h {
+        inline-size: 9.25rem;
+      }
+      .b640 .vt-lbl-n {
+        display: none;
+      }
+      .b640 .vt-lbl-w {
+        display: inline;
+      }
+      .b640 .vt-co-u {
+        display: block;
+        margin-block-start: calc(var(--career-space-2) * -1);
+      }
+      .b640 .vt-co-u .vt-co {
+        color: var(--career-text-soft);
+        font-size: var(--career-text-sm);
+      }
+      .b640 .vt-row > .vt-geo {
+        white-space: normal;
+        line-height: 1.4;
+      }
+      .b640 .vt-fmt-u {
+        display: block;
+        color: var(--career-text-soft);
+        font-size: var(--career-text-xs);
+      }
+      .b640 .vt-fit-n {
+        display: block;
+        color: var(--career-text-soft);
+        font-size: var(--career-text-xs);
+        font-weight: 400;
+      }
+      .b640 .vt-lv {
+        display: inline-flex;
+        gap: 2px;
+        margin-inline-start: var(--career-space-2);
+        vertical-align: middle;
+      }
+      .b640 .vt-lv i {
+        inline-size: 3px;
+        block-size: 12px;
+        border-radius: 1px;
+        background: var(--career-line-strong);
+      }
+      .b640 .vt-lv i.on {
+        background: currentColor;
+      }
+      .b640 .vt-fitc .fit {
+        display: inline-block;
+      }
+    }
+  }
+  /* g14: «Все фильтры» и чипы выбранного в одну строку, чип с зелёной подложкой и границей. */
+  .b640 .vt-filters.is-wide {
+    flex-wrap: wrap;
+    gap: var(--career-space-2);
+  }
+  .b640 .vt-filters.is-wide .vt-allf {
+    border-radius: var(--career-radius-pill);
+  }
+  .b640 .vt-filters.is-wide > .vt-chips {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .b640 .vt-filters.is-wide .vt-chip {
+    border: var(--career-border-width) solid var(--career-accent);
+    background: var(--career-accent-soft);
+    font-size: var(--career-text-sm);
+    font-weight: 600;
+  }
+  /* g15: от 1280 px лист фильтров встаёт справа карточкой; ниже и на 390 действуют базовые стили. */
+  .b640 .vt-sheet-show {
+    display: none;
+  }
+  @media (min-width: 1280px) {
+    .b640 .backdrop.vt-sheet-back {
+      display: block;
+    }
+    .b640 .vt-sheet {
+      position: fixed;
+      inset-block: var(--career-space-3);
+      inset-inline: auto var(--career-space-3);
+      inline-size: 34rem;
+      max-inline-size: calc(100vw - var(--career-space-6));
+      max-block-size: none;
+      z-index: 15;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      background: var(--career-surface);
+      border: var(--career-border-width) solid var(--career-line-strong);
+      border-radius: var(--career-radius-lg);
+      box-shadow: var(--career-shadow-pop);
+      overflow: hidden;
+    }
+    .b640 .vt-sheet .grab,
+    .b640 .vt-sheet .vt-sheet-go {
+      display: none;
+    }
+    .b640 .vt-sheet-head {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--career-space-12);
+      padding-inline: var(--career-space-6) var(--career-space-3);
+    }
+    .b640 .vt-sheet-head h2 {
+      margin-inline-end: auto;
+      font-size: var(--career-text-lg, 1.25rem);
+    }
+    .b640 .vt-sheet-body {
+      overflow-y: auto;
+      padding-inline: var(--career-space-6);
+    }
+    .b640 .vt-sheet-foot {
+      display: grid;
+      gap: var(--career-space-2);
+      padding: var(--career-space-4) var(--career-space-6);
+    }
+    .b640 .vt-sheet-show {
+      display: inline-flex;
+      justify-content: center;
+      min-block-size: var(--career-target-min);
+    }
+  }
   /* v2 (g14, 1440): «Совпадение» 116 px, «Дата» 64 px, подписи ячеек 14 px. Узкую область
      (панель консультанта) не трогаем: там действуют правила выше. */
   @media (min-width: 768px) {

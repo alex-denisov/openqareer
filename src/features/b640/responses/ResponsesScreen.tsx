@@ -23,6 +23,7 @@ import {
   type StageChip,
 } from './model/responseList';
 import { buildResponseRow, pluralRu } from './model/responseRow';
+import { FunnelStrip, RejectionStrip } from './FunnelStrip';
 import { ResponseDetail } from './ResponseDetail';
 import { ResponsesTable } from './ResponsesTable';
 import { ownPanelPath } from '../vacancies/list/ownPanelLink';
@@ -303,6 +304,25 @@ function ListRows({ view, sort, onSort, opened, onToggle, onChanged }: RowsProps
   );
 }
 
+function ListStrips({ items }: { readonly items: readonly ListedResponse[] }) {
+  return (
+    <>
+      <FunnelStrip items={items} />
+      <RejectionStrip items={items} />
+    </>
+  );
+}
+
+function MobileHead({ opened }: { readonly opened: ListedResponse | null }) {
+  if (!opened) return null;
+  return (
+    <header className="ot-mhead">
+      <h2>{opened.row.role}</h2>
+      <p>{opened.row.company}</p>
+    </header>
+  );
+}
+
 interface BodyProps extends ResponsesScreenProps {
   readonly list: ListState;
   readonly opened: ListedResponse | null;
@@ -320,14 +340,10 @@ function ListBody({ nodeCode, openId, list, opened, automation }: BodyProps) {
     navigate(id === openId ? buildNodePath('o01') : buildNodePath('o01c', { responseId: id }));
   return (
     <div className={opened ? 'page two ot-open' : 'page two'} data-b640-node={nodeCode} data-b640-section="responses">
-      {opened ? (
-        <header className="ot-mhead">
-          <h2>{opened.row.role}</h2>
-          <p>{opened.row.company}</p>
-        </header>
-      ) : null}
+      <MobileHead opened={opened} />
       <section className="col-wide ot-wrap" aria-labelledby={titleId}>
         <AutomationBar {...automation} />
+        {opened ? null : <ListStrips items={list.all} />}
         <ListHead
           titleId={titleId}
           total={list.all.length}

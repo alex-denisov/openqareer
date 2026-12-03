@@ -23,6 +23,8 @@ interface CareerRoleRunInput {
     unknowns: string[];
   }>;
   idempotencyKey: string;
+  /** Ключ всего хода: общий у вызовов его ролей, нужен журналу состава входа (H0). */
+  turnKey?: string;
   options?: CoachTurnOptions;
 }
 
@@ -87,6 +89,7 @@ async function runRoles(
         contribution(priorRole, priorOutput),
       ),
       idempotencyKey: roleIdempotencyKey(idempotencyKey, role),
+      turnKey: idempotencyKey,
       // Only the last role writes the answer the caller checks; every role shares the turn deadline.
       ...roleOptions(role === roles.at(-1), options),
     });

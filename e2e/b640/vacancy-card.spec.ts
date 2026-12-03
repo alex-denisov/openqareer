@@ -235,7 +235,7 @@ test.describe('B654: карточка вакансии нового кабине
     await openCard(page);
     const line = page.locator('p.pm-line');
     await expect(line.locator('b')).toHaveText('Осталось 3 отклика');
-    await expect(line.getByRole('link', { name: 'Перейти на Basic' })).toBeVisible();
+    await expect(line.getByRole('link', { name: 'Перейти на Standard' })).toBeVisible();
     await page.unroute('**/api/v1/candidate/b640/application-quota');
     await page.route('**/api/v1/candidate/b640/application-quota', (route) =>
       route.fulfill({

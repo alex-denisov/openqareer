@@ -86,10 +86,93 @@ describe('published legal pack', () => {
     expect(plainText('disclaimer')).toContain('разметка говорящих');
   });
 
-  it('leaves the open legal questions out: no new consent, no claim about biometrics or legal ground', () => {
-    expect(plainText('consent')).not.toContain('разметк');
-    expect(plainText('privacy')).not.toContain('биометрические персональные данные оператор');
-    expect(plainText('privacy')).not.toContain('законный интерес');
+  it('does not claim biometrics, and rests on the three grounds the product can name', () => {
+    const privacy = plainText('privacy');
+
+    expect(privacy).not.toContain('биометрические персональные данные оператор');
+    expect(privacy).toContain('пункт 1 части 1 статьи 6');
+    expect(privacy).toContain('пункт 5 части 1 статьи 6');
+    expect(privacy).toContain('пункт 2 части 1 статьи 6');
+  });
+
+  it('carries the registry number and the Roskomnadzor decision (B830)', () => {
+    const privacy = plainText('privacy');
+
+    expect(privacy).toContain(LEGAL_OPERATOR.registryNumber);
+    expect(privacy).toContain('приказ № 388 от 21.07.2026');
+    expect(privacy).toContain('01.12.2026');
+    expect(privacy).not.toMatch(/когда оно требуется/);
+  });
+
+  it('lists the same countries, recipients and data in the policy and the consent', () => {
+    for (const slug of ['privacy', 'consent'] as const) {
+      const text = plainText(slug);
+      for (const part of ['сша', 'германия', 'оаэ', 'китай', 'нидерланды']) {
+        expect(text, `${slug}: ${part}`).toContain(part);
+      }
+      for (const name of ['openrouter', 'resend', 'google', 'openai', 'telegram']) {
+        expect(text, `${slug}: ${name}`).toContain(name);
+      }
+    }
+    expect(plainText('consent')).toContain('данные собеседников');
+    expect(plainText('consent')).toContain('текст расшифровки');
+  });
+
+  it('never names the hosting provider or other internal infrastructure', () => {
+    for (const slug of LEGAL_DOC_SLUGS) {
+      const text = plainText(slug);
+      for (const secret of ['hostkey', 'sing-box', 'sqlite', 'eterapy']) {
+        expect(text, `${slug}: ${secret}`).not.toContain(secret);
+      }
+    }
+  });
+
+  it('keeps the address out of everything but the consent text', () => {
+    for (const slug of ['terms', 'privacy', 'disclaimer'] as const) {
+      expect(plainText(slug)).not.toContain('хлебозаводская');
+      expect(plainText(slug)).not.toContain('кв. 135');
+    }
+    expect(plainText('consent')).toContain('г. ивантеевка, г. пушкино, обл. московская');
+    expect(plainText('consent')).toContain(LEGAL_OPERATOR.address.toLowerCase());
+  });
+
+  it('answers requests on the statutory terms and describes localisation', () => {
+    const privacy = plainText('privacy');
+
+    expect(privacy).toContain('10 рабочих дней');
+
+    expect(plainText('consent')).toContain('не более 30 дней');
+  });
+
+  it('states one rule for special categories in both documents', () => {
+    expect(plainText('privacy')).toContain('не запрашивает специальные категории');
+    expect(plainText('consent')).toContain('сервис не запрашивает сведения о здоровье');
+  });
+
+  it('has no owner marks and no hosting details left (B830)', () => {
+    for (const slug of LEGAL_DOC_SLUGS) {
+      const text = plainText(slug);
+      expect(text, slug).not.toContain('владелец: подставить');
+      expect(text, slug).not.toContain('хостинг');
+    }
+  });
+
+  it('folds the disclaimer and the policy reference into the offer', () => {
+    const terms = plainText('terms');
+
+    expect(terms).toContain('является офертой');
+    expect(terms).toContain('openqareer.com/legal/privacy');
+    expect(terms).toContain('10. границы сервиса');
+    expect(terms).toContain('не гарантирует получение оффера');
+  });
+
+  it('writes without long dashes and without source hints to the candidate', () => {
+    for (const slug of LEGAL_DOC_SLUGS) {
+      const text = plainText(slug);
+      expect(text, slug).not.toContain('—');
+      expect(text, slug).not.toContain(['с ваших', 'слов'].join(' '));
+      expect(text, slug).not.toContain('из hh.ru');
+    }
   });
 
   it('names the operator and the contact address in the personal-data policy', () => {

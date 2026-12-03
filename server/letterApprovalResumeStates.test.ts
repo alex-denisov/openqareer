@@ -63,7 +63,7 @@ describe('B601 (08.11): Free прикладывает общее резюме б
     expect(resumeDocuments()).toHaveLength(1);
   });
 
-  it('Basic и выше (тарифы выключены = платное поведение): резюме под вакансию', async () => {
+  it('Standard и выше (тарифы выключены = платное поведение): резюме под вакансию', async () => {
     const { pitch } = await setup('Head of Platform');
     expect((await pitch()).json().data).toMatchObject({ resumeAvailable: true, resumeKind: 'targeted' });
   });

@@ -278,11 +278,13 @@ type OpenRouterUsage = OpenAI.Completions.CompletionUsage & { cost?: number };
 
 function usageOf(usage: OpenRouterUsage | undefined) {
   const cached = usage?.prompt_tokens_details?.cached_tokens;
+  const reasoning = usage?.completion_tokens_details?.reasoning_tokens;
   return {
     inputTokens: usage?.prompt_tokens ?? 0,
     outputTokens: usage?.completion_tokens ?? 0,
     totalTokens: usage?.total_tokens ?? 0,
     ...(typeof cached === 'number' ? { cachedInputTokens: cached } : {}),
+    ...(typeof reasoning === 'number' ? { reasoningTokens: reasoning } : {}),
     ...(typeof usage?.cost === 'number' ? { costUsd: usage.cost } : {}),
   };
 }

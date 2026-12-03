@@ -3,17 +3,11 @@ import { pluralRu } from '../../../shared/pluralRu';
 import type { CompanyListItem } from './companiesApi';
 import { COMPANIES_PAGE_SIZE } from './companiesApi';
 import { CompanyCleanupPanel } from './CompanyCleanupPanel';
-import {
-  EMPTY_FIELD_LABEL,
-  LINK_STATE_ICON,
-  SUSPICIOUS_LABEL,
-  linkStateText,
-  stateTone,
-  whenLabel,
-} from './companiesModel';
+import { EMPTY_FIELD_LABEL, SUSPICIOUS_LABEL, whenLabel } from './companiesModel';
 import { CompaniesFilters } from './CompaniesFilters';
 import { CompanyCardPanel } from './CompanyCardPanel';
-import type { AdminCompaniesModel } from './useAdminCompanies';
+import { ColumnHead, SourceCells, ViewTabs } from './CompanySourceCells';
+import type { AdminCompaniesModel, CompaniesListState } from './useAdminCompanies';
 
 /** B817 stage 1: filter panel + company list with an inline card, replacing the coverage list. */
 const COMPANY_FORMS: [string, string, string] = ['компания', 'компании', 'компаний'];
@@ -27,26 +21,6 @@ function Marks({ item }: { item: CompanyListItem }) {
   return (
     <span className="admin-companies-marks">
       <Warning size={12} aria-hidden="true" /> {marks.join(' · ')}
-    </span>
-  );
-}
-
-function RowStates({ item }: { item: CompanyListItem }) {
-  const code = item.worstState;
-  if (item.linkStates.length === 0 || !code) return <span className="admin-note">Ссылок нет</span>;
-  const Icon = LINK_STATE_ICON[code];
-  const pair = item.linkStates.find((s) => s.endsWith(`:${code}`)) ?? `other:${code}`;
-  return (
-    <span className="admin-companies-row__states">
-      <span className={`admin-companies-state is-${stateTone(code)}`}>
-        <Icon size={14} aria-hidden="true" />
-        {linkStateText(pair)}
-      </span>
-      {item.linkStates.length > 1 ? (
-        <span className="admin-note">
-          Ссылок: {item.linkStates.length}, показана самая проблемная
-        </span>
-      ) : null}
     </span>
   );
 }
@@ -93,7 +67,7 @@ function Row({ item, model }: { item: CompanyListItem; model: AdminCompaniesMode
             </span>
           ) : null}
         </span>
-        <RowStates item={item} />
+        <SourceCells item={item} />
         <span className="admin-companies-row__count">
           {item.vacancies}
           <small>вакансий</small>
@@ -142,6 +116,16 @@ function Foot({ model }: { model: AdminCompaniesModel }) {
   );
 }
 
+function PendingNote({ list }: { list: CompaniesListState }) {
+  if (list.counts === null || list.counts.pending === 0) return null;
+  return (
+    <p className="admin-note" role="status">
+      Статусы источников досчитываются в фоне, осталось {list.counts.pending}. Фильтры по источникам
+      пока их не видят.
+    </p>
+  );
+}
+
 export function AdminCompaniesSection({ model }: { model: AdminCompaniesModel }) {
   const { list } = model;
   const firstLoad = list.status === 'loading' && list.items.length === 0;
@@ -155,6 +139,12 @@ export function AdminCompaniesSection({ model }: { model: AdminCompaniesModel })
         </span>
       </div>
       <CompanyCleanupPanel />
+      <ViewTabs
+        view={model.filters.view}
+        list={list}
+        onView={(view) => model.onFilters({ ...model.filters, view })}
+      />
+      <PendingNote list={list} />
       <CompaniesFilters filters={model.filters} onChange={model.onFilters} />
       <div className="admin-coverage-panel" aria-busy={list.status === 'loading'}>
         {firstLoad ? <div className="admin-coverage-skel" /> : null}
@@ -164,6 +154,10 @@ export function AdminCompaniesSection({ model }: { model: AdminCompaniesModel })
             появиться позже.
           </p>
         ) : null}
+        <ColumnHead
+          sort={model.filters.sort}
+          onSort={(sort) => model.onFilters({ ...model.filters, sort })}
+        />
         <ul className="admin-companies-list" aria-label="Компании">
           {list.items.map((item) => (
             <Row key={item.companyKey} item={item} model={model} />

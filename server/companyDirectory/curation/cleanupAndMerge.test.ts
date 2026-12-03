@@ -129,6 +129,71 @@ describe('safe apply', () => {
   });
 });
 
+describe('what the clean-up only offers', () => {
+  const kinds = () =>
+    scanNames(db, { afterKey: '', limit: 50 }).items.map((i) => [i.companyKey, i.kind]);
+
+  it('does not apply a short or colliding result by itself', () => {
+    dir('fis', 'FIS Careers');
+    dir('fis-real', 'FIS Group');
+    dir('acme-big', 'Acme Corp');
+    dir('acme', 'Acme Corp Careers');
+    db.exec(`CREATE TABLE company_admin_summary (company_key TEXT PRIMARY KEY, name TEXT, name_key TEXT, vacancies INTEGER, demand INTEGER, is_duplicate INTEGER);
+      INSERT INTO company_admin_summary VALUES ('acme-big','Acme Corp','acme',9,0,0);`);
+    expect(kinds()).toEqual([
+      ['acme', 'collision'],
+      ['fis', 'short'],
+    ]);
+    expect(applySafe(db, curation, { afterKey: '', limit: 50 }).applied).toBe(0);
+    expect(nameOf('fis')).toBe('FIS Careers');
+  });
+
+  it('offers a held tail and a hanging quote as renames, and the legal form as its own kind', () => {
+    dir('job', 'Find My New Job');
+    dir('senko', "'SENKO' D.O.O.");
+    dir('bieker', '.bieker AG');
+    refreshProposals(db, '', NOW);
+    const page = listProposals(db, { offset: 0, limit: 50 });
+    expect(page.items.map((i) => [i.companyKey, i.kind, i.after])).toEqual([
+      ['bieker', 'legal', 'bieker'],
+      ['job', 'rename', 'Find My New'],
+      ['senko', 'rename', 'SENKO D.O.O.'],
+    ]);
+    expect(nameOf('job')).toBe('Find My New Job');
+  });
+
+  it('accepts the legal-form proposal after the safe fix already ran', () => {
+    dir('bieker', '.bieker AG');
+    refreshProposals(db, '', NOW);
+    expect(applySafe(db, curation, { afterKey: '', limit: 50 }).applied).toBe(1);
+    expect(nameOf('bieker')).toBe('bieker AG');
+    const legal = listProposals(db, { offset: 0, limit: 50 }).items[0];
+    expect(decideProposals(db, curation, [legal!.id], 'accept', ADMIN, NOW)[0].outcome).toBe(
+      'accepted',
+    );
+    expect(nameOf('bieker')).toBe('bieker');
+  });
+
+  it('proposes a capitalised slug name instead of applying a lowercase one', () => {
+    dir('12jlkfsk', '12jlkfsk');
+    db.prepare(
+      "INSERT INTO company_placement (placement_id, company_key, type, provider, slug, priority, source_id, discovered_by, updated_at) VALUES ('ats:greenhouse:12jlkfsk','12jlkfsk','ats','greenhouse','12jlkfsk',2,'ats-greenhouse-12jlkfsk','source',1)",
+    ).run();
+    for (let i = 0; i < 3; i += 1)
+      db.prepare('INSERT INTO vacancy_pool VALUES (?,?,?)').run(
+        `v${i}`,
+        'ats-greenhouse-12jlkfsk',
+        JSON.stringify({ company: 'orion global solutions' }),
+      );
+    expect(scanNames(db, { afterKey: '', limit: 5 }).items[0]).toMatchObject({
+      kind: 'slug_cased',
+      after: 'Orion Global Solutions',
+      note: 'lowercase',
+    });
+    expect(applySafe(db, curation, { afterKey: '', limit: 50 }).applied).toBe(0);
+  });
+});
+
 describe('proposals', () => {
   it('offers duplicates and groups, remembers a rejection, applies an accept', () => {
     dir('x5', 'Пятерочка');
@@ -151,6 +216,38 @@ describe('proposals', () => {
     decideProposals(db, curation, [merge!.id], 'reject', ADMIN, NOW);
     refreshProposals(db, '', NOW);
     expect(listProposals(db, { offset: 0, limit: 50 }).items).toHaveLength(0);
+  });
+});
+
+describe('group X5', () => {
+  it('links the brands that live as separate companies under the group on accept', () => {
+    dir('x5', 'Пятерочка');
+    dir('perekrestok', 'Перекресток');
+    dir('piaterochka', 'Пятерочка');
+    refreshProposals(db, '', NOW);
+    const group = listProposals(db, { kind: 'group', offset: 0, limit: 5 }).items[0];
+    expect(group?.detail.children).toEqual(['perekrestok']);
+    expect(decideProposals(db, curation, [group!.id], 'accept', ADMIN, NOW)[0].outcome).toBe(
+      'accepted',
+    );
+    expect(nameOf('x5')).toBe('X5');
+    expect(
+      db.prepare("SELECT parent_key FROM company_parent WHERE company_key = 'perekrestok'").get(),
+    ).toEqual({ parent_key: 'x5' });
+  });
+
+  it('still offers to link a brand when the group is already named X5', () => {
+    dir('x5', 'X5');
+    dir('perekrestok', 'Перекресток');
+    refreshProposals(db, '', NOW);
+    const group = listProposals(db, { kind: 'group', offset: 0, limit: 5 }).items[0];
+    expect(group).toBeDefined();
+    expect(decideProposals(db, curation, [group!.id], 'accept', ADMIN, NOW)[0].outcome).toBe(
+      'accepted',
+    );
+    expect(
+      db.prepare("SELECT parent_key FROM company_parent WHERE company_key = 'perekrestok'").get(),
+    ).toEqual({ parent_key: 'x5' });
   });
 });
 

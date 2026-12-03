@@ -36,9 +36,7 @@ describe('CoachProviderRoleAgent', () => {
         dataClass: 'synthetic',
         locale: 'ru-RU',
         phase: 'market',
-        messages: [
-          { id: 'message-1', role: 'user', content: 'Какой маршрут выбрать?' },
-        ],
+        messages: [{ id: 'message-1', role: 'user', content: 'Какой маршрут выбрать?' }],
       },
       priorContributions: [
         {
@@ -60,5 +58,32 @@ describe('CoachProviderRoleAgent', () => {
         },
       ],
     });
+  });
+
+  it('hands the turn key to the provider so the journal can count calls per turn (B-H0)', async () => {
+    let options: unknown;
+    const provider: CoachProvider = {
+      async createTurn(_input, _key, received) {
+        options = received;
+        throw new Error('stop');
+      },
+    };
+    await new CoachProviderRoleAgent({ provider })
+      .run({
+        role: 'career_expert',
+        input: {
+          candidateReference: 'candidate-test-001',
+          dataClass: 'synthetic',
+          locale: 'ru-RU',
+          phase: 'market',
+          messages: [],
+        },
+        priorContributions: [],
+        idempotencyKey: 'role-key',
+        turnKey: 'turn-key',
+        options: { split: 'analysis' },
+      })
+      .catch(() => undefined);
+    expect(options).toEqual({ split: 'analysis', turnKey: 'turn-key' });
   });
 });

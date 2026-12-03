@@ -9,7 +9,13 @@ export interface BillingPlan {
 }
 
 export const BILLING_PLANS: Readonly<Record<PaidPlanId, BillingPlan>> = {
-  basic: { id: 'basic', name: 'Basic', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+  basic: {
+    id: 'basic',
+    name: 'Standard',
+    amountKopecks: 399_000,
+    currency: 'RUB',
+    interval: 'month',
+  },
   pro: { id: 'pro', name: 'Pro', amountKopecks: 990_000, currency: 'RUB', interval: 'month' },
   max: { id: 'max', name: 'Max', amountKopecks: 3_990_000, currency: 'RUB', interval: 'month' },
 };

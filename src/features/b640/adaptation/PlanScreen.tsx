@@ -10,6 +10,7 @@ import { InfoTip } from '../kit/InfoTip';
 import { buildNodePath, type B640Node } from '../routes';
 import { Link } from '../shell/Link';
 import { useScreenChrome } from '../shell/ShellContext';
+import './planLayout.css';
 import {
   dayHeading,
   dayLabel,
@@ -120,26 +121,30 @@ function Lead({ data, actions }: { readonly data: AdaptationData; readonly actio
     </Button>
   );
   return (
-    <section className="lead" aria-labelledby="pl-title">
-      <div className="lead-head">
-        <h2 className="lead-title is-long" id="pl-title">{dayHeading(view.dayNumber, view.stages)}</h2>
-        {probation ? <InfoTip label="Испытательный срок" text={probation} /> : null}
+    <section className="lead pl-lead" aria-labelledby="pl-title">
+      <div className="pl-top">
+        <div className="lead-head">
+          <h2 className="lead-title is-long" id="pl-title">{dayHeading(view.dayNumber, view.stages)}</h2>
+          {probation ? <InfoTip label="Испытательный срок" text={probation} /> : null}
+        </div>
+        <p className="lead-sub">{`${workplace.company} · ${workplace.title} · с ${dayLabel(view.startDate)}`}</p>
+        <div className="actions">
+          {goalId ? (
+            <Link className="btn is-primary" to={buildNodePath('d02a', { goalId })}>
+              <Icon name="plus" />
+              Внести замер
+            </Link>
+          ) : null}
+          {add}
+        </div>
       </div>
-      <p className="lead-sub">{`${workplace.company} · ${workplace.title} · с ${dayLabel(view.startDate)}`}</p>
-      <div className="actions">
-        {goalId ? (
-          <Link className="btn is-primary" to={buildNodePath('d02a', { goalId })}>
-            <Icon name="plus" />
-            Внести замер
-          </Link>
-        ) : null}
-        {add}
+      <div className="pl-body">
+        <ol className="steps dn-plan">
+          {view.stages.filter((stage) => stage.stage !== 'prep').map((stage) => (
+            <Stage key={stage.stage} stage={stage} onToggle={(id, done) => void actions.toggleTask(id, done)} />
+          ))}
+        </ol>
       </div>
-      <ol className="steps dn-plan">
-        {view.stages.filter((stage) => stage.stage !== 'prep').map((stage) => (
-          <Stage key={stage.stage} stage={stage} onToggle={(id, done) => void actions.toggleTask(id, done)} />
-        ))}
-      </ol>
       <AddTaskDialog open={adding} startDate={view.startDate} onClose={() => setAdding(false)} onAdd={actions.addTask} />
     </section>
   );

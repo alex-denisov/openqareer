@@ -115,7 +115,7 @@ function prepareJob(
   }
   const draft = deps.candidateDraftRepository.find(candidate.id, params.data.id);
   if (!draft) return refuse(404, 'draft_not_found', 'Черновик не найден.');
-  // Тариф тот же, что у черновика (B778, tariffQuotas.ts: Free/Basic — 0); месячную квоту вариант не расходует — предел три на текст.
+  // Тариф тот же, что у черновика (B778, tariffQuotas.ts: Free/Standard — 0); месячную квоту вариант не расходует — предел три на текст.
   if (!linkedinDraftsPerDay(effectiveTier(deps, request, candidate), draft.kind)) {
     return refuse(402, 'paywall_required', 'Для этого черновика нужен другой тариф.');
   }

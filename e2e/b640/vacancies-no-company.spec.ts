@@ -62,7 +62,7 @@ for (const path of ['/app/vacancies', '/app/vacancies?role=CTO&date=30']) {
     });
     await expect(bare).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Что-то пошло не так')).toHaveCount(0);
-    await expect(bare.locator('.vt-co')).toHaveText('Компания не указана');
+    await expect(bare.locator('.vt-co:visible')).toHaveText('Компания не указана');
     await expect(bare.locator('a.vt-co')).toHaveCount(0);
     // Соседние строки с компанией — ссылки на карточку компании, как раньше (с «Датой» их нет).
     if (path.includes('date=')) return;
