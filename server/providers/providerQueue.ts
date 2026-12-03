@@ -18,6 +18,8 @@ export interface ProviderRoute {
   model: string;
   /** Пул fp8 (`openRouterPools.ts`) вместо выбора OpenRouter по умолчанию. */
   pool?: OpenRouterPoolSort;
+  /** Рассуждение запроса вместо принятого в реестре. */
+  reasoningEffort?: 'low';
 }
 
 /**

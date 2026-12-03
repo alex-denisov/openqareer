@@ -1,3 +1,6 @@
+import { carriedFacts, FACTS_MARKER, lineageOf, parseFitRequest, storedAnswerHolds } from './vacancyFitRecompute';
+import { refitReason, type RefitReason } from './vacancyFitRefitReason';
+import { compareShadow, inShadowSample, shadowPlan, shadowRequest } from './vacancyFitShadow';
 import { catchupGate, type CatchupDecision } from './requirementsCatchupGate';
 import { minimizeModelText } from '../providers/modelInputPrivacy';
 import { applySqliteBusyTimeout, SQLITE_HTTP_BUSY_TIMEOUT_MS } from '../data/sqliteBusyTimeout';
@@ -17,9 +20,17 @@ import { BULK_BUDGET_EXCEEDED, BulkChannelUnavailable, BulkInputTooLarge, type B
 import { measuredBulkClient, type BulkCompletion } from './measuredBulkClient';
 import {
   addMassRecount, ensureMassRecountTable, massRecountAllowance, massRecountLimit, massRecountQueued, takeMassRecountSlot, utcDay,
-  MASS_FIT_DAY_LIMIT, MASS_FIT_REFRESH_DAY_LIMIT, MASS_REQUIREMENTS_DAY_LIMIT, type MassRecountKind,
+  FIT_SHADOW_DAY_LIMIT, MASS_FIT_DAY_LIMIT, MASS_FIT_REFRESH_DAY_LIMIT, MASS_REQUIREMENTS_DAY_LIMIT, type MassRecountKind,
 } from '../data/massRecountDaily';
 import { emptyVacancyMechanicsStats, type VacancyMechanicsStats } from './vacancyMechanicsStats';
+
+/**
+ * Rollback switch without a deploy (02.12): `OPENQAREER_FIT_REUSE_AFTER_REMOVAL=0` makes every changed
+ * request go to the model again. Allowed values: unset, `1` (default, on) or `0` (off); anything else is on.
+ */
+function reuseAfterRemoval(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.OPENQAREER_FIT_REUSE_AFTER_REMOVAL?.trim() !== '0';
+}
 
 /** Requirements a fit job is waiting for jump ahead of title-strategy work (priority 1). */
 const FIT_DEPENDENCY_PRIORITY = 2;
@@ -353,15 +364,70 @@ export class VacancyMechanicsRuntime {
     outcome: AssessmentOutcome,
     request: Parameters<BulkCompletion['complete']>[0],
   ) {
-    const stored = this.fit.answers.get(resolved.candidateId, request);
+    const { candidateId, vacancyId } = resolved;
+    const parsed = parseFitRequest(request);
+    const lineage = parsed ? lineageOf(parsed, request) : undefined;
+    const count = (reason: RefitReason) => { this.stats.fitReasons = { ...this.stats.fitReasons, [reason]: (this.stats.fitReasons[reason] ?? 0) + 1 }; };
+    const stored = this.fit.answers.get(candidateId, request);
     if (stored !== undefined && (request.accept?.(stored) ?? true)) {
+      if (lineage && this.fit.answers.needsBackfill(candidateId, request)) writeBriefly(this.database, () => this.fit.answers.backfill(candidateId, request, lineage));
       outcome.answeredBy = 'stored answer';
+      count('stored_exact');
       return { content: stored };
     }
+    // 02.12: the facts changed but nothing that changed could move this pair's answer.
+    const unreadable = this.fit.answers.unreadableCount();
+    const earlier = parsed && lineage ? this.fit.answers.latest(candidateId, vacancyId, lineage.question) : undefined;
+    if (this.fit.answers.unreadableCount() > unreadable) this.stats.modelIssues = { ...this.stats.modelIssues, lineage_unreadable: (this.stats.modelIssues.lineage_unreadable ?? 0) + 1 };
+    if (reuseAfterRemoval() && parsed && lineage && earlier && (request.accept?.(earlier.answer) ?? true) && storedAnswerHolds(earlier.answer, earlier.facts, parsed)) {
+      outcome.answeredBy = 'stored answer';
+      // The lineage keeps only what the model saw, so a reuse never vouches for a fact it did not read.
+      this.fit.storeAnswer(job, request, earlier.answer, undefined, { ...lineage, facts: carriedFacts(earlier.facts, parsed) });
+      count('stored_after_removal');
+      return { content: earlier.answer };
+    }
+    count(stored !== undefined ? 'answer_unusable' : refitReason(parsed, lineage, earlier, () => this.fit.answers.newest(candidateId, vacancyId)));
     const answer = await client.complete(request);
     if (answer.provider && answer.model) outcome.answeredBy = `${answer.provider} ${answer.model}`;
-    this.fit.storeAnswer(job, request, answer.content);
+    this.fit.storeAnswer(job, request, answer.content, undefined, lineage);
+    if (parsed && earlier) await this.shadowCheck(client, request, parsed, earlier, answer, candidateId, vacancyId);
     return answer;
+  }
+
+  /** Shadow of the incremental question (flag, default off): never changes the answer, never throws. */
+  private async shadowCheck(
+    client: BulkCompletion,
+    request: Parameters<BulkCompletion['complete']>[0],
+    parsed: NonNullable<ReturnType<typeof parseFitRequest>>,
+    earlier: { readonly answer: string; readonly facts: Readonly<Record<string, string>> },
+    full: Awaited<ReturnType<BulkCompletion['complete']>>,
+    candidateId: string,
+    vacancyId: string,
+  ): Promise<void> {
+    const percent = Math.min(100, massRecountLimit('OPENQAREER_FIT_SHADOW_PERCENT', 0));
+    if (percent <= 0 || !inShadowSample(candidateId, vacancyId, percent)) return;
+    const plan = shadowPlan(parsed, earlier.answer, earlier.facts);
+    if (!plan) return;
+    try {
+      if (!writeBriefly(this.database, () => takeMassRecountSlot(this.database, 'fit_shadow', massRecountLimit('OPENQAREER_FIT_SHADOW_DAY_LIMIT', FIT_SHADOW_DAY_LIMIT)))) return;
+      const short = await client.complete(shadowRequest(parsed, plan, request, FACTS_MARKER));
+      const outcome = compareShadow(plan, full.content, short.content, parsed.requirements.length);
+      if (!outcome) {
+        this.stats.shadowFailed = { ...this.stats.shadowFailed, invalid_answer: (this.stats.shadowFailed.invalid_answer ?? 0) + 1 };
+        return;
+      }
+      const shadow = this.stats.shadow;
+      this.stats.shadow = {
+        pairs: shadow.pairs + 1, matched: shadow.matched + Number(outcome.matched), mismatched: shadow.mismatched + Number(!outcome.matched),
+        requirements: shadow.requirements + outcome.requirements, unaskedDrift: shadow.unaskedDrift + outcome.unaskedDrift,
+        tokensFull: shadow.tokensFull + full.usage.promptTokens + full.usage.completionTokens,
+        tokensShort: shadow.tokensShort + short.usage.promptTokens + short.usage.completionTokens,
+      };
+    } catch (error) {
+      // A shadow call that failed costs nothing but itself; the full answer stands. Class only, never text.
+      const kind = error instanceof BulkChannelUnavailable ? 'channel' : error instanceof Error && error.message === BULK_BUDGET_EXCEEDED ? 'budget' : error instanceof SyntaxError ? 'invalid' : 'call_failed';
+      this.stats.shadowFailed = { ...this.stats.shadowFailed, [kind]: (this.stats.shadowFailed[kind] ?? 0) + 1 };
+    }
   }
 
   /** The fit assessor with what happened to its call: the failure class names the row (B562-r). */

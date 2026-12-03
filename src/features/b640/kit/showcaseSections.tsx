@@ -146,7 +146,7 @@ function KitLimitLine() {
         </span>
       </span>
       <a className="cmp-line-a" href="/app/tariffs">
-        Перейти на Basic
+        Перейти на Standard
       </a>
     </>
   );

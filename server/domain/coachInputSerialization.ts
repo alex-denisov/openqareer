@@ -6,7 +6,24 @@ import { COACH_TURN_JSON_SCHEMA, type CoachTurnInput } from './coach';
  * ниже (B580). Всё, что зависит от реплики, — фаза, найденные прошлые
  * сообщения, срез рынка, сама переписка — стоит в хвосте.
  */
-export function serializeCoachInput(input: CoachTurnInput): string {
+const contractOf = (contract: boolean | object | undefined) =>
+  contract === false
+    ? {}
+    : { outputContract: typeof contract === 'object' ? contract : COACH_TURN_JSON_SCHEMA };
+
+export interface SerializeCoachInputOptions {
+  /**
+   * `false` — схема ответа не кладётся во вход: провайдер и так шлёт её как структурный
+   * вывод (B-H1). Объект — схема, которую провайдер просит у модели (короткая у ответа
+   * консультанта, B-H2). По умолчанию — полная схема, как для провайдеров без структурного вывода.
+   */
+  readonly outputContract?: boolean | object;
+}
+
+export function serializeCoachInput(
+  input: CoachTurnInput,
+  options: SerializeCoachInputOptions = {},
+): string {
   const knowledge = input.knowledgeContext ?? {
     confirmedFacts: [],
     documents: [],
@@ -17,13 +34,8 @@ export function serializeCoachInput(input: CoachTurnInput): string {
     ? { ...knowledge, consultantHistory: { summaries: history.summaries } }
     : knowledge;
   return JSON.stringify({
-    task:
-      input.internalPurpose === 'consultant-summary'
-        ? 'Summarize the closed candidate conversation'
-        : input.internalPurpose === 'structured-stage'
-          ? 'Do the stageContext task and return its JSON result as message'
-          : 'Continue the candidate discovery interview',
-    outputContract: COACH_TURN_JSON_SCHEMA,
+    task: taskFor(input),
+    ...contractOf(options.outputContract),
     dataClass: input.dataClass,
     locale: input.locale,
     activeRole: input.activeRole ?? 'career_consultant',
@@ -32,6 +44,7 @@ export function serializeCoachInput(input: CoachTurnInput): string {
     ...(input.resumeContext ? { resumeContext: input.resumeContext } : {}),
     ...(input.careerContext ? { careerContext: input.careerContext } : {}),
     knowledgeContext: stableKnowledge,
+    ...(input.dialogSummary ? { earlierDialogSummary: input.dialogSummary.text } : {}),
     phase: input.phase,
     ...(input.rejectedProposals && input.rejectedProposals.length > 0
       ? { rejectedProposals: input.rejectedProposals }
@@ -43,4 +56,15 @@ export function serializeCoachInput(input: CoachTurnInput): string {
     ...(input.resumeEditCard ? { resumeEditCard: input.resumeEditCard } : {}),
     conversation: input.messages,
   });
+}
+
+function taskFor(input: CoachTurnInput): string {
+  if (input.internalPurpose === 'consultant-summary')
+    return 'Summarize the closed candidate conversation';
+  if (input.internalPurpose === 'dialog-summary')
+    return 'Update the running summary of this candidate conversation';
+  if (input.internalPurpose === 'structured-stage') {
+    return 'Do the stageContext task and return its JSON result as message';
+  }
+  return 'Continue the candidate discovery interview';
 }

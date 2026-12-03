@@ -7,10 +7,7 @@ import {
 } from 'openai/error';
 import { describe, expect, it } from 'vitest';
 import type { CoachTurnInput } from '../domain/coach';
-import {
-  OPENROUTER_APP_TITLE,
-  OpenRouterCoachProvider,
-} from './openRouterCoachProvider';
+import { OPENROUTER_APP_TITLE, OpenRouterCoachProvider } from './openRouterCoachProvider';
 
 const syntheticInput: CoachTurnInput = {
   candidateReference: 'candidate-test-001',
@@ -49,17 +46,12 @@ describe('OpenRouter coach provider', () => {
     const client = {
       chat: {
         completions: {
-          create: async (
-            body: Record<string, unknown>,
-            options: unknown,
-          ) => {
+          create: async (body: Record<string, unknown>, options: unknown) => {
             calls.push({ body, options });
             return {
               id: 'response-1',
               model: 'nvidia/nemotron-3-ultra-550b-a55b',
-              choices: [
-                { message: { content: JSON.stringify(validOutput) } },
-              ],
+              choices: [{ message: { content: JSON.stringify(validOutput) } }],
               usage: {
                 prompt_tokens: 50,
                 completion_tokens: 40,
@@ -75,10 +67,7 @@ describe('OpenRouter coach provider', () => {
       client,
     });
 
-    const output = await provider.createTurn(
-      syntheticInput,
-      'idempotency-key',
-    );
+    const output = await provider.createTurn(syntheticInput, 'idempotency-key');
 
     expect(output.result).toEqual(validOutput);
     expect(output.provider).toBe('openrouter');
@@ -136,9 +125,7 @@ describe('OpenRouter coach provider', () => {
 
     expect(output.result).toEqual(validOutput);
     expect(calls).toHaveLength(1);
-    expect(JSON.stringify(calls[0].messages)).toContain(
-      'Тестовый кандидат запускал продукт.',
-    );
+    expect(JSON.stringify(calls[0].messages)).toContain('Тестовый кандидат запускал продукт.');
   });
 
   // CPO 28.10: B082 was lifted on the condition that candidate data is never trained on.
@@ -195,9 +182,10 @@ describe('OpenRouter coach provider', () => {
   ])('fails closed on %s', async (_case, content) => {
     const provider = routerWith(async () => routerResponse(content));
 
-    await expect(
-      provider.createTurn(syntheticInput, 'idempotency-key'),
-    ).rejects.toMatchObject({ code: 'provider_output_invalid', statusCode: 502 });
+    await expect(provider.createTurn(syntheticInput, 'idempotency-key')).rejects.toMatchObject({
+      code: 'provider_output_invalid',
+      statusCode: 502,
+    });
   });
 
   it.each([
@@ -208,13 +196,7 @@ describe('OpenRouter coach provider', () => {
       429,
       true,
     ],
-    [
-      'timeout',
-      new APIConnectionTimeoutError(),
-      'provider_timeout',
-      504,
-      true,
-    ],
+    ['timeout', new APIConnectionTimeoutError(), 'provider_timeout', 504, true],
     [
       'connection error',
       new APIConnectionError({ message: 'offline' }),
@@ -257,17 +239,16 @@ describe('OpenRouter coach provider', () => {
         throw error;
       });
 
-      await expect(
-        provider.createTurn(syntheticInput, 'idempotency-key'),
-      ).rejects.toMatchObject({ code, statusCode, retryable });
+      await expect(provider.createTurn(syntheticInput, 'idempotency-key')).rejects.toMatchObject({
+        code,
+        statusCode,
+        retryable,
+      });
     },
   );
 });
 
-function routerWith(
-  create: (body: Record<string, unknown>) => Promise<unknown>,
-  model?: string,
-) {
+function routerWith(create: (body: Record<string, unknown>) => Promise<unknown>, model?: string) {
   const client = {
     chat: { completions: { create } },
   } as unknown as OpenAI;
@@ -294,10 +275,7 @@ describe('OpenRouterCoachProvider: место под ответ', () => {
       return routerResponse(JSON.stringify(validOutput));
     }, 'pinned/provider-model');
 
-    await provider.createTurn(
-      { ...syntheticInput, activeRole: 'career_expert' },
-      'key-expert',
-    );
+    await provider.createTurn({ ...syntheticInput, activeRole: 'career_expert' }, 'key-expert');
     await provider.createTurn(
       { ...syntheticInput, activeRole: 'career_strategist' },
       'key-strategist',
@@ -395,12 +373,17 @@ describe('OpenRouter usage (B580)', () => {
               total_tokens: 9_700,
               cost: 0.0042,
               prompt_tokens_details: { cached_tokens: 8_192 },
+              completion_tokens_details: { reasoning_tokens: 310 },
             },
           }),
         },
       },
     } as unknown as OpenAI;
-    const provider = new OpenRouterCoachProvider({ apiKey: 'k', model: 'deepseek/deepseek-v4.1-flash-1017', client });
+    const provider = new OpenRouterCoachProvider({
+      apiKey: 'k',
+      model: 'deepseek/deepseek-v4.1-flash-1017',
+      client,
+    });
 
     const output = await provider.createTurn(syntheticInput, 'key-cached');
 
@@ -409,6 +392,7 @@ describe('OpenRouter usage (B580)', () => {
       outputTokens: 700,
       totalTokens: 9_700,
       cachedInputTokens: 8_192,
+      reasoningTokens: 310,
       costUsd: 0.0042,
     });
   });

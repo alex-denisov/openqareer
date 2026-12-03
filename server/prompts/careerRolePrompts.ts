@@ -1,4 +1,5 @@
 import type { CareerRole } from '../domain/coach';
+import { coachReplySchemaEnabled } from '../domain/coachReplySchema';
 import { CAREER_SUPER_PROMPT } from './careerSuperPrompt';
 
 export const CAREER_ROLE_PROMPT_REVISIONS: Record<CareerRole, string> = {
@@ -148,6 +149,15 @@ const CONSULTANT_SUMMARY_PROMPT = `
 - Если раздел пуст, напиши «не указано». Не добавляй выводы, которых нет в беседе.
 `.trim();
 
+const DIALOG_SUMMARY_PROMPT = `
+ЗАДАЧА: СКОЛЬЗЯЩАЯ СВОДКА ДИАЛОГА
+- В stageContext лежит прежняя сводка (может быть пустой), в сообщениях — реплики, которые выпали из окна беседы.
+- Влей реплики в сводку и верни обновлённую целиком. Сводка заменяет эти реплики в следующих ходах.
+- Сохраняй только то, что прямо есть в беседе: факты о кандидате, принятые решения, отклонённые предложения с причиной, договорённости, открытые вопросы. Числа, названия и сроки оставляй точными.
+- Не отвечай кандидату, не задавай вопрос, не предлагай действие и не создавай факт памяти. Верни пустой массив quickReplies и nextSection = null.
+- Четыре раздела с заголовками: «Факты», «Решения и договорённости», «Отклонено», «Открыто». Если раздел пуст, напиши «не указано». Не длиннее 1 800 символов: сожми старое, но не теряй факты.
+`.trim();
+
 /**
  * A server step (B461 suggestions, case grading) reads JSON from message. The constitution asks
  * for prose there, and models followed it: every live answer on 25.10 was prose (B564).
@@ -161,20 +171,44 @@ const STRUCTURED_STAGE_PROMPT = `
   nextSection = null.
 `.trim();
 
+const TRACK_FIELDS_RULE =
+  '- Верни careerTrack = null и actionProposals = []; итоговый трек оркестратор\n  берёт только из валидированного вклада стратега.';
+/** Только при `OPENQAREER_COACH_REPLY_SCHEMA=on`: в короткой схеме этих полей нет (B-H2). */
+const TRACK_FIELDS_RULE_SHORT_SCHEMA =
+  '- Поля careerTrack и actionProposals, если они есть в схеме ответа, верни как\n  null и []; если их в схеме нет, не добавляй. Итоговый трек оркестратор берёт\n  только из валидированного вклада стратега.';
+const CONSULTANT_REVISION_SHORT_SCHEMA = 'career-consultant-v1.10-2026-12-03';
+
+/** Ревизия промпта роли; с флагом короткой схемы у консультанта своя, без флага — прежняя. */
+export function careerPromptRevision(role: CareerRole): string {
+  return role === 'career_consultant' && coachReplySchemaEnabled()
+    ? CONSULTANT_REVISION_SHORT_SCHEMA
+    : CAREER_ROLE_PROMPT_REVISIONS[role];
+}
+
+function rolePrompt(role: CareerRole): string {
+  const text = CAREER_ROLE_PROMPTS[role];
+  return role === 'career_consultant' && coachReplySchemaEnabled()
+    ? text.replace(TRACK_FIELDS_RULE, TRACK_FIELDS_RULE_SHORT_SCHEMA)
+    : text;
+}
+
 export function careerInstructionsForRole(
   role: CareerRole = 'career_consultant',
-  internalPurpose?: 'consultant-summary' | 'structured-stage',
+  internalPurpose?: 'consultant-summary' | 'structured-stage' | 'dialog-summary',
 ): string {
   if (internalPurpose === 'consultant-summary') {
     return [CAREER_SUPER_PROMPT, CONSULTANT_SUMMARY_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
   }
+  if (internalPurpose === 'dialog-summary') {
+    return [CAREER_SUPER_PROMPT, DIALOG_SUMMARY_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
+  }
   if (internalPurpose === 'structured-stage') {
     return [
       CAREER_SUPER_PROMPT,
-      CAREER_ROLE_PROMPTS[role],
+      rolePrompt(role),
       EXECUTION_BOUNDARY,
       STRUCTURED_STAGE_PROMPT,
     ].join('\n\n');
   }
-  return [CAREER_SUPER_PROMPT, CAREER_ROLE_PROMPTS[role], SELECTION_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
+  return [CAREER_SUPER_PROMPT, rolePrompt(role), SELECTION_PROMPT, EXECUTION_BOUNDARY].join('\n\n');
 }

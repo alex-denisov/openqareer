@@ -23,7 +23,7 @@ import { ConnectionsScreen } from './ConnectionsScreen';
 import { useLoad } from './parts';
 import { useDesktopWidth } from './useDesktopWidth';
 
-const PLAN_NAME = { free: 'Free', basic: 'Basic', pro: 'Pro', max: 'Max' } as const;
+const PLAN_NAME = { free: 'Free', basic: 'Standard', pro: 'Pro', max: 'Max' } as const;
 
 /** Подписи под разделами: что прочиталось, то и показано; сбой одного чтения остальных не трогает. */
 interface Summaries {

@@ -373,7 +373,7 @@ describe('панель консультанта: разговор (K1)', () => {
       'Лимит сообщений исчерпан · обновится 20 ноября',
     );
     const link = form.querySelector('a.cmp-line-a') as HTMLAnchorElement;
-    expect(link.textContent).toBe('Перейти на Basic');
+    expect(link.textContent).toBe('Перейти на Standard');
     expect(link.getAttribute('href')).toBe('/app/tariffs');
     expect((form.querySelector('textarea') as HTMLTextAreaElement).disabled).toBe(true);
     expect((form.querySelector('.cmp-send') as HTMLButtonElement).disabled).toBe(true);

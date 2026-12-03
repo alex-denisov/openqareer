@@ -6,23 +6,21 @@ import {
   RateLimitError,
 } from 'openai/error';
 import {
-  COACH_TURN_JSON_SCHEMA,
   coachProviderTurnResultSchema as coachTurnResultSchema,
   type CoachTurnInput,
 } from '../domain/coach';
 import { serializeCoachInput } from '../domain/coachInputSerialization';
+import { coachOutputSchemaFor } from '../domain/coachReplySchema';
 import { careerInstructionsForRole } from '../prompts/careerRolePrompts';
 import {
   CoachProviderError,
   type CoachProvider,
   type CoachProviderResult,
+  type CoachTurnOptions,
 } from './coachProvider';
 import type { ProviderId } from './modelRegistry';
 import { outputBudgetForRole } from './openAICoachProvider';
-import {
-  PROVIDER_STAGE_MAX_RETRIES,
-  PROVIDER_STAGE_TIMEOUT_MS,
-} from './stageTimeout';
+import { PROVIDER_STAGE_MAX_RETRIES, PROVIDER_STAGE_TIMEOUT_MS } from './stageTimeout';
 
 export type OpenAICompatibleProviderId =
   | 'fireworks'
@@ -44,6 +42,8 @@ export interface OpenAICompatibleCoachProviderOptions {
   model: string;
   structuredOutput: boolean;
   reasoningEffort?: 'low' | 'medium' | 'high';
+  /** B-H1: схема только как `response_format`; нужен `structuredOutput`. */
+  schemaOnce?: boolean;
   timeoutMs?: number;
   client?: OpenAI;
 }
@@ -53,12 +53,14 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
   private readonly provider: OpenAICompatibleProviderId;
   private readonly model: string;
   private readonly structuredOutput: boolean;
+  private readonly schemaOnce: boolean;
   private readonly reasoningEffort?: 'low' | 'medium' | 'high';
 
   constructor(options: OpenAICompatibleCoachProviderOptions) {
     this.provider = options.provider;
     this.model = options.model;
     this.structuredOutput = options.structuredOutput;
+    this.schemaOnce = (options.schemaOnce ?? false) && options.structuredOutput;
     this.reasoningEffort = options.reasoningEffort;
     this.client =
       options.client ??
@@ -73,27 +75,38 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
   async createTurn(
     input: CoachTurnInput,
     idempotencyKey: string,
+    options?: CoachTurnOptions,
   ): Promise<CoachProviderResult> {
     try {
+      const outputSchema = coachOutputSchemaFor(input, options);
       const request: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
         model: this.model,
         messages: [
-          { role: 'system', content: careerInstructionsForRole(input.activeRole, input.internalPurpose) },
-          { role: 'user', content: serializeCoachInput(input) },
+          {
+            role: 'system',
+            content: careerInstructionsForRole(input.activeRole, input.internalPurpose),
+          },
+          {
+            role: 'user',
+            content: serializeCoachInput(input, {
+              outputContract: this.schemaOnce ? false : outputSchema.schema,
+            }),
+          },
         ],
         // Место под ответ по роли и под рассуждение — как у OpenAI: 2 400 резали стратега (28.10).
-        max_completion_tokens: outputBudgetForRole(input.activeRole, this.reasoningEffort ?? 'medium'),
-        ...(this.reasoningEffort
-          ? { reasoning_effort: this.reasoningEffort }
-          : {}),
+        max_completion_tokens: outputBudgetForRole(
+          input.activeRole,
+          this.reasoningEffort ?? 'medium',
+        ),
+        ...(this.reasoningEffort ? { reasoning_effort: this.reasoningEffort } : {}),
         ...(this.structuredOutput
           ? {
               response_format: {
                 type: 'json_schema' as const,
                 json_schema: {
-                  name: 'career_coach_turn',
+                  name: outputSchema.name,
                   strict: true,
-                  schema: COACH_TURN_JSON_SCHEMA,
+                  schema: outputSchema.schema,
                 },
               },
             }
@@ -112,6 +125,7 @@ export class OpenAICompatibleCoachProvider implements CoachProvider {
         provider: this.provider,
         model: response.model,
         responseId: response.id,
+        requestShape: { contractInInput: !this.schemaOnce, schemaName: outputSchema.name },
         usage: {
           inputTokens: response.usage?.prompt_tokens ?? 0,
           outputTokens: response.usage?.completion_tokens ?? 0,

@@ -38,6 +38,9 @@ export interface VacancyTableProps {
   readonly own?: ReactNode;
 }
 
+/** Подписи шапки на 1440 по макету v2: две колонки объединены с соседними. */
+const WIDE_LABEL: Partial<Record<SortKey, string>> = { role: 'Вакансия', geo: 'Город и формат' };
+
 function SortHead({ column, sort, onSort, tip }: { column: (typeof SORT_COLUMNS)[number]; sort: SortState; onSort: (key: SortKey) => void; tip: string | null }) {
   const on = sort.key === column.key;
   const aria = on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
@@ -47,7 +50,14 @@ function SortHead({ column, sort, onSort, tip }: { column: (typeof SORT_COLUMNS)
     <th scope="col" className={`vt-th vt-${column.key}`} aria-sort={aria}>
       <div className="vt-thin">
         <button className={`vt-sort${on ? ' is-on' : ''}`} type="button" aria-label={`${column.label}, ${hint}`} onClick={() => onSort(column.key)}>
-          {column.label}
+          {WIDE_LABEL[column.key] ? (
+            <>
+              <span className="vt-lbl-n">{column.label}</span>
+              <span className="vt-lbl-w">{WIDE_LABEL[column.key]}</span>
+            </>
+          ) : (
+            column.label
+          )}
           <Icon name={on ? 'down' : 'swap'} className={arrow} />
         </button>
         {column.key === 'money' && tip ? <InfoTip label="Как пересчитаны деньги" text={tip} /> : null}

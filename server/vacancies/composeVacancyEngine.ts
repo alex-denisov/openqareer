@@ -1,3 +1,4 @@
+import { DatabaseRuleRuntime } from '../companyDirectory/readingRules/ruleRuntime';
 import { readRolloutPlacementBoards } from './placementBoardRollout';
 import { abortableSleep } from './abortableSleep';
 import { readVerifiedRequestedAts } from './verifiedRequestedAts';
@@ -136,6 +137,10 @@ function buildFetcher(
     ...(options.linkedinBudget ? { linkedinBudget: options.linkedinBudget } : {}),
     ...(options.linkedinFetch ? { linkedinFetch: options.linkedinFetch } : {}),
     ...(options.renderScriptPage ? { renderScriptPage: options.renderScriptPage } : {}),
+    // B817 этап 4: правила чтения читает только обслуживатель, он же обходит источники.
+    ...(options.registerRequestedAts
+      ? { readingRules: new DatabaseRuleRuntime(options.databasePath) }
+      : {}),
   });
 }
 

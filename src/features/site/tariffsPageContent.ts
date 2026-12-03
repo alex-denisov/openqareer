@@ -7,7 +7,7 @@ import { TARIFF_LEVELS, type TariffTierId } from '../tariffs/tariffsData';
 
 export const TARIFFS_TITLE = 'Тарифы openqareer: бесплатно, от 3 990 ₽ в месяц, поиск под ключ';
 export const TARIFFS_DESCRIPTION =
-  'Начните бесплатно. Basic 3 990 ₽ — резюме под каждую вакансию, Pro 9 900 ₽ — отклики за вас по вашим правилам, Max 39 900 ₽ — самая сильная модель консультанта.';
+  'Начните бесплатно. Standard 3 990 ₽ — резюме под каждую вакансию, Pro 9 900 ₽ — отклики за вас по вашим правилам, Max 39 900 ₽ — самая сильная модель консультанта.';
 
 export interface PlanCard {
   readonly id: TariffTierId;
@@ -48,7 +48,7 @@ export const PLAN_CARDS: readonly PlanCard[] = [
       'Все отклики в одном списке',
       'Карьерный дневник',
     ],
-    hint: { text: 'Basic — когда на отклики нет ответа', href: '/faq#why-no-job-offers' },
+    hint: { text: 'Standard — когда на отклики нет ответа', href: '/faq#why-no-job-offers' },
     cta: { label: 'Найти работу', href: '/signup?from=tariffs' },
   },
   {
@@ -65,7 +65,7 @@ export const PLAN_CARDS: readonly PlanCard[] = [
       'Тренажёр собеседования с ИИ: 10 тренировок в месяц',
       'Аудит профиля LinkedIn',
     ],
-    cta: { label: 'Выбрать Basic', href: '/signup?plan=basic&from=tariffs' },
+    cta: { label: 'Выбрать Standard', href: '/signup?plan=basic&from=tariffs' },
   },
   {
     id: 'pro',
@@ -73,7 +73,7 @@ export const PLAN_CARDS: readonly PlanCard[] = [
     who: 'Пока openqareer откликается, вы готовитесь к встречам',
     price: price('pro'),
     term: 'в месяц',
-    lead: 'Всё из Basic, плюс:',
+    lead: 'Всё из Standard, плюс:',
     points: [
       'Отклики за вас каждый день по вашим правилам: 500 в месяц',
       'Консультант: 1 000 ходов, 30 тренировок собеседования в месяц',
@@ -124,7 +124,7 @@ export interface ReplyMode {
 
 export const REPLY_MODES: readonly ReplyMode[] = [
   {
-    badge: 'Basic и выше',
+    badge: 'Standard и выше',
     title: 'Только черновики',
     text: 'openqareer готовит резюме и письмо под вакансию, вы отправляете сами.',
   },
@@ -144,7 +144,7 @@ export const REPLY_MODES: readonly ReplyMode[] = [
 export type CompareRow =
   { readonly group: string } | { readonly label: string; readonly marks: string };
 
-/** `marks`: one letter per tariff (Free, Basic, Pro, Max, Executive): y = included. */
+/** `marks`: one letter per tariff (Free, Standard, Pro, Max, Executive): y = included. */
 export const COMPARE_ROWS: readonly CompareRow[] = [
   { group: 'Резюме и вакансии' },
   { label: 'Резюме из вашего опыта, проверка на ATS', marks: 'yyyyy' },

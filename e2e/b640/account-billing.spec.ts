@@ -313,7 +313,7 @@ test.describe('B661: «Аккаунт» и «Тарифы» нового каб�
     await screen.locator('article.tier.next a.btn.is-primary').click();
     await expect(page).toHaveURL(/\/app\/account\/billing\?pay=basic$/u);
     const pay = page.locator('[data-b640-view="checkout"]');
-    await expect(pay.locator('.lead-title')).toHaveText('Перейти к оплате Basic');
+    await expect(pay.locator('.lead-title')).toHaveText('Перейти к оплате Standard');
     await expect(pay.locator('dl.kv dd.num')).toContainText('3');
     await expectGates(page);
     expect(calls.checkouts).toBe(0);

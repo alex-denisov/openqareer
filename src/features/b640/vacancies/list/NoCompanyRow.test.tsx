@@ -58,9 +58,9 @@ describe('B726 · вакансия без компании (Telegram, canonicalC
     const out = table([withCompany, bare], 'v2');
     expect(out).toContain('<span class="vt-co">Компания не указана</span>');
     expect(out).toContain('Технический директор / Tech lead / CTO');
-    expect(out.match(/href="\/app\/vacancies\/companies\/[^"]*"/gu)).toEqual([
-      `href="/app/vacancies/companies/${encodeURIComponent('ладогабанк')}"`,
-    ]);
+    // Одна и та же ссылка дважды: колонка «Компания» и подпись под названием (1440, макет v2).
+    const href = `href="/app/vacancies/companies/${encodeURIComponent('ладогабанк')}"`;
+    expect(out.match(/href="\/app\/vacancies\/companies\/[^"]*"/gu)).toEqual([href, href]);
   });
 });
 

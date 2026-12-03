@@ -63,7 +63,8 @@ describe('Robokassa invoice gateway', () => {
       InvId: 731,
       InvoiceType: 'OneTime',
       OutSum: 3990,
-      InvoiceItems: [{ Name: 'Подписка Basic', Quantity: 1, Cost: 3990, Tax: 'none', PaymentMethod: 'full_payment', PaymentObject: 'service' }],
+      Description: 'Оплата тарифа Standard',
+      InvoiceItems: [{ Name: 'Подписка Standard', Quantity: 1, Cost: 3990, Tax: 'none', PaymentMethod: 'full_payment', PaymentObject: 'service' }],
       Aliases: ['BankCard'],
       AdditionalParameters: {
         Email: 'buyer@example.test',
@@ -73,6 +74,34 @@ describe('Robokassa invoice gateway', () => {
       },
       Sno: 'usn_income',
     });
+  });
+
+  it('shows Standard for the basic plan without changing the internal plan id or amount', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+      invId: 732,
+      url: 'https://auth.robokassa.ru/Merchant/Invoice/test-link-2',
+      isSuccess: true,
+    }), { status: 200, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
+    const gateway = createRobokassaGateway(config, fetchImpl);
+
+    await gateway.createCheckout({
+      invoiceId: 732,
+      userId: 'user-1',
+      userEmail: null,
+      planId: 'basic',
+      amountKopecks: 399_000,
+      autoRenew: false,
+    });
+
+    const [, init] = vi.mocked(fetchImpl).mock.calls[0] as unknown as [string, RequestInit];
+    const raw = Buffer.from(String(JSON.parse(String(init.body))).split('.')[1] ?? '', 'base64url').toString('utf8');
+    const payload = JSON.parse(raw) as { InvId: number; OutSum: number; Description: string; InvoiceItems: { Name: string }[] };
+    expect(payload.Description).toBe('Оплата тарифа Standard');
+    expect(payload.InvoiceItems[0]?.Name).toBe('Подписка Standard');
+    expect(payload.InvId).toBe(732);
+    expect(payload.OutSum).toBe(3990);
+    expect(raw).not.toMatch(/Basic/u);
+    expect(raw).not.toMatch(/Shp_/u);
   });
 
   it('rejects an Invoice API application error even when HTTP returned 200', async () => {

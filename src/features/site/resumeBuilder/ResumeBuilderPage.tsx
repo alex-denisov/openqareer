@@ -182,7 +182,7 @@ function GuideSection({ onNavigate }: { readonly onNavigate: (path: string) => v
           <ul>
             {[
               'Мастер-резюме из всех ваших фактов',
-              'Версия под каждую вакансию на Basic и выше',
+              'Версия под каждую вакансию на Standard и выше',
               'PDF и DOCX',
             ].map((text) => (
               <li key={text}>

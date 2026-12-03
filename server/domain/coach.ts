@@ -5,6 +5,7 @@ import {
   adaptationContextSchema,
 } from '../../shared/adaptationCoach';
 import { z } from 'zod';
+import type { DialogSummary } from './coachDialogSummary';
 import { PROFILE_ITEM_SECTIONS } from '../../shared/profileItemRevision';
 import { RESUME_REVISION_JSON_SCHEMA, resumeRevisionProposalSchema } from './resumeRevisionSchema';
 
@@ -356,7 +357,7 @@ export const coachTurnInputSchema = z.object({
   dataClass: z.enum(['synthetic', 'personal']).default('personal'),
   locale: z.enum(['ru-RU', 'en-US']).default('ru-RU'),
   phase: z.enum(COACH_PHASES).default('discovery'),
-  internalPurpose: z.enum(['consultant-summary', 'structured-stage']).optional(),
+  internalPurpose: z.enum(['consultant-summary', 'structured-stage', 'dialog-summary']).optional(),
   /** B579: ход на Free идёт по цепочке `coachFree` (glm-5.3-flash). */
   modelTier: z.enum(['free']).optional(),
   resumeContext: resumeContextSchema.optional(),
@@ -527,6 +528,8 @@ export interface CorrectionCard {
 export type CoachTurnInput = z.infer<typeof coachTurnInputSchema> & {
   /** Считает сервер перед вызовом модели; в схеме входа этого поля нет. */
   readonly correctionCards?: readonly CorrectionCard[];
+  /** Скользящая сводка беседы вместо реплик, не вошедших в окно; считает сервер, в схеме входа её нет. */
+  readonly dialogSummary?: DialogSummary;
   /** B786: готовая правка резюме K6, которая встанет под репликой; `place` пусто — место выберет правка. */
   readonly resumeEditCard?: { readonly place: string };
 };

@@ -13,7 +13,7 @@ const approved = (resume: ApprovedVacancyLetterResult['resume']): ApprovedVacanc
 const SNAPSHOT_AT = '2026-10-02T12:00:00.000Z';
 
 describe('resumeRowView (B601, решения владельца 08.11)', () => {
-  it('1. до одобрения, Basic и выше: резюме под вакансию прикрепится', () => {
+  it('1. до одобрения, Standard и выше: резюме под вакансию прикрепится', () => {
     expect(resumeRowView({ resumeAvailable: true, resumeKind: 'targeted' })).toEqual({
       title: 'Резюме под вакансию',
       note: 'Резюме под вакансию прикрепится при одобрении письма',

@@ -1,0 +1,144 @@
+/* B831: «Тарифы» на 1440 по макетам B832 (T1, T2). Только от 768 px: мобильный вид живёт в base-08. */
+@layer b640.base {
+  @media (min-width: 768px) {
+    div.b640[data-template]:not([data-main-right]) .page[data-b640-node='t01'] {
+      max-inline-size: var(--career-page-max);
+      margin-inline: auto;
+    }
+    .b640 .tf-wrap {
+      display: grid;
+      gap: var(--career-space-5);
+      padding: 0;
+      background: none;
+      border: 0;
+      border-radius: 0;
+      max-inline-size: none;
+    }
+    .b640 .tf-wrap .lead-title {
+      max-inline-size: none;
+      font-size: var(--career-text-xl);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      font-weight: 700;
+      text-wrap: initial;
+    }
+    .b640 .tf-wrap .tiers {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--career-space-4);
+      align-items: stretch;
+    }
+    .b640 .tf-wrap .tier {
+      display: flex;
+      font-size: var(--career-text-sm);
+      flex-direction: column;
+      gap: var(--career-space-3);
+      padding: var(--career-space-5);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+      border: var(--career-border-width) solid var(--career-line);
+    }
+    .b640 .tf-wrap .tier.now {
+      background: var(--career-surface);
+      border-color: var(--career-line);
+    }
+    .b640 .tf-wrap .tier.next {
+      background: var(--career-bg-elevated);
+      border: 2px solid var(--career-accent);
+    }
+    .b640 .tf-wrap .tier h3 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--career-space-2);
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+    }
+    .b640 .tf-wrap .tier .tag {
+      font-size: var(--career-text-xs);
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: var(--career-radius-pill);
+      background: var(--career-accent-soft);
+      color: var(--career-accent);
+      white-space: nowrap;
+    }
+    .b640 .tf-wrap .tier-line {
+      min-block-size: 60px;
+      font-size: var(--career-text-sm);
+      color: var(--career-text-soft);
+    }
+    .b640 .tf-wrap .tier .price {
+      font-size: var(--career-text-xl);
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .b640 .tf-wrap .tier .price small {
+      margin-inline-start: 6px;
+      white-space: nowrap;
+    }
+    .b640 .tf-wrap .tier .q {
+      display: block;
+    }
+    .b640 .tf-wrap .tier .q li {
+      line-height: 1.5;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0;
+      padding-block: 10px;
+      border-block-start: var(--career-border-width) solid var(--career-line);
+      border-block-end: 0;
+    }
+    .b640 .tf-wrap .tier .q li:last-child {
+      border-block-end: 0;
+    }
+    .b640 .tf-wrap .tier .q li span:first-child {
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
+    }
+    .b640 .tf-wrap .tier .q li > * {
+      line-height: 1.5;
+    }
+    .b640 .tf-wrap .tier .q li b {
+      text-align: start;
+      font-size: var(--career-text-md);
+      font-weight: 600;
+      color: var(--career-text);
+    }
+    .b640 .tf-wrap .tier .q li.is-no b {
+      font-weight: 400;
+      color: var(--career-text-dim);
+    }
+    .b640 .tf-wrap .tier .q li .ex {
+      font-size: var(--career-text-xs);
+      color: var(--career-accent);
+    }
+    .b640 .tf-wrap .tier .buy {
+      margin-block-start: auto;
+      display: grid;
+      gap: var(--career-space-2);
+    }
+    .b640 .tf-wrap .tier .renew {
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
+    }
+    .b640 .tf-wrap .tf-note {
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
+    }
+    .b640 .tf-wrap .cons-card.cons-slim {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      padding: var(--career-space-6);
+      border-radius: var(--career-radius-lg);
+      background: var(--career-bg-elevated);
+      border: var(--career-border-width) solid var(--career-line);
+      gap: var(--career-space-4);
+    }
+    .b640 .tf-wrap .cons-card.cons-slim h3 {
+      font-size: var(--career-text-lg);
+    }
+    .b640 .tf-wrap .cons-card.cons-slim .price {
+      font-size: var(--career-text-xl);
+      font-weight: 700;
+    }
+  }
+}

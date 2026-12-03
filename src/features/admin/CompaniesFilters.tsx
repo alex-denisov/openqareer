@@ -122,6 +122,11 @@ function FlagFilters({ filters, set }: { filters: CompanyListFilters; set: Sette
         checked={filters.hasDemand}
         onChange={(v) => set({ hasDemand: v })}
       />
+      <Check
+        label="В очереди на разбор"
+        checked={filters.inReview}
+        onChange={(v) => set({ inReview: v })}
+      />
     </fieldset>
   );
 }
