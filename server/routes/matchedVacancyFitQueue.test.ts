@@ -16,7 +16,12 @@ function item(id: string, state: string) {
   return { cluster: { id }, explanation: { fitView: { state } } } as never;
 }
 
-function deps(plan: Plan, enqueue: (input: unknown) => unknown, allowedKeys?: string[]) {
+function deps(
+  plan: Plan,
+  enqueue: (input: unknown) => unknown,
+  allowedKeys?: string[],
+  previousVersion = false,
+) {
   const ladder = {
     account: vi.fn(() => ({ plan, unlimited: false, period: { startedAt: 'a', endsAt: 'b' } })),
     consumeFitCalculations: vi.fn((_c: string, keys: readonly string[]) => {
@@ -31,7 +36,7 @@ function deps(plan: Plan, enqueue: (input: unknown) => unknown, allowedKeys?: st
     deps: {
       config: { billingEnforcement: true },
       billingRepository: { ladder },
-      vacancyMechanics: { enqueue },
+      vacancyMechanics: { enqueue, hasPreviousVersionResult: () => previousVersion },
     } as never,
   };
 }
@@ -76,9 +81,9 @@ describe('очередь расчётов страницы: ворота лес�
     expect(ladder.releaseFitCalculation).toHaveBeenCalledWith('c1', 'a|h', expect.any(String));
   });
 
-  it('refreshing считается системным пересчётом: квоту платного тарифа не тратит, Free не получает', async () => {
+  it('refreshing по смене версии алгоритма (тот же профиль) квоту платного тарифа не тратит', async () => {
     const enqueue = vi.fn();
-    const paid = deps('basic', enqueue);
+    const paid = deps('basic', enqueue, undefined, true);
     await requestFitForShownPage(paid.deps, 'c1', [item('a', 'refreshing')]);
     expect(enqueue).toHaveBeenCalledTimes(1);
     expect(paid.ladder.consumeFitCalculations).toHaveBeenCalledWith(
@@ -87,9 +92,42 @@ describe('очередь расчётов страницы: ворота лес�
       expect.any(String),
       expect.anything(),
     );
-    const free = deps('free', enqueue);
-    enqueue.mockClear();
-    await requestFitForShownPage(free.deps, 'c1', [item('a', 'refreshing')]);
+  });
+
+  it('refreshing после правки профиля (результат другого профиля) списывает квоту как новая пара', async () => {
+    const enqueue = vi.fn();
+    const paid = deps('basic', enqueue, undefined, false);
+    await requestFitForShownPage(paid.deps, 'c1', [item('a', 'refreshing')]);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(paid.ladder.consumeFitCalculations).toHaveBeenCalledWith(
+      'c1',
+      ['a|h'],
+      expect.any(String),
+      expect.anything(),
+    );
+  });
+
+  it('Free не получает пересчёт ни по версии, ни после правки профиля', async () => {
+    for (const previousVersion of [true, false]) {
+      const enqueue = vi.fn();
+      const free = deps('free', enqueue, undefined, previousVersion);
+      await requestFitForShownPage(free.deps, 'c1', [item('a', 'refreshing')]);
+      expect(enqueue).not.toHaveBeenCalled();
+    }
+  });
+
+  it('слот пересчётов берётся после допуска: отказ Free слот не сжигает, отказ слота возвращает билет', async () => {
+    const takeFitRefreshSlot = vi.fn(() => true);
+    requeueStaleRows({ enqueue: vi.fn(), takeFitRefreshSlot }, [{ input: { v: 1 } }], () => null);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(takeFitRefreshSlot).not.toHaveBeenCalled();
+    const release = vi.fn();
+    const enqueue = vi.fn();
+    requeueStaleRows({ enqueue, takeFitRefreshSlot: () => false }, [{ input: { v: 1 } }], () => ({
+      release,
+    }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(release).toHaveBeenCalledTimes(1);
     expect(enqueue).not.toHaveBeenCalled();
   });
 

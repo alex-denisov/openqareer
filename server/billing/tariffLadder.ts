@@ -42,6 +42,23 @@ export type LadderConsumeResult =
   /** База занята: единица не списана, расчёт не ставим (не 500). */
   | { readonly kind: 'busy' };
 
+const BUSY_RETRIES = 3;
+const BUSY_PAUSE_MS = 30;
+
+/** Короткий повтор при занятой базе; `false` — не удалось, вызывающий пишет предупреждение. */
+function writeWithBusyRetry(operation: () => void): boolean {
+  for (let attempt = 0; attempt < BUSY_RETRIES; attempt += 1) {
+    try {
+      operation();
+      return true;
+    } catch (error) {
+      if (!isSqliteBusy(error)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, BUSY_PAUSE_MS);
+    }
+  }
+  return false;
+}
+
 export function isSqliteBusy(error: unknown): boolean {
   const text =
     error instanceof Error ? `${error.message} ${(error as { code?: string }).code ?? ''}` : '';
@@ -118,12 +135,19 @@ export interface RoleSelectionState {
   readonly changeAvailableFrom: string | null;
 }
 
-export function recordRoleChange(database: DatabaseSync, candidateId: string, now: string): void {
-  database
-    .prepare(
-      'INSERT OR IGNORE INTO candidate_role_changes (candidate_id, changed_at) VALUES (?, ?)',
-    )
-    .run(candidateId, now);
+/** `false` — запись смены не удалась (база занята): вызывающий пишет предупреждение, а не отвечает 500. */
+export function recordRoleChange(
+  database: DatabaseSync,
+  candidateId: string,
+  now: string,
+): boolean {
+  return writeWithBusyRetry(() => {
+    database
+      .prepare(
+        'INSERT OR IGNORE INTO candidate_role_changes (candidate_id, changed_at) VALUES (?, ?)',
+      )
+      .run(candidateId, now);
+  });
 }
 
 /** Free меняет роль раз в календарный месяц (UTC); другие тарифы без месячной блокировки. */
@@ -154,16 +178,14 @@ export function releaseLadderUnit(
   kind: LadderEventKind,
   unitKey: string,
   period: QuotaPeriod,
-): void {
-  try {
+): boolean {
+  return writeWithBusyRetry(() => {
     database
       .prepare(
         'DELETE FROM billing_ladder_events WHERE candidate_id = ? AND kind = ? AND period_started_at = ? AND unit_key = ?',
       )
       .run(candidateId, kind, period.startedAt, unitKey);
-  } catch (error) {
-    if (!isSqliteBusy(error)) throw error;
-  }
+  });
 }
 
 export interface LadderBatchResult {
@@ -218,8 +240,7 @@ export function consumeLadderUnits(
   }
 }
 
-export type GuardKind =
-  'applications_per_day' | 'coach_turns_per_day' | 'fit_calculations_per_month';
+export type GuardKind = 'applications_per_day' | 'fit_calculations_per_month';
 
 /** Одна запись на кандидата и вид не чаще раза в 10 минут: журнал не раздувается повторными отказами. */
 const GUARD_DEDUP_MS = 10 * 60_000;

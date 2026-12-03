@@ -29,7 +29,11 @@ type Plan = 'free' | 'basic';
 
 function setup(
   plan: Plan,
-  options: { limitedUntil?: string | null; manual?: 'allowed' | 'exhausted' } = {},
+  options: {
+    limitedUntil?: string | null;
+    manual?: 'allowed' | 'exhausted';
+    previousVersion?: boolean;
+  } = {},
 ) {
   const enqueue = vi.fn();
   const ladder = {
@@ -48,7 +52,12 @@ function setup(
     config: { billingEnforcement: true },
     billingRepository: { ladder },
     vacancyMechanics: {
-      fit: { getCache: () => undefined, getJobStatus: () => undefined, enqueue },
+      fit: {
+        getCache: () => undefined,
+        getJobStatus: () => undefined,
+        hasPreviousVersionCache: () => options.previousVersion ?? false,
+        enqueue,
+      },
     },
   } as never;
   return { deps, ladder, enqueue };
@@ -69,11 +78,18 @@ describe('своя вакансия: просмотр списка ничего 
     expect(detail.fit).toMatchObject({ state: 'limited', resetsAt: '2027-01-01T00:00:00.000Z' });
   });
 
-  it('платный тариф: пересчёт при просмотре идёт без списания квоты', () => {
-    const { deps, ladder, enqueue } = setup('basic');
+  it('платный тариф: смена версии алгоритма пересчитывается без списания квоты', () => {
+    const { deps, ladder, enqueue } = setup('basic', { previousVersion: true });
     ownVacancySummary(deps, 'c1', RECORD);
     expect(enqueue).toHaveBeenCalledTimes(1);
     expect(ladder.consumeFitCalculation).not.toHaveBeenCalled();
+  });
+
+  it('платный тариф: правка профиля списывает квоту на новую пару', () => {
+    const { deps, ladder, enqueue } = setup('basic', { previousVersion: false });
+    ownVacancySummary(deps, 'c1', RECORD);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(ladder.consumeFitCalculation).toHaveBeenCalledTimes(1);
   });
 });
 

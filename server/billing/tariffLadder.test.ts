@@ -54,7 +54,7 @@ describe('лестница тарифов: единая конфигурация
     expect(roleLimitFor('max')).toBeNull();
   });
 
-  it('защита Max от автоматизации: 26 000 расчётов в месяц, 30 откликов и 100 ходов в сутки', () => {
+  it('защита Max от автоматизации: 26 000 расчётов подбора в месяц и 30 откликов в сутки', () => {
     expect(ABUSE_GUARD).toEqual({
       fitCalculationsPerMonth: 26_000,
       applicationsPerDay: 30,

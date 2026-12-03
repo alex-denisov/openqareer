@@ -167,6 +167,20 @@ export class SqliteVacancyFitStore {
       .get(this.cacheKey(input), this.candidateKey(input.candidateId)) !== undefined;
   }
 
+  /**
+   * Есть ли результат этой же пары (тот же профиль и вакансия) под более старой версией алгоритма.
+   * Только такой пересчёт — смена версии — идёт без списания квоты; результат под другим профилем
+   * (`getLatest`) — правка профиля, и она платная.
+   */
+  hasPreviousVersionCache(input: VacancyFitInput): boolean {
+    return LEGACY_VACANCY_FIT_ALGORITHM_VERSIONS.some(
+      (version) =>
+        this.database
+          .prepare('SELECT 1 FROM vacancy_fit_cache WHERE cache_key = ? AND candidate_key = ?')
+          .get(this.cacheKey(input, version), this.candidateKey(input.candidateId)) !== undefined,
+    );
+  }
+
   getCache(input: VacancyFitInput): VacancyFitResult | undefined {
     const current = this.readCache(input);
     if (current) return current;

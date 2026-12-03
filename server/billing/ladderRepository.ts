@@ -250,17 +250,9 @@ export class LadderRepository {
     };
   }
 
-  noteRoleChange(candidateId: string, now: string): void {
-    recordRoleChange(this.database, candidateId, now);
-  }
-
-  planOf(candidateId: string, now: string): QuotaPlanId {
-    return this.accountOf(candidateId, now).plan;
-  }
-
-  /** Тарифные квоты есть у аккаунта (не служебный и не тестовый без квот). */
-  isMetered(candidateId: string, now: string): boolean {
-    return !this.accountOf(candidateId, now).unlimited;
+  /** `false` — база занята и смена не записана: вызывающий пишет предупреждение. */
+  noteRoleChange(candidateId: string, now: string): boolean {
+    return recordRoleChange(this.database, candidateId, now);
   }
 
   /** Отклики за текущие сутки (UTC) из квот. */
