@@ -1,5 +1,5 @@
 import { leanFitView } from '../vacancies/leanMatchedPage';
-import { admitBackgroundFit } from './fitCalculationGate';
+import { admitBackgroundBatch, admitBackgroundFit, fitPairKey, type FitTicket } from './fitCalculationGate';
 import { isCountedLine } from '../../shared/vacancyWorkTerm';
 import { VACANCY_FIT_ALGORITHM_VERSION } from '../../shared/vacancyFit';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
@@ -266,7 +266,7 @@ function createFitViewReader(
       ),
     );
     const stale = view.state === 'not_requested' || view.state === 'refreshing';
-    return { id, view: compact, staleInput: stale ? input : undefined };
+    return { id, view: compact, staleInput: stale ? { input, system: view.state === 'refreshing' } : undefined };
   };
   const collect = (rows: readonly ReturnType<typeof readRow>[]) => {
     const present = rows.flatMap((row) => (row ? [row] : []));
@@ -274,6 +274,8 @@ function createFitViewReader(
       requeueStaleRows(
         runtime,
         present.flatMap((row) => (row.staleInput ? [row.staleInput] : [])),
+        // Лестница 03.12: новая пара тратит квоту платного тарифа, пересчёт по смене версии — нет; Free фоном не считает.
+        ({ input, system }) => admitBackgroundFit(deps, candidateId, input, system ? 'system' : 'charge'),
         log,
       );
     }
@@ -294,22 +296,31 @@ function createFitViewReader(
 }
 
 /** PRB-041: each row retries, seals and writes, so it runs after the read and in slices. */
-function requeueStaleRows<Input>(
+function requeueStaleRows<Input extends { readonly input: unknown }>(
   runtime: {
-    enqueue(input: Input): unknown;
-    fitJobHoldsKey?(input: Input): boolean;
+    enqueue(input: Input['input']): unknown;
+    fitJobHoldsKey?(input: Input['input']): boolean;
     takeFitRefreshSlot?(): boolean;
   },
   inputs: readonly Input[],
+  admit: (entry: Input) => FitTicket | null,
   log?: FitOrderLog,
 ): void {
   if (inputs.length === 0) return;
   const rows = inputs.slice(0, STALE_REFIT_LIMIT);
   void yieldToEventLoop()
-    .then(() => queueRowsYielding(rows, (input) => {
+    .then(() => queueRowsYielding(rows, (entry) => {
         // B794: a reread selection spends the day's ceiling too; the shown page and the card do not.
-        if (runtime.fitJobHoldsKey?.(input)) return;
-        if (runtime.takeFitRefreshSlot?.() ?? true) runtime.enqueue(input);
+        if (runtime.fitJobHoldsKey?.(entry.input)) return;
+        if (!(runtime.takeFitRefreshSlot?.() ?? true)) return;
+        const ticket = admit(entry);
+        if (!ticket) return;
+        try {
+          runtime.enqueue(entry.input);
+        } catch (error) {
+          ticket.release();
+          throw error;
+        }
       }))
     .catch((error: unknown) =>
       log?.warn(
@@ -716,7 +727,6 @@ export async function requestFitForVacancyIds(
       // 01.11: `refreshing` shows the old version's percent; the sweep queues the current one too.
       const state = runtime.view(input).state;
       if (!['not_requested', 'failed', 'refreshing'].includes(state)) return;
-      if (!admitBackgroundFit(deps, candidateId, input)) return;
       // Only the background precompute passes a slot: a counted row keeps its old percent past the day's ceiling.
       // 04.11: a row with its job held spent a slot on every sweep and queued nothing.
       if (
@@ -725,11 +735,19 @@ export async function requestFitForVacancyIds(
         (runtime.fitJobHoldsKey(input) || !refreshSlot())
       )
         return;
-      runtime.enqueue(input, {
-        ...(backgroundRank === undefined ? {} : { backgroundRank: backgroundRank + index }),
-        // `refreshing` has just spent its slot above.
-        ...(refreshSlot && state !== 'refreshing' ? { reviveSlot: refreshSlot } : {}),
-      });
+      // Лестница 03.12: квота списывается после проверок очереди и возвращается, если постановка не удалась.
+      const ticket = admitBackgroundFit(deps, candidateId, input, state === 'refreshing' ? 'system' : 'charge');
+      if (!ticket) return;
+      try {
+        runtime.enqueue(input, {
+          ...(backgroundRank === undefined ? {} : { backgroundRank: backgroundRank + index }),
+          // `refreshing` has just spent its slot above.
+          ...(refreshSlot && state !== 'refreshing' ? { reviveSlot: refreshSlot } : {}),
+        });
+      } catch (error) {
+        ticket.release();
+        throw error;
+      }
     },
     slicing,
   );
@@ -752,18 +770,28 @@ export async function requestFitForShownPage(
   const runtime = deps.vacancyMechanics;
   if (!runtime) return;
   const context = createVacancyFitContextReader(deps, candidateId);
+  const inputs = vacanciesAwaitingFit(items).flatMap((id) => {
+    const target = readVacancyFitTarget(deps, id);
+    return target ? [context(target, [])] : [];
+  });
+  // Одна транзакция на страницу; новая пара тратит квоту платного тарифа, Free фоном не считает.
+  // Пересчёт по смене версии (`refreshing`) квоту не тратит, но Free его тоже не получает.
+  const refreshing = inputs.filter((input) => runtime.view(input).state === 'refreshing');
+  const systemOk = refreshing.filter((input) => admitBackgroundFit(deps, candidateId, input, 'system'));
+  const charged = admitBackgroundBatch(
+    deps,
+    candidateId,
+    inputs.filter((input) => !refreshing.includes(input)),
+  );
   await queueRowsYielding(
-    vacanciesAwaitingFit(items),
-    (id) => {
-      const target = readVacancyFitTarget(deps, id);
-      if (!target) return;
-      const input = context(target, []);
-      if (
-        runtime.view(input).state === 'not_requested' &&
-        !admitBackgroundFit(deps, candidateId, input)
-      )
-        return;
-      runtime.enqueue(input);
+    [...systemOk, ...charged],
+    (input) => {
+      try {
+        runtime.enqueue(input);
+      } catch (error) {
+        deps.billingRepository?.ladder.releaseFitCalculation(candidateId, fitPairKey(input), new Date().toISOString());
+        throw error;
+      }
     },
     slicing,
   );

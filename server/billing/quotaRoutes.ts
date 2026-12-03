@@ -32,7 +32,7 @@ function handleGetQuotas(deps: RouteDeps, request: FastifyRequest, reply: Fastif
   return {
     data: {
       ...summary,
-      ladder: billingRepository.getLadderState(candidate.id, selected, now),
+      ladder: billingRepository.ladder.getState(candidate.id, selected, now),
       fitPercentLimit: summary.plan === 'free' ? FREE_SELECTION_FIT_LIMIT : null,
     },
     meta: { requestId: request.id },

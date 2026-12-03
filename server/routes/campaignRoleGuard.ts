@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { RoleSelectionRefusal } from '../billing/sqliteBillingRepository';
+import type { RoleSelectionRefusal } from '../billing/ladderRepository';
 import { readCampaign } from './campaignContext';
 import type { RouteDeps } from './deps';
 import { sendError } from './helpers';
@@ -17,8 +17,9 @@ export function checkCampaignRoles(
 ): CampaignRoleGuard {
   const billing = deps.config.billingEnforcement === true ? deps.billingRepository : undefined;
   if (!billing) return { refused: false, changed: false };
-  const current = readCampaign(deps.candidateStore, candidateId).roles.value;
-  const refusal = billing.checkRoleSelection(candidateId, current, next, now);
+  const current = readCampaign(deps.candidateStore, candidateId, undefined, { noRoleLimit: true })
+    .roles.value;
+  const refusal = billing.ladder.checkRoleSelection(candidateId, current, next, now);
   if (refusal) return { refused: true, refusal };
   const changed = current.length !== next.length || next.some((role) => !current.includes(role));
   return { refused: false, changed };

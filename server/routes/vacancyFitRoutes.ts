@@ -22,9 +22,12 @@ export async function registerVacancyFitRoutes(app: FastifyInstance, deps: Route
       const input = vacancyFitContext(deps, candidate.id, target, []);
       reply.header('Cache-Control', 'private, no-store');
       if (request.method === 'POST' && !['ready', 'no_description', 'no_requirements'].includes(runtime.view(input).state)) {
-        const refusal = admitFitCalculation(deps, candidate.id, input, runtime.view(input).state);
+        const { refusal, ticket } = admitFitCalculation(deps, candidate.id, input, runtime.view(input).state);
         if (refusal) return sendFitRefusal(reply, request, refusal);
-        const queued = await retryOnSqliteBusy(() => runtime.enqueue(input));
+        const queued = await retryOnSqliteBusy(() => runtime.enqueue(input)).catch((error: unknown) => {
+          ticket.release();
+          throw error;
+        });
         return reply.code(202).send({ data: { ...runtime.view(input), state: queued.status === 'failed' ? 'failed' : 'processing' } });
       }
       return { data: await vacancyFitCitedView(deps, reply, candidate.id, runtime.view(input)) };

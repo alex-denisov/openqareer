@@ -4,47 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { applySqliteBusyTimeout } from '../data/sqliteBusyTimeout';
 import { BILLING_PLANS } from './billingPlans';
 import type { PaidPlanId } from './robokassaGateway';
-import {
-  ABUSE_GUARD, TARIFF_LADDER, consumeLadderUnit, fitCalculationLimitFor, readLadderUsage, readRoleSelectionState,
-  recordRoleChange, roleLimitFor, type LadderConsumeResult, type RoleSelectionState,
-} from './tariffLadder';
+import { LadderRepository } from './ladderRepository';
 import {
   QUOTA_ENFORCED_TEST_USERNAMES, QUOTA_EXEMPT_USERNAMES, calendarMonthPeriod, consumeQuotaUnit, readQuotaSummary, releaseQuotaUnit,
   type QuotaConsumeResult, type QuotaKey, type QuotaSummary,
 } from './tariffQuotas';
-
-export interface LadderCounter {
-  readonly limit: number | null;
-  readonly used: number;
-  readonly remaining: number | null;
-  readonly resetsAt: string;
-}
-
-export interface LadderState {
-  readonly roles: RoleSelectionState;
-  /** Только Free: ручные проценты за календарный месяц. */
-  readonly manualFit: LadderCounter | null;
-  /** Платные тарифы: расчёты подбора за период подписки. */
-  readonly fitCalculations: LadderCounter | null;
-}
-
-export type FitCalculationResult =
-  | { readonly kind: 'allowed' }
-  | {
-      readonly kind: 'exhausted' | 'guarded';
-      readonly used: number;
-      readonly limit: number;
-      readonly resetsAt: string;
-    };
-
-export type RoleSelectionRefusal =
-  | {
-      readonly kind: 'role_limit';
-      readonly max: number;
-      readonly plan: 'free' | 'basic' | 'pro' | 'max';
-      readonly upgradePlan: 'basic' | 'pro';
-    }
-  | { readonly kind: 'role_change_locked'; readonly changeAvailableFrom: string };
 
 export interface BillingInvoice {
   invoiceId: number;
@@ -130,12 +94,15 @@ interface ReminderRow {
 
 export class SqliteBillingRepository {
   private readonly database: DatabaseSync;
+  /** Лестница тарифов: роли подбора, ручные проценты, расчёты подбора, журнал защиты. */
+  readonly ladder: LadderRepository;
 
   constructor(options: { databasePath: string }) {
     this.database = new DatabaseSync(options.databasePath, {
       timeout: 5_000, enableForeignKeyConstraints: true, defensive: true,
     });
     applySqliteBusyTimeout(this.database);
+    this.ladder = new LadderRepository(this.database, (candidateId, now) => this.quotaAccount(candidateId, now));
   }
 
   reserveCheckout(input: {
@@ -233,133 +200,6 @@ export class SqliteBillingRepository {
 
   releaseQuota(candidateId: string, key: QuotaKey, unitKey: string): void {
     releaseQuotaUnit(this.database, candidateId, key, unitKey);
-  }
-
-  /** Лестница 03.12: роли подбора, ручные проценты Free и платные расчёты подбора за период. */
-  getLadderState(candidateId: string, selectedRoles: number, now: string): LadderState {
-    const account = this.quotaAccount(candidateId, now);
-    const roles = readRoleSelectionState(
-      this.database,
-      candidateId,
-      account.plan,
-      selectedRoles,
-      now,
-    );
-    const period = account.plan === 'free' ? calendarMonthPeriod(now) : account.period;
-    const used = (kind: 'manual_fit' | 'fit_calculation') =>
-      readLadderUsage(this.database, candidateId, kind, period);
-    const counter = (limit: number | null, count: number): LadderCounter => ({
-      limit,
-      used: count,
-      remaining: limit === null ? null : Math.max(0, limit - count),
-      resetsAt: period.endsAt,
-    });
-    return {
-      roles: account.unlimited
-        ? { ...roles, max: null, canChange: true, changeAvailableFrom: null }
-        : roles,
-      manualFit:
-        account.plan === 'free' && !account.unlimited
-          ? counter(TARIFF_LADDER.manualFitPerMonth, used('manual_fit'))
-          : null,
-      fitCalculations:
-        account.plan === 'free'
-          ? null
-          : counter(
-              account.unlimited ? null : fitCalculationLimitFor(account.plan),
-              used('fit_calculation'),
-            ),
-    };
-  }
-
-  /** Free: процент считается вручную при открытии карточки; повтор той же вакансии не тратит попытку. */
-  consumeManualFit(
-    candidateId: string,
-    vacancyId: string,
-    now: string,
-  ): LadderConsumeResult & { resetsAt: string } {
-    const account = this.quotaAccount(candidateId, now);
-    const period = calendarMonthPeriod(now);
-    if (account.plan !== 'free' || account.unlimited)
-      return { kind: 'allowed', resetsAt: period.endsAt };
-    const result = consumeLadderUnit(
-      this.database,
-      candidateId,
-      'manual_fit',
-      vacancyId,
-      TARIFF_LADDER.manualFitPerMonth,
-      period,
-      now,
-    );
-    return { ...result, resetsAt: period.endsAt };
-  }
-
-  /**
-   * Платный расчёт подбора по новой или изменившейся паре (`pairKey`); повтор пары не считается.
-   * Защита от автоматизации действует и на Max: мягкий отказ и запись в журнал, не квота в интерфейсе.
-   */
-  consumeFitCalculation(candidateId: string, pairKey: string, now: string): FitCalculationResult {
-    const account = this.quotaAccount(candidateId, now);
-    if (account.plan === 'free' || account.unlimited) return { kind: 'allowed' };
-    const limit = Math.min(
-      fitCalculationLimitFor(account.plan) ?? Infinity,
-      ABUSE_GUARD.fitCalculationsPerMonth,
-    );
-    const result = consumeLadderUnit(
-      this.database,
-      candidateId,
-      'fit_calculation',
-      pairKey,
-      Number.isFinite(limit) ? limit : null,
-      account.period,
-      now,
-    );
-    if (result.kind === 'allowed') return result;
-    const guard = fitCalculationLimitFor(account.plan) === null;
-    return {
-      kind: guard ? 'guarded' : 'exhausted',
-      used: result.used,
-      limit: result.limit,
-      resetsAt: account.period.endsAt,
-    };
-  }
-
-  /** Проверка выбора ролей до записи кампании; `null` — можно. */
-  checkRoleSelection(
-    candidateId: string,
-    current: readonly string[],
-    next: readonly string[],
-    now: string,
-  ): RoleSelectionRefusal | null {
-    const account = this.quotaAccount(candidateId, now);
-    if (account.unlimited) return null;
-    const max = roleLimitFor(account.plan);
-    if (max !== null && next.length > max) {
-      return {
-        kind: 'role_limit',
-        max,
-        plan: account.plan,
-        upgradePlan: account.plan === 'free' ? 'basic' : 'pro',
-      };
-    }
-    const changed = current.length !== next.length || next.some((role) => !current.includes(role));
-    if (!changed) return null;
-    const state = readRoleSelectionState(
-      this.database,
-      candidateId,
-      account.plan,
-      current.length,
-      now,
-    );
-    if (state.canChange) return null;
-    return {
-      kind: 'role_change_locked',
-      changeAvailableFrom: state.changeAvailableFrom ?? calendarMonthPeriod(now).endsAt,
-    };
-  }
-
-  noteRoleChange(candidateId: string, now: string): void {
-    recordRoleChange(this.database, candidateId, now);
   }
 
   private quotaAccount(candidateId: string, now: string) {

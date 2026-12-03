@@ -22,11 +22,24 @@ import type { RouteDeps } from './deps';
  * Общий вход для `vacancyRoutes.ts` (подбор) и `campaignRoutes.ts` (чтение и
  * запись явного выбора) — оба обязаны видеть одну и ту же кампанию.
  */
+/** Лестница 03.12: сколько ролей подбора действует у кандидата на его тарифе; `null` — все. */
+type RoleLimitResolver = (candidateId: string) => number | null;
+const roleLimits = new WeakMap<object, RoleLimitResolver>();
+
+export function registerRoleLimit(
+  candidateStore: RouteDeps['candidateStore'],
+  resolver: RoleLimitResolver,
+): void {
+  roleLimits.set(candidateStore, resolver);
+}
+
 export function readCampaign(
   candidateStore: RouteDeps['candidateStore'],
   candidateId: string,
   /** Порог значимости роли (B247, срез 2) — есть только после чтения пула. */
   vacancyCountsByRole?: Readonly<Record<string, number>>,
+  /** Проверки записи видят сохранённый набор целиком, без среза по тарифу. */
+  options: { readonly noRoleLimit?: boolean } = {},
 ): CampaignResolution {
   const snapshot = candidateStore.getSnapshot(candidateId);
   const memory = snapshot?.memory ?? [];
@@ -45,7 +58,7 @@ export function readCampaign(
   const explicit: StoredCampaignSelection | null =
     parsed?.success && parsed.data.campaign ? parsed.data.campaign : null;
 
-  return resolveCampaign({
+  const resolution = resolveCampaign({
     memory: memory.map((m) => ({
       domain: m.domain,
       kind: m.kind,
@@ -64,6 +77,11 @@ export function readCampaign(
     ...(decisionProfile?.salaryCurrency ? { salaryCurrency: decisionProfile.salaryCurrency } : {}),
     ...(vacancyCountsByRole ? { vacancyCountsByRole } : {}),
   });
+  // Понижение тарифа сразу сужает подбор: роли сверх лимита тарифа в подборе не участвуют.
+  const limit = options.noRoleLimit ? null : (roleLimits.get(candidateStore)?.(candidateId) ?? null);
+  return limit !== null && resolution.roles.value.length > limit
+    ? { ...resolution, roles: { ...resolution.roles, value: resolution.roles.value.slice(0, limit) } }
+    : resolution;
 }
 
 const CAREER_ROLE_REJECTION_PREFIX = 'career-role:';

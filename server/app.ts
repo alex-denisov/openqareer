@@ -100,6 +100,7 @@ import { meteredVertexFetchFor } from './providers/meteredVertexFetch';
 import { currentVacancyFitProfileValidator } from './domain/vacancyFitProfileStamp';
 import { VacancyMechanicsRuntime } from './domain/vacancyMechanicsRuntime';
 import { registerVacancyFitRoutes } from './routes/vacancyFitRoutes';
+import { registerRoleLimit } from './routes/campaignContext';
 import { registerBulkLlmSpendRoutes } from './routes/bulkLlmSpendRoutes';
 import { storedHhVacancySample } from './vacancies/storedHhVacancySample';
 
@@ -466,6 +467,8 @@ function assembleRouteDeps(
     runtimeMemory,
     matchedPoolPrecompute,
   } = options;
+  const billingDeps = createBillingRouteDependencies(options, config);
+  registerBillingRoleLimit(config, candidateStore, billingDeps.billingRepository);
 
   return {
     config,
@@ -473,7 +476,7 @@ function assembleRouteDeps(
     candidateStore,
     uploadStaging: createUploadStaging(),
     coachProvider,
-    ...createBillingRouteDependencies(options, config),
+    ...billingDeps,
     importProfile,
     resumeStructurer,
     roleNamer,
@@ -520,6 +523,18 @@ function withPrecomputedFit<T extends RouteDeps>(deps: T): T {
     await warmRoleSnapshots(deps, candidateId, log);
   });
   return deps;
+}
+
+/** Лестница 03.12: подбор читает роли со срезом по тарифу кандидата (только при включённом биллинге). */
+function registerBillingRoleLimit(
+  config: ServerConfig,
+  candidateStore: RouteDeps['candidateStore'],
+  billing: SqliteBillingRepository | undefined,
+): void {
+  if (config.billingEnforcement !== true || !billing) return;
+  registerRoleLimit(candidateStore, (candidateId) =>
+    billing.ladder.roleLimit(candidateId, new Date().toISOString()),
+  );
 }
 
 function createBillingRouteDependencies(

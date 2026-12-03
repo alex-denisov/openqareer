@@ -18,4 +18,12 @@ CREATE TABLE IF NOT EXISTS candidate_role_changes (
   changed_at TEXT NOT NULL,
   PRIMARY KEY (candidate_id, changed_at)
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS automation_guard_events (
+  candidate_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  created_at TEXT NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS automation_guard_events_candidate
+  ON automation_guard_events(candidate_id, created_at);
 `;

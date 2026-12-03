@@ -86,7 +86,7 @@ const handleSaveCampaign: Handler = async (deps, request, reply) => {
   const guard = checkCampaignRoles(deps, candidate.id, roles, now);
   if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
   const noteRoleChange = guard.changed
-    ? () => deps.billingRepository?.noteRoleChange(candidate.id, now)
+    ? () => deps.billingRepository?.ladder.noteRoleChange(candidate.id, now)
     : undefined;
   candidateStore.saveCandidateWorkspace(candidate.id, {
     ...stored,

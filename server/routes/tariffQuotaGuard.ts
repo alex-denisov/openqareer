@@ -17,6 +17,12 @@ export function requireTariffQuota(
   unitKey: string,
 ): boolean {
   if (deps.config?.billingEnforcement !== true || !deps.billingRepository) return true;
+  const now = new Date().toISOString();
+  if (key === 'applications' && deps.billingRepository.ladder.applicationsGuarded(candidateId, unitKey, now)) {
+    request.log.warn({ guard: 'applications_per_day' }, 'automation-guard');
+    sendError(reply, request, 429, 'too_many_requests', 'Слишком много откликов за сутки. Попробуйте завтра.', true);
+    return false;
+  }
   const result = deps.billingRepository.consumeQuota(
     candidateId,
     key,

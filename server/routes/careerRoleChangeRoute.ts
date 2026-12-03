@@ -4,6 +4,7 @@ import { careerRoleId } from '../../shared/roleProposals';
 import type { CandidateWorkspaceState } from '../domain/candidateWorkspace';
 import { campaignMeta, readCampaign } from './campaignContext';
 import type { RouteDeps } from './deps';
+import { checkCampaignRoles, sendCampaignRoleRefusal } from './campaignRoleGuard';
 import { authenticateCandidate, csrfError, hasSafeMutationOrigin, sendError } from './helpers';
 
 const MAX_WIZARD_ROLES = 10;
@@ -45,11 +46,15 @@ export async function handleChangeCareerRole(
     const message = 'Сначала заполните профиль: роли «Карьеры» строятся по нему.';
     return sendError(reply, request, 409, 'workspace_required', message, false);
   }
+  const now = new Date().toISOString();
+  const guard = checkCampaignRoles(deps, candidate.id, nextRoles(stored, parsed.data), now);
+  if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
   const applied = applyRoleChange(deps, candidate.id, stored, parsed.data);
   if (!applied) {
     const message = 'В подборе уже десять ролей. Уберите одну, чтобы добавить новую.';
     return sendError(reply, request, 409, 'too_many_roles', message, false);
   }
+  if (guard.changed) deps.billingRepository?.ladder.noteRoleChange(candidate.id, now);
   deps.matchedPoolPrecompute?.prioritizeCampaign(candidate.id);
   return {
     data: campaignMeta(readCampaign(deps.candidateStore, candidate.id)),
@@ -86,4 +91,14 @@ function applyRoleChange(
     },
   });
   return true;
+}
+
+/** Набор ролей после действия: по нему проверяется лимит тарифа. */
+function nextRoles(
+  stored: CandidateWorkspaceState,
+  { action, title }: z.infer<typeof careerRoleChangeSchema>,
+): string[] {
+  const id = careerRoleId(title);
+  const others = (stored.campaign?.roles ?? []).filter((role) => careerRoleId(role) !== id);
+  return action === 'add' ? [...others, title] : others;
 }
