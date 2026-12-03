@@ -6,8 +6,10 @@ import { VACANCY_CATALOG_ENTRIES_TABLE, VACANCY_CLUSTERS_TABLE } from '../data/s
 import { INDEXED_PLACE_MIN, INDEXED_PLACE_ROLE_MIN } from './catalogIndexing';
 import { readListingHistory } from './catalogListingHistory';
 import {
+  SITEMAP_CARD_PORTION_DEFAULT,
   computeCatalogSitemaps,
   readCatalogSitemaps,
+  sitemapCardPortion,
   writeCatalogSitemaps,
 } from './catalogSitemapJob';
 import {
@@ -230,7 +232,10 @@ describe('computeCatalogSitemaps', () => {
 
   it('lists a card only if it was seen within 3 days, so it outlives the crawl (11.11)', () => {
     const files = computeCatalogSitemaps(
-      database([{ id: 'fresh', seen: 2 }, { id: 'fading', seen: 4 }]),
+      database([
+        { id: 'fresh', seen: 2 },
+        { id: 'fading', seen: 4 },
+      ]),
       NOW,
     );
     const jobs = files.find((file) => file.name === 'jobs-1.xml')!;
@@ -392,6 +397,60 @@ describe('sitemap XML', () => {
 
   it('escapes XML-special characters in addresses', () => {
     expect(renderUrlset([{ path: '/a?b=1&c=2' }])).toContain('/a?b=1&amp;c=2');
+  });
+});
+
+describe('portion of cards in the jobs sitemap (02.12)', () => {
+  const jobPaths = (db: DatabaseSync, portion?: number): string[] => {
+    const files = computeCatalogSitemaps(db, NOW, db, () => undefined, portion);
+    return files.filter((file) => file.name.startsWith('jobs-')).flatMap((file) => locs(file.xml));
+  };
+  const idOf = (loc: string): string => loc.split('-').pop() ?? '';
+
+  it('lists only the freshest cards up to the portion, the rest stay out of the file', () => {
+    const db = database([
+      { id: 'a', posted: 5 },
+      { id: 'b', posted: 1 },
+      { id: 'c', posted: 3 },
+      { id: 'd', posted: 2 },
+    ]);
+    expect(jobPaths(db, 2).map(idOf)).toEqual(['b', 'd']);
+    expect(jobPaths(db, 10).map(idOf)).toEqual(['b', 'd', 'c', 'a']);
+    db.close();
+  });
+
+  it('puts a card with a Russian summary ahead of a fresher one without', () => {
+    const db = database([
+      { id: 'fresh', posted: 1 },
+      { id: 'ru', posted: 9, summary: '' },
+    ]);
+    const store = new CatalogRuSummaryStore(db);
+    store.ensureTable();
+    store.saveReady(
+      'cluster-ru',
+      'hash',
+      CATALOG_RU_SUMMARY_VERSION,
+      { text: 'Первое. Второе.', facts: {} },
+      'm',
+      NOW.getTime(),
+    );
+    expect(jobPaths(db, 1).map(idOf)).toEqual(['ru']);
+    db.close();
+  });
+
+  it('keeps a portion of zero as an empty jobs list, not as no limit', () => {
+    const db = database([{ id: 'a' }]);
+    expect(jobPaths(db, 0)).toEqual([]);
+    db.close();
+  });
+
+  it('reads the portion from the environment, falling back on garbage', () => {
+    expect(sitemapCardPortion(undefined)).toBe(SITEMAP_CARD_PORTION_DEFAULT);
+    expect(sitemapCardPortion('1500')).toBe(1500);
+    expect(sitemapCardPortion('0')).toBe(0);
+    for (const bad of ['', '-1', '1.5', 'many']) {
+      expect(sitemapCardPortion(bad)).toBe(SITEMAP_CARD_PORTION_DEFAULT);
+    }
   });
 });
 
