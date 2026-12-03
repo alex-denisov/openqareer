@@ -108,12 +108,12 @@ const TIER_TEXT: Record<TariffTierId, TierText> = {
       'Тренажёр собеседования с ИИ',
       'Аудит профиля LinkedIn',
     ],
-    action: { label: 'Выбрать Basic', href: '/signup?plan=basic&from=home' },
+    action: { label: 'Выбрать Standard', href: '/signup?plan=basic&from=home' },
   },
   pro: {
     who: 'Пока openqareer откликается, вы готовитесь к встречам',
     term: 'в месяц',
-    lead: 'Всё из Basic, плюс:',
+    lead: 'Всё из Standard, плюс:',
     items: [
       'Отклики за вас каждый день по вашим правилам',
       'Подготовка к торгу: какую сумму назвать и как её обосновать',

@@ -47,7 +47,7 @@ interface LetterRouteState {
   manualContacts: ManualConnectionContact[];
   /** Есть ли у кандидата резюме, которое приложится при одобрении (B601). */
   resumeAvailable: boolean;
-  /** Под вакансию (Basic и выше) или общее резюме (Free). */
+  /** Под вакансию (Standard и выше) или общее резюме (Free). */
   resumeKind: 'targeted' | 'master';
   /** Сбой снимка при одобрении: `always` — и повтор не удаётся, `once` — повтор удаётся. */
   snapshotFailure: 'none' | 'once' | 'always';

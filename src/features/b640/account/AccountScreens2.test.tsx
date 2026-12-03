@@ -96,7 +96,7 @@ const session: AuthUser = {
 };
 
 const plans = [
-  { id: 'basic', name: 'Basic', amountKopecks: 399000, currency: 'RUB', interval: 'month' },
+  { id: 'basic', name: 'Standard', amountKopecks: 399000, currency: 'RUB', interval: 'month' },
   { id: 'pro', name: 'Pro', amountKopecks: 990000, currency: 'RUB', interval: 'month' },
   { id: 'max', name: 'Max', amountKopecks: 3990000, currency: 'RUB', interval: 'month' },
 ];
@@ -626,10 +626,10 @@ describe('t03b «Перейти к оплате»', () => {
     api.getSummary.mockResolvedValue(free);
     api.createCheckout.mockResolvedValue(checkout('pending', 'https://auth.robokassa.ru/Merchant/Index?InvoiceID=731'));
     const root = await open(<BillingScreen node={node('t03')} />, '?pay=basic');
-    expect(root.querySelector('.lead-title')?.textContent).toBe('Перейти к оплате Basic');
+    expect(root.querySelector('.lead-title')?.textContent).toBe('Перейти к оплате Standard');
     const pairs = [...root.querySelectorAll('dl.kv > dt')].map((dt) => [dt.textContent, n(dt.nextElementSibling?.textContent)]);
     expect(pairs).toEqual([
-      ['Тариф', 'Basic · 100 откликов в месяц'],
+      ['Тариф', 'Standard · 100 откликов в месяц'],
       ['Сумма', '3 990 ₽'],
       ['Период', '30 дней от даты оплаты'],
     ]);
@@ -658,7 +658,7 @@ describe('t03b «Перейти к оплате»', () => {
     click(button(root, 'Проверить оплату'));
     await settle();
     expect(navigate).toHaveBeenCalledWith('/app/account/billing');
-    expect(document.body.textContent).toContain('Basic подключён');
+    expect(document.body.textContent).toContain('Standard подключён');
   });
 
   it('банк отклонил платёж: сообщение на месте, счёт можно создать заново', async () => {
@@ -701,9 +701,9 @@ describe('t01 «Тарифы»', () => {
     api.getSummary.mockResolvedValue(free);
     const root = await open(<TariffsScreen node={node('t01')} />);
     const tiers = [...root.querySelectorAll('.tiers > article.tier')];
-    expect(tiers.map((tier) => [tier.getAttribute('data-t'), n(tier.querySelector('.price')?.textContent)])).toEqual([
+    expect(tiers.map((tier) => [n(tier.querySelector('h3')?.firstChild?.textContent), n(tier.querySelector('.price')?.textContent)])).toEqual([
       ['Free', '0 ₽'],
-      ['Basic', '3 990 ₽ в месяц'],
+      ['Standard', '3 990 ₽ в месяц'],
       ['Pro', '9 900 ₽ в месяц'],
       ['Max', '39 900 ₽ в месяц'],
     ]);
@@ -715,7 +715,7 @@ describe('t01 «Тарифы»', () => {
     expect(tiers[3].querySelector('a.btn')?.getAttribute('href')).toBe('/app/account/billing?pay=max');
     expect(tiers[0].querySelector('a.btn')).toBeNull();
     expect(n(tiers[2].querySelector('li b')?.textContent)).toBe('500 · часть — автоотклики');
-    expect((root.querySelector('#tr-Basic') as HTMLInputElement).checked).toBe(true);
+    expect((root.querySelector('#tr-basic') as HTMLInputElement).checked).toBe(true);
     expect(root.textContent).not.toMatch(/Executive|на сутки|под ключ/iu);
   });
 

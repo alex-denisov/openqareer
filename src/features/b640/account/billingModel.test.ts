@@ -14,7 +14,7 @@ import {
 } from './billingModel';
 
 const plans = [
-  { id: 'basic', name: 'Basic', amountKopecks: 399000, currency: 'RUB', interval: 'month' },
+  { id: 'basic', name: 'Standard', amountKopecks: 399000, currency: 'RUB', interval: 'month' },
   { id: 'pro', name: 'Pro', amountKopecks: 990000, currency: 'RUB', interval: 'month' },
   { id: 'max', name: 'Max', amountKopecks: 3990000, currency: 'RUB', interval: 'month' },
 ] as const;
@@ -37,7 +37,7 @@ function summary(over: Partial<CandidateBillingSummary> = {}): CandidateBillingS
 const n = (value: string | null): string | null => value?.replace(/\s/gu, ' ') ?? null;
 
 describe('тарифы и подписка', () => {
-  it('сетка квот утверждена 28.10: Free, Basic, Pro, Max — без суточного Pro и Executive', () => {
+  it('сетка квот утверждена 28.10: Free, Standard, Pro, Max — без суточного Pro и Executive', () => {
     const grid = TARIFF_TIERS.map((tier) => [tier.id, n(tier.applications), n(tier.coachTurns), tier.interviews, tier.posts]);
     expect(grid).toEqual([
       ['free', '20', '30', null, null],
@@ -86,7 +86,7 @@ describe('тарифы и подписка', () => {
 
   it('переход к оплате: тариф, сумма, период', () => {
     expect(checkoutLines(summary(), 'basic').map(([label, value]) => [label, n(value)])).toEqual([
-      ['Тариф', 'Basic · 100 откликов в месяц'],
+      ['Тариф', 'Standard · 100 откликов в месяц'],
       ['Сумма', '3 990 ₽'],
       ['Период', '30 дней от даты оплаты'],
     ]);

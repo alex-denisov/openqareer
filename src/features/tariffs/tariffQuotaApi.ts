@@ -28,7 +28,7 @@ export async function fetchTariffQuotas(): Promise<TariffQuotaSummary> {
 
 export const QUOTA_PLAN_NAMES: Readonly<Record<TariffQuotaPlanId, string>> = {
   free: 'Free',
-  basic: 'Basic',
+  basic: 'Standard',
   pro: 'Pro',
   max: 'Max',
 };

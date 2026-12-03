@@ -709,7 +709,7 @@ test.describe('B657: единый экран отклика', () => {
     // Макет t02: ни шагов, ни шапки отклика.
     await expect(page.getByRole('navigation', { name: 'Отклик', exact: true })).toHaveCount(0);
     await expect(page.locator('.ctx-head')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Перейти на Basic' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Перейти на Standard' })).toHaveAttribute(
       'href',
       '/app/account/billing',
     );

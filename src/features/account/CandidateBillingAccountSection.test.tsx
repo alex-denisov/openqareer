@@ -14,7 +14,7 @@ const summary: billingApi.CandidateBillingSummary = {
     autoRenew: true,
   },
   plans: [
-    { id: 'basic', name: 'Basic', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
   ],
 };
 
@@ -70,7 +70,7 @@ describe('CandidateBillingAccountSection', () => {
     vi.spyOn(billingApi, 'cancelCandidateBillingRenewal').mockResolvedValue(cancellation);
     await mount();
 
-    expect(container.textContent).toContain('Basic');
+    expect(container.textContent).toContain('Standard');
     expect(container.textContent).toContain('Следующее списание');
     expect(container.textContent?.replace(/\u00a0/gu, ' ')).toContain('3 990 ₽');
     expect(container.textContent).toContain('Ссылка на чек пока не получена');

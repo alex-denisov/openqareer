@@ -144,7 +144,7 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     const error = thirtyFirst.json().error;
     expect(error.code).toBe('quota_exhausted');
     expect(error.message).toContain('Ходы ИИ-консультанта');
-    expect(error.message).toContain('Basic');
+    expect(error.message).toContain('Standard');
     expect(error.details).toMatchObject({
       quota: 'coach_turns',
       limit: 30,
@@ -176,7 +176,7 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect(calls).toBe(0);
   });
 
-  it('переход на Basic открывает квоту сразу', async () => {
+  it('переход на Standard открывает квоту сразу', async () => {
     const { turn, databasePath } = await createQuotaApp();
     seedUsedTurns(databasePath, 30);
     expect((await turn()).statusCode).toBe(402);
@@ -238,7 +238,7 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
       .canCandidateUseLlm(candidateOf(regular.databasePath), now)).toBe(false);
   });
 
-  it('Free не открывает тренировку интервью: 402 quota_exhausted с тарифом Basic', async () => {
+  it('Free не открывает тренировку интервью: 402 quota_exhausted с тарифом Standard', async () => {
     const { app, headers } = await createQuotaApp();
     const response = await app.inject({
       method: 'POST',

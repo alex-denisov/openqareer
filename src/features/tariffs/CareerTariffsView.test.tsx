@@ -11,7 +11,7 @@ describe('CareerTariffsView (B442)', () => {
     // Five levels and prices
     expect(html).toContain('Free');
     expect(html).toContain('0 ₽');
-    expect(html).toContain('Basic');
+    expect(html).toContain('Standard');
     expect(html).toContain('3 990 ₽');
     expect(html).toContain('Pro');
     expect(html).toContain('9 900 ₽');
@@ -61,7 +61,7 @@ describe('CareerTariffsView (B442)', () => {
     const html = renderToStaticMarkup(<CareerTariffsView activeTierId="free" />);
 
     expect(html).toContain('Оставить заявку');
-    expect(html).toContain('Перейти на Basic');
+    expect(html).toContain('Перейти на Standard');
     expect(html).toContain('Перейти на Pro');
     expect(html).toContain('Перейти на Max');
 
@@ -107,7 +107,7 @@ describe('CareerTariffsView (B442)', () => {
     expect(cmpHtml).toContain('data-mv="cmp"');
     expect(cmpHtml).toContain('Назад к тарифам');
     expect(cmpHtml).toContain('Уже на Free');
-    expect(cmpHtml).toContain('С уровня Basic');
+    expect(cmpHtml).toContain('С уровня Standard');
     expect(cmpHtml).toContain('С уровня Pro');
     expect(cmpHtml).toContain('С уровня Max');
     expect(cmpHtml).toContain('С уровня Executive');
