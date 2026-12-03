@@ -192,7 +192,9 @@ test.describe('B643-11 company coverage', () => {
     await expect(page.getByRole('heading', { name: 'Покрытие компаний' })).toBeVisible();
     await expect(page.getByText('объявлений в пуле', { exact: true })).toBeVisible();
     await expect(page.getByText('Показано 3 из 4')).toBeVisible();
-    await expect(page.getByText('Не разобрана', { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Компании' }).getByText('Не разобрана').first(),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: /^Разобранные/ })).toContainText('21000');
     await expect(page.getByText('в конце Careers/Jobs')).toBeVisible();
     await expectNoSideScroll(page);
@@ -237,7 +239,9 @@ test.describe('B643-11 company coverage', () => {
     await page.goto('/admin?tab=coverage', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Автоочистка названий и дубли')).toBeVisible();
     await expect(page.getByText('Показано 3 из 4')).toBeVisible();
-    await expect(page.getByText('Нет ссылки').first()).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Компании' }).getByText('Нет ссылки').first(),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /^С проблемой/ }).click();
     await expect.poll(() => requests.some((q) => q.includes('view=problem'))).toBe(true);
@@ -318,7 +322,7 @@ test.describe('B643-11 company coverage', () => {
       }),
     );
     await page.goto('/admin?tab=coverage', { waitUntil: 'domcontentloaded' });
-    await page.getByText('Автоочистка названий и дубли').click();
+    await expect(page.getByText('Автоочистка названий и дубли')).toBeVisible();
     await page.getByRole('button', { name: 'Показать, что изменится' }).click();
     await expect(page.getByText('Аксиома-Софт', { exact: true })).toBeVisible();
     await expect(page.getByText('Orion Global Solutions', { exact: true })).toBeVisible();
