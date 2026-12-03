@@ -714,7 +714,11 @@ describe('t01 «Тарифы»', () => {
     expect(tiers[1].querySelector('a.btn.is-primary')?.getAttribute('href')).toBe('/app/account/billing?pay=basic');
     expect(tiers[3].querySelector('a.btn')?.getAttribute('href')).toBe('/app/account/billing?pay=max');
     expect(tiers[0].querySelector('a.btn')).toBeNull();
-    expect(n(tiers[2].querySelector('li b')?.textContent)).toBe('150');
+    expect(n(tiers[2].querySelector('li b')?.textContent)).toBe('все роли');
+    expect(n(tiers[1].querySelector('.q li:nth-child(3)')?.textContent)).toBe('Отклики с письмом30 в месяц');
+    expect(n(tiers[0].querySelector('.q li:nth-child(3)')?.textContent)).toBe('Отклики с письмом2 в месяц');
+    expect(root.querySelector('.renew')).toBeNull();
+    expect(root.textContent).not.toMatch(/Pro Trial|пробн|возврат/iu);
     expect((root.querySelector('#tr-basic') as HTMLInputElement).checked).toBe(true);
     expect(root.textContent).not.toMatch(/Executive|на сутки|под ключ/iu);
   });
@@ -725,6 +729,19 @@ describe('t01 «Тарифы»', () => {
     expect(root.querySelectorAll('.tiers a.btn')).toHaveLength(0);
     const card = root.querySelector('.cons-card.cons-slim') as HTMLElement;
     expect(n(card.textContent)).toBe('Живой консультант5 000 ₽ в часОставить заявку');
+  });
+
+  it('«Продлится…» только под текущим платным тарифом; без автопродления — «Действует до»', async () => {
+    api.getSummary.mockResolvedValue({ ...paid, currentPlan: 'basic' });
+    const root = await open(<TariffsScreen node={node('t01')} />);
+    const renews = [...root.querySelectorAll('.renew')];
+    expect(renews.map((item) => item.closest('article')?.getAttribute('data-t'))).toEqual(['basic']);
+    expect(n(renews[0].textContent)).toBe('Продлится 15 декабря, 990 ₽. Отключить в Аккаунте');
+    expect(renews[0].querySelector('a')?.getAttribute('href')).toBe('/app/account/billing');
+    view?.unmount();
+    api.getSummary.mockResolvedValue({ ...paid, currentPlan: 'basic', subscription: { ...paid.subscription, autoRenew: false, nextChargeAt: null } });
+    const again = await open(<TariffsScreen node={node('t01')} />);
+    expect(n(again.querySelector('.renew')?.textContent)).toMatch(/^Действует до 14 декабря\./u);
   });
 
   it('тарифы не загрузились: строка с «Повторить»', async () => {
