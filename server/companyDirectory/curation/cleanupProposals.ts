@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { CompanyCuration } from './companyCuration';
 import { CurationError, type Actor } from './companyFields';
 import { scanNames } from './cleanupScan';
+import { withoutLegalSuffix } from './nameCleanup';
 
 /**
  * B817 stage 3: what the clean-up will not do by itself — several names, a name
@@ -26,7 +27,7 @@ CREATE TABLE IF NOT EXISTS company_cleanup_proposal (
 CREATE INDEX IF NOT EXISTS company_cleanup_proposal_status ON company_cleanup_proposal(status, kind, proposal_id);
 `;
 
-export type ProposalKind = 'rename' | 'merge' | 'group';
+export type ProposalKind = 'rename' | 'merge' | 'group' | 'legal';
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'stale';
 
 export interface Proposal {
@@ -45,7 +46,16 @@ export const KNOWN_GROUPS: readonly {
   readonly key: string;
   readonly name: string;
   readonly divisions: readonly string[];
-}[] = [{ key: 'x5', name: 'X5', divisions: ['Пятерочка', 'Перекрёсток', 'Чижик'] }];
+  /** Directory keys of brands that live as separate companies; accepting links them under the group. */
+  readonly children: readonly string[];
+}[] = [
+  {
+    key: 'x5',
+    name: 'X5',
+    divisions: ['Пятерочка', 'Перекрёсток', 'Чижик'],
+    children: ['perekrestok', 'chizhik'],
+  },
+];
 
 export const BATCH_MAX = 100;
 const MERGE_SCAN = 500;
@@ -92,11 +102,31 @@ function nameOf(db: DatabaseSync, key: string): string | null {
   );
 }
 
+function parentOf(db: DatabaseSync, key: string): string | null {
+  if (!tableExists(db, 'company_parent')) return null;
+  return (
+    (
+      db.prepare('SELECT parent_key AS v FROM company_parent WHERE company_key = ?').get(key) as
+        { v: string } | undefined
+    )?.v ?? null
+  );
+}
+
+/** Separate companies of the group's brands that are not under it yet. */
+function unlinkedChildren(db: DatabaseSync, group: (typeof KNOWN_GROUPS)[number]): string[] {
+  return group.children.filter(
+    (child) => nameOf(db, child) !== null && parentOf(db, child) !== group.key,
+  );
+}
+
 function groupProposals(db: DatabaseSync, now: number): number {
   let added = 0;
   for (const group of KNOWN_GROUPS) {
     const current = nameOf(db, group.key);
-    if (current === null || current === group.name) continue;
+    if (current === null) continue;
+    const children = unlinkedChildren(db, group);
+    // Renamed already and nothing left to link: nothing to offer.
+    if (current === group.name && children.length === 0) continue;
     added += insert(
       db,
       {
@@ -104,7 +134,7 @@ function groupProposals(db: DatabaseSync, now: number): number {
         key: group.key,
         before: current,
         after: group.name,
-        detail: { divisions: group.divisions },
+        detail: { divisions: group.divisions, children },
       },
       now,
     );
@@ -165,9 +195,26 @@ export function refreshProposals(db: DatabaseSync, afterKey: string, now: number
   const page = scanNames(db, {
     afterKey,
     limit: 500,
-    kinds: ['slug_single', 'slug_conflict'],
+    kinds: ['slug_single', 'slug_conflict', 'slug_cased', 'held', 'short', 'collision', 'safe'],
   });
-  for (const item of page.items)
+  for (const item of page.items) {
+    if (item.kind === 'safe') {
+      // The safe fix is applied on its own; a name without its legal form is a separate, optional step.
+      const bare = withoutLegalSuffix(item.after);
+      if (bare)
+        added += insert(
+          db,
+          {
+            kind: 'legal',
+            key: item.companyKey,
+            before: item.before,
+            after: bare,
+            detail: { cleaned: item.after },
+          },
+          now,
+        );
+      continue;
+    }
     added += insert(
       db,
       {
@@ -175,10 +222,11 @@ export function refreshProposals(db: DatabaseSync, afterKey: string, now: number
         key: item.companyKey,
         before: item.before,
         after: item.after,
-        detail: { kind: item.kind, alternatives: item.alternatives },
+        detail: { kind: item.kind, alternatives: item.alternatives, note: item.note ?? null },
       },
       now,
     );
+  }
   return { added, nextKey: page.nextKey };
 }
 
@@ -237,7 +285,7 @@ export function listProposals(
         .get(...params) as { n: number }
     ).n,
   );
-  const counts: Record<ProposalKind, number> = { rename: 0, merge: 0, group: 0 };
+  const counts: Record<ProposalKind, number> = { rename: 0, merge: 0, group: 0, legal: 0 };
   for (const row of db
     .prepare(
       "SELECT kind, count(*) AS n FROM company_cleanup_proposal WHERE status = 'pending' GROUP BY kind",
@@ -259,9 +307,13 @@ function acceptOne(curation: CompanyCuration, db: DatabaseSync, p: Proposal, act
     return;
   }
   const current = nameOf(db, p.companyKey);
-  if (current === null || current !== p.before) throw new StaleProposal();
+  // A legal-form proposal outlives the safe fix of the same name.
+  const cleaned = typeof p.detail.cleaned === 'string' ? p.detail.cleaned : null;
+  const fresh =
+    current !== null && (current === p.before || (p.kind === 'legal' && current === cleaned));
+  if (!fresh) throw new StaleProposal();
   if (!p.after) throw new CurationError('bad_request', 'В предложении нет нового названия.');
-  if (p.kind === 'rename') {
+  if (p.kind === 'rename' || p.kind === 'legal') {
     curation.editFields(p.companyKey, { name: p.after }, actor);
     return;
   }
@@ -274,6 +326,13 @@ function acceptOne(curation: CompanyCuration, db: DatabaseSync, p: Proposal, act
     { name: p.after, labelOnly: true, divisions: [p.before ?? '', ...divisions].filter(Boolean) },
     actor,
   );
+  // Brands that exist as their own companies go under the group, one logged edit each.
+  const children = Array.isArray(p.detail.children)
+    ? (p.detail.children as unknown[]).filter((c): c is string => typeof c === 'string')
+    : [];
+  for (const child of children) {
+    if (nameOf(db, child) !== null) curation.editFields(child, { parentKey: p.companyKey }, actor);
+  }
 }
 
 class StaleProposal extends Error {}

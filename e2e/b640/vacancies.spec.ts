@@ -58,11 +58,22 @@ async function openCabinet(
   await expect(page.locator('[data-b640-node]').first()).toBeVisible({ timeout: 15_000 });
 }
 
-/** От 1280 px: «Все фильтры» открывает поповер, вкладка выбирает вид фильтра (макет v2, g14). */
+/** Раздел бокового листа фильтров (от 1280 px, g15) по началу заголовка: «Локации · 0», «Деньги». */
+function sheetSection(page: Page, name: string) {
+  return page.locator('.vt-sheet details.vt-sec', {
+    has: page.locator('summary', { hasText: new RegExp(`^${name}`) }),
+  });
+}
+
+/** «Все фильтры» открывает боковой лист; нужный раздел раскрывается. */
 async function openFilter(page: Page, name: string): Promise<void> {
-  const all = page.getByRole('button', { name: 'Все фильтры', exact: true });
-  if ((await all.getAttribute('aria-expanded')) !== 'true') await all.click();
-  await page.getByRole('tab', { name, exact: true }).click();
+  if (!(await page.locator('.vt-sheet').isVisible())) {
+    await page.getByRole('button', { name: 'Все фильтры', exact: true }).click();
+  }
+  const section = sheetSection(page, name);
+  if (!(await section.evaluate((node) => (node as HTMLDetailsElement).open))) {
+    await section.locator('summary').click();
+  }
 }
 
 function isMobile(project: string): boolean {
@@ -101,7 +112,7 @@ async function showHidden(page: Page, mobile: boolean): Promise<void> {
   await page.getByRole('button', { name: 'Показать скрытые' }).click();
   // На 390 лист фильтров закрывает кнопка «Показать N» в его шапке.
   if (mobile) await page.locator('.vt-sheet-go').click();
-  else await page.locator('.vt-pop-foot .btn.is-primary').click();
+  else await page.locator('.vt-sheet-show').click();
 }
 
 interface TriageBody {
@@ -235,11 +246,11 @@ test.describe('B654: раздел «Вакансии», подборка и со
     const before = Number(await count.innerText());
     await openFilter(page, 'Локации');
     await expect(page.getByRole('dialog', { name: /Фильтры/ })).toBeVisible();
-    await page.locator('.vt-pop .vt-opt input').first().check();
+    await sheetSection(page, 'Локации').locator('.vt-opt input').first().check();
     const after = Number(await count.innerText());
     expect(after).toBeLessThan(before);
-    await page.locator('.vt-pop-foot .btn.is-primary').click();
-    await expect(page.locator('.vt-pop')).toHaveCount(0);
+    await page.locator('.vt-sheet-show').click();
+    await expect(page.locator('.vt-sheet')).toHaveCount(0);
     await page.locator('.vt-chips').getByRole('button', { name: 'Сбросить всё' }).click();
     await expect(count).toHaveText(String(before));
   });
@@ -248,7 +259,7 @@ test.describe('B654: раздел «Вакансии», подборка и со
     test.skip(isMobile(testInfo.project.name), 'на 390 фильтры — нижний лист');
     await openCabinet(page, '/app/vacancies');
     await openFilter(page, 'Дата');
-    const counts = page.locator('.vt-pop .vt-opt .vt-opt-n');
+    const counts = sheetSection(page, 'Дата').locator('.vt-opt .vt-opt-n');
     // Числа появляются, когда подборка дочитана, — у всех периодов сразу и больше не меняются.
     await expect(counts).toHaveCount(4);
     const numbers = (await counts.allInnerTexts()).map((text) => Number.parseInt(text, 10));
@@ -256,11 +267,12 @@ test.describe('B654: раздел «Вакансии», подборка и со
     expect(index).toBeGreaterThanOrEqual(0);
     const expected = numbers[index]!;
     await page
-      .locator('.vt-pop .vt-opt')
+      .locator('.vt-sheet details.vt-sec', { has: page.locator('summary', { hasText: /^Дата/ }) })
+      .locator('.vt-opt')
       .nth(index + 1)
       .getByRole('radio')
       .check();
-    const show = page.locator('.vt-pop-foot .btn.is-primary');
+    const show = page.locator('.vt-sheet-show');
     await expect(show).toHaveText(new RegExp(`^Показать ${expected} `));
     await show.click();
     await expect(page.locator('.vl-count .num')).toHaveText(String(expected));
@@ -365,7 +377,9 @@ test.describe('B654: раздел «Вакансии», подборка и со
     await expect.poll(() => asked).toContain('Руководитель продукта');
     await openFilter(page, 'Роли');
     await expect(
-      page.locator('.vt-pop .vt-opt', { hasText: 'Руководитель продукта' }).getByRole('checkbox'),
+      sheetSection(page, 'Роли')
+        .locator('.vt-opt', { hasText: 'Руководитель продукта' })
+        .getByRole('checkbox'),
     ).toBeChecked();
   });
 
@@ -391,10 +405,10 @@ test.describe('B654: раздел «Вакансии», подборка и со
     await openCabinet(page, '/app/vacancies');
     await openFilter(page, 'Роли');
     await expect(
-      page.locator('.vt-pop .vt-opt', { hasText: 'Руководитель продукта' }),
+      sheetSection(page, 'Роли').locator('.vt-opt', { hasText: 'Руководитель продукта' }),
     ).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('.vt-pop')).toHaveCount(0);
+    await expect(page.locator('.vt-sheet')).toHaveCount(0);
   });
 
   test('390: лист фильтров — диалог, Esc закрывает', async ({ page }, testInfo) => {
@@ -435,10 +449,10 @@ test.describe('B654: раздел «Вакансии», подборка и со
     await openCabinet(page, '/app/vacancies');
     await openFilter(page, 'Дата');
     await page.getByRole('radio', { name: /^сегодня/ }).check();
-    await page.locator('.vt-pop-foot .btn.is-primary').click();
+    await page.locator('.vt-sheet-show').click();
     await openFilter(page, 'Деньги');
     await page.getByLabel('Зарплата от', { exact: true }).fill('9000');
-    await page.locator('.vt-pop-foot .btn.is-primary').click();
+    await page.locator('.vt-sheet-show').click();
     const empty = page.locator('.vl-empty');
     await expect(empty).toBeVisible();
     await expect(page.locator('#list-title')).toContainText('0 вакансий');
@@ -474,7 +488,7 @@ test.describe('B654: раздел «Вакансии», подборка и со
     const edge = await right();
     await openFilter(page, 'Формат');
     await page.getByRole('checkbox', { name: /^гибрид/i }).check();
-    await page.locator('.vt-pop-foot .btn.is-primary').click();
+    await page.locator('.vt-sheet-show').click();
     // Гибридная каждая вторая: в первой порции их 10, список дочитывает до 20.
     await expect(page.locator(ROWS)).toHaveCount(20);
     await expect(page.locator('.vl-count')).toHaveCount(0);
