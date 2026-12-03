@@ -44,6 +44,59 @@
     font-size: var(--career-text-sm);
     font-weight: 600;
   }
+  /* g15: от 1280 px лист фильтров встаёт справа карточкой; ниже и на 390 действуют базовые стили. */
+  .b640 .vt-sheet-show {
+    display: none;
+  }
+  @media (min-width: 1280px) {
+    .b640 .backdrop.vt-sheet-back {
+      display: block;
+    }
+    .b640 .vt-sheet {
+      position: fixed;
+      inset-block: var(--career-space-3);
+      inset-inline: auto var(--career-space-3);
+      inline-size: 34rem;
+      max-inline-size: calc(100vw - var(--career-space-6));
+      max-block-size: none;
+      z-index: 15;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      background: var(--career-surface);
+      border: var(--career-border-width) solid var(--career-line-strong);
+      border-radius: var(--career-radius-lg);
+      box-shadow: var(--career-shadow-pop);
+      overflow: hidden;
+    }
+    .b640 .vt-sheet .grab,
+    .b640 .vt-sheet .vt-sheet-go {
+      display: none;
+    }
+    .b640 .vt-sheet-head {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--career-space-12);
+      padding-inline: var(--career-space-6) var(--career-space-3);
+    }
+    .b640 .vt-sheet-head h2 {
+      margin-inline-end: auto;
+      font-size: var(--career-text-lg, 1.25rem);
+    }
+    .b640 .vt-sheet-body {
+      overflow-y: auto;
+      padding-inline: var(--career-space-6);
+    }
+    .b640 .vt-sheet-foot {
+      display: grid;
+      gap: var(--career-space-2);
+      padding: var(--career-space-4) var(--career-space-6);
+    }
+    .b640 .vt-sheet-show {
+      display: inline-flex;
+      justify-content: center;
+      min-block-size: var(--career-target-min);
+    }
+  }
   /* v2 (g14, 1440): «Совпадение» 116 px, «Дата» 64 px, подписи ячеек 14 px. Узкую область
      (панель консультанта) не трогаем: там действуют правила выше. */
   @media (min-width: 768px) {
