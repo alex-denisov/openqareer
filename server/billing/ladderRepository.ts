@@ -190,20 +190,30 @@ export class LadderRepository {
     );
   }
 
-  /** Возврат единицы, если расчёт не удалось поставить в очередь. */
-  releaseFitCalculation(candidateId: string, pairKey: string, now: string): void {
+  /** Возврат единицы, если расчёт не удалось поставить в очередь; `false` — не вернулась (запись в журнал). */
+  releaseFitCalculation(candidateId: string, pairKey: string, now: string): boolean {
     const account = this.accountOf(candidateId, now);
-    releaseLadderUnit(this.database, candidateId, 'fit_calculation', pairKey, account.period);
+    const released = releaseLadderUnit(
+      this.database,
+      candidateId,
+      'fit_calculation',
+      pairKey,
+      account.period,
+    );
+    if (!released) this.recordGuard(candidateId, 'release_failed', now);
+    return released;
   }
 
-  releaseManualFit(candidateId: string, vacancyId: string, now: string): void {
-    releaseLadderUnit(
+  releaseManualFit(candidateId: string, unitKey: string, now: string): boolean {
+    const released = releaseLadderUnit(
       this.database,
       candidateId,
       'manual_fit',
-      vacancyId,
+      unitKey,
       calendarMonthPeriod(now),
     );
+    if (!released) this.recordGuard(candidateId, 'release_failed', now);
+    return released;
   }
 
   /** Сколько ролей подбора действует на тарифе; `null` — все. */

@@ -670,17 +670,24 @@ export async function requestFitForVacancyIds(
       // 01.11: `refreshing` shows the old version's percent; the sweep queues the current one too.
       const state = runtime.view(input).state;
       if (!['not_requested', 'failed', 'refreshing'].includes(state)) return;
+      // Лестница 03.12: сначала допуск (Free его не проходит), потом слот очереди; отказ слота возвращает талон.
+      const ticket = admitBackgroundFit(
+        deps,
+        candidateId,
+        input,
+        state === 'refreshing' && (runtime.hasPreviousVersionResult?.(input) ?? false) ? 'system' : 'charge',
+      );
+      if (!ticket) return;
       // Only the background precompute passes a slot: a counted row keeps its old percent past the day's ceiling.
       // 04.11: a row with its job held spent a slot on every sweep and queued nothing.
       if (
         state === 'refreshing' &&
         refreshSlot &&
         (runtime.fitJobHoldsKey(input) || !refreshSlot())
-      )
+      ) {
+        ticket.release();
         return;
-      // Лестница 03.12: квота списывается после проверок очереди и возвращается, если постановка не удалась.
-      const ticket = admitBackgroundFit(deps, candidateId, input, state === 'refreshing' && (runtime.hasPreviousVersionResult?.(input) ?? false) ? 'system' : 'charge');
-      if (!ticket) return;
+      }
       enqueueTicketed(ticket, () =>
         runtime.enqueue(input, {
           ...(backgroundRank === undefined ? {} : { backgroundRank: backgroundRank + index }),

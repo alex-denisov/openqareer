@@ -568,13 +568,49 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
       resumeText: '', resumeSource: 'text', targetDirection: 'Product manager', regions: ['ru'],
       currentSituation: '', constraints: '', urgency: 'active',
       campaign: {
-        roles: Array.from({ length: 10 }, (_, index) => `Product role ${index}`),
+        roles: [
+          'Product manager', 'Head of Product', 'Chief of staff', 'Delivery manager', 'Program director',
+          'VP Product', 'Technical director', 'Operations director', 'Strategy lead', 'Growth lead',
+        ],
         regions: ['ru'], revision: 1, updatedAt: new Date().toISOString(),
       },
     };
     const response = await app.inject({ method: 'PUT', url: '/api/v1/candidate/workspace', headers, payload: { workspace } });
     expect(response.statusCode).toBe(402);
     expect(response.json().error.code).toBe('role_limit');
+  });
+
+  it('роли «Карьеры» (careerRoles) выбором не считаются: первое сохранение не смена, вторая смена проходит', async () => {
+    const { app, headers, candidates, databasePath } = await createQuotaApp();
+    seedCampaign(candidates, databasePath, [], 5);
+    expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare('SELECT COUNT(*) AS n FROM candidate_role_changes').get()).toEqual({ n: 0 });
+    });
+    expect((await saveCampaign(app, headers, ['Delivery manager'])).statusCode).toBe(200);
+    const third = await saveCampaign(app, headers, ['Chief of staff']);
+    expect(third.statusCode).toBe(409);
+  });
+
+  it('«Добавить роль» на «Карьере» при careerRoles и нуле явных ролей — 200, вторая роль у Free — 402', async () => {
+    const { app, headers, candidates, databasePath } = await createQuotaApp();
+    seedCampaign(candidates, databasePath, [], 5);
+    const add = (title: string) =>
+      app.inject({ method: 'POST', url: '/api/v1/candidate/career-roles', headers, payload: { action: 'add', title } });
+    expect((await add('Product manager')).statusCode).toBe(200);
+    expect((await add('Chief of staff')).statusCode).toBe(402);
+  });
+
+  it('Free с двумя явными и пятью careerRoles: тот же набор проходит, расширение сверх лимита — 402; регистр роли не меняет набор', async () => {
+    const { app, headers, candidates, databasePath } = await createQuotaApp();
+    seedCampaign(candidates, databasePath, ['Product manager', 'Head of Product'], 5);
+    expect((await saveCampaign(app, headers, ['Product manager', 'Head of Product'])).statusCode).toBe(200);
+    expect((await saveCampaign(app, headers, ['product MANAGER', 'head of product'])).statusCode).toBe(200);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare('SELECT COUNT(*) AS n FROM candidate_role_changes').get()).toEqual({ n: 0 });
+    });
+    const wider = await saveCampaign(app, headers, ['Product manager', 'Head of Product', 'Chief of staff']);
+    expect(wider.statusCode).toBe(402);
   });
 
   it('занятая база при записи смены роли: 503, кампания не меняется, блокировка Free не обходится', async () => {
@@ -652,6 +688,29 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     });
   });
 });
+
+/** Кампания с явными ролями и ролями «Карьеры», которые система пишет сама при чтении вакансий. */
+function seedCampaign(
+  candidates: SqliteCandidateStore,
+  databasePath: string,
+  explicit: string[],
+  careerRoleCount: number,
+) {
+  const candidateId = withDatabase(
+    databasePath,
+    (database) => (database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string }).candidate_id,
+  );
+  candidates.saveCandidateWorkspace(candidateId, {
+    resumeText: '', resumeSource: 'text', targetDirection: 'Product manager', regions: ['ru'],
+    currentSituation: '', constraints: '', urgency: 'active',
+    campaign: {
+      roles: explicit, regions: ['ru'], revision: 1, updatedAt: new Date().toISOString(),
+      careerRoles: Array.from({ length: careerRoleCount }, (_, index) => ({
+        id: `role-career-${index}`, title: `Career role ${index}`,
+      })),
+    },
+  } as never);
+}
 
 function seedWorkspace(candidates: SqliteCandidateStore, databasePath: string) {
   const candidateId = withDatabase(

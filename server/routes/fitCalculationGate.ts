@@ -46,16 +46,20 @@ export function admitFitCalculation(
   candidateId: string,
   input: PairInput,
   state: string,
+  /** Пересчёт по смене версии алгоритма (тот же профиль): попытку и квоту не тратит. */
+  versionBump = false,
 ): { readonly refusal: FitRefusal | null; readonly ticket: FitTicket } {
   const ladder = ladderOf(deps);
-  if (!ladder || !NEEDS_CALCULATION.has(state)) return { refusal: null, ticket: NO_TICKET };
+  if (!ladder || !NEEDS_CALCULATION.has(state) || (versionBump && state === 'refreshing')) {
+    return { refusal: null, ticket: NO_TICKET };
+  }
   const now = new Date().toISOString();
   const account = ladder.account(candidateId, now);
-  const manual = ladder.consumeManualFit(candidateId, input.vacancyId, now, account);
+  const manual = ladder.consumeManualFit(candidateId, fitPairKey(input), now, account);
   if (manual.kind === 'busy') return { refusal: BUSY, ticket: NO_TICKET };
   if (manual.kind === 'exhausted') return { refusal: manualLimit(manual), ticket: NO_TICKET };
   const releaseManual = () => {
-    if (manual.charged) ladder.releaseManualFit(candidateId, input.vacancyId, now);
+    if (manual.charged) ladder.releaseManualFit(candidateId, fitPairKey(input), now);
   };
   const paid = ladder.consumeFitCalculation(candidateId, fitPairKey(input), now, account);
   if (paid.kind === 'allowed') {

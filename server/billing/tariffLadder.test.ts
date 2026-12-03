@@ -169,6 +169,8 @@ describe('пакетное списание, возврат и защита', ()
       kind: 'busy',
     });
     expect(consumeLadderUnits(second, 'c1', 'manual_fit', ['v1'], 20, PERIOD, NOW).busy).toBe(true);
+    expect(releaseLadderUnit(second, 'c1', 'manual_fit', 'v1', PERIOD)).toBe(false);
+    expect(recordRoleChange(second, 'c1', NOW)).toBe(false);
     first.exec('ROLLBACK');
     first.close();
     second.close();

@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { RoleSelectionRefusal } from '../billing/ladderRepository';
-import { readCampaign } from './campaignContext';
+import { careerRoleId } from '../../shared/roleProposals';
+import { rejectedCareerRoleIds } from './campaignContext';
 import type { RouteDeps } from './deps';
 import { sendError } from './helpers';
 
@@ -18,17 +19,21 @@ export function checkCampaignRoles(
 ): CampaignRoleGuard {
   const billing = deps.config.billingEnforcement === true ? deps.billingRepository : undefined;
   if (!billing) return { refused: false, changed: false };
-  // Сравнение идёт с сохранённым ЯВНЫМ набором: запасные роли (автоподбор, цель резюме, гипотезы)
-  // выбором кандидата не являются, иначе первое явное сохранение считалось бы сменой.
-  const resolved = readCampaign(deps.candidateStore, candidateId, undefined, { noRoleLimit: true });
-  const current = resolved.roles.origin === 'explicit' ? resolved.roles.value : [];
+  // Выбор кандидата — только явно сохранённые роли без снятых на «Карьере». `careerRoles` система пишет
+  // сама при каждом чтении вакансий, запасные роли (автоподбор, цель резюме) тоже выбором не являются.
+  const rejected = rejectedCareerRoleIds(deps.candidateStore, candidateId);
+  const saved = deps.candidateStore.getCandidateWorkspace(candidateId)?.campaign?.roles ?? [];
+  const current = saved.filter((role) => !rejected.has(careerRoleId(role)));
   const next = typeof nextOf === 'function' ? nextOf(current) : nextOf;
-  const refusal = billing.ladder.checkRoleSelection(candidateId, current, next, now);
+  // Сравнение по нормализованному ключу роли: регистр и пробелы выбором не меняются.
+  const currentIds = [...new Set(current.map(careerRoleId))];
+  const nextIds = [...new Set(next.map(careerRoleId))];
+  const refusal = billing.ladder.checkRoleSelection(candidateId, currentIds, nextIds, now);
   if (refusal) return { refused: true, refusal };
   // Первый выбор из пустого набора сменой не считается: счётчик месяца не трогаем.
   const changed =
-    current.length > 0 &&
-    (current.length !== next.length || next.some((role) => !current.includes(role)));
+    currentIds.length > 0 &&
+    (currentIds.length !== nextIds.length || nextIds.some((id) => !currentIds.includes(id)));
   return { refused: false, changed };
 }
 
