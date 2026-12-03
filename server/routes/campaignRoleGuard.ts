@@ -32,10 +32,20 @@ export function checkCampaignRoles(
   return { refused: false, changed };
 }
 
-/** Смена роли не записалась (база занята): кампания уже сохранена, ответ не ломаем, но пишем в журнал. */
-export function warnIfRoleChangeLost(request: FastifyRequest, recorded: boolean | undefined): void {
-  if (recorded === false)
-    request.log.warn({ guard: 'role_change_not_recorded' }, 'role-change-lost');
+/** Записывает смену роли; `false` — база занята и смена не записана (кампанию тогда не меняем). */
+export function recordRoleChange(deps: RouteDeps, candidateId: string, now: string): boolean {
+  return deps.billingRepository?.ladder.noteRoleChange(candidateId, now) ?? true;
+}
+
+export function sendRoleChangeBusy(reply: FastifyReply, request: FastifyRequest) {
+  return sendError(
+    reply,
+    request,
+    503,
+    'role_change_busy',
+    'Сейчас не получилось сохранить выбор. Попробуйте ещё раз через минуту.',
+    true,
+  );
 }
 
 export function sendCampaignRoleRefusal(

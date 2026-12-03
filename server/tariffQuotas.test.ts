@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from './app';
 import type { ServerConfig } from './config';
 import { AuthService } from './auth/authService';
@@ -12,6 +12,7 @@ import type { CoachProvider } from './providers/coachProvider';
 import type { CoverLetterWriter } from './providers/coverLetterWriter';
 import { successProvider } from './appTestHarness';
 import { SqliteBillingRepository } from './billing/sqliteBillingRepository';
+import { LadderRepository } from './billing/ladderRepository';
 import { calendarMonthPeriod, upgradePlanFor } from './billing/tariffQuotas';
 
 const resources: Array<{ close: () => Promise<void> }> = [];
@@ -466,6 +467,20 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     const response = await app.inject({ method: 'PUT', url: '/api/v1/candidate/workspace', headers, payload: { workspace } });
     expect(response.statusCode).toBe(402);
     expect(response.json().error.code).toBe('role_limit');
+  });
+
+  it('занятая база при записи смены роли: 503, кампания не меняется, блокировка Free не обходится', async () => {
+    const { app, headers, candidates, databasePath } = await createQuotaApp();
+    seedWorkspace(candidates, databasePath);
+    expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
+    const spy = vi.spyOn(LadderRepository.prototype, 'noteRoleChange').mockReturnValueOnce(false);
+    const busy = await saveCampaign(app, headers, ['Chief of staff']);
+    expect(busy.statusCode).toBe(503);
+    expect(busy.json().error).toMatchObject({ code: 'role_change_busy', retryable: true });
+    spy.mockRestore();
+    const read = await app.inject({ method: 'GET', url: '/api/v1/candidate/campaign', headers });
+    expect(read.json().data.roles.value).toEqual(['Product manager']);
+    expect((await saveCampaign(app, headers, ['Chief of staff'])).statusCode).toBe(200);
   });
 
   it('запасные роли (автоподбор) выбором не считаются: первое явное сохранение не смена, вторая смена проходит', async () => {
