@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../kit';
+import { vacanciesWord } from '../format';
 import { useScreenActive } from '../../kit/screenActive';
 import { useModalFocus } from '../../kit/useModalFocus';
 import { FilterPane, type PaneProps } from './FilterPanes';
@@ -18,7 +19,15 @@ export interface FilterSheetProps extends PaneProps, HiddenChipProps {
   readonly onReset: () => void;
 }
 
-function Section({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+function Section({
+  title,
+  open,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
   return (
     <details className="vt-sec" open={open}>
       <summary>
@@ -37,10 +46,19 @@ function SortPane({ sort, onSort }: Pick<FilterSheetProps, 'sort' | 'onSort'>) {
       {SORT_COLUMNS.map((column) => (
         <li key={column.key}>
           <label className="vt-opt">
-            <input type="radio" name={name} checked={sort.key === column.key} onChange={() => onSort(column.key)} />
+            <input
+              type="radio"
+              name={name}
+              checked={sort.key === column.key}
+              onChange={() => onSort(column.key)}
+            />
             <span className="vt-opt-t">
               {column.label}
-              {sort.key === column.key ? (sort.dir === 'desc' ? ' · по убыванию' : ' · по возрастанию') : ''}
+              {sort.key === column.key
+                ? sort.dir === 'desc'
+                  ? ' · по убыванию'
+                  : ' · по возрастанию'
+                : ''}
             </span>
           </label>
         </li>
@@ -83,6 +101,43 @@ function SheetBody(props: FilterSheetProps) {
   );
 }
 
+function SheetFoot(props: FilterSheetProps) {
+  return (
+    <div className="vt-sheet-foot">
+      <button className="btn is-primary vt-sheet-show" type="button" onClick={props.onClose}>
+        {props.shown === null
+          ? 'Показать'
+          : `Показать ${props.shown} ${vacanciesWord(props.shown)}`}
+      </button>
+      <button className="btn is-quiet" type="button" onClick={props.onReset}>
+        Сбросить всё
+      </button>
+    </div>
+  );
+}
+
+function SheetHead({
+  titleId,
+  shown,
+  onClose,
+}: {
+  titleId: string;
+  shown: number | null;
+  onClose: () => void;
+}) {
+  return (
+    <div className="vt-sheet-head">
+      <h2 id={titleId}>Фильтры</h2>
+      <button className="btn is-primary vt-sheet-go" type="button" onClick={onClose}>
+        {shown === null ? 'Показать' : `Показать ${shown}`}
+      </button>
+      <button className="icon-btn" type="button" aria-label="Закрыть фильтры" onClick={onClose}>
+        <Icon name="close" />
+      </button>
+    </div>
+  );
+}
+
 /** Нижний лист фильтров на 390: модальный, фокус внутри, Esc закрывает. */
 export function FilterSheet(props: FilterSheetProps) {
   const { open, onClose } = props;
@@ -108,24 +163,25 @@ export function FilterSheet(props: FilterSheetProps) {
       {shown
         ? createPortal(
             <>
-              <div ref={back} className="backdrop only-mob" aria-hidden="true" onClick={onClose} />
-              <div ref={dialog} className="vt-sheet" id="vt-sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+              <div
+                ref={back}
+                className="backdrop only-mob vt-sheet-back"
+                aria-hidden="true"
+                onClick={onClose}
+              />
+              <div
+                ref={dialog}
+                className="vt-sheet"
+                id="vt-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                tabIndex={-1}
+              >
                 <span className="grab" aria-hidden="true" />
-                <div className="vt-sheet-head">
-                  <h2 id={titleId}>Фильтры</h2>
-                  <button className="btn is-primary vt-sheet-go" type="button" onClick={onClose}>
-                    {props.shown === null ? 'Показать' : `Показать ${props.shown}`}
-                  </button>
-                  <button className="icon-btn" type="button" aria-label="Закрыть фильтры" onClick={onClose}>
-                    <Icon name="close" />
-                  </button>
-                </div>
+                <SheetHead titleId={titleId} shown={props.shown} onClose={onClose} />
                 <SheetBody {...props} />
-                <div className="vt-sheet-foot">
-                  <button className="btn is-quiet" type="button" onClick={props.onReset}>
-                    Сбросить всё
-                  </button>
-                </div>
+                <SheetFoot {...props} />
               </div>
             </>,
             host,

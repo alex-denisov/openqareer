@@ -63,11 +63,17 @@ test.describe('published legal pack', () => {
     await page.locator('#signup-password').fill('candidate-password-2026');
     await page.getByRole('button', { name: 'Создать аккаунт' }).click();
 
-    await expect(page.locator('#signup-legal-error')).toContainText(
-      'Примите пользовательское соглашение',
+    await expect(page.locator('#signup-consent')).not.toBeChecked();
+    await expect(page.locator('#signup-legal')).not.toBeChecked();
+    await expect(page.locator('#signup-consent-error')).toContainText(
+      'Без согласия на обработку персональных данных',
     );
-    for (const doc of DOCS) {
-      await expect(page.locator(`.auth-legal-consent a[href="/legal/${doc.slug}"]`)).toHaveCount(1);
+    await page.locator('#signup-consent').check();
+    await page.getByRole('button', { name: 'Создать аккаунт' }).click();
+    await expect(page.locator('#signup-legal-error')).toContainText('Без принятия оферты');
+    await expect(page.locator('input[type="checkbox"]')).toHaveCount(2);
+    for (const slug of ['terms', 'privacy', 'consent']) {
+      await expect(page.locator(`.auth-legal-consent a[href="/legal/${slug}"]`)).toHaveCount(1);
     }
   });
 });

@@ -20,7 +20,7 @@ export const RESPONSES_ROWS: readonly NodeRow[] = [
     '/app/responses/funnel',
     'Отклики',
     'object',
-    { tabs: 'responses', crumb: 'Воронка' },
+    { tabs: 'responses', crumb: 'Воронка', tabOf: 'o01' },
   ],
   [
     'o07',
@@ -30,7 +30,7 @@ export const RESPONSES_ROWS: readonly NodeRow[] = [
     '/app/responses/review',
     'Разбор откликов',
     'focus',
-    { tabs: 'responses', crumb: 'Разбор отказов' },
+    { tabs: 'responses', crumb: 'Разбор отказов', tabOf: 'o01' },
   ],
   [
     'o01c',
@@ -60,7 +60,7 @@ export const RESPONSES_ROWS: readonly NodeRow[] = [
     '/app/responses/offers',
     'Офферы',
     'focus',
-    { parent: 'o01' },
+    { parent: 'o01', tabs: 'responses' },
   ],
   [
     'o06a',
@@ -80,7 +80,7 @@ export const RESPONSES_ROWS: readonly NodeRow[] = [
     '/app/responses/:responseId/interview',
     'Интервью',
     'object',
-    { parent: 'o01c', crumb: 'Подготовка к интервью' },
+    { parent: 'o01c', crumb: 'Подготовка к интервью', tabs: 'responses' },
   ],
   [
     'i02',
@@ -139,11 +139,8 @@ export const RESPONSES_TABS: B640TabSet = {
   label: 'Разделы откликов',
   tabs: [
     { label: 'Отклики', code: 'o01' },
-    { label: 'Воронка', code: 'o01e' },
-    { label: 'Разбор отказов', code: 'o07' },
-    { label: 'Хочу в компанию', code: 'o08' },
     // «next» — ближайшее интервью: раздел сам находит отклик.
-    { label: 'Подготовка', code: 'i01', params: { responseId: 'next' } },
+    { label: 'Интервью', code: 'i01', params: { responseId: 'next' } },
     { label: 'Офферы', code: 'o06' },
   ],
 };

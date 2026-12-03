@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { AdminCoverageView, type CoverageListState, type CoverageTotalsState } from './AdminCoverageView';
+import {
+  AdminCoverageView,
+  type CoverageListState,
+  type CoverageTotalsState,
+} from './AdminCoverageView';
 import type { CoverageCompany, CoverageTotals } from './coverageApi';
 
 const NOW = Date.UTC(2026, 10, 12, 11, 10);
@@ -23,9 +27,21 @@ const MTS: CoverageCompany = {
   class: 'site',
   vacancies: 3_789,
   placements: [
-    { type: 'employer_site', id: 'site:src-company-site-mts', health: 'healthy', lastCheckedAt: NOW - 3 * 3_600_000, domain: 'mts.ru' },
+    {
+      type: 'employer_site',
+      id: 'site:src-company-site-mts',
+      health: 'healthy',
+      lastCheckedAt: NOW - 3 * 3_600_000,
+      domain: 'mts.ru',
+    },
     { type: 'ats', id: 'ats:greenhouse:mts', health: 'degraded', lastCheckedAt: NOW - 5 * 60_000 },
-    { type: 'employer_site', id: 'site:job.mts.ru', health: null, lastCheckedAt: null, domain: 'mts.ru' },
+    {
+      type: 'employer_site',
+      id: 'site:job.mts.ru',
+      health: null,
+      lastCheckedAt: null,
+      domain: 'mts.ru',
+    },
   ],
 };
 
@@ -83,21 +99,62 @@ describe('AdminCoverageView', () => {
   });
 
   it('marks the selected class in both the table and the chips', () => {
-    const html = render(ready, list({ filter: 'ats', items: [] , nextCursor: null }));
+    const html = render(ready, list({ filter: 'ats', items: [], nextCursor: null }));
     expect(html).toMatch(/class="admin-coverage-class is-selected" aria-pressed="true"/);
     expect(html).toMatch(/aria-pressed="true"[^>]*>.*ATS<\/button>/);
   });
 
   it('loading: skeleton and disabled refresh', () => {
-    const html = render({ status: 'loading' }, list({ items: [], status: 'loading', nextCursor: null }));
+    const html = render(
+      { status: 'loading' },
+      list({ items: [], status: 'loading', nextCursor: null }),
+    );
     expect(html).toContain('aria-busy="true"');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*Обновить/);
   });
 
   it('error: totals failed, offers retry', () => {
-    const html = render({ status: 'error', message: 'x' }, list({ items: [], status: 'error', nextCursor: null }));
+    const html = render(
+      { status: 'error', message: 'x' },
+      list({ items: [], status: 'error', nextCursor: null }),
+    );
     expect(html).toContain('Не удалось получить итоги покрытия');
     expect(html).toContain('Повторить');
+  });
+
+  it.each<[string, CoverageTotalsState]>([
+    ['loading', { status: 'loading' }],
+    ['error', { status: 'error', message: 'x' }],
+  ])('B817: the company block stays visible while the totals are %s', (_name, totals) => {
+    const html = renderToStaticMarkup(
+      <AdminCoverageView
+        totals={totals}
+        list={list()}
+        now={NOW}
+        onRefresh={vi.fn()}
+        onFilter={vi.fn()}
+        onMore={vi.fn()}
+        onRetryList={vi.fn()}
+        companies={<p>БЛОК-КОМПАНИИ</p>}
+      />,
+    );
+    expect(html).toContain('БЛОК-КОМПАНИИ');
+  });
+
+  it('B817: no company block without access', () => {
+    const html = renderToStaticMarkup(
+      <AdminCoverageView
+        totals={{ status: 'forbidden' }}
+        list={list()}
+        now={NOW}
+        onRefresh={vi.fn()}
+        onFilter={vi.fn()}
+        onMore={vi.fn()}
+        onRetryList={vi.fn()}
+        companies={<p>БЛОК-КОМПАНИИ</p>}
+      />,
+    );
+    expect(html).not.toContain('БЛОК-КОМПАНИИ');
   });
 
   it('partial: list failed, rows that came stay', () => {
@@ -120,7 +177,10 @@ describe('AdminCoverageView', () => {
   });
 
   it('stale totals carry a warning', () => {
-    const html = render({ status: 'ready', totals: { ...TOTALS, computedAt: NOW - 26 * 60_000 } }, list());
+    const html = render(
+      { status: 'ready', totals: { ...TOTALS, computedAt: NOW - 26 * 60_000 } },
+      list(),
+    );
     expect(html).toContain('is-stale');
     expect(html).toContain('Обновлено 26 мин назад');
   });
