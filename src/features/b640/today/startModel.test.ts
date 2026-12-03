@@ -3,9 +3,10 @@ import { START_GOALS, START_GOAL_SHORT, startFlowAtEntry } from './startModel';
 
 describe('startFlowAtEntry', () => {
   it('показывает экран, пока статус не выбран и экран не пропущен', () => {
-    expect(startFlowAtEntry(false, false)).toBe(true);
-    expect(startFlowAtEntry(true, false)).toBe(false);
-    expect(startFlowAtEntry(false, true)).toBe(false);
+    expect(startFlowAtEntry(false, false, true)).toBe(true);
+    expect(startFlowAtEntry(true, false, true)).toBe(false);
+    expect(startFlowAtEntry(false, true, true)).toBe(false);
+    expect(startFlowAtEntry(false, false, false)).toBe(false);
   });
 
   it('у каждой цели есть короткая подпись и разные статусы', () => {

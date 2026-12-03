@@ -42,6 +42,11 @@ export function rememberStartSkipped(): void {
  * Первый день: статус поиска ещё не выбирали и стартовый экран не пропускали.
  * Выбор статуса сам по себе экран не закрывает: за целью идёт шаг «Ваш опыт».
  */
-export function startFlowAtEntry(chosen: boolean, skipped: boolean): boolean {
-  return !chosen && !skipped;
+export function startFlowAtEntry(chosen: boolean, skipped: boolean, wide: boolean): boolean {
+  return wide && !chosen && !skipped;
+}
+
+/** Стартовый экран нарисован только от 768 px; телефон (390) остаётся за B821. */
+export function isWideViewport(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches;
 }
