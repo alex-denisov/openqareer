@@ -161,7 +161,7 @@ test.describe('B661: «Аккаунт» нового кабинета, част�
     const phone = (page.viewportSize()?.width ?? 0) < 768;
     const back = page.locator(phone ? '.topbar .mob-back' : '.crumbs .crumb-back');
     await expect(back).toHaveAccessibleName('Назад: Сегодня');
-    await expect(page.locator('.topbar h1')).toHaveCSS('font-size', phone ? '17px' : '20px');
+    await expect(page.locator('.topbar h1')).toHaveCSS('font-size', phone ? '16px' : '20px');
     const links = screen.locator('.set-list a.set-t.set-a');
     await expect(links).toHaveText([
       'Вход и безопасность',

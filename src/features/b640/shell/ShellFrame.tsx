@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   B640_HOME_PATH,
   B640_KIT_PATH,
@@ -19,7 +19,7 @@ import { keepKeyOf, navOfTrail, type Journey } from './journey';
 import { KeptScreen } from './KeptScreen';
 import { NO_KEPT, nextKept } from './keptModel';
 import { Link } from './Link';
-import { backLabel } from './navigation';
+import { backLabel, TAB_ROOT_CODES } from './navigation';
 import { ShellPanels } from './panels';
 import { Rail } from './Rail';
 import { ResumeImportBanner } from './ResumeImportBanner';
@@ -83,7 +83,38 @@ function mobileBackOf(match: B640Match, trail: readonly Crumb[]) {
   return previous?.path ? { path: previous.path, label: backLabel(previous.label) } : null;
 }
 
-function initialOf(name: string): string {
+/** Куда ведёт «Назад» на переходе без своего родителя (Карьера, Дневник, Аккаунт, Тарифы). */
+const HOME_BACK = { path: B640_HOME_PATH, label: 'Назад к «Сегодня»' } as const;
+
+type TopbarMode = 'large' | 'bare' | 'back';
+
+function modeOf(code: string | undefined, hasBack: boolean): TopbarMode {
+  if (hasBack || !code || !TAB_ROOT_CODES.has(code)) return 'back';
+  return code === 's03' ? 'large' : 'bare';
+}
+
+/** «Назад» и вид заголовка шапки 390 для экрана. */
+function mobileBarOf(match: B640Match | null, trail: readonly Crumb[]) {
+  const own = match ? mobileBackOf(match, trail) : null;
+  const mode = modeOf(match?.node.code, own !== null);
+  const back = own ?? (mode === 'back' && match ? HOME_BACK : null);
+  return { back, mode };
+}
+
+/** Экран прокручен: на 390 шапка получает подложку и заголовок. */
+function useScrolled(): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  return scrolled;
+}
+
+function initialOf(session: { displayName?: string | null; username: string }): string {
+  const name = session.displayName ?? session.username;
   return name.trim().charAt(0).toUpperCase() || 'А';
 }
 
@@ -136,6 +167,20 @@ function KeptLists() {
   });
 }
 
+function hintOf(code: string | undefined) {
+  const section = hintSectionOf(code);
+  return section ? <SectionHint section={section} /> : null;
+}
+
+/** Большой заголовок «Сегодня» на 390: визуальная копия заголовка шапки. */
+function LargeTitle({ text }: { readonly text: string }) {
+  return (
+    <p className="m-large" aria-hidden="true">
+      {text}
+    </p>
+  );
+}
+
 /** Оболочка вокруг экрана: рейл, верхняя полоса, путь, вкладки, нижняя навигация. */
 export function ShellFrame() {
   const { match, path, session, chrome, setCtxSlot, panel, journey } = useShell();
@@ -144,15 +189,20 @@ export function ShellFrame() {
   const node = match?.node ?? null;
   const trail = match ? trailOf(match, chrome.crumb, journey) : [];
   const tabs = match ? tabsOf(match) : null;
-  const back = match ? mobileBackOf(match, trail) : null;
+  const { back, mode } = mobileBarOf(match, trail);
+  const scrolled = useScrolled();
   const title = chrome.title ?? (isKit ? 'Общие компоненты' : (node?.title ?? 'Кабинет'));
   const bellCount = chrome.bellCount ?? counted.count;
   const active = navOfTrail(journey?.trail) ?? node?.nav ?? null;
-  const hintSection = hintSectionOf(node?.code);
   const contextHead = chrome.hasContextHead || CONTEXT_NODES.has(node?.code ?? '');
+  const hasPanel = panel?.kind === 'consultant';
 
   return (
-    <div className={panel?.kind === 'consultant' ? 'app has-panel' : 'app'} id="screen">
+    <div
+      className={hasPanel ? 'app has-panel' : 'app'}
+      id="screen"
+      data-scrolled={scrolled ? '' : undefined}
+    >
       <Rail active={active} />
       <Topbar
         title={title}
@@ -162,8 +212,10 @@ export function ShellFrame() {
         bellCritical={chrome.bellCritical ?? counted.critical}
         coachDot={chrome.coachDot ?? false}
         back={back}
+        mode={mode}
       />
       <main className="main" id="career-main" tabIndex={-1}>
+        {mode === 'large' ? <LargeTitle text={title} /> : null}
         {tabs ? null : <Crumbs trail={trail} contextSlot={contextHead ? setCtxSlot : undefined} />}
         {tabs ? <SecTabs label={tabs.label} tabs={tabs.tabs} className={tabs.className} /> : null}
         <ResumeImportBanner node={node?.code ?? null} />
@@ -175,12 +227,8 @@ export function ShellFrame() {
         {match && !keepKeyOf(path) ? <Screen match={match} path={path} /> : null}
       </main>
       <ShellPanels nav={active} />
-      {hintSection ? <SectionHint section={hintSection} /> : null}
-      <BottomNav
-        active={active}
-        bellCount={bellCount}
-        initial={initialOf(session.displayName ?? session.username)}
-      />
+      {hintOf(node?.code)}
+      <BottomNav active={active} bellCount={bellCount} initial={initialOf(session)} />
     </div>
   );
 }

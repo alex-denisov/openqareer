@@ -56,4 +56,87 @@
     .b640 .li-seg a,
     .b640 .li-pub-chips .chip { min-block-size: var(--career-target-min); font-size: var(--career-text-sm); }
   }
+  /* B834: только для 390; от 768 px этих элементов нет. */
+  .b640 .m-large,
+  .b640 .mob-acts { display: none; }
+
+  /* B834 (К0 для 390): оболочка как нативное приложение iOS. Эталон: v2/g2-m.css (B821). От 768 px не действует. */
+  @media (max-width: 767px) {
+    div.b640 {
+      --career-m-glass: color-mix(in oklch, var(--career-bg-elevated) 58%, transparent);
+      --career-m-rim: color-mix(in oklch, var(--career-text) 9%, transparent);
+      --career-m-lift: inset 0 1px 0 oklch(100% 0 0 / 0.5), 0 6px 20px oklch(20% 0.02 var(--hue) / 0.12);
+      --career-m-tab: 58px;
+      --career-m-safe: max(env(safe-area-inset-bottom, 0px), 12px);
+      /* Закреплённая кнопка стоит на 10 px выше меню: высота меню 58, зазор снизу 8. */
+      --career-mobile-nav-height: calc(76px + max(0px, 12px - env(safe-area-inset-bottom, 0px)));
+      background: var(--career-surface);
+    }
+
+    /* Шапка: прозрачная, круглые стеклянные кнопки; заголовок по правилу B821. */
+    .b640 .topbar {
+      block-size: calc(52px + env(safe-area-inset-top, 0px));
+      padding: calc(4px + env(safe-area-inset-top, 0px)) var(--career-space-3) 2px;
+      gap: var(--career-space-2);
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      border-block-end: 0; background: transparent;
+      transition: background var(--career-motion-quick);
+    }
+    .b640 .topbar[data-mode="back"] { grid-template-columns: var(--career-target-min) minmax(0, 1fr) auto; }
+    .b640 .topbar .mob-back::before,
+    .b640 .topbar .mob-coach::before { content: none; }
+    .b640 .topbar .mob-back:focus-visible,
+    .b640 .topbar .mob-acts .bell:focus-visible,
+    .b640 .topbar .mob-coach:focus-visible { outline: 2px solid var(--career-accent); outline-offset: 2px; }
+    .b640 .topbar .mob-left:empty { display: none; }
+    .b640 .topbar h1 { grid-column: 1; font-size: var(--career-text-md); font-weight: 600; letter-spacing: normal; text-align: center; opacity: 0; }
+    .b640 .topbar[data-mode="back"] h1 { grid-column: 2; opacity: 1; }
+    .b640 .topbar .mob-acts { grid-column: 2; }
+    .b640 .topbar[data-mode="back"] .mob-acts { grid-column: 3; }
+    .b640 .app[data-scrolled] .topbar { background: color-mix(in oklch, var(--career-bg) 70%, transparent); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: 0 var(--career-border-width) 0 var(--career-line); }
+    .b640 .app[data-scrolled] .topbar h1 { opacity: 1; }
+    .b640 .mob-back,
+    .b640 .mob-acts {
+      border: var(--career-border-width) solid var(--career-m-rim);
+      background: var(--career-m-glass); box-shadow: var(--career-m-lift);
+      -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+      color: var(--career-text);
+    }
+    .b640 .mob-back { inline-size: var(--career-target-min); block-size: var(--career-target-min); }
+    .b640 .mob-back .ico { inline-size: 22px; block-size: 22px; }
+    .b640 .mob-acts { display: inline-flex; align-items: center; border-radius: 22px; }
+    .b640 .mob-acts .bell,
+    .b640 .mob-acts .mob-coach {
+      position: relative; display: grid; place-items: center;
+      inline-size: var(--career-target-min); block-size: var(--career-target-min);
+      padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--career-text);
+    }
+    .b640 .mob-acts .ico { inline-size: 22px; block-size: 22px; margin: 0; }
+    .b640 .mob-acts .mob-coach[aria-expanded="true"] { background: var(--career-accent-soft); }
+    .b640 .m-large { display: block; margin: 0 var(--career-space-1); padding: var(--career-space-2) var(--career-space-4) 0; font-size: var(--career-text-xl); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+
+    /* Нижнее меню: стеклянная капсула 58 px, зазор снизу 8 px и безопасная зона. */
+    .b640 .bottomnav {
+      inset-inline: var(--career-space-3); inset-block-end: calc(8px + var(--career-m-safe));
+      block-size: var(--career-m-tab); padding: var(--career-space-1); gap: 2px;
+      border: var(--career-border-width) solid var(--career-m-rim); border-radius: 29px;
+      background: color-mix(in oklch, var(--career-bg-elevated) 96%, transparent);
+      box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.5), 0 8px 24px oklch(20% 0.02 var(--hue) / 0.1);
+      -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    }
+    .b640 .bottomnav a,
+    .b640 .bottomnav .more-btn { block-size: 100%; min-block-size: 0; gap: 1px; border-radius: 25px; font-size: var(--career-text-xs); line-height: 1.3; }
+    .b640 .bottomnav a .ico,
+    .b640 .bottomnav .more-btn .ico { inline-size: 22px; block-size: 22px; }
+    .b640 .bottomnav a[aria-current="page"],
+    .b640 .bottomnav .more-btn[aria-current="page"],
+    .b640 .bottomnav .more-btn[aria-expanded="true"] { font-weight: 600; }
+    .b640 .more-menu { inset-block-end: calc(var(--career-mobile-nav-height) + var(--career-space-2) + env(safe-area-inset-bottom, 0px)); border-radius: 16px; }
+
+    /* Лист консультанта: скругление 24 сверху, затемнение за ним, нижняя безопасная зона. */
+    .b640 .panel-col { position: fixed; inset-block: auto 0; inset-inline: 0; block-size: 78dvh; max-block-size: 86dvh; min-block-size: 0; border-block-start: 0; border-radius: 24px 24px 0 0; padding-block-end: var(--career-m-safe); box-shadow: 0 -8px 32px oklch(20% 0.02 var(--hue) / 0.2); }
+    .b640 .grab { inline-size: 36px; block-size: 5px; margin-block-start: var(--career-space-2); border-radius: 3px; }
+    .b640 .backdrop { background: oklch(20% 0.02 var(--hue) / 0.35); }
+    .b640 .app.has-panel .bottomnav { display: none; }
+  }
 }

@@ -35,6 +35,9 @@ export const BOTTOM_ITEMS: readonly NavItem[] = RAIL_ITEMS.filter((entry) =>
   ['today', 'profile', 'vacancies', 'responses'].includes(entry.id),
 );
 
+/** Корни вкладок нижнего меню 390: у них нет «Назад»; остальные экраны — переходы. */
+export const TAB_ROOT_CODES: ReadonlySet<string> = new Set(['s03', 's01', 's07', 'o01']);
+
 /** Меню «Ещё» на 390. */
 export const MORE_ITEMS: readonly NavItem[] = [
   item('career', 'Карьера', 'career', 's09'),

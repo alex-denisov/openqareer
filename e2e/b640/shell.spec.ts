@@ -58,36 +58,46 @@ test.describe('B649: оболочка нового кабинета', () => {
     }
   });
 
-  test('390: шапка по токенам, пять равных колонок внизу, меню «Ещё»', async ({
+  test('390: шапка и меню по макетам B821, пять равных колонок, меню «Ещё»', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-390', 'телефон');
     await openCabinet(page, '/app/profile/status');
     await expect(page.locator('.b640 .rail')).toBeHidden();
     const sizes = await page.evaluate(() => {
-      const root = document.querySelector('.b640') as HTMLElement;
-      const token = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
-      const title = getComputedStyle(document.querySelector('.b640 .topbar h1') as HTMLElement);
-      const back = document.querySelector('.b640 .mob-back') as HTMLElement;
-      const circle = getComputedStyle(back, '::before');
+      const box = (selector: string) => {
+        const element = document.querySelector(selector) as HTMLElement;
+        const rect = element.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
+      };
+      const style = (selector: string) =>
+        getComputedStyle(document.querySelector(selector) as HTMLElement);
       return {
-        titleToken: token('--career-ios-title'),
-        buttonToken: token('--career-ios-btn'),
-        iconToken: token('--career-ios-icon'),
-        titleSize: title.fontSize,
-        target: back.getBoundingClientRect().width,
-        circleWidth: circle.width,
-        circleHeight: circle.height,
-        iconWidth: getComputedStyle(back.querySelector('svg') as SVGElement).width,
+        topbar: box('.b640 .topbar'),
+        back: box('.b640 .mob-back'),
+        acts: box('.b640 .mob-acts'),
+        title: style('.b640 .topbar h1'),
+        titleSize: style('.b640 .topbar h1').fontSize,
+        titleAlign: style('.b640 .topbar h1').textAlign,
+        titleOpacity: style('.b640 .topbar h1').opacity,
+        iconWidth: style('.b640 .mob-back svg').width,
+        nav: box('.b640 .bottomnav'),
+        navRadius: style('.b640 .bottomnav').borderRadius,
+        height: window.innerHeight,
       };
     });
-    expect(sizes.titleToken).toBe('17px');
-    expect(sizes.titleSize).toBe(sizes.titleToken);
-    // Поле касания 44 px, видимый круг и значок — по токенам шапки.
-    expect(sizes.target).toBe(44);
-    expect(sizes.circleWidth).toBe(sizes.buttonToken);
-    expect(sizes.circleHeight).toBe(sizes.buttonToken);
-    expect(sizes.iconWidth).toBe(sizes.iconToken);
+    // Переход: «Назад» слева, заголовок по центру, пилюля «уведомления + консультант» справа.
+    expect(sizes.topbar.h).toBe(52);
+    expect([sizes.back.w, sizes.back.h, sizes.back.x]).toEqual([44, 44, 12]);
+    expect([sizes.acts.w, sizes.acts.h, sizes.acts.x]).toEqual([90, 46, 288]);
+    expect(sizes.titleSize).toBe('16px');
+    expect(sizes.titleAlign).toBe('center');
+    expect(sizes.titleOpacity).toBe('1');
+    expect(sizes.iconWidth).toBe('22px');
+    // Меню: капсула 58 px, слева и справа по 12, снизу не меньше 20 (8 + безопасная зона).
+    expect([sizes.nav.x, sizes.nav.w, sizes.nav.h]).toEqual([12, 366, 58]);
+    expect(sizes.navRadius).toBe('29px');
+    expect(sizes.height - (sizes.nav.y + sizes.nav.h)).toBeGreaterThanOrEqual(20);
     await expect(page.locator('.b640 .mob-back')).toHaveAttribute('aria-label', 'Назад к профилю');
 
     const columns = await page
@@ -131,6 +141,53 @@ test.describe('B649: оболочка нового кабинета', () => {
     expect(await page.evaluate(() => (window as unknown as { b640Probe?: number }).b640Probe)).toBe(
       1,
     );
+  });
+
+  test('390: у «Сегодня» большой заголовок, у других корней заголовок появляется при прокрутке', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-390', 'телефон');
+    await openCabinet(page, '/app');
+    const large = page.locator('.b640 .m-large');
+    await expect(large).toBeVisible();
+    await expect(large).toHaveText('Сегодня');
+    await expect(page.locator('.b640 .mob-back')).toHaveCount(0);
+    expect(
+      await page.locator('.b640 .topbar h1').evaluate((h) => getComputedStyle(h).opacity),
+    ).toBe('0');
+    await page.goto('/app/profile', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.b640 .m-large')).toHaveCount(0);
+    await expect(page.locator('.b640 .mob-back')).toHaveCount(0);
+    expect(
+      await page.locator('.b640 .topbar h1').evaluate((h) => getComputedStyle(h).opacity),
+    ).toBe('0');
+    // Переход без своего родителя: «Назад» ведёт на «Сегодня».
+    await page.goto('/app/career', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.b640 .mob-back')).toHaveAttribute('href', '/app/today');
+    await expect(page.locator('.b640 .topbar h1')).toBeVisible();
+  });
+
+  test('390: закреплённая кнопка и меню не пересекаются, меню над безопасной зоной', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-390', 'телефон');
+    await openCabinet(page, '/app/profile');
+    await page.evaluate(() => {
+      const dock = document.createElement('div');
+      dock.className = 'act-dock';
+      dock.innerHTML = '<a class="btn is-primary" href="/app">Действие</a>';
+      document.querySelector('.b640')?.appendChild(dock);
+    });
+    const gap = await page.evaluate(() => {
+      const nav = (
+        document.querySelector('.b640 .bottomnav') as HTMLElement
+      ).getBoundingClientRect();
+      const btn = (
+        document.querySelector('.b640 .act-dock .btn') as HTMLElement
+      ).getBoundingClientRect();
+      return nav.top - btn.bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(8);
   });
 
   test('снимки оболочки для сверки с макетами', async ({ page }, testInfo) => {
