@@ -401,6 +401,13 @@ const flag = z.enum(['1', 'true']).transform(() => true);
 
 /** B817: filters of the admin company list; lists are comma-separated, `linkState` is `type:state`. */
 export const adminCompaniesQuerySchema = z.object({
+  view: z.enum(['all', 'reviewed', 'problem']).optional(),
+  source: z
+    .string()
+    .max(300)
+    .regex(/^(site|ats|hh|linkedin):[a-z_]+(,(site|ats|hh|linkedin):[a-z_]+)*$/)
+    .transform((value) => value.split(','))
+    .optional(),
   q: z.string().trim().min(1).max(100).optional(),
   hasLink: csv(['site', 'ats', 'linkedin', 'hh', 'other']).optional(),
   noLink: csv(['site', 'ats', 'linkedin', 'hh', 'other']).optional(),
@@ -419,7 +426,14 @@ export const adminCompaniesQuerySchema = z.object({
   suspiciousName: flag.optional(),
   possibleDuplicate: flag.optional(),
   hasDemand: flag.optional(),
-  sort: z.enum(['vacancies', 'demand', 'checked']).default('vacancies'),
+  sort: z
+    .enum([
+      'vacancies',
+      'demand',
+      'checked',
+      ...(['site', 'ats', 'hh', 'linkedin'] as const).flatMap((t) => [t, `${t}_desc`] as const),
+    ])
+    .default('vacancies'),
   cursor: z.string().min(1).max(500).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
