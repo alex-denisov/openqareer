@@ -20,7 +20,7 @@ const basicSummary: billingApi.CandidateBillingSummary = {
     autoRenew: true,
   },
   plans: [
-    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 99_000, currency: 'RUB', interval: 'month' },
   ],
 };
 
@@ -28,7 +28,7 @@ const freeSummary: billingApi.CandidateBillingSummary = {
   currentPlan: 'free',
   subscription: null,
   plans: [
-    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 99_000, currency: 'RUB', interval: 'month' },
   ],
 };
 
@@ -75,7 +75,7 @@ describe('TariffsScreen billing management', () => {
         {
           invoiceId: 41,
           planId: 'basic',
-          amountKopecks: 399_000,
+          amountKopecks: 99_000,
           currency: 'RUB',
           paidAt: '2026-10-10T10:00:00.000Z',
           paymentMethod: null,
@@ -95,7 +95,7 @@ describe('TariffsScreen billing management', () => {
     expect(text).toContain('Ваш тариф');
     expect(text).toContain('Standard');
     expect(text).toContain('Следующее списание');
-    expect(text).toContain('3 990 ₽');
+    expect(text).toContain('990 ₽');
     expect(text).toContain('История платежей');
     expect(
       desktop.querySelector('a[href="https://receipts.example.test/41"]')?.textContent,
@@ -158,7 +158,7 @@ describe('TariffsScreen billing management', () => {
     vi.spyOn(upgradeApi, 'createCandidateCheckout').mockResolvedValue({
       invoiceId: 731,
       planId: 'basic',
-      amountKopecks: 399_000,
+      amountKopecks: 99_000,
       currency: 'RUB',
       status: 'pending',
       autoRenew: true,
@@ -187,7 +187,7 @@ describe('TariffsScreen billing management', () => {
         {
           invoiceId: 42,
           planId: 'basic',
-          amountKopecks: 399_000,
+          amountKopecks: 99_000,
           currency: 'RUB',
           paidAt: '2026-10-10T10:00:00.000Z',
           paymentMethod: null,
@@ -237,7 +237,7 @@ describe('TariffsScreen billing management', () => {
           {
             invoiceId: 41,
             planId: 'basic',
-            amountKopecks: 399_000,
+            amountKopecks: 99_000,
             currency: 'RUB',
             paidAt: '2026-10-10T10:00:00.000Z',
             paymentMethod: null,

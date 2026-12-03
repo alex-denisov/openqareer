@@ -18,27 +18,31 @@ export type QuotaKey = (typeof QUOTA_KEYS)[number];
 
 const PLAN_ORDER: readonly QuotaPlanId[] = ['free', 'basic', 'pro', 'max'];
 
-/** 0 — квоты на тарифе нет. Автоотклики — часть откликов с резюме и письмом. */
+/**
+ * 03.12 (решение владельца, спека tariff-grid): Free 2 / Standard 30 / Pro 150 откликов,
+ * тренировки 0 / 3 / 15. Max без лимита: счётчик не ведётся (`quotaAccount`), цифры Max
+ * остаются лишь ориентиром для `upgradePlanFor`.
+ * 0 — квоты на тарифе нет. Автоотклики — часть откликов с резюме и письмом. */
 export const TARIFF_QUOTAS: Readonly<Record<QuotaPlanId, Readonly<Record<QuotaKey, number>>>> = {
   free: {
-    applications: 20,
+    applications: 2,
     auto_applications: 0,
     coach_turns: 30,
     interview_trainings: 0,
     linkedin_drafts: 0,
   },
   basic: {
-    applications: 100,
+    applications: 30,
     auto_applications: 0,
     coach_turns: 300,
-    interview_trainings: 10,
+    interview_trainings: 3,
     linkedin_drafts: 0,
   },
   pro: {
-    applications: 500,
-    auto_applications: 500,
+    applications: 150,
+    auto_applications: 150,
     coach_turns: 1_000,
-    interview_trainings: 30,
+    interview_trainings: 15,
     linkedin_drafts: 90,
   },
   max: {

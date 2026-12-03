@@ -118,7 +118,7 @@ function activateBasic(databasePath: string) {
       .prepare(
         `INSERT INTO billing_invoices (user_id, plan_id, amount_kopecks, idempotency_key, status,
          auto_renew_opt_in, test_mode, created_at, paid_at, updated_at)
-       VALUES (?, 'basic', 399000, ?, 'paid', 0, 1, ?, ?, ?)`,
+       VALUES (?, 'basic', 99000, ?, 'paid', 0, 1, ?, ?, ?)`,
       )
       .run(userId, randomUUID(), now, now, now);
     database
@@ -267,7 +267,7 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect(data.quotas).toContainEqual(
       expect.objectContaining({ key: 'coach_turns', limit: 30, used: 1, remaining: 29 }),
     );
-    expect(data.quotas).toContainEqual(expect.objectContaining({ key: 'applications', limit: 20 }));
+    expect(data.quotas).toContainEqual(expect.objectContaining({ key: 'applications', limit: 2 }));
     expect(data.fitPercentLimit).toBe(300);
   });
 

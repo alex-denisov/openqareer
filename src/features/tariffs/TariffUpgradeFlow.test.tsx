@@ -14,9 +14,9 @@ const freeSummary: CandidateBillingSummary = {
   currentPlan: 'free',
   subscription: null,
   plans: [
-    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
-    { id: 'pro', name: 'Pro', amountKopecks: 990_000, currency: 'RUB', interval: 'month' },
-    { id: 'max', name: 'Max', amountKopecks: 3_990_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 99_000, currency: 'RUB', interval: 'month' },
+    { id: 'pro', name: 'Pro', amountKopecks: 240_000, currency: 'RUB', interval: 'month' },
+    { id: 'max', name: 'Max', amountKopecks: 590_000, currency: 'RUB', interval: 'month' },
   ],
 };
 
@@ -34,7 +34,7 @@ const basicSummary: CandidateBillingSummary = {
 const pendingCheckout: upgradeApi.CandidateCheckout = {
   invoiceId: 731,
   planId: 'basic',
-  amountKopecks: 399_000,
+  amountKopecks: 99_000,
   currency: 'RUB',
   status: 'pending',
   autoRenew: false,
@@ -67,7 +67,7 @@ describe('TariffUpgradeFlow', () => {
       },
       plans: [
         ...basicSummary.plans,
-        { id: 'pro', name: 'Pro', amountKopecks: 990_000, currency: 'RUB', interval: 'month' },
+        { id: 'pro', name: 'Pro', amountKopecks: 240_000, currency: 'RUB', interval: 'month' },
       ],
     };
     const checkout = vi.spyOn(upgradeApi, 'createCandidateCheckout');
@@ -148,7 +148,7 @@ describe('TariffUpgradeFlow', () => {
     await mount({ kind: 'plan', planId: 'basic' });
 
     expect(host.textContent).toContain('Standard');
-    expect(host.textContent?.replace(/[\u00a0\u202f]/gu, ' ')).toContain('3 990 ₽');
+    expect(host.textContent?.replace(/[\u00a0\u202f]/gu, ' ')).toContain('990 ₽');
     expect(host.textContent).not.toContain('письмо за 2 дня');
     expect(host.textContent).not.toContain('Пробный Pro');
     expect(host.textContent).not.toMatch(/24\s+час/u);
@@ -157,7 +157,7 @@ describe('TariffUpgradeFlow', () => {
     expect(host.textContent).toContain('Ваш заказ');
     expect(host.textContent).toContain('verified@example.test');
 
-    clickButton(host, 'Перейти к оплате, 3 990 ₽');
+    clickButton(host, 'Перейти к оплате, 990 ₽');
     await flush();
     expect(upgradeApi.createCandidateCheckout).toHaveBeenCalledWith({
       planId: 'basic',
@@ -227,7 +227,7 @@ describe('TariffUpgradeFlow', () => {
     await flush();
     expect(host.textContent).toContain('Обновить способ оплаты');
     expect(host.querySelector<HTMLInputElement>('input[name="auto-renew"]')?.checked).toBe(true);
-    clickButton(host, 'Перейти к оплате, 3 990 ₽');
+    clickButton(host, 'Перейти к оплате, 990 ₽');
     await flush();
 
     expect(upgradeApi.createCandidateCheckout).toHaveBeenCalledWith({
