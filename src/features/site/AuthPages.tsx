@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { preloadCareerWorkspaceShell } from '../shell/careerWorkspaceLoader';
 import { login, register, CoachApiError, TwoFactorRequiredError, type AuthUser } from '../coach/coachApi';
 import { isTauriEnvironment } from '../../services/desktop/desktopBridge';
-import { LEGAL_DOCS, LEGAL_PACK_VERSION_ID, legalPath } from '../../../shared/legalRegistry';
+import { LEGAL_PACK_VERSION_ID, legalPath } from '../../../shared/legalRegistry';
 import { AuthCardHeader, AuthInputField } from './AuthPageComponents';
 import { TwoFactorLoginStep } from './TwoFactorLoginStep';
 import { usePasskeyAutofill } from './usePasskeyAutofill';
@@ -266,14 +266,19 @@ export function LoginPage({
 export function validateSignup(
   email: string,
   pass: string,
-  legalAccepted = true,
+  consentAccepted = true,
+  termsAccepted = true,
 ): Record<string, string> | null {
   if (!email.trim() || !email.includes('@')) return { email: 'Укажите корректный email' };
   if (pass.length < 8) return { password: 'Длина пароля — от 8 символов' };
-  if (!legalAccepted) {
+  if (!consentAccepted) {
     return {
-      legalConsent:
-        'Примите пользовательское соглашение, политику обработки персональных данных и согласие — без этого регистрация невозможна.',
+      personalDataConsent: 'Без согласия на обработку персональных данных регистрация невозможна.',
+    };
+  }
+  if (!termsAccepted) {
+    return {
+      legalConsent: 'Без принятия оферты регистрация невозможна.',
     };
   }
   return null;
@@ -288,6 +293,7 @@ function useSignupForm({
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [busy, setBusy] = useState(bootstrapPending);
   const [error, setError] = useState<string>();
@@ -296,7 +302,7 @@ function useSignupForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(undefined);
-    const validation = validateSignup(email, password, legalAccepted);
+    const validation = validateSignup(email, password, consentAccepted, legalAccepted);
     if (validation) return setFieldErrors(validation);
     setFieldErrors({});
 
@@ -323,7 +329,7 @@ function useSignupForm({
   };
 
   const fields = { email, setEmail, displayName, setDisplayName, password, setPassword };
-  const consent = { legalAccepted, setLegalAccepted };
+  const consent = { consentAccepted, setConsentAccepted, legalAccepted, setLegalAccepted };
   return { ...fields, ...consent, bootstrapPending, busy, error, fieldErrors, handleSubmit };
 }
 
@@ -393,6 +399,12 @@ function SignupForm({
       ) : null}
       <form className="auth-form" method="post" action="#" onSubmit={form.handleSubmit}>
         <SignupFields form={form} />
+        <PersonalDataConsentField
+          accepted={form.consentAccepted}
+          disabled={form.busy}
+          error={form.fieldErrors.personalDataConsent}
+          onChange={form.setConsentAccepted}
+        />
         <LegalConsentField
           accepted={form.legalAccepted}
           disabled={form.busy}
@@ -408,9 +420,54 @@ function SignupForm({
 }
 
 /**
- * The acceptance is a field of the form, not a banner: registration is refused
- * without it and the accepted version travels to the server (B173).
+ * Two separate boxes, neither ticked in advance (B830): the consent to process
+ * personal data (152-ФЗ, art. 9) stands alone; the offer (the agreement, which
+ * carries the policy reference and the disclaimer) is the second one. Registration is refused
+ * without both and the accepted version travels to the server (B173).
  */
+function PersonalDataConsentField({
+  accepted,
+  disabled,
+  error,
+  onChange,
+}: {
+  accepted: boolean;
+  disabled: boolean;
+  error?: string;
+  onChange: (accepted: boolean) => void;
+}) {
+  return (
+    <div className="auth-field auth-legal-consent">
+      <label htmlFor="signup-consent">
+        <input
+          id="signup-consent"
+          name="personalDataConsent"
+          type="checkbox"
+          checked={accepted}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'signup-consent-error' : undefined}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span>
+          Даю{' '}
+          <a href={legalPath('consent')} target="_blank" rel="noreferrer">
+            согласие на обработку персональных данных
+          </a>
+          , в том числе на передачу данных за границу.
+        </span>
+      </label>
+      {error ? (
+        <p className="auth-field-error" id="signup-consent-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const LEGAL_AGE = 16;
+
 function LegalConsentField({
   accepted,
   disabled,
@@ -436,16 +493,15 @@ function LegalConsentField({
           onChange={(event) => onChange(event.target.checked)}
         />
         <span>
-          Я принимаю{' '}
-          {LEGAL_DOCS.map((doc, index) => (
-            <React.Fragment key={doc.slug}>
-              {index > 0 ? (index === LEGAL_DOCS.length - 1 ? ' и ' : ', ') : null}
-              <a href={legalPath(doc.slug)} target="_blank" rel="noreferrer">
-                {doc.title.toLowerCase()}
-              </a>
-            </React.Fragment>
-          ))}
-          . Мне исполнилось 16 лет.
+          Принимаю{' '}
+          <a href={legalPath('terms')} target="_blank" rel="noreferrer">
+            оферту
+          </a>{' '}
+          и{' '}
+          <a href={legalPath('privacy')} target="_blank" rel="noreferrer">
+            политику обработки персональных данных
+          </a>
+          . Мне исполнилось {LEGAL_AGE} лет.
         </span>
       </label>
       {error ? (
@@ -468,7 +524,11 @@ export function SignupPage({
   const Container = embedded ? 'div' : 'main';
   return (
     <Container className="auth-page-container">
-      {bootstrapPending ? <p className="auth-notice" role="status">Загружаем форму…</p> : null}
+      {bootstrapPending ? (
+        <p className="auth-notice" role="status">
+          Загружаем форму…
+        </p>
+      ) : null}
       <div className="auth-card" {...(bootstrapPending ? { inert: '' } : {})}>
         <AuthCardHeader
           title="Создать аккаунт"

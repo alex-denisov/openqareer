@@ -68,16 +68,10 @@ function ChromeProbe({ code }: { readonly code: string }) {
 }
 
 describe('useDiaryTitleTip', () => {
-  it('ⓘ на экранах с заголовком «Дневник», на вложенных — нет', () => {
-    for (const code of ['d00', 'd00d', 'd02', 'd01', 'd04']) {
+  it('ⓘ на всех экранах раздела: в макетах v2 у каждого заголовок «Дневник» с подсказкой', () => {
+    for (const code of ['d00', 'd00d', 'd02', 'd01', 'd04', 'd02b', 'd02k', 'd01c']) {
       const root = render(<ChromeProbe code={code} />);
       expect(root.querySelector('output')?.textContent, code).toBe(DIARY_TITLE_TIP);
-      view?.unmount();
-      view = null;
-    }
-    for (const code of ['d02b', 'd01c']) {
-      const root = render(<ChromeProbe code={code} />);
-      expect(root.querySelector('output')?.textContent, code).toBe('нет');
       view?.unmount();
       view = null;
     }

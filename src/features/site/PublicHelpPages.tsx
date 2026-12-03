@@ -3,7 +3,6 @@ import { SiteLink } from './SiteLink';
 import { preloadAuthPages } from './authPagesLoader';
 import { PublicFooter, PublicHeader } from './PublicSiteChrome';
 import {
-  OPERATOR_TAX_ID,
   SUPPORT_EMAIL,
   TELEGRAM_BOT_URL,
   TELEGRAM_COMMUNITY_URL,
@@ -112,6 +111,18 @@ function SupportChannels() {
   );
 }
 
+function LegalDocumentLinks() {
+  return (
+    <div className="ps-req">
+      <b>Документы</b>
+      <span>
+        <a href="/legal/terms">Оферта</a>, <a href="/legal/consent">согласие</a>,{' '}
+        <a href="/legal/privacy">персональные данные</a>.
+      </span>
+    </div>
+  );
+}
+
 function SupportExtras({ onNavigate }: { onNavigate: (p: string) => void }) {
   return (
     <>
@@ -150,14 +161,7 @@ function SupportExtras({ onNavigate }: { onNavigate: (p: string) => void }) {
           </SiteLink>
         </div>
       </div>
-      <div className="ps-req">
-        <b>Реквизиты</b>
-        <span>ИП, ИНН {OPERATOR_TAX_ID}</span>
-        <span>
-          Документы: <a href="/legal/terms">соглашение</a>,{' '}
-          <a href="/legal/privacy">персональные данные</a>.
-        </span>
-      </div>
+      <LegalDocumentLinks />
     </>
   );
 }

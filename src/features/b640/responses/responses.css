@@ -49,4 +49,24 @@
   .b640 .ot-auto-b { padding-block: 0; }
   /* B645: строка чисел воронки — высотой с кнопку подсказки, как в макете, и без неё. */
   .b640 .fv-mini { min-block-size: var(--career-target-min); }
+  /* K5a (v2 g20): числа воронки и полоса отказов над списком. */
+  .b640 .rw-fn { display: flex; flex-wrap: wrap; align-items: center; gap: var(--career-space-1) var(--career-space-4); }
+  .b640 .rw-fn-n { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; padding: 0; }
+  .b640 .rw-fn-n > div { display: flex; flex-direction: row; align-items: baseline; gap: var(--career-space-1); }
+  .b640 .rw-fn-n > div + div::before { content: "·"; color: var(--career-text-soft); margin-inline: var(--career-space-2); }
+  .b640 .rw-fn-n dt { color: var(--career-text-soft); font-size: var(--career-text-sm); }
+  .b640 .rw-fn-n dd { margin: 0; font-size: var(--career-text-sm); font-weight: 600; }
+  .b640 .rw-fn-a { display: flex; align-items: center; gap: var(--career-space-3); flex: 1 1 auto; min-inline-size: 0; }
+  .b640 .rw-fn-r { margin-inline-start: auto; }
+  .b640 .rw-fn-d { position: relative; }
+  .b640 .rw-fn-d > summary { display: inline-flex; align-items: center; min-block-size: var(--career-target-min); padding-inline: var(--career-space-2); cursor: pointer; font-size: var(--career-text-sm); font-weight: 600; }
+  .b640 .rw-fn-pop { position: absolute; z-index: 30; inset-block-start: 100%; inset-inline-start: 0; inline-size: max-content; max-inline-size: min(560px, calc(100vw - 2 * var(--career-space-4))); padding: var(--career-space-3); border: var(--career-border-width) solid var(--career-line); border-radius: var(--career-radius-md); background: var(--career-surface-raised); }
+  .b640 .rw-rj { display: flex; align-items: center; justify-content: space-between; gap: var(--career-space-3); padding: var(--career-space-1) var(--career-space-1) var(--career-space-1) var(--career-space-4); border: var(--career-border-width) solid var(--career-line); border-radius: var(--career-radius-md); }
+  .b640 .rw-rj-t { display: flex; align-items: baseline; gap: var(--career-space-3); min-inline-size: 0; }
+  .b640 .rw-rj h2 { margin: 0; font-size: var(--career-text-sm); font-weight: 600; white-space: nowrap; }
+  .b640 .rw-rj .s { color: var(--career-text-soft); font-size: var(--career-text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 390 не меняем до отдельной карточки: полосы только от 768. */
+  @media (max-width: 767.98px) {
+    .b640 .rw-fn, .b640 .rw-rj { display: none; }
+  }
 }
