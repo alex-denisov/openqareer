@@ -1,14 +1,8 @@
 import type { CoachProvider } from './coachProvider';
-import {
-  allowedModels,
-  modelRegistry,
-  type ProviderId,
-} from './modelRegistry';
+import { allowedModels, modelRegistry, type ProviderId } from './modelRegistry';
+import { coachSchemaOnceEnabled } from './coachSchemaOnce';
 import { NativeCoachProvider } from './nativeCoachProvider';
-import {
-  OpenAICoachProvider,
-  type OpenAICoachModel,
-} from './openAICoachProvider';
+import { OpenAICoachProvider, type OpenAICoachModel } from './openAICoachProvider';
 import {
   isOpenAICompatibleProvider,
   OpenAICompatibleCoachProvider,
@@ -56,6 +50,7 @@ function buildGeminiProvider(
     model,
     extraHeaders: cloudflareGatewayHeaders(options.cloudflareGateway),
     ...(thinkingLevel ? { thinkingLevel } : {}),
+    schemaOnce: coachSchemaOnceEnabled('gemini'),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
   });
 }
@@ -70,28 +65,28 @@ function buildOpenRouterProvider(
     apiKey: options.apiKey,
     model,
     structuredOutput: modelDefinition.structuredOutput,
+    schemaOnce: coachSchemaOnceEnabled('openrouter'),
     ...(reasoningEffort ? { reasoningEffort } : {}),
     ...(options.pool ? { pool: options.pool } : {}),
     timeoutMs: options.timeoutMs,
   });
 }
 
-export function buildCoachProvider(
-  options: CoachProviderFactoryOptions,
-): CoachProvider {
+export function buildCoachProvider(options: CoachProviderFactoryOptions): CoachProvider {
   const definition = modelRegistry[options.provider];
-  const model =
-    options.model ?? allowedModels(options.provider)[0]?.id;
+  const model = options.model ?? allowedModels(options.provider)[0]?.id;
   const modelDefinition = definition.models.find((item) => item.id === model);
   if (!model || !modelDefinition || !allowedModels(options.provider).includes(modelDefinition)) {
     throw new Error(`model is not allowed for provider ${options.provider}`);
   }
   if (options.provider === 'openai') {
     // Реестр уже проверил модель; список из одной строки запрещал её сменить (B183).
-    const openAI = { apiKey: options.apiKey, timeoutMs: options.timeoutMs };
+    const schemaOnce = coachSchemaOnceEnabled('openai');
+    const openAI = { apiKey: options.apiKey, timeoutMs: options.timeoutMs, schemaOnce };
     return new OpenAICoachProvider({ ...openAI, model: model as OpenAICoachModel });
   }
-  if (options.provider === 'openrouter') return buildOpenRouterProvider(options, model, modelDefinition);
+  if (options.provider === 'openrouter')
+    return buildOpenRouterProvider(options, model, modelDefinition);
   if (isOpenAICompatibleProvider(options.provider)) {
     return new OpenAICompatibleCoachProvider({
       provider: options.provider,
@@ -99,10 +94,9 @@ export function buildCoachProvider(
       baseUrl: definition.baseUrl,
       model,
       structuredOutput: modelDefinition.structuredOutput,
+      schemaOnce: coachSchemaOnceEnabled(options.provider),
       reasoningEffort:
-        options.provider === 'groq' || options.provider === 'cerebras'
-          ? 'high'
-          : undefined,
+        options.provider === 'groq' || options.provider === 'cerebras' ? 'high' : undefined,
       timeoutMs: options.timeoutMs,
     });
   }

@@ -22,13 +22,15 @@ export async function runConversation(
   const now = options.now ?? Date.now;
   const history: HistoryMessage[] = baseHistory(spec);
   const scores: TurnScore[] = [];
+  // EVAL_SPLIT=reply: как ответ консультанта в разделённом ходе на проде (B-H2).
+  const split = process.env.EVAL_SPLIT === 'reply' ? { split: 'reply' as const } : undefined;
   for (const [index, turn] of spec.turns.entries()) {
     if (options.canContinue && !options.canContinue()) break;
     history.push({ role: 'user', content: turn.user });
     const input = buildTurnInput(spec, history);
     const started = now();
     try {
-      const response = await provider.createTurn(input, `eval-${spec.id}-${index}`);
+      const response = await provider.createTurn(input, `eval-${spec.id}-${index}`, split);
       scores.push(
         scoreTurn(spec, turn.expect, {
           result: response.result,

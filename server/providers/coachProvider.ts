@@ -1,7 +1,5 @@
-import type {
-  CoachTurnInput,
-  CoachTurnResult,
-} from '../domain/coach';
+import type { CoachTurnInput, CoachTurnResult } from '../domain/coach';
+import type { CoachTurnSplit } from '../domain/coachReplySchema';
 import type { ProviderId } from './modelRegistry';
 
 export interface ProviderUsage {
@@ -57,7 +55,7 @@ export interface CoachTurnOptions {
    * 28.10 (владелец): ход в диалоге делится на ответ консультанта (`reply`) и
    * фоновый разбор эксперта и стратега (`analysis`) с предложениями и треком.
    */
-  readonly split?: 'reply' | 'analysis';
+  readonly split?: CoachTurnSplit;
   /** Момент (мс эпохи), к которому весь ход должен быть готов: клиент ждёт 240 с (28.10). */
   readonly deadlineAt?: number;
   /**
