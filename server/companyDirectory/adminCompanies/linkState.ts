@@ -158,3 +158,24 @@ export function worstState(states: readonly LinkStateCode[]): LinkStateCode | nu
 export function bestState(states: readonly LinkStateCode[]): LinkStateCode | null {
   return [...LINK_STATE_SEVERITY].reverse().find((code) => states.includes(code)) ?? null;
 }
+
+/** B817 stage 3b: the four sources a company is judged by in the admin list (`other` is not one of them). */
+export const SOURCE_TYPES = ['site', 'ats', 'hh', 'linkedin'] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+
+/** Sort rank stored in the summary: 0 = not computed yet, 1..10 = severity order (worst first), 11 = no link. */
+export const SOURCE_RANK_UNSET = 0;
+export const SOURCE_RANK_NONE = LINK_STATE_SEVERITY.length + 1;
+
+export function stateRank(code: LinkStateCode): number {
+  return LINK_STATE_SEVERITY.indexOf(code) + 1;
+}
+
+/** Reviewed companies whose source needs a human: errors, closed, paused, empty page. */
+export const PROBLEM_STATES: readonly LinkStateCode[] = [
+  'unparsed',
+  'closed',
+  'unreachable',
+  'paused',
+  'empty',
+];
