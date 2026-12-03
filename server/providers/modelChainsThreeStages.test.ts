@@ -39,6 +39,8 @@ describe('цепочки без Luna и Vertex, не хуже текущих п�
     expect(labels('campaignRoles')).toEqual([V4, V4, GLM]);
     // Фон: голова прежняя, запасные ступени — на пулах.
     expect(labels('bulk')).toEqual([V4, M1017, GLM]);
+    // Скользящая сводка диалога: самая дешёвая модель первой.
+    expect(labels('dialogSummary')).toEqual([V4, GLM, M1017]);
   });
 
   it('пул fp8 — только там, где он выиграл замер: квиз и оценка ответа по задержке, разбор интервью по цене', () => {
@@ -46,7 +48,7 @@ describe('цепочки без Luna и Vertex, не хуже текущих п�
       [mechanic, [...new Set(chainRoutes(chain, { openrouter: 'k' }).map((route) => route.pool ?? 'none'))].join()]));
     expect(pools).toMatchObject({ skillQuizzes: 'latency', interviewAnswerJudges: 'latency', interviewDebriefs: 'price', coverLetters: 'none', coach: 'none' });
     const pooled = Object.entries(pools).filter(([, pool]) => pool !== 'none').map(([mechanic]) => mechanic).sort();
-    expect(pooled).toEqual(['interviewAnswerJudges', 'interviewDebriefs', 'skillQuizzes']);
+    expect(pooled).toEqual(['dialogSummary', 'interviewAnswerJudges', 'interviewDebriefs', 'skillQuizzes']);
   });
 });
 

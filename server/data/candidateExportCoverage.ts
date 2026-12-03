@@ -150,6 +150,7 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   skill_quiz_attempts: { export: 'profileHistory' },
   consultant_rejections: { export: 'profileHistory' },
   consultant_summaries: { export: 'consultantConversations' },
+  consultant_dialog_summaries: { export: 'consultantConversations' },
   candidate_drafts: { export: 'content' },
   candidate_draft_topic_decisions: { export: 'content' },
   candidate_draft_workflow: { export: 'content' },

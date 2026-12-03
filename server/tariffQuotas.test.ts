@@ -431,7 +431,9 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
       const period = repo.getQuotaSummary(candidateId, now).period.startedAt;
       const insert = database.prepare(
         "INSERT INTO billing_ladder_events (candidate_id, kind, period_started_at, unit_key, created_at) VALUES (?, 'fit_calculation', ?, ?, ?)");
+      database.exec('BEGIN');
       for (let index = 0; index < 25_999; index += 1) insert.run(candidateId, period, `bulk${index}`, now);
+      database.exec('COMMIT');
     });
     expect(repo.consumeFitCalculation(candidateId, 'p-over', now)).toMatchObject({ kind: 'guarded', limit: 26_000 });
   });
