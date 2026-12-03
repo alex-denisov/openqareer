@@ -3,7 +3,7 @@ import { getMatchedVacancies } from '../../coach/matchedVacancyApi';
 import { getRoleHypotheses } from '../../coach/coachApi';
 import type { ProposedRole } from '../../../../shared/roleProposals';
 import { getRoleSkillDemand } from '../../skills/roleSkillDemandApi';
-import { Icon, InfoTip, Link } from '../kit';
+import { Button, Icon, InfoTip, Link } from '../kit';
 import { buildNodePath } from '../routes';
 import { ActionLink, BlockError, BlockSkeleton, LeadActions, type ScreenAction } from './parts';
 import { skillFit, vacancyRow, type VacancyRow } from './todayModel';
@@ -108,7 +108,13 @@ const SEARCH_ROLE: ScreenAction = {
 };
 
 /** «Ищу, кем работать»: ближайшая роль из предложенных. */
-export function RoleOptionsModule({ title }: { readonly title: string }) {
+export function RoleOptionsModule({
+  title,
+  onSkip,
+}: {
+  readonly title: string;
+  readonly onSkip: () => void;
+}) {
   const roles = useLoad(getRoleHypotheses);
   if (roles.state === 'loading') return <BlockSkeleton label="Подбираем роли" />;
   if (roles.state === 'error') {
@@ -121,14 +127,31 @@ export function RoleOptionsModule({ title }: { readonly title: string }) {
         <h2 className="lead-title" id="today-role">
           {title}
         </h2>
-        <LeadActions primary={ROLES} />
+        <LeadActions primary={ROLES}>
+          <SkipButton onSkip={onSkip} />
+        </LeadActions>
       </section>
     );
   }
-  return <ClosestRole role={closest} />;
+  return <ClosestRole role={closest} onSkip={onSkip} />;
 }
 
-function ClosestRole({ role }: { readonly role: ProposedRole }) {
+/** Макет w2: «Пропустить» убирает карточку выбора роли, экран продолжается вакансиями. */
+function SkipButton({ onSkip }: { readonly onSkip: () => void }) {
+  return (
+    <Button variant="quiet" onClick={onSkip}>
+      Пропустить
+    </Button>
+  );
+}
+
+function ClosestRole({
+  role,
+  onSkip,
+}: {
+  readonly role: ProposedRole;
+  readonly onSkip: () => void;
+}) {
   const fork = closestRoleFork(role);
   return (
     <section className="lead" aria-labelledby="today-role">
@@ -161,6 +184,7 @@ function ClosestRole({ role }: { readonly role: ProposedRole }) {
         ) : (
           <ActionLink action={{ ...ROLES, label: 'Другие роли' }} />
         )}
+        <SkipButton onSkip={onSkip} />
       </LeadActions>
     </section>
   );

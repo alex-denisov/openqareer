@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PasswordResetDelivery } from './authService';
+import { privacyFooterHtml } from './emailPrivacyFooter';
 
 interface PasswordResetNotifierOptions {
   apiKey: string;
@@ -59,6 +60,7 @@ function passwordResetHtml(greeting: string, resetUrl: string): string {
       <p style="margin:0 0 24px;line-height:1.6">Мы получили запрос на сброс пароля. Ссылка действует один час и сработает только один раз.</p>
       <a href="${escapeHtml(resetUrl)}" style="display:inline-block;padding:12px 18px;border-radius:12px;background:#2f6f62;color:#ffffff;text-decoration:none;font-weight:700">Задать новый пароль</a>
       <p style="margin:24px 0 0;color:#60736e;font-size:13px;line-height:1.5">Если вы не запрашивали сброс, ничего делать не нужно.</p>
+      ${privacyFooterHtml()}
     </main>
   </body>
 </html>`;

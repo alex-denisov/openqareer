@@ -13,7 +13,17 @@ export const EMPTY_FIELD_KEYS = [
   'industry',
   'countries',
 ] as const;
-export const COMPANY_SORT_KEYS = ['vacancies', 'demand', 'checked'] as const;
+/** The four sources a company is judged by (`other` links exist but are not a column). */
+export const SOURCE_TYPES = ['site', 'ats', 'hh', 'linkedin'] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+export const COMPANY_VIEWS = ['all', 'reviewed', 'problem'] as const;
+export type CompanyView = (typeof COMPANY_VIEWS)[number];
+export const COMPANY_SORT_KEYS = [
+  'vacancies',
+  'demand',
+  'checked',
+  ...SOURCE_TYPES.flatMap((t) => [t, `${t}_desc`] as const),
+] as const;
 export type CompanySortKey = (typeof COMPANY_SORT_KEYS)[number];
 
 export const LINK_STATE_CODES = [
@@ -30,11 +40,15 @@ export const LINK_STATE_CODES = [
 ] as const;
 export type LinkStateCode = (typeof LINK_STATE_CODES)[number];
 
+/** One source in a filter: a link state, no link, or any state that needs a human; '' = no filter. */
+export type SourceStatus = LinkStateCode | 'none' | 'problem';
+export type SourceFilters = Readonly<Record<SourceType, SourceStatus | ''>>;
+export const NO_SOURCE_FILTERS: SourceFilters = { site: '', ats: '', hh: '', linkedin: '' };
+
 export interface CompanyListFilters {
   readonly q: string;
-  readonly linkType: LinkType | '';
-  readonly linkMode: 'any' | 'has' | 'none' | 'state';
-  readonly linkState: LinkStateCode | '';
+  readonly view: CompanyView;
+  readonly sources: SourceFilters;
   readonly ats: string;
   readonly emptyField: string;
   readonly suspiciousName: boolean;
@@ -45,9 +59,8 @@ export interface CompanyListFilters {
 
 export const EMPTY_FILTERS: CompanyListFilters = {
   q: '',
-  linkType: '',
-  linkMode: 'any',
-  linkState: '',
+  view: 'all',
+  sources: NO_SOURCE_FILTERS,
   ats: '',
   emptyField: '',
   suspiciousName: false,
@@ -56,7 +69,15 @@ export const EMPTY_FILTERS: CompanyListFilters = {
   sort: 'vacancies',
 };
 
+export interface SourceCell {
+  /** `null` = the company has no link of this type. */
+  readonly code: LinkStateCode | null;
+  /** `null` while the summary row has not been recomputed since the release. */
+  readonly vacancies: number | null;
+}
+
 export interface CompanyListItem {
+  readonly sources: Readonly<Record<SourceType, SourceCell>>;
   readonly companyKey: string;
   readonly name: string;
   readonly aliases: readonly string[];
@@ -73,11 +94,20 @@ export interface CompanyListItem {
   readonly computedAt: number;
 }
 
+/** View counters, read from the summary. `pending` = rows whose source columns are not computed yet. */
+export interface CompanyListFreshness {
+  readonly companies: number;
+  readonly computedAt: number | null;
+  readonly reviewed: number;
+  readonly problem: number;
+  readonly pending: number;
+}
+
 export interface CompanyListPage {
   readonly items: readonly CompanyListItem[];
   readonly nextCursor: string | null;
   readonly total: number | null;
-  readonly freshness: { companies: number; computedAt: number | null } | null;
+  readonly freshness: CompanyListFreshness | null;
 }
 
 export interface SampleVacancy {
@@ -162,11 +192,11 @@ export function filtersToParams(filters: CompanyListFilters): URLSearchParams {
   const params = new URLSearchParams({ limit: String(COMPANIES_PAGE_SIZE), sort: filters.sort });
   const q = filters.q.trim();
   if (q) params.set('q', q);
-  if (filters.linkType && filters.linkMode === 'has') params.set('hasLink', filters.linkType);
-  if (filters.linkType && filters.linkMode === 'none') params.set('noLink', filters.linkType);
-  if (filters.linkMode === 'state' && filters.linkState) {
-    params.set('linkState', `${filters.linkType || 'any'}:${filters.linkState}`);
-  }
+  if (filters.view !== 'all') params.set('view', filters.view);
+  const pairs = SOURCE_TYPES.flatMap((t) =>
+    filters.sources[t] ? [`${t}:${filters.sources[t]}`] : [],
+  );
+  if (pairs.length > 0) params.set('source', pairs.join(','));
   const ats = filters.ats.trim().toLowerCase();
   if (ats) params.set('ats', ats);
   if (filters.emptyField) params.set('emptyField', filters.emptyField);
@@ -266,13 +296,22 @@ export const checkLinkNow = (url: string, type?: LinkType) =>
   send<LinkCheckResult>('POST', `${BASE}/links/check`, { url, ...(type ? { type } : {}) });
 
 /** B817 stage 3: name clean-up, proposals and merge. */
-export type CleanupKind = 'safe' | 'slug_agree' | 'slug_single' | 'slug_conflict';
+export type CleanupKind =
+  | 'safe'
+  | 'slug_agree'
+  | 'slug_single'
+  | 'slug_conflict'
+  | 'slug_cased'
+  | 'held'
+  | 'short'
+  | 'collision';
 export interface CleanupItem {
   readonly companyKey: string;
   readonly before: string;
   readonly after: string;
   readonly kind: CleanupKind;
   readonly alternatives: readonly string[];
+  readonly note?: string;
 }
 export interface CleanupReportPage {
   readonly items: readonly CleanupItem[];
@@ -281,7 +320,7 @@ export interface CleanupReportPage {
   readonly scanned: number;
   readonly written: boolean;
 }
-export type ProposalKind = 'rename' | 'merge' | 'group';
+export type ProposalKind = 'rename' | 'merge' | 'group' | 'legal';
 export interface Proposal {
   readonly id: number;
   readonly kind: ProposalKind;

@@ -48,7 +48,7 @@ test('B640 tabs and filters keep their inline padding in WebKit', async ({ page 
   expect(tab.right).toBe(12);
   expect(tab.width).toBeGreaterThanOrEqual(tab.text + 24);
 
-  const filter = page.locator('.b640 button', { hasText: 'Все роли' }).first();
+  const filter = page.locator('.b640 button', { hasText: /Все (роли|фильтры)/ }).first();
   await expect(filter).toBeVisible();
   const filterBox = await box(filter);
   expect(filterBox.left).toBeGreaterThan(0);
