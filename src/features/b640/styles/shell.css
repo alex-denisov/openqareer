@@ -115,6 +115,9 @@
     .b640 .mob-acts .mob-coach[aria-expanded="true"] { background: var(--career-accent-soft); }
     .b640 .m-large { display: block; margin: 0 var(--career-space-1); padding: var(--career-space-2) var(--career-space-4) 0; font-size: var(--career-text-xl); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
 
+    /* Страница под шапкой: 8 px, как в макете (main padding 8 16); прежние 20 px съедали первый экран. */
+    .b640 .page { padding-block-start: var(--career-space-2); }
+
     /* Нижнее меню: стеклянная капсула 58 px, зазор снизу 8 px и безопасная зона. */
     .b640 .bottomnav {
       inset-inline: var(--career-space-3); inset-block-end: calc(8px + var(--career-m-safe));
