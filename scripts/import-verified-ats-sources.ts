@@ -1,7 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import {
   ATS_PROVIDERS,
@@ -644,7 +643,7 @@ export function importVerifiedAtsSources(
 
 function usage(): void {
   process.stdout.write(
-    'Usage: npx tsx scripts/import-verified-ats-sources.ts --db <sqlite-file> --input <manifest.json> [--apply]\n' +
+    'Usage: npx tsx scripts/import-verified-ats-sources.ts --db <sqlite-file> --input <manifest.json|-> [--apply]\n' +
       'Dry-run is the default. Each source needs exact company-board evidence, a successful live probe, and an allowed robots observation.\n' +
       'There is no seven-field profile gate; a missing official website URL may be filled from the verified careers-page host.\n',
   );
@@ -664,17 +663,19 @@ async function main(): Promise<void> {
       const value = args[i + 1];
       if (!value || value.startsWith('--')) throw new Error(`${args[i]} requires a path`);
       if (args[i] === '--db') dbPath = resolve(value);
-      else inputPath = resolve(value);
+      else inputPath = value === '-' ? '-' : resolve(value);
       i += 1;
     } else throw new Error(`unknown argument: ${args[i]}`);
   }
   if (!dbPath || !inputPath) throw new Error('both --db and --input are required');
   if (!existsSync(dbPath) || !statSync(dbPath).isFile()) throw new Error('database file not found');
-  if (!existsSync(inputPath) || !statSync(inputPath).isFile())
+  if (inputPath !== '-' && (!existsSync(inputPath) || !statSync(inputPath).isFile()))
     throw new Error('manifest file not found');
   const db = new DatabaseSync(dbPath, { readOnly: !apply, timeout: 5000 });
   try {
-    const result = importVerifiedAtsSources(db, JSON.parse(readFileSync(inputPath, 'utf8')), apply);
+    const manifestJson =
+      inputPath === '-' ? readFileSync(0, 'utf8') : readFileSync(inputPath, 'utf8');
+    const result = importVerifiedAtsSources(db, JSON.parse(manifestJson), apply);
     process.stdout.write(
       JSON.stringify({ dryRun: !apply, count: result.length, result }, null, 2) + '\n',
     );
@@ -683,7 +684,7 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (/import-verified-ats-sources\.(?:ts|mjs)$/u.test(process.argv[1] ?? '')) {
   main().catch((error: unknown) => {
     process.stderr.write(`${error instanceof Error ? error.message : 'unknown error'}\n`);
     process.exitCode = 1;
