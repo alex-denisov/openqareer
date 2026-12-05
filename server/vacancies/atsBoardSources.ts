@@ -37,8 +37,7 @@ export function atsBoardSource(measured: MeasuredAtsBoard): RegisteredVacancySou
   // product to read that API, so the exception must travel with each source
   // into MultiSourceVacancyEngine rather than living only in the provider
   // contract (B202/B217).
-  const isOriginalOverride =
-    measured.board === 'BoschGroup' || measured.board === 'visa';
+  const isOriginalOverride = measured.board === 'BoschGroup' || measured.board === 'visa';
   const robotsOverride =
     measured.provider === 'smartrecruiters'
       ? {
@@ -64,7 +63,7 @@ export function atsBoardSource(measured: MeasuredAtsBoard): RegisteredVacancySou
         }
       : {}),
     targetUrl: contract.endpoint(measured.board),
-    refreshIntervalMinutes: ATS_REFRESH_INTERVAL_MINUTES,
+    refreshIntervalMinutes: contract.refreshIntervalMinutes ?? ATS_REFRESH_INTERVAL_MINUTES,
     itemsFoundTotal: 0,
     itemsActiveTotal: 0,
     ...(robotsOverride ? { robotsOverride } : {}),

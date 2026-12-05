@@ -13,16 +13,56 @@ const DAY = 86_400_000;
 
 function database(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE company_directory (company_key TEXT PRIMARY KEY, company_name TEXT);
-    CREATE TABLE company_placement (placement_id TEXT PRIMARY KEY, company_key TEXT, type TEXT, provider TEXT, slug TEXT);`);
-  const insert = db.prepare('INSERT INTO company_placement VALUES (?, ?, ?, ?, ?)');
+  db.exec(`CREATE TABLE company_directory (
+      company_key TEXT PRIMARY KEY, company_name TEXT, status TEXT, evidence TEXT
+    );
+    CREATE TABLE company_placement (
+      placement_id TEXT PRIMARY KEY, company_key TEXT, type TEXT, provider TEXT, slug TEXT,
+      source_id TEXT, evidence TEXT
+    );`);
+  const insert = db.prepare('INSERT INTO company_placement VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const company = db.prepare('INSERT INTO company_directory VALUES (?, ?, ?, ?)');
+  const verified = (provider: string, slug: string) =>
+    JSON.stringify({ verifiedImport: { sourceId: `ats-${provider}-${slug}`, provider, slug } });
   for (let i = 0; i < PLACEMENT_BOARDS_PER_DAY + 5; i += 1) {
     const n = String(i).padStart(4, '0');
-    insert.run(`ats:paylocity:${n}`, `pc${n}`, 'ats', 'paylocity', `guid-${n}`);
-    insert.run(`ats:join:${n}`, `jc${n}`, 'ats', 'join', `${1000 + i}`);
-    insert.run(`ats:paycom:${n}`, `yc${n}`, 'ats', 'paycom', `p${n}`);
+    const paylocitySlug = `guid-${n}`;
+    const joinSlug = `${1000 + i}`;
+    const paycomSlug = `p${n}`;
+    insert.run(
+      `ats:paylocity:${n}`,
+      `pc${n}`,
+      'ats',
+      'paylocity',
+      paylocitySlug,
+      `ats-paylocity-${paylocitySlug}`,
+      verified('paylocity', paylocitySlug),
+    );
+    insert.run(
+      `ats:join:${n}`,
+      `jc${n}`,
+      'ats',
+      'join',
+      joinSlug,
+      `ats-join-${joinSlug}`,
+      verified('join', joinSlug),
+    );
+    insert.run(
+      `ats:paycom:${n}`,
+      `yc${n}`,
+      'ats',
+      'paycom',
+      paycomSlug,
+      `ats-paycom-${paycomSlug}`,
+      verified('paycom', paycomSlug),
+    );
+    company.run(`pc${n}`, `Paylocity ${n}`, 'active', '{}');
+    company.run(`jc${n}`, `Join ${n}`, 'active', '{}');
+    company.run(`yc${n}`, `Paycom ${n}`, 'active', '{}');
   }
-  db.prepare("INSERT INTO company_directory VALUES ('pc0000', 'Acme Payroll')").run();
+  db.prepare(
+    "UPDATE company_directory SET company_name = 'Acme Payroll' WHERE company_key = 'pc0000'",
+  ).run();
   return db;
 }
 

@@ -1,5 +1,7 @@
 import type { ReadingRuleRuntime } from '../companyDirectory/readingRules/ruleRuntime';
 import { parseRssJobFeed } from '../connectors/rssFeedParser';
+import { readBoundedText } from '../connectors/readBoundedJson';
+import { isPublicHost, resolvesPublic } from '../connectors/publicHost';
 import { normalizeJsonSource } from './jsonSourceAdapters';
 import { parseAtsBoardSourceId } from './atsBoardAdapters';
 import { parseTelegramChannelHtml } from '../connectors/telegramChannelParser';
@@ -42,6 +44,12 @@ import { fetchGenericCorporateVacancies } from './genericCorporateSiteAdapter';
 import type { RenderScriptPage } from './scriptPageRenderer';
 import { fetchBamboohrBoard } from './bamboohrBoardFetch';
 import { fetchPaycomBoard } from './paycomBoardFetch';
+import {
+  fetchAvatureBoard,
+  fetchGemBoard,
+  fetchMokaHRBoard,
+  fetchRipplingBoard,
+} from './atsBoardSourceFetchers';
 import { fetchFreehireFeed, freehireFeedFor } from './freehire/freehireFeeds';
 
 type HhSearch = (input: { text: string; perPage?: number }) => Promise<HhVacancySample>;
@@ -54,6 +62,11 @@ type RemotiveSearch = (input: { text: string; perPage?: number }) => Promise<Vac
  * площадкам отказ «aborted due to timeout» (прод 2026-09-06, 92 источника).
  */
 const JSON_SOURCE_TIMEOUT_MS = 45_000;
+// SwissDevJobs' EU-prod feed measured 1,598,437 decoded bytes (2026-12-05).
+// Keep RSS responses bounded while leaving room for larger public feeds.
+const MAX_RSS_FEED_BYTES = 8 * 1024 * 1024;
+const MAX_ROBOTS_BYTES = 256 * 1024;
+const MAX_PUBLIC_REDIRECTS = 3;
 /**
  * B622: большие ответы Greenhouse и SmartRecruiters могут занимать весь слот
  * опроса, пока maintenance обслуживает другие источники. На загруженном цикле
@@ -72,6 +85,44 @@ const LINKEDIN_PAGE_TIMEOUT_MS = 20_000;
 const FETCH_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (compatible; openqareer/1.0; +https://openqareer.com)',
 } as const;
+
+/**
+ * Fetch a public source URL without allowing fetch() to follow redirects before
+ * the destination host has been checked. RSS and robots URLs can originate in
+ * source records, so every hop must stay on a public host.
+ */
+async function fetchPublicResource(url: string, init: RequestInit): Promise<Response> {
+  let current: URL;
+  try {
+    current = new URL(url);
+  } catch {
+    throw new Error('vacancy_source_url_invalid');
+  }
+  const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+  for (let redirects = 0; ; redirects += 1) {
+    if (!isPublicHost(current) || !(await resolvesPublic(current.hostname)))
+      throw new Error('vacancy_source_host_not_public');
+    const response = await fetch(current, { ...init, redirect: 'manual' });
+    if (!redirectStatuses.has(response.status)) return response;
+
+    const location = response.headers.get('location');
+    if (!location || redirects >= MAX_PUBLIC_REDIRECTS) {
+      await response.body?.cancel();
+      throw new Error('vacancy_source_redirect_rejected');
+    }
+    let next: URL;
+    try {
+      next = new URL(location, current);
+    } catch {
+      await response.body?.cancel();
+      throw new Error('vacancy_source_redirect_rejected');
+    }
+    await response.body?.cancel();
+    if (current.protocol === 'https:' && next.protocol !== 'https:')
+      throw new Error('vacancy_source_redirect_rejected');
+    current = next;
+  }
+}
 
 function hhSampleToUnified(sample: HhVacancySample, sourceId: string): UnifiedVacancy[] {
   return sample.items.map((v) => ({
@@ -187,6 +238,10 @@ async function fetchJsonApi(
       sourceName: source.name,
     });
   }
+  if (board?.provider === 'gem') return fetchGemBoard(source, board.board);
+  if (board?.provider === 'rippling') return fetchRipplingBoard(source, board.board);
+  if (board?.provider === 'mokahr') return fetchMokaHRBoard(source, board.board);
+  if (board?.provider === 'avature') return fetchAvatureBoard(source, board.board);
   const textProvider = board?.provider;
   if (textProvider === 'personio' || textProvider === 'teamtailor') {
     return fetchTextAtsBoard(source, url, 'application/xml, text/xml');
@@ -511,7 +566,7 @@ async function fetchRssFeed(
   try {
     const url = withQuery(source, options?.query);
     const xml = await withRequestTimeout(15_000, async (signal) => {
-      const res = await fetch(url, {
+      const res = await fetchPublicResource(url, {
         headers: {
           ...FETCH_HEADERS,
           Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml',
@@ -519,7 +574,7 @@ async function fetchRssFeed(
         signal,
       });
       if (!res.ok) throw new Error(`vacancy_source_unreachable: ${res.status}`);
-      return res.text();
+      return readBoundedText(res, MAX_RSS_FEED_BYTES);
     });
     const observedAt = new Date().toISOString();
     return parseRssJobFeed(xml, {
@@ -541,11 +596,18 @@ async function fetchRssFeed(
  * недоступное правило не запрещает и не разрешает (B204).
  */
 export const fetchRobotsTxt: RobotsFetcher = async (robotsUrl) => {
-  const res = await fetch(robotsUrl, {
-    headers: { ...FETCH_HEADERS, Accept: 'text/plain' },
-    signal: AbortSignal.timeout(8_000),
-  });
-  return { status: res.status, body: res.ok ? await res.text() : null };
+  try {
+    const res = await fetchPublicResource(robotsUrl, {
+      headers: { ...FETCH_HEADERS, Accept: 'text/plain' },
+      signal: AbortSignal.timeout(8_000),
+    });
+    return {
+      status: res.status,
+      body: res.ok ? await readBoundedText(res, MAX_ROBOTS_BYTES) : null,
+    };
+  } catch {
+    return { status: 0, body: null };
+  }
 };
 
 export interface MultiSourceFetcherDeps {

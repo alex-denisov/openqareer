@@ -83,6 +83,10 @@ describe('ats board source id', () => {
       'teamtailor',
       'paylocity',
       'join',
+      'gem',
+      'rippling',
+      'avature',
+      'mokahr',
     ]);
   });
 });

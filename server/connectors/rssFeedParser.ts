@@ -96,14 +96,43 @@ function splitEmployer(
   return { title, company: meta.companyName ?? '' };
 }
 
+/**
+ * A public feed is untrusted input. Only absolute HTTP(S) links without
+ * credentials may leave the parser; relative item links resolve against the
+ * configured feed URL. `sourceUrl` itself is checked before it is used as the
+ * fallback for feeds that omit an item link.
+ */
+function safeHttpUrl(value: string, baseUrl?: string): string | null {
+  try {
+    const url = baseUrl ? new URL(value.trim(), baseUrl) : new URL(value.trim());
+    if (
+      (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+      url.username.length > 0 ||
+      url.password.length > 0
+    )
+      return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function itemUrl(itemXml: string, sourceUrl: string): string | null {
+  const rawLink = extractXmlTag(itemXml, 'link');
+  if (!rawLink?.trim()) return safeHttpUrl(sourceUrl);
+
+  const decoded = decodeFeedEntities(unwrapCdata(rawLink)).trim();
+  return decoded ? safeHttpUrl(decoded, sourceUrl) : safeHttpUrl(sourceUrl);
+}
+
 function parseRssItem(itemXml: string, meta: RssFeedMeta): UnifiedVacancy | null {
   const title = extractXmlTag(itemXml, 'title');
-  const link = extractXmlTag(itemXml, 'link') || meta.sourceUrl;
-  const guid = extractXmlTag(itemXml, 'guid') || link;
+  const link = itemUrl(itemXml, meta.sourceUrl);
+  const guid = extractXmlTag(itemXml, 'guid') || link || meta.sourceUrl;
   const pubDate = extractXmlTag(itemXml, 'pubDate') || meta.observedAt;
   const description = extractXmlTag(itemXml, 'description');
 
-  if (!title || !description) return null;
+  if (!title || !description || !link) return null;
 
   // A feed wraps whichever fields it likes in CDATA. Stripping it only from
   // the description printed `<![CDATA[…]]>` inside the title of every card the
@@ -156,11 +185,14 @@ function parseRssItem(itemXml: string, meta: RssFeedMeta): UnifiedVacancy | null
 }
 
 export function parseRssJobFeed(xml: string, meta: RssFeedMeta): UnifiedVacancy[] {
+  const sourceUrl = safeHttpUrl(meta.sourceUrl);
+  if (!sourceUrl) throw new Error('rss_source_url_invalid');
+  const safeMeta = { ...meta, sourceUrl };
   const vacancies: UnifiedVacancy[] = [];
   const itemPattern = /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
 
   for (const match of xml.matchAll(itemPattern)) {
-    const parsed = parseRssItem(match[1], meta);
+    const parsed = parseRssItem(match[1], safeMeta);
     if (parsed) vacancies.push(parsed);
   }
 

@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { readVerifiedRequestedAts } from './verifiedRequestedAts';
 
-it('registers the exact verified board only after its profile and ownership agree', () => {
+it('registers the exact verified board and rejects mismatched import evidence', () => {
   const dir = mkdtempSync(join(tmpdir(), 'oq-verified-ats-'));
   const path = join(dir, 'test.db');
   const db = new DatabaseSync(path);
@@ -23,11 +23,10 @@ it('registers the exact verified board only after its profile and ownership agre
         '101801760', 'United States', 'Financial Services', NULL
       );
       INSERT INTO company_placement VALUES (
-        'abode', 'ats-ashby-Abode%20Money', 'ats', 'ashby', 'abode%20money', '{"verifiedImport":{}}'
+        'abode', 'ats-ashby-Abode%20Money', 'ats', 'ashby', 'Abode%20Money',
+        '{"verifiedImport":{"sourceId":"ats-ashby-Abode%20Money","provider":"ashby","slug":"Abode%20Money"}}'
       );
     `);
-    expect(readVerifiedRequestedAts(path, sourceId)).toBeUndefined();
-    db.exec("UPDATE company_directory SET domain_group = 'Fintech'");
     expect(readVerifiedRequestedAts(path, sourceId)).toMatchObject({
       id: sourceId,
       companyKey: 'abode',

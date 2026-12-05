@@ -3,10 +3,13 @@ import { ATS_BOARD_MEASUREMENTS, ATS_BOARD_SOURCES } from './atsBoardSources';
 import { WORKDAY_BOARD_MEASUREMENTS, WORKDAY_BOARD_SOURCES } from './workdayBoardSources';
 import { MEASUREMENTS } from './vacancySourceMeasurementData';
 import { DEFAULT_TELEGRAM_RELOCATION_SOURCES } from './defaultTelegramRelocationSources';
-import { FREEHIRE_TELEGRAM_MEASUREMENTS, FREEHIRE_TELEGRAM_SOURCES } from './freehireTelegramSources';
+import {
+  FREEHIRE_TELEGRAM_MEASUREMENTS,
+  FREEHIRE_TELEGRAM_SOURCES,
+} from './freehireTelegramSources';
 import { DEFAULT_CORPORATE_SOURCES } from './defaultCorporateSources';
 import { FREEHIRE_FEED_MEASUREMENTS, FREEHIRE_FEED_SOURCES } from './freehire/freehireFeeds';
-
+import { OPENRADAR_PUBLIC_RSS_SOURCES } from './openradarPublicSources';
 
 /**
  * The three access classes the owner named for B164: what may be read from the
@@ -633,8 +636,7 @@ const PLATFORM_SOURCES: readonly RegisteredVacancySource[] = [
     market: 'Global / US / EU (Glassdoor GraphQL & Obscura Stealth)',
     addressStatus: 'official_access_required',
     enabled: false,
-    disabledReason:
-      'Не подключён: вакансии площадки покрывает Indeed (решение владельца 03.11).',
+    disabledReason: 'Не подключён: вакансии площадки покрывает Indeed (решение владельца 03.11).',
     targetUrl: 'https://www.glassdoor.com/graph',
     refreshIntervalMinutes: 60,
     itemsFoundTotal: 0,
@@ -709,8 +711,7 @@ const PLATFORM_SOURCES: readonly RegisteredVacancySource[] = [
     market: 'US, Canada (мобильный API ZipRecruiter)',
     addressStatus: 'official_access_required',
     enabled: false,
-    disabledReason:
-      'Не подключён: вакансии площадки покрывает Indeed (решение владельца 03.11).',
+    disabledReason: 'Не подключён: вакансии площадки покрывает Indeed (решение владельца 03.11).',
     targetUrl: 'https://api.ziprecruiter.com/jobs-app/jobs',
     refreshIntervalMinutes: 60,
     itemsFoundTotal: 0,
@@ -756,6 +757,7 @@ export const DEFAULT_VACANCY_SOURCES: readonly RegisteredVacancySource[] = [
   ...DEFAULT_TELEGRAM_RELOCATION_SOURCES,
   ...FREEHIRE_TELEGRAM_SOURCES,
   ...DEFAULT_CORPORATE_SOURCES,
+  ...OPENRADAR_PUBLIC_RSS_SOURCES,
   ...ATS_BOARD_SOURCES,
   ...WORKDAY_BOARD_SOURCES,
   ...FREEHIRE_FEED_SOURCES,
