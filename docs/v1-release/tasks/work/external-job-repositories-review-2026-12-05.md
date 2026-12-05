@@ -26,7 +26,7 @@
 
 ### Условия перед production release
 
-- Код и импортёр находятся в отдельной ветке `codex/repos-source-activation-20261205`; открыт PR [#1496](https://github.com/alex-denisov/openqareer/pull/1496). Изменения ещё не в production.
+- Код и импортёр находятся в отдельной ветке `codex/repos-source-activation-20261205`; PR [#1496](https://github.com/alex-denisov/openqareer/pull/1496) готов к ревью, имеет `merge-ready` и auto-merge. На проверке production `/health` после включения auto-merge ещё показывал SHA `0bab17b37df726b8de18e6aef24979cb13c89817`; изменений из PR в production пока нет.
 - Локально прошли `npm run typecheck`, Prettier и `git diff --check`; тесты не запускались.
 - Право на публикацию полных текстов владелец подтвердил письменно по [PRB-049](../../issues/closed/PRB-049-republishing-source-descriptions.md). Gem terms отдельно ограничивают клиентский сервис: “solely for (i) Customer’s internal business purposes and (ii) other purposes separately authorized by Gem Software in writing.” Этот срез использует только публичный jobs endpoint с низкой частотой, без customer account/API key; другие платные/authenticated сервисы Gem не подключаются. См. [Gem Terms of Service](https://www.gem.com/compliance/terms).
 - Ashby документирует публичный job-board API, а Teamtailor описывает public-read API для клиентских интеграций; используемые здесь источники остаются открытыми employer career pages/feeds. См. [Ashby Public Job Posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) и [Teamtailor API access scopes](https://support.teamtailor.com/en/articles/5963369-use-our-teamtailor-api).
