@@ -122,7 +122,9 @@ function isOwnSite(url: string | null): boolean {
 }
 
 function isEmployerBoard(source: RegisteredVacancySource): boolean {
-  return source.type === 'career_site' || isAtsBoardSourceId(source.id);
+  return (
+    source.type === 'career_site' || isAtsBoardSourceId(source.id) || Boolean(source.companyKey)
+  );
 }
 
 function findCareerSite(

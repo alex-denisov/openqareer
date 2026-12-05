@@ -10,6 +10,14 @@ import type { VacancySourceMeasurement } from './defaultVacancySources';
  * подряд; полный отчёт — `docs/v1-release/tasks/evidence/B199-source-probe/`.
  */
 export const MEASUREMENTS: Readonly<Record<string, readonly VacancySourceMeasurement[]>> = {
+  'src-company-rss-instant-impact': [
+    {
+      items: 30,
+      observedAt: '2026-12-05T20:47:21.835Z',
+      route: 'eu-prod',
+      note: 'Official Instant Impact careers page links jobs.rss; careers robots returned 200/allowed; RSS returned 200 and existing parser produced 30 records with HTTP(S) links and descriptions. Pinpoint /postings.json was disallowed and is not used.',
+    },
+  ],
   'src-trudvsem': [
     {
       items: 100,

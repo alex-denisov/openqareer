@@ -10,6 +10,7 @@ import {
 import { DEFAULT_CORPORATE_SOURCES } from './defaultCorporateSources';
 import { FREEHIRE_FEED_MEASUREMENTS, FREEHIRE_FEED_SOURCES } from './freehire/freehireFeeds';
 import { OPENRADAR_PUBLIC_RSS_SOURCES } from './openradarPublicSources';
+import { VERIFIED_COMPANY_RSS_SOURCES } from './verifiedCompanyRssSources';
 
 /**
  * The three access classes the owner named for B164: what may be read from the
@@ -757,6 +758,7 @@ export const DEFAULT_VACANCY_SOURCES: readonly RegisteredVacancySource[] = [
   ...DEFAULT_TELEGRAM_RELOCATION_SOURCES,
   ...FREEHIRE_TELEGRAM_SOURCES,
   ...DEFAULT_CORPORATE_SOURCES,
+  ...VERIFIED_COMPANY_RSS_SOURCES,
   ...OPENRADAR_PUBLIC_RSS_SOURCES,
   ...ATS_BOARD_SOURCES,
   ...WORKDAY_BOARD_SOURCES,
