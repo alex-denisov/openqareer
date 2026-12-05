@@ -17,7 +17,7 @@
 
 ### Условия перед production release
 
-- Код и импортёр находятся в отдельной ветке `codex/repos-source-activation-20261205`; изменения ещё не в production.
+- Код и импортёр находятся в отдельной ветке `codex/repos-source-activation-20261205`, commit `316d7fb10`; открыт Draft PR [#1496](https://github.com/alex-denisov/openqareer/pull/1496). Изменения ещё не в production.
 - Локально прошли `npm run typecheck`, Prettier и `git diff --check`; тесты не запускались.
 - Правовая политика полного текста вакансий остаётся открытой по [PRB-049](../../issues/open/PRB-049-republishing-source-descriptions-legal-status-undecided.md). Условия Gem говорят, что сервис разрешено использовать “solely for (i) Customer’s internal business purposes and (ii) other purposes separately authorized by Gem Software in writing.” Они также запрещают использовать сервис для создания конкурирующего продукта; требуется юридическое решение до активации Gem. См. [Gem Terms of Service](https://www.gem.com/compliance/terms).
 - Ashby документирует публичный API доски вакансий, а Teamtailor отдельно описывает публично читаемые вакансии по клиентскому API-ключу; существование публичного endpoint само по себе не решает права на перепубликацию текста. См. [Ashby Public Job Posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) и [Teamtailor API access scopes](https://support.teamtailor.com/en/articles/5963369-use-our-teamtailor-api).
@@ -347,8 +347,8 @@ source IDs.
   production state; no production write has happened in this continuation.
 - Release state: adapter changes are in isolated branch
   `codex/repos-source-activation-20261205`, based on `origin/main` SHA
-  `0bab17b37df726b8de18e6aef24979cb13c89817`. They have not been committed,
-  merged, or deployed.
+  `0bab17b37df726b8de18e6aef24979cb13c89817`. Commit `316d7fb10` is in draft
+  PR #1496; the branch has not been merged or deployed.
 - Verification: `npm run typecheck`, targeted ESLint, `npx prettier --check`,
   and `git diff --check` passed after installing the locked dependencies with
   `npm ci --prefer-offline --no-audit --no-fund`. `node --check` and targeted
