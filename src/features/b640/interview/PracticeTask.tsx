@@ -72,7 +72,10 @@ function Requirements({ task }: { readonly task: Task }) {
 }
 
 function quotaLine(quota: TariffQuotaStatus | null): string | null {
-  return quota ? `Пробные интервью: осталось ${quota.remaining} из ${quota.limit}` : null;
+  if (!quota) return null;
+  return quota.limit === null || quota.remaining === null
+    ? 'Пробные интервью: без лимита'
+    : `Пробные интервью: осталось ${quota.remaining} из ${quota.limit}`;
 }
 
 /** I3a: что важно в задаче, время и способ ответа; «Начать» заводит тренировку. */

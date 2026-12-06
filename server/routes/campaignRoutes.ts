@@ -11,6 +11,12 @@ import {
   withDeps,
 } from './helpers';
 import { rebuildCampaignRoles } from '../vacancies/rebuildCampaignRoles';
+import {
+  checkCampaignRoles,
+  recordRoleChange,
+  sendCampaignRoleRefusal,
+  sendRoleChangeBusy,
+} from './campaignRoleGuard';
 import { handleChangeCareerRole } from './careerRoleChangeRoute';
 
 type Handler = (
@@ -81,6 +87,13 @@ const handleSaveCampaign: Handler = async (deps, request, reply) => {
   }
   const previousRevision = stored.campaign?.revision ?? 0;
   const roles = body.roles.map((role) => (typeof role === 'string' ? role : role.title));
+  const now = new Date().toISOString();
+  const guard = checkCampaignRoles(deps, candidate.id, roles, now);
+  if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
+  // Закрыто по умолчанию: смена записывается до сохранения кампании; не записалась — кампанию не меняем.
+  if (guard.changed && !recordRoleChange(deps, candidate.id, now)) {
+    return sendRoleChangeBusy(reply, request);
+  }
   candidateStore.saveCandidateWorkspace(candidate.id, {
     ...stored,
     campaign: {
