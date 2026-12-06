@@ -1,7 +1,7 @@
-/** Mockup 05 copy (landing-2026-10-26/05-salary-calculator.html); figures in answers are checked against the calculator in the tests. */
-export const CALC_TITLE = 'Калькулятор НДФЛ и зарплаты на руки 2026 · openqareer';
+/** Mockup 05 copy unified with Country Fit (13 countries + monthly budget, 2026 tax data). */
+export const CALC_TITLE = 'Калькулятор зарплаты на руки и НДФЛ в 13 странах · openqareer';
 export const CALC_DESCRIPTION =
-  'Посчитайте зарплату на руки после НДФЛ по прогрессивной шкале 2026 года: по месяцам, с переходом на 15 % после 2,4 млн ₽. Плюс Германия, Кипр, Сербия, ОАЭ и Грузия.';
+  'Расчёт зарплаты на руки в 2026 году: НДФЛ РФ по месяцам, налоги и взносы ещё в 12 странах, личный бюджет расходов и сравнение двух стран.';
 
 export const CALC_SCALE: readonly { readonly rate: string; readonly range: string }[] = [
   { rate: '13 %', range: 'до 2,4 млн ₽' },
@@ -34,14 +34,14 @@ export const CALC_NEXT: readonly {
   {
     href: '/signup?from=calc',
     title: 'Вакансии от нужной суммы',
-    text: 'Задайте зарплату на руки — openqareer покажет вакансии, где столько платят.',
+    text: 'Задайте зарплату на руки, и openqareer покажет вакансии, где столько платят.',
   },
 ];
 
 export const CALC_FAQ: readonly { readonly q: string; readonly a: string }[] = [
   {
     q: 'Сколько будет на руки со 150 000 ₽?',
-    a: '130 500 ₽ в месяц: НДФЛ 13 % — 19 500 ₽. За год выходит 1,8 млн ₽, это меньше 2,4 млн ₽, поэтому ставка не повышается.',
+    a: '130 500 ₽ в месяц, НДФЛ 13 % составляет 19 500 ₽. За год выходит 1,8 млн ₽, это меньше 2,4 млн ₽, поэтому ставка не повышается.',
   },
   {
     q: 'Когда НДФЛ становится 15 %?',
@@ -54,6 +54,10 @@ export const CALC_FAQ: readonly { readonly q: string; readonly a: string }[] = [
   {
     q: 'Почему в Германии на руки меньше, чем «минус налог»?',
     a: 'Из зарплаты удерживаются ещё пенсионный взнос, медстраховка, страхование по безработице и уходу. Калькулятор считает их по ставкам 2026 года для I налогового класса.',
+  },
+  {
+    q: 'Откуда берутся расходы на жильё и жизнь?',
+    a: 'Суммы аренды, страховки и прочих расходов вы задаёте сами. Рыночные индексы Numbeo не подключены; расчёт подходит только для наёмной зарплаты, не для ИП и digital nomad.',
   },
 ];
 
@@ -77,7 +81,9 @@ export const CALC_STRUCTURED_DATA = {
     },
     {
       '@type': 'WebApplication',
-      name: 'Калькулятор зарплаты на руки',
+      name: 'Калькулятор зарплаты на руки в 13 странах',
+      url: `${SITE}/tools/salary-calculator`,
+      description: CALC_DESCRIPTION,
       applicationCategory: 'FinanceApplication',
       operatingSystem: 'Web',
       inLanguage: 'ru-RU',

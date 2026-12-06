@@ -3,8 +3,16 @@ import React from 'react';
 import { selectSalaryGrade, selectSalaryLocation } from '../../../shared/salaryMarketPublic';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SalaryMarketPage, salarySnapshotIndexable, salaryRolePath } from './SalaryMarketPage';
-import type { SalaryMarketSnapshot } from '../../../shared/salaryMarketSnapshot';
+import {
+  SalaryMarketDirectory,
+  SalaryMarketPage,
+  salarySnapshotIndexable,
+  salaryRolePath,
+} from './SalaryMarketPage';
+import type {
+  SalaryMarketIndexEntry,
+  SalaryMarketSnapshot,
+} from '../../../shared/salaryMarketSnapshot';
 export const TEST_SALARY_SNAPSHOT: SalaryMarketSnapshot = {
   role: 'software-engineer',
   profession: { kind: 'b267', roleId: 'eng.frontend.ic' },
@@ -411,4 +419,44 @@ it('selects withholding counts from the region and then grade without borrowing 
   );
   expect(html).toContain('Карточек со скрытыми навыками: 1');
   expect(html).not.toContain('Карточек со скрытыми навыками: 7');
+});
+
+describe('salary directory search', () => {
+  const roles: SalaryMarketIndexEntry[] = Array.from({ length: 45 }, (_, i) => ({
+    role: i % 5 === 0 ? `data-analyst-${i}` : `engineer-${i}`,
+    roleLabel: i % 5 === 0 ? `Аналитик данных ${i}` : `Инженер ${i}`,
+    sampleSize: 10 + i,
+    updatedAt: '2026-11-26T00:00:00Z',
+    indexable: true,
+  }));
+  it('shows the search form only when the list needs it', () => {
+    expect(renderToStaticMarkup(<SalaryMarketDirectory roles={roles} />)).toContain('name="q"');
+    expect(renderToStaticMarkup(<SalaryMarketDirectory roles={roles.slice(0, 4)} />)).not.toContain(
+      'name="q"',
+    );
+  });
+  it('shows a portion of 20 and offers the next one', () => {
+    const html = renderToStaticMarkup(<SalaryMarketDirectory roles={roles} />);
+    expect(html).toContain('Показано 20 из 45');
+    expect(html).toContain('Показать ещё 20');
+    expect(html).toContain('href="/salaries?page=2#sm-r-20"');
+    expect(html).not.toContain('Страница 1 из');
+    const third = renderToStaticMarkup(<SalaryMarketDirectory roles={roles} page={3} />);
+    expect(third).toContain('Показано 45 из 45');
+    expect(third).not.toContain('Показать ещё');
+  });
+  it('filters, counts and keeps the query in the link', () => {
+    const html = renderToStaticMarkup(<SalaryMarketDirectory roles={roles} query="аналитик" />);
+    expect(html).toContain('Показано 9 из 9');
+    expect(html).not.toContain('Инженер 1<');
+    expect(html).toContain('href="/salaries"');
+    const many = renderToStaticMarkup(<SalaryMarketDirectory roles={roles} query="инженер" />);
+    expect(many).toContain(
+      'href="/salaries?q=%D0%B8%D0%BD%D0%B6%D0%B5%D0%BD%D0%B5%D1%80&amp;page=2#sm-r-20"',
+    );
+  });
+  it('says so when nothing matches', () => {
+    const html = renderToStaticMarkup(<SalaryMarketDirectory roles={roles} query="юрист" />);
+    expect(html).toContain('Такой профессии нет');
+  });
 });

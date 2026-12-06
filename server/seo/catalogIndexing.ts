@@ -103,8 +103,10 @@ const CARD_QUALITY_RULES: ReadonlyArray<(entry: IndexableCardFields) => boolean>
   (entry) => catalogRoleOf(entry) !== null,
 ];
 
-/** Live: re-observed recently and not past its `validThrough`. */
+/** Live: re-observed recently, has a real posting date (> epoch 0), and is not past `validThrough`. */
 function isLiveCard(entry: IndexableCardFields, now: Date): boolean {
+  const posted = Date.parse(entry.publishedAt);
+  if (!Number.isFinite(posted) || posted <= DAY_MS) return false;
   if (!withinDays(entry.lastSeenAt, CARD_SEEN_WITHIN_DAYS, now)) return false;
   const validThrough = validThroughOf(entry.publishedAt, entry.withdrawnAt, entry.lastSeenAt);
   return validThrough === undefined || Date.parse(validThrough) > now.getTime();
@@ -132,7 +134,7 @@ export function validThroughOf(
 ): string | undefined {
   if (withdrawnAt && Number.isFinite(Date.parse(withdrawnAt))) return withdrawnAt;
   const posted = Date.parse(publishedAt);
-  if (!Number.isFinite(posted)) return undefined;
+  if (!Number.isFinite(posted) || posted <= DAY_MS) return undefined;
   const seen = lastSeenAt ? Date.parse(lastSeenAt) : Number.NaN;
   const from = Number.isFinite(seen) ? Math.max(posted, seen) : posted;
   return new Date(from + POSTING_VALID_DAYS * DAY_MS).toISOString();
