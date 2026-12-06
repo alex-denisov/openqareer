@@ -118,9 +118,17 @@ export async function refreshAll(db: DatabaseSync, opts: RunOptions, now: number
   }
 }
 
+export interface MergeDecision {
+  readonly source: string;
+  readonly target: string;
+  /** The target must still carry this name, or the merge is skipped (stale evidence). */
+  readonly targetName: string;
+}
+
 export interface Decisions {
   readonly accept?: readonly number[];
   readonly reject?: readonly number[];
+  readonly merge?: readonly MergeDecision[];
 }
 
 export function applyDecisions(
@@ -144,6 +152,21 @@ export function applyDecisions(
   };
   run(decisions.reject, 'reject');
   run(decisions.accept, 'accept');
+  for (const m of decisions.merge ?? []) {
+    const row = db
+      .prepare('SELECT company_name AS n, status FROM company_directory WHERE company_key = ?')
+      .get(m.target) as { n: string; status: string } | undefined;
+    if (!row || row.n !== m.targetName || row.status === 'hidden') {
+      tally.merge_stale = (tally.merge_stale ?? 0) + 1;
+      continue;
+    }
+    try {
+      curation.merge(m.source, m.target, AUTO_ACTOR);
+      tally.merged = (tally.merged ?? 0) + 1;
+    } catch {
+      tally.merge_failed = (tally.merge_failed ?? 0) + 1;
+    }
+  }
   return tally;
 }
 
@@ -180,6 +203,11 @@ export function rollbackCleanup(
       continue;
     }
     if (opts.dryRun) continue;
+    // A merge's undo also undoes the hide it logged on the source: nothing left to do for that row.
+    const open = db
+      .prepare('SELECT 1 AS hit FROM company_edit_log WHERE edit_id = ? AND reverted_at IS NULL')
+      .get(row.edit_id);
+    if (!open) continue;
     try {
       curation.revert(row.company_key, row.edit_id, AUTO_ACTOR);
       reverted += 1;

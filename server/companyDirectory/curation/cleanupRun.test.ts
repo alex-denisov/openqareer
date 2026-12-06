@@ -126,3 +126,31 @@ describe('skip keys and placeholders', () => {
     expect(isPlaceholderName('Orion')).toBe(false);
   });
 });
+
+describe('merge decisions', () => {
+  it('merges a decorated duplicate into its target, skips stale evidence, rolls back', () => {
+    dir('acme', 'Acme');
+    dir('acme-careers', 'Acme Careers');
+    const tally = applyDecisions(
+      db,
+      curation,
+      {
+        merge: [
+          { source: 'acme-careers', target: 'acme', targetName: 'Acme' },
+          { source: 'a', target: 'acme', targetName: 'Other' },
+        ],
+      },
+      NOW,
+    );
+    expect(tally).toEqual({ merged: 1, merge_stale: 1 });
+    const status = (key: string): string =>
+      (
+        db.prepare('SELECT status FROM company_directory WHERE company_key = ?').get(key) as {
+          status: string;
+        }
+      ).status;
+    expect(status('acme-careers')).toBe('hidden');
+    expect(rollbackCleanup(db, curation, { dryRun: false }).blocked).toBe(0);
+    expect(status('acme-careers')).not.toBe('hidden');
+  });
+});
