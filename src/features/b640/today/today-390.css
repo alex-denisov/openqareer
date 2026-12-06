@@ -1,0 +1,293 @@
+/* «Сегодня» на 390 по макетам B821 (today.html, today-start.html): обзорный экран.
+   Карточки на подложке, заголовки 20/16, главная кнопка — закреплённая «таблетка» на 10 px выше меню.
+   Только до 768 px; от 768 стили today.css и start.css. */
+@layer b640.sections {
+  @media (max-width: 767px) {
+    .b640 [data-b640-node='s03'] {
+      --career-dock-h: 50px;
+      gap: var(--career-space-3);
+      padding: var(--career-space-2) var(--career-space-4)
+        calc(var(--career-mobile-nav-height) + var(--career-dock-h) + var(--career-space-5));
+    }
+    .b640 [data-b640-node='s03'] > .col {
+      display: grid;
+      gap: var(--career-space-3);
+      min-inline-size: 0;
+    }
+
+    /* Карточка: белая, радиус 16, поля 16, без рамки. */
+    .b640 [data-b640-node='s03'] .lead,
+    .b640 [data-b640-node='s03'] .mod,
+    .b640 [data-b640-start] .st-card {
+      display: grid;
+      gap: var(--career-space-2);
+      padding: var(--career-space-4);
+      border: 0;
+      border-radius: var(--career-radius-md);
+      background: var(--career-bg-elevated);
+      box-shadow: none;
+    }
+    .b640 [data-b640-node='s03'] .lead-title,
+    .b640 [data-b640-start] .st-next h2 {
+      margin: 0;
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .b640 [data-b640-node='s03'] .lead-sub,
+    .b640 [data-b640-node='s03'] .lead-text,
+    .b640 [data-b640-node='s03'] .mod-text,
+    .b640 [data-b640-start] .st-next > p {
+      margin: 0;
+      font-size: var(--career-text-sm);
+      color: var(--career-text-soft);
+    }
+    .b640 [data-b640-node='s03'] .lead.is-idle .lead-title {
+      font-size: var(--career-text-md);
+    }
+    .b640 [data-b640-node='s03'] .mod-title,
+    .b640 [data-b640-start] .st-open h2 {
+      margin: 0;
+      font-size: var(--career-text-md);
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    /* Строка статуса: тихая подпись над карточками. */
+    .b640 [data-b640-node='s03'] .s5-prog {
+      padding-inline: var(--career-space-1);
+      font-size: var(--career-text-xs);
+    }
+
+    /* Строки очереди и вакансий внутри карточки: название, подпись, действие справа. */
+    .b640 [data-b640-node='s03'] .mod .rows {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .b640 [data-b640-node='s03'] .mod .row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--career-space-1) var(--career-space-3);
+      align-items: center;
+      min-block-size: 56px;
+      padding-block: var(--career-space-3);
+    }
+    .b640 [data-b640-node='s03'] .mod .row-title {
+      font-size: var(--career-text-sm);
+      font-weight: 600;
+    }
+    .b640 [data-b640-node='s03'] .mod .row-sub {
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
+    }
+
+    /* Ошибки чтения, результат смены статуса и «Вернуть прежний»: такие же карточки. */
+    .b640 [data-b640-node='s03'] .re-line,
+    .b640 [data-b640-node='s03'] .res-row,
+    .b640 [data-b640-start] .re-line {
+      padding: var(--career-space-3) var(--career-space-4);
+      border-radius: var(--career-radius-md);
+      background: var(--career-bg-elevated);
+    }
+
+    /* Главная кнопка: «таблетка» 366×50 с зазором 10 px над меню, не перекрывает его. */
+    .b640 [data-b640-node='s03'] .lead > .actions:has(> .btn.is-primary),
+    .b640 [data-b640-start] .st-act,
+    .b640 [data-b640-start] .st-drop {
+      display: contents;
+    }
+    .b640 [data-b640-node='s03'] .lead > .actions > .btn.is-primary,
+    .b640 [data-b640-start] .st-act > .btn.is-primary,
+    .b640 [data-b640-start] .st-drop > .btn.is-primary {
+      position: fixed;
+      z-index: 11;
+      inset-inline: var(--career-space-3);
+      inset-block-end: var(--career-mobile-nav-height);
+      inline-size: auto;
+      min-block-size: var(--career-dock-h);
+      block-size: var(--career-dock-h);
+      border-radius: calc(var(--career-dock-h) / 2);
+      font-size: var(--career-text-md);
+      font-weight: 600;
+      box-shadow: 0 8px 24px color-mix(in oklch, var(--career-accent) 28%, transparent);
+    }
+    .b640 [data-b640-node='s03'] .lead > .actions > .btn:not(.is-primary) {
+      min-block-size: var(--career-target-min);
+    }
+    .b640 [data-b640-start] .st-act > .btn:not(.is-primary) {
+      justify-self: start;
+      min-block-size: var(--career-target-min);
+    }
+
+    /* Стартовый экран: варианты цели. */
+    .b640 [data-b640-start] .st-choice {
+      display: grid;
+      gap: var(--career-space-3);
+      margin: var(--career-space-2) 0 0;
+      padding: 0;
+      border: 0;
+    }
+    .b640 [data-b640-start] .st-opt {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: var(--career-space-3);
+      min-block-size: 58px;
+      padding: var(--career-space-4) var(--career-space-5);
+      border: var(--career-border-width) solid var(--career-line-strong);
+      border-radius: var(--career-radius-md);
+      background: var(--career-bg-elevated);
+    }
+    .b640 [data-b640-start] .st-opt input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+    }
+    .b640 [data-b640-start] .st-opt-t {
+      font-size: var(--career-text-md);
+      font-weight: 600;
+    }
+    .b640 [data-b640-start] .st-mark {
+      display: grid;
+      place-items: center;
+      flex: none;
+      margin-inline-start: auto;
+      inline-size: 22px;
+      block-size: 22px;
+      border: 2px solid var(--career-line-strong);
+      border-radius: 50%;
+    }
+    .b640 [data-b640-start] .st-opt:has(input:checked) {
+      border-color: var(--career-accent);
+      background: var(--career-accent-soft);
+      box-shadow: inset 0 0 0 var(--career-border-width) var(--career-accent);
+    }
+    .b640 [data-b640-start] .st-opt:has(input:checked) .st-mark {
+      border-color: var(--career-accent);
+      background: var(--career-accent);
+      color: var(--career-accent-ink);
+    }
+    .b640 [data-b640-start] .st-opt:has(input:focus-visible) {
+      outline: 2px solid var(--career-accent);
+      outline-offset: 2px;
+    }
+
+    /* «Расскажите о своём опыте»: подсказка о файле, три способа строками, цель и «Пропустить». */
+    .b640 [data-b640-start] .st-drop {
+      display: grid;
+      justify-items: center;
+      margin-block-start: var(--career-space-2);
+      padding: var(--career-space-6);
+      border: 2px dashed var(--career-line-strong);
+      border-radius: var(--career-radius-lg);
+      text-align: center;
+    }
+    .b640 [data-b640-start] .st-drop p {
+      margin: 0;
+      font-size: var(--career-text-sm);
+      color: var(--career-text-soft);
+    }
+    .b640 [data-b640-start] .st-alts {
+      display: grid;
+      gap: var(--career-space-3);
+      margin-block-start: var(--career-space-2);
+    }
+    .b640 [data-b640-start] .st-alt {
+      display: flex;
+      align-items: center;
+      gap: var(--career-space-3);
+      min-block-size: 56px;
+      padding: var(--career-space-3) var(--career-space-4);
+      border-radius: var(--career-radius-md);
+      background: var(--career-surface);
+      color: var(--career-text);
+      font-size: var(--career-text-sm);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .b640 [data-b640-start] .st-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--career-space-1) var(--career-space-2);
+    }
+    .b640 [data-b640-start] .st-act:not(.st-foot) {
+      display: grid;
+      justify-items: start;
+    }
+    .b640 [data-b640-start] .st-goal {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--career-space-2);
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
+    }
+
+    /* «Читаем резюме» и «Ваш опыт из резюме»: шаги списком. */
+    .b640 [data-b640-start] .st-steps {
+      display: grid;
+      margin: var(--career-space-2) 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .b640 [data-b640-start] .st-steps li {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      align-items: start;
+      gap: var(--career-space-3);
+      padding-block: var(--career-space-3);
+      border-block-end: var(--career-border-width) solid var(--career-line);
+    }
+    .b640 [data-b640-start] .st-steps li:last-child {
+      border-block-end: 0;
+    }
+    .b640 [data-b640-start] .st-dot {
+      inline-size: 24px;
+      block-size: 24px;
+      border: 2px solid var(--career-line-strong);
+      border-radius: 50%;
+    }
+    .b640 [data-b640-start] .st-steps .is-run .st-dot {
+      border-color: var(--career-accent);
+      border-inline-end-color: transparent;
+      animation: st-spin 900ms linear infinite;
+    }
+    .b640 [data-b640-start] .st-step-t {
+      font-size: var(--career-text-md);
+      font-weight: 600;
+    }
+    /* «Ваш опыт из резюме»: итог на тонированной карточке, как в макете g03. */
+    .b640 [data-b640-start] .st-card.st-done {
+      background: var(--career-accent-soft);
+    }
+    .b640 [data-b640-start] .st-step-s {
+      font-size: var(--career-text-xs);
+      color: var(--career-text-dim);
+    }
+
+    /* «Можно уже сейчас»: заголовок на подложке, под ним две белые строки действий. */
+    .b640 [data-b640-start] .st-card.st-open {
+      padding: var(--career-space-2) 0 0;
+      background: transparent;
+    }
+    .b640 [data-b640-start] .st-open-list {
+      display: grid;
+      gap: var(--career-space-3);
+    }
+    .b640 [data-b640-start] .st-open-list > .btn {
+      justify-content: flex-start;
+      min-block-size: 56px;
+      padding-inline: var(--career-space-4);
+      border-radius: var(--career-radius-md);
+      background: var(--career-bg-elevated);
+      color: var(--career-text);
+      font-weight: 600;
+    }
+    @keyframes st-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  }
+}
