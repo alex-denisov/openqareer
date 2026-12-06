@@ -54,7 +54,7 @@ const event = (index: number) =>
       };
 
 async function mockHh(page: Page, connected: boolean): Promise<void> {
-  await mockSignedInCabinet(page, { cabinetB640: true });
+  await mockSignedInCabinet(page, { cabinetB640: true, billing: { initialPlan: 'max' } });
   await page.route('**/api/v1/candidate/connections', (route) =>
     route.fulfill({ json: { data: [hh(connected)] } }),
   );
@@ -113,7 +113,7 @@ async function mockJournal(
   page: Page,
   options: { empty?: boolean; failFirst?: boolean } = {},
 ): Promise<void> {
-  await mockSignedInCabinet(page, { cabinetB640: true });
+  await mockSignedInCabinet(page, { cabinetB640: true, billing: { initialPlan: 'max' } });
   let failed = !options.failFirst;
   await page.route('**/api/v1/candidate/b640/linkedin/journal?*', (route) => {
     if (!failed) {

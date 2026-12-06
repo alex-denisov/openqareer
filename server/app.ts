@@ -87,6 +87,7 @@ import type { RobokassaGateway } from './billing/robokassaGateway';
 import { SqliteBillingRepository } from './billing/sqliteBillingRepository';
 import { registerBillingRoutes } from './billing/billingRoutes';
 import { registerQuotaRoutes } from './billing/quotaRoutes';
+import { registerTariffFeatureGuard } from './routes/tariffFeatureGuard';
 import { installRateLimitPolicy } from './routes/rateLimitPolicy';
 import { authenticateSession } from './routes/helpers';
 import { createRobokassaGateway } from './billing/robokassaProtocol';
@@ -351,6 +352,7 @@ async function registerApiRoutes(
   app: FastifyInstance,
   deps: CandidateDraftRouteDeps,
 ): Promise<void> {
+  registerTariffFeatureGuard(app, deps);
   await registerAdminRoutes(app, deps);
   await registerBulkLlmSpendRoutes(app, deps);
   await registerVacancyFitRoutes(app, deps);

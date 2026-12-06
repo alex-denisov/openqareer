@@ -10,6 +10,7 @@ import {
   type B640Match,
 } from '../routes';
 import { SECTION_ENTRIES } from '../sections';
+import { FeatureGate } from './FeatureGate';
 import { hintSectionOf } from '../hints/hintRoots';
 import { SectionHint } from '../hints/SectionHint';
 import { BottomNav } from './BottomNav';
@@ -138,9 +139,11 @@ function Screen({ match, path }: { readonly match: B640Match; readonly path: str
   const section = SECTION_ENTRIES[match.node.section];
   return (
     <ChunkBoundary chunk={section} resetKey={path} frame={pageFrame}>
-      <Suspense fallback={<ScreenLoading code={match.node.code} />}>
-        <ChunkView key={path} chunk={section} props={{ node: match.node, params: match.params }} />
-      </Suspense>
+      <FeatureGate node={match.node} loading={<ScreenLoading code={match.node.code} />}>
+        <Suspense fallback={<ScreenLoading code={match.node.code} />}>
+          <ChunkView key={path} chunk={section} props={{ node: match.node, params: match.params }} />
+        </Suspense>
+      </FeatureGate>
     </ChunkBoundary>
   );
 }

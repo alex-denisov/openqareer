@@ -20,7 +20,7 @@ async function shot(page: Page, name: string, project: string) {
 }
 
 async function mock(page: Page) {
-  await mockSignedInCabinet(page, { cabinetB640: true });
+  await mockSignedInCabinet(page, { cabinetB640: true, billing: { initialPlan: 'max' } });
   await page.route('**/api/v1/candidate/connections', (route) =>
     route.fulfill({
       json: {

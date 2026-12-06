@@ -208,7 +208,7 @@ export async function openSkillCheck(
   const calls: SkillCalls = { posts: [] };
   let run = options.run ?? baseRun();
   let fails = options.failAnswers ?? 0;
-  await mockSignedInCabinet(page, { cabinetB640: true });
+  await mockSignedInCabinet(page, { cabinetB640: true, billing: { initialPlan: 'pro' } });
   const ready = {
     state: 'ready',
     roleTitle: ROLE,

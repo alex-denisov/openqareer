@@ -196,7 +196,7 @@ export async function mockPrep(page: Page, options: PrepMockOptions = {}): Promi
   await mockSignedInCabinet(page, {
     cabinetB640: true,
     interviewRecording: options.interviewRecording ?? false,
-    billing: { initialPlan: 'pro' },
+    billing: { initialPlan: 'max' },
     applicationHandler: (route, path) => handleApplications(route, path, state, options, calls),
   });
   await page.route('**/api/v1/candidate/decision-profile', (route) =>
