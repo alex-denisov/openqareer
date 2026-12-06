@@ -17,6 +17,7 @@ import {
   MoreFoot,
   SortError,
 } from './ListParts';
+import { RoleLimitLine } from './RoleLimitLine';
 import { SkillLine } from './SkillLine';
 import { TableBlock } from './TableBlock';
 import { OwnAddButton, OwnVacancyPanel } from './OwnVacancyPanel';
@@ -219,6 +220,7 @@ export function ListScreen() {
           onOpenSheet={() => list.setSheetOpen(true)}
           onReset={list.resetFilters}
         />
+        <RoleLimitLine />
         <SkillLine roles={pool.campaign?.roles.value ?? []} ready={!pool.loading} />
         <TriagePanel triage={triage} />
         <LoadErrors pool={pool} links={links} poolFailed={pool.failed && !retrying} />
