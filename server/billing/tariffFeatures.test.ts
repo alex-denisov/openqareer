@@ -31,6 +31,14 @@ describe('tariff feature table (B836)', () => {
     expect(featureForRoute('/api/v1/candidate/role-skill-assessments/:runId/retry')).toBe(
       'skill_checks',
     );
+    expect(featureForRoute('/api/v1/candidate/b640/contact-messages/:id/approve')).toBe(
+      'company_connections',
+    );
+    expect(featureForRoute('/api/v1/candidate/applications/:id/interviews/:iid/recordings')).toBe(
+      'interview_debrief',
+    );
+    expect(featureForRoute('/api/v1/candidate/dictations')).toBeNull();
+    expect(featureForRoute('/api/v1/candidate/recordings/:recordingId/segments')).toBeNull();
     expect(featureForRoute('/api/v1/candidate/b640/linkedin/queue')).toBe('linkedin_management');
     expect(featureForRoute('/api/v1/coach/adaptation-proposals/:key')).toBe('adaptation');
     expect(featureForRoute('/api/v1/candidate/connection-contacts')).toBe('company_connections');

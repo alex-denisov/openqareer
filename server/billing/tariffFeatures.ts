@@ -50,6 +50,8 @@ export const TARIFF_FEATURES: Readonly<Record<TariffFeatureId, TariffFeature>> =
       `${C}/companies/wants/recruiter-search`,
       `${C}/b640/connections`,
       `${C}/b640/contacts*`,
+      // Нет в сетке: ближайшая строка — «Хочу в компанию» (решение CPO 06.12).
+      `${C}/b640/contact-messages*`,
     ],
   },
   adaptation: {
@@ -84,7 +86,9 @@ export const TARIFF_FEATURES: Readonly<Record<TariffFeatureId, TariffFeature>> =
   interview_debrief: {
     label: 'Разбор прохождения интервью',
     minPlan: 'max',
-    routes: [`${C}/applications/:id/interviews/:iid/recordings*`, `${C}/recordings/:recordingId*`],
+    // Нет в сетке: расшифровка записей закрыта как разбор интервью. Запись создаётся только здесь;
+    // чтение и дозапись по id общие с диктовкой голосом, её не закрываем.
+    routes: [`${C}/applications/:id/interviews/:iid/recordings*`],
   },
   // Отдельного серверного маршрута у торга нет: он идёт через консультанта на экране офферов.
   offer_negotiation: { label: 'Помощь в торге по офферу', minPlan: 'max', routes: [] },
