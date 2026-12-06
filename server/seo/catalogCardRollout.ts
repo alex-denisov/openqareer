@@ -29,7 +29,7 @@ export const CATALOG_CARD_ROLLOUT_TABLE_SQL = `CREATE TABLE IF NOT EXISTS catalo
 ) STRICT, WITHOUT ROWID`;
 
 /** New cards a day; `OPENQAREER_CARD_ROLLOUT_DAILY_CAP` overrides, 0 stops new ones. */
-export const CARD_ROLLOUT_DAILY_CAP_DEFAULT = 5_000;
+export const CARD_ROLLOUT_DAILY_CAP_DEFAULT = 500;
 /**
  * The day's cap is spent in portions, so a vacancy posted today waits hours for
  * the next portion, not a day behind a quota spent at once; the scan takes ~30 s.

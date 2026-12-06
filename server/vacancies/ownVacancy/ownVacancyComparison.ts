@@ -1,4 +1,5 @@
 import type { OwnVacancy, OwnVacancyDetail } from '../../../shared/b640OwnVacancy';
+import { admitBackgroundFit, admitFitCalculation, enqueueTicketed } from '../../routes/fitCalculationGate';
 import type { VacancyFitResult, VacancyFitView } from '../../../shared/vacancyFit';
 import type { OwnVacancyRecord } from '../../data/sqliteOwnVacancyStore';
 import { fitFailure } from '../../domain/vacancyMechanicsRuntime';
@@ -35,9 +36,23 @@ export function shownOwnRequirements(requirements: readonly VacancyRequirement[]
   return requirements.map((item) => ({ ...labelVacancyRequirement(item), skill: isSkillRequirement(item) }));
 }
 
+/**
+ * Лестница 03.12: сравнение своей вакансии ставится по действию человека (добавил вакансию): Free тратит
+ * одну из 20 ручных попыток, платные тарифы — квоту расчётов подбора. Просмотр списка ничего не списывает.
+ */
 export function startOwnVacancyComparison(deps: RouteDeps, candidateId: string, record: OwnVacancyRecord): void {
   const input = fitInput(deps, candidateId, record);
-  if (input.requirements.length > 0) deps.vacancyMechanics?.fit.enqueue(input);
+  const runtime = deps.vacancyMechanics;
+  if (input.requirements.length === 0 || !runtime) return;
+  const { refusal, ticket } = admitFitCalculation(deps, candidateId, input, 'not_requested');
+  if (refusal) return;
+  enqueueTicketed(ticket, () => runtime.fit.enqueue(input));
+}
+
+/** Дата обновления, если расчёты этого периода исчерпаны (биллинг включён); иначе `null`. */
+function limitedUntilOf(deps: RouteDeps, candidateId: string): string | null {
+  if (deps.config.billingEnforcement !== true) return null;
+  return deps.billingRepository?.ladder.limitedUntil(candidateId, new Date().toISOString()) ?? null;
 }
 
 function withoutPercent(result: VacancyFitResult): VacancyFitResult {
@@ -58,8 +73,18 @@ function fitView(deps: RouteDeps, candidateId: string, record: OwnVacancyRecord)
   if (!runtime) return { state: 'not_requested', requirements };
   const result = runtime.fit.getCache(input);
   if (result) return { state: 'ready', requirements, result: withoutPercent(result) };
-  // Профиль изменился — у входа новый ключ: сравнение ставится заново, а не висит «идёт».
-  const job = runtime.fit.getJobStatus(input) ?? (runtime.fit.enqueue(input), runtime.fit.getJobStatus(input));
+  // Профиль изменился — у входа новый ключ: платный тариф пересчитывает и списывает квоту на новую пару,
+  // Free ждёт нового действия; исчерпанный период — состояние `limited` с датой, а не вечное «идёт».
+  const existing = runtime.fit.getJobStatus(input);
+  const limitedUntil = existing ? null : limitedUntilOf(deps, candidateId);
+  if (limitedUntil) return { state: 'limited', requirements, resetsAt: limitedUntil };
+  if (!existing) {
+    // Смена версии алгоритма бесплатна, правка профиля списывает квоту платного тарифа (Free не считает).
+    const mode = runtime.fit.hasPreviousVersionCache?.(input) ? 'system' : 'charge';
+    const ticket = admitBackgroundFit(deps, candidateId, input, mode);
+    if (ticket) enqueueTicketed(ticket, () => runtime.fit.enqueue(input));
+  }
+  const job = runtime.fit.getJobStatus(input);
   const state = jobState(job?.state);
   return { state, requirements, ...(state === 'failed' ? { failure: fitFailure(job?.lastError) } : {}) };
 }

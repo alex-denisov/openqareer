@@ -39,14 +39,27 @@
   var path = location.pathname.replace(/\/$/, '') || '/';
   var publicTool =
     path === '/tools/country-fit' ||
+    path === '/tools/salary-calculator' ||
     path === '/tools/relocation' ||
+    path === '/tools/resume' ||
+    path === '/tools/interview-questions' ||
+    /^\/tools\/interview-questions\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) ||
     path === '/salaries' ||
     /^\/salaries\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path);
   var publicPage =
     path === '/' ||
     path === '/faq' ||
     path === '/support' ||
+    path === '/tariffs' ||
     path.indexOf('/legal/') === 0 ||
+    path === '/blog' ||
+    /^\/blog\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) ||
+    path === '/guides' ||
+    /^\/guides\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) ||
+    path === '/reports' ||
+    /^\/reports\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) ||
+    path === '/vacancies' ||
+    path.indexOf('/vacancies/') === 0 ||
     publicTool;
   if (!publicPage) return;
   var toolReferrer = '';

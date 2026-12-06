@@ -9,7 +9,10 @@ import { stampContractEnd } from '../auth/legalConsentStore';
 export const PURGED_BY_CANDIDATE_ID: readonly string[] = [
   'application_referral_track',
   'application_star_prep',
+  'automation_guard_events',
+  'billing_ladder_events',
   'billing_quota_events',
+  'candidate_role_changes',
   'candidate_action_batches',
   'candidate_action_daily_usage',
   'candidate_action_receipts',

@@ -62,9 +62,14 @@ describe('витрина для ИИ-поисковиков (B209)', () => {
   });
 });
 
-
 describe('B545: dated pool evidence', () => {
-  const stats = { activeCount: 123, remoteCount: 45, sourceCount: 6, updatedAt: '2026-10-23', vacancies: [] };
+  const stats = {
+    activeCount: 123,
+    remoteCount: 45,
+    sourceCount: 6,
+    updatedAt: '2026-10-23',
+    vacancies: [],
+  };
   it('both surfaces name the observation date, source and duplicate boundary', () => {
     for (const build of [buildLlmsTxt, buildLlmsFullTxt]) {
       const text = build(stats);
@@ -82,11 +87,13 @@ describe('B545: dated pool evidence', () => {
   });
 });
 
-describe('Country Fit public discovery', () => {
-  it('publishes the calculator with its actual payroll and expense boundaries', () => {
-    expect(AEO_PUBLISHED_PATHS).toContain('/tools/country-fit');
-    expect(buildLlmsTxt()).toContain('/tools/country-fit');
-    expect(buildLlmsFullTxt()).toContain('которые вводит пользователь');
-    expect(buildLlmsFullTxt()).toContain('не содержит рыночных данных Numbeo');
+describe('Salary calculator & product discovery', () => {
+  it('publishes the unified 13-country calculator with its actual payroll and expense boundaries', () => {
+    expect(AEO_PUBLISHED_PATHS).toContain('/tools/salary-calculator');
+    expect(AEO_PUBLISHED_PATHS).toContain('/reports');
+    expect(buildLlmsTxt()).toContain('/tools/salary-calculator');
+    expect(buildLlmsFullTxt()).toContain('вводит пользователь');
+    expect(buildLlmsFullTxt()).toContain('без данных Numbeo');
+    expect(buildLlmsFullTxt()).toContain('Путь к компании по трём кругам');
   });
 });
