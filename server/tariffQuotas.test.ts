@@ -614,6 +614,35 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     expect(wider.statusCode).toBe(402);
   });
 
+  it('отклонение роли консультантом — та же смена выбора: Free не обходит месячную блокировку', async () => {
+    const { app, headers, candidates, databasePath } = await createQuotaApp();
+    seedWorkspace(candidates, databasePath);
+    expect((await saveCampaign(app, headers, ['Product manager'])).statusCode).toBe(200);
+    expect((await saveCampaign(app, headers, ['Head of Product'])).statusCode).toBe(200);
+    const reject = (proposalKey: string) =>
+      app.inject({ method: 'POST', url: '/api/v1/coach/proposals/reject', headers, payload: { proposalKey } });
+    const locked = await reject('career-role:role-head-of-product');
+    expect(locked.statusCode).toBe(409);
+    expect(locked.json().error.code).toBe('role_change_locked');
+    // Другие ключи отклонений ворота не касаются.
+    expect((await reject('career.something')).statusCode).toBe(200);
+  });
+
+  it('отклонение первой явной роли не считается сменой, если набор был пуст', async () => {
+    const { app, headers, candidates, databasePath } = await createQuotaApp();
+    seedCampaign(candidates, databasePath, [], 3);
+    const reject = await app.inject({
+      method: 'POST',
+      url: '/api/v1/coach/proposals/reject',
+      headers,
+      payload: { proposalKey: 'career-role:role-career-role-1' },
+    });
+    expect(reject.statusCode).toBe(200);
+    withDatabase(databasePath, (database) => {
+      expect(database.prepare('SELECT COUNT(*) AS n FROM candidate_role_changes').get()).toEqual({ n: 0 });
+    });
+  });
+
   it('занятая база при записи смены роли: 503, кампания не меняется, блокировка Free не обходится', async () => {
     const { app, headers, candidates, databasePath } = await createQuotaApp();
     seedWorkspace(candidates, databasePath);

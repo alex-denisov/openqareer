@@ -1,4 +1,5 @@
 import { refreshDialogSummary } from './coachDialogSummaryRefresh';
+import { guardRoleRejection } from './campaignRoleGuard';
 import { withoutWriteClaims } from '../domain/factCorrection';
 import { withoutWishRequest } from '../domain/resumeEditReply';
 import { correctionCards } from '../domain/factCorrectionProposals';
@@ -551,6 +552,8 @@ const handleRejectProposal: Handler = async (deps, request, reply) => {
   if (!candidate) return undefined;
 
   const body = coachProposalRejectRequestSchema.parse(request.body);
+  const refused = guardRoleRejection(deps, request, reply, candidate.id, body.proposalKey);
+  if (refused) return refused;
   candidateStore.rejectConsultantProposal(candidate.id, body.proposalKey, body.reason);
   return reply.code(200).send({ data: { ok: true, proposalKey: body.proposalKey } });
 };

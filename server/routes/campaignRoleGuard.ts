@@ -82,3 +82,31 @@ export function sendCampaignRoleRefusal(
     },
   );
 }
+
+const CAREER_ROLE_KEY_PREFIX = 'career-role:';
+
+/**
+ * Отклонение роли консультантом (`career-role:<id>`) убирает явную роль из подбора, то есть меняет выбор:
+ * оно проходит те же ворота, что и смена роли (Free раз в месяц), и записывается как смена. Другие ключи
+ * ворот не касаются. `null` — можно отклонять.
+ */
+export function guardRoleRejection(
+  deps: RouteDeps,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  candidateId: string,
+  proposalKey: string,
+): FastifyReply | null {
+  if (!proposalKey.startsWith(CAREER_ROLE_KEY_PREFIX)) return null;
+  const roleId = proposalKey.slice(CAREER_ROLE_KEY_PREFIX.length);
+  const now = new Date().toISOString();
+  const guard = checkCampaignRoles(
+    deps,
+    candidateId,
+    (current) => current.filter((role) => careerRoleId(role) !== roleId),
+    now,
+  );
+  if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
+  if (guard.changed && !recordRoleChange(deps, candidateId, now)) return sendRoleChangeBusy(reply, request);
+  return null;
+}
