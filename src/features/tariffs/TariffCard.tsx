@@ -255,8 +255,8 @@ function TariffCardAutomationSection({ level }: { readonly level: TariffLevel })
 
 const MISSING_ON_FREE = [
   'Материалы под вакансию и тренировки интервью: с Standard',
-  'Отправка откликов платформой: с Pro',
-  'Самая сильная модель консультанта: с Max',
+  'Подбор по всем ролям и черновики LinkedIn: с Pro',
+  'Отклики и тренировки без лимита: с Max',
 ] as const;
 
 const TIER_RANK: Record<TariffTierId, number> = {

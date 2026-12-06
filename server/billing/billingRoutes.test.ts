@@ -163,7 +163,7 @@ describe('candidate billing HTTP contract', () => {
     expect(first.json()).toMatchObject({
       data: {
         planId: 'basic',
-        amountKopecks: 399_000,
+        amountKopecks: 99_000,
         status: 'pending',
         paymentUrl: 'https://auth.robokassa.ru/Merchant/Invoice/1',
       },
@@ -171,7 +171,7 @@ describe('candidate billing HTTP contract', () => {
     expect(gateway.createCheckout).toHaveBeenCalledTimes(1);
     expect(gateway.createCheckout).toHaveBeenCalledWith(
       expect.objectContaining({
-        amountKopecks: 399_000,
+        amountKopecks: 99_000,
         planId: 'basic',
       }),
     );
@@ -212,7 +212,7 @@ describe('candidate billing HTTP contract', () => {
       payload: { planId: 'basic', autoRenew: true },
     });
     const callback = new URLSearchParams({
-      OutSum: '3990.00',
+      OutSum: '990.00',
       InvId: String(first.json().data.invoiceId),
       SignatureValue: 'valid-signature',
     });
@@ -266,7 +266,7 @@ describe('candidate billing HTTP contract', () => {
     expect(checkout.statusCode).toBe(201);
 
     const params = new URLSearchParams({
-      OutSum: '3990.00',
+      OutSum: '990.00',
       InvId: '1',
       PaymentMethod: 'SBP',
       SignatureValue: 'bad-signature',
@@ -339,7 +339,7 @@ describe('candidate billing HTTP contract', () => {
       payload: { planId: 'basic', autoRenew: true },
     });
     const callback = new URLSearchParams({
-      OutSum: '3990.000000',
+      OutSum: '990.000000',
       InvId: '1',
       SignatureValue: 'valid-signature',
     });
@@ -365,7 +365,7 @@ describe('candidate billing HTTP contract', () => {
       {
         invoiceId: 1,
         planId: 'basic',
-        amountKopecks: 399_000,
+        amountKopecks: 99_000,
         paymentMethod: null,
       },
     ]);
@@ -422,7 +422,7 @@ describe('candidate billing HTTP contract', () => {
       payload: { planId: 'basic', autoRenew: true },
     });
     const firstPayment = new URLSearchParams({
-      OutSum: '3990.00',
+      OutSum: '990.00',
       InvId: '1',
       PaymentMethod: 'SBP',
       SignatureValue: 'valid-signature',
@@ -463,7 +463,7 @@ describe('candidate billing HTTP contract', () => {
           email: 'billing.candidate@example.test',
           timezone: 'Europe/Moscow',
           planId: 'basic',
-          amountKopecks: 399_000,
+          amountKopecks: 99_000,
         }),
       );
       await runDueBillingRenewals({ repository, gateway, now: reminderAt, sendReminder });
@@ -476,7 +476,7 @@ describe('candidate billing HTTP contract', () => {
         expect.objectContaining({
           invoiceId: 2,
           previousInvoiceId: 1,
-          amountKopecks: 399_000,
+          amountKopecks: 99_000,
         }),
       );
 
@@ -492,7 +492,7 @@ describe('candidate billing HTTP contract', () => {
       ).json().data;
       expect(after.subscription.currentPeriodEndsAt).toBe(before.subscription.currentPeriodEndsAt);
       const childPayment = new URLSearchParams({
-        OutSum: '3990.00',
+        OutSum: '990.00',
         InvId: '2',
         PaymentMethod: 'SBP',
         SignatureValue: 'valid-signature',
@@ -537,7 +537,7 @@ describe('candidate billing HTTP contract', () => {
       url: '/api/v1/billing/robokassa/result',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       payload: new URLSearchParams({
-        OutSum: '3990.00',
+        OutSum: '990.00',
         InvId: '1',
         PaymentMethod: 'BankCard',
         SignatureValue: 'valid-signature',
@@ -585,7 +585,7 @@ describe('candidate billing HTTP contract', () => {
         url: '/api/v1/billing/robokassa/result',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         payload: new URLSearchParams({
-          OutSum: '3990.00',
+          OutSum: '990.00',
           InvId: '2',
           PaymentMethod: 'BankCard',
           SignatureValue: 'valid-signature',
@@ -623,7 +623,7 @@ describe('candidate billing HTTP contract', () => {
       payload: { planId: 'basic', autoRenew: true },
     });
     expect(firstCheckout.statusCode).toBe(201);
-    await postResult(1, '3990.00');
+    await postResult(1, '990.00');
     const upgradeCheckout = await app.inject({
       method: 'POST',
       url: '/api/v1/candidate/billing/checkouts',
@@ -635,7 +635,7 @@ describe('candidate billing HTTP contract', () => {
       payload: { planId: 'pro', autoRenew: true },
     });
     expect(upgradeCheckout.statusCode).toBe(201);
-    await postResult(2, '9900.00');
+    await postResult(2, '2400.00');
     const upgraded = (
       await app.inject({
         method: 'GET',
@@ -654,7 +654,7 @@ describe('candidate billing HTTP contract', () => {
       expect(gateway.createRecurringCharge).toHaveBeenCalledWith(
         expect.objectContaining({
           previousInvoiceId: 2,
-          amountKopecks: 990_000,
+          amountKopecks: 240_000,
         }),
       );
     } finally {
