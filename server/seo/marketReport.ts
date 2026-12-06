@@ -1,25 +1,30 @@
 /**
- * Monthly vacancy market report (GEO 09.11): `/reports/rynok-vakansiy-<yyyy-mm>`.
+ * Yearly vacancy market report: the single living page `/reports`.
  *
- * Computed once per finished month by the maintenance process from the
- * deduplicated catalog (`catalog_entries`: one row per vacancy cluster) and
- * the cluster salary evidence. Only ranges with an explicit provider period
- * enter a median (`parseSalaryRangeEvidence`, the /salaries rule); every figure needs a
+ * Computed by the maintenance process from the deduplicated catalog
+ * (`catalog_entries`: one row per vacancy cluster) and the cluster salary
+ * evidence, over the vacancies first published since 1 January of the year.
+ * Only ranges with an explicit provider period enter a median
+ * (`parseSalaryRangeEvidence`, the /salaries rule); every figure needs a
  * sample of at least MIN_REPORT_SAMPLE, otherwise it is not published.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { catalogSourceView } from '../../shared/catalogSources';
 import { parseSalaryRangeEvidence } from '../salaryMarket/salaryMarketRanges';
+import { readCatalogSources } from '../vacancies/catalogSources';
+import { readSalaryMarketIndex } from '../salaryMarket/salaryMarketSnapshot';
 import { VACANCY_CLUSTERS_TABLE } from '../data/sqliteSchema';
 import type { PublicPage } from '../../shared/publicPages';
 import {
   MARKET_REPORTS_ROOT,
   MIN_REPORT_SAMPLE,
-  marketReportPath,
   marketReportTitle,
+  type MarketDashboardExtras,
   type MarketReport,
   type MarketReportSalaryGroup,
 } from '../../shared/marketReport';
 
+/** `month` is the legacy column name: it now holds the year (`2026`). */
 export const MARKET_REPORTS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS market_reports (
   month TEXT PRIMARY KEY,
   report_json TEXT NOT NULL,
@@ -29,15 +34,9 @@ export const MARKET_REPORTS_TABLE_SQL = `CREATE TABLE IF NOT EXISTS market_repor
 const TOP_ROLES = 10;
 const BATCH = 500;
 
-/** `YYYY-MM` of the last finished month in UTC. */
-export function previousMonth(now: Date): string {
-  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  return date.toISOString().slice(0, 7);
-}
-
-function monthBounds(month: string): { from: number; to: number } {
-  const [year, mon] = month.split('-').map(Number) as [number, number];
-  return { from: Date.UTC(year, mon - 1, 1), to: Date.UTC(year, mon, 1) };
+function yearBounds(year: string): { from: number; to: number } {
+  const y = Number(year);
+  return { from: Date.UTC(y, 0, 1), to: Date.UTC(y + 1, 0, 1) };
 }
 
 function median(sorted: readonly number[]): number {
@@ -112,14 +111,10 @@ function salaryGroups(acc: Accumulator): {
   return { groups, hidden: all.length - groups.length };
 }
 
-/** Reads the month in batches of BATCH rows; maintenance process only. */
-export function computeMarketReport(
-  database: DatabaseSync,
-  month: string,
-  now: Date,
-): MarketReport {
+/** Reads the year in batches of BATCH rows; maintenance process only. */
+export function computeMarketReport(database: DatabaseSync, year: string, now: Date): MarketReport {
   database.exec(VACANCY_CLUSTERS_TABLE);
-  const { from, to } = monthBounds(month);
+  const { from, to } = yearBounds(year);
   const read = database.prepare(
     `SELECT e.cluster_id, e.is_remote, e.role_slug, e.role_label, e.source_count,
             json_extract(c.cluster_json, '$.salary') AS salary_json
@@ -149,7 +144,7 @@ export function computeMarketReport(
     .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug))
     .slice(0, TOP_ROLES);
   return {
-    month,
+    year,
     generatedAt: now.toISOString().slice(0, 10),
     vacancies: acc.vacancies,
     sourceRecords: acc.records,
@@ -168,7 +163,7 @@ export function writeMarketReport(database: DatabaseSync, report: MarketReport):
       `INSERT INTO market_reports (month, report_json, created_at) VALUES (?, ?, ?)
        ON CONFLICT(month) DO UPDATE SET report_json = excluded.report_json, created_at = excluded.created_at`,
     )
-    .run(report.month, JSON.stringify(report), report.generatedAt);
+    .run(report.year, JSON.stringify(report), report.generatedAt);
 }
 
 function tableExists(database: DatabaseSync): boolean {
@@ -183,7 +178,7 @@ function tableExists(database: DatabaseSync): boolean {
 export function readMarketReports(database: DatabaseSync): MarketReport[] {
   if (!tableExists(database)) return [];
   const rows = database
-    .prepare('SELECT report_json FROM market_reports ORDER BY month DESC')
+    .prepare('SELECT report_json FROM market_reports WHERE length(month) = 4 ORDER BY month DESC')
     .all() as Array<{ report_json: string }>;
   return rows.flatMap((row) => {
     try {
@@ -194,31 +189,23 @@ export function readMarketReports(database: DatabaseSync): MarketReport[] {
   });
 }
 
-/** A month with fewer vacancies than the sample floor gets no page. */
+/** A year with fewer vacancies than the sample floor is not published. */
 export function publishableReports(reports: readonly MarketReport[]): MarketReport[] {
   return reports.filter((report) => report.vacancies >= MIN_REPORT_SAMPLE);
 }
 
+/** The only public page: the report of the newest published year. */
 export function reportPages(reports: readonly MarketReport[]): PublicPage[] {
-  const published = publishableReports(reports);
-  if (published.length === 0) return [];
-  const hub: PublicPage = {
-    path: MARKET_REPORTS_ROOT,
-    title: 'Отчёты о рынке вакансий по месяцам',
-    description:
-      'Ежемесячные отчёты: число вакансий каталога, медианы зарплатных вилок с периодом оплаты, доля удалённых и топ ролей.',
-    updatedAt: published[0]!.generatedAt,
-    group: 'Отчёты о рынке',
-  };
+  const latest = publishableReports(reports)[0];
+  if (!latest) return [];
   return [
-    hub,
-    ...published.map((report) => ({
-      path: marketReportPath(report.month),
-      title: marketReportTitle(report.month),
-      description: `Вакансии каталога openqareer за месяц: число, медианы зарплатных вилок с периодом оплаты, доля удалённых, топ ролей; выборка ${report.vacancies}.`,
-      updatedAt: report.generatedAt,
-      group: 'Отчёты о рынке' as const,
-    })),
+    {
+      path: MARKET_REPORTS_ROOT,
+      title: marketReportTitle(latest.year),
+      description: `Сколько вакансий сейчас в каталоге openqareer, доля удалённых, медианы зарплатных вилок и роли с наибольшим спросом в ${latest.year} году.`,
+      updatedAt: latest.generatedAt,
+      group: 'Отчёты о рынке',
+    },
   ];
 }
 
@@ -226,12 +213,129 @@ export function marketReportPages(database: DatabaseSync): PublicPage[] {
   return reportPages(readMarketReports(database));
 }
 
-/** Maintenance tick: builds the last finished month once. Returns true when it wrote. */
-export function ensureMarketReport(database: DatabaseSync, now: Date): boolean {
+/**
+ * Maintenance tick: rebuilds the current year once a day. In the first ten days of January
+ * the finished year is rebuilt once more so its last figures are closed. Old monthly rows
+ * (the retired per-month pages) are dropped. Returns how many reports it wrote.
+ */
+export function refreshMarketReports(database: DatabaseSync, now: Date): number {
   database.exec(MARKET_REPORTS_TABLE_SQL);
-  const month = previousMonth(now);
-  const exists = database.prepare('SELECT 1 FROM market_reports WHERE month = ?').get(month);
-  if (exists) return false;
-  writeMarketReport(database, computeMarketReport(database, month, now));
-  return true;
+  database.exec(VACANCY_CLUSTERS_TABLE);
+  database.exec('DELETE FROM market_reports WHERE length(month) <> 4');
+  const today = now.toISOString().slice(0, 10);
+  const year = String(now.getUTCFullYear());
+  const closing = now.getUTCMonth() === 0 && now.getUTCDate() <= 10 ? String(Number(year) - 1) : '';
+  const created = (key: string): string | undefined =>
+    (
+      database.prepare('SELECT created_at FROM market_reports WHERE month = ?').get(key) as
+        { created_at: string } | undefined
+    )?.created_at;
+  let written = 0;
+  if (created(year) !== today) {
+    const report = computeMarketReport(database, year, now);
+    if (report.vacancies >= MIN_REPORT_SAMPLE) {
+      writeMarketReport(database, report);
+      written += 1;
+    }
+  }
+  // A closing rebuild already happened if the stored copy is dated in the new year.
+  if (closing && !(created(closing) ?? '').startsWith(year) && created(closing) !== undefined) {
+    writeMarketReport(database, computeMarketReport(database, closing, now));
+    written += 1;
+  }
+  return written;
+}
+
+function tableNameExists(database: DatabaseSync, name: string): boolean {
+  return Boolean(
+    database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name),
+  );
+}
+
+function collectSkills90d(database: DatabaseSync): Array<{ name: string; mentions: number }> {
+  if (!tableNameExists(database, 'salary_market_snapshots')) return [];
+  const snaps = database
+    .prepare('SELECT payload FROM salary_market_snapshots LIMIT 30')
+    .all() as Array<{ payload: string }>;
+  const totals = new Map<string, number>();
+  for (const row of snaps) {
+    try {
+      const parsed = JSON.parse(row.payload) as {
+        skills?: Array<{ name?: string; count?: number }>;
+      };
+      if (!Array.isArray(parsed.skills)) continue;
+      for (const skill of parsed.skills.slice(0, 10)) {
+        if (typeof skill.name === 'string' && typeof skill.count === 'number' && skill.count > 0) {
+          totals.set(skill.name, (totals.get(skill.name) ?? 0) + skill.count);
+        }
+      }
+    } catch {
+      /* Skip malformed snapshot row cleanly. */
+    }
+  }
+  return [...totals.entries()]
+    .map(([name, mentions]) => ({ name, mentions }))
+    .sort((a, b) => b.mentions - a.mentions)
+    .slice(0, 12);
+}
+
+function summarizeSourceGroups(
+  sources: ReadonlyArray<{ readonly sourceId: string; readonly count: number }>,
+) {
+  const groupMap = new Map<string, { count: number; sources: number }>();
+  let activePoolVacancies = 0;
+  for (const row of sources) {
+    activePoolVacancies += row.count;
+    const view = catalogSourceView(row.sourceId, row.count);
+    const category =
+      view.category ??
+      (row.sourceId.includes('hh')
+        ? 'hh.ru'
+        : row.sourceId.includes('linkedin')
+          ? 'LinkedIn'
+          : 'Открытые ленты и доски');
+    const prev = groupMap.get(category) ?? { count: 0, sources: 0 };
+    groupMap.set(category, { count: prev.count + row.count, sources: prev.sources + 1 });
+  }
+  const sourceGroups = [...groupMap.entries()]
+    .map(([category, info]) => ({ category, ...info }))
+    .sort((a, b) => b.count - a.count);
+  const topSources = sources.slice(0, 8).map((row) => ({
+    name: catalogSourceView(row.sourceId, row.count).name,
+    count: row.count,
+  }));
+  return { activePoolVacancies, sourceGroups, topSources };
+}
+
+/** Lightweight read of prepared analytics tables for the 2026 dashboard. */
+export async function readMarketDashboardExtras(
+  database: DatabaseSync,
+  now: Date = new Date(),
+): Promise<MarketDashboardExtras | null> {
+  const sources = await readCatalogSources(database);
+  const salaryIndex = readSalaryMarketIndex(database);
+  const topSkills = collectSkills90d(database);
+  if (sources.length === 0 && salaryIndex.length === 0 && topSkills.length === 0) return null;
+  const { activePoolVacancies, sourceGroups, topSources } = summarizeSourceGroups(sources);
+  const topSalaryRoles = [...salaryIndex]
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.indexable)) - Number(Boolean(a.indexable)) || b.sampleSize - a.sampleSize,
+    )
+    .slice(0, 10)
+    .map((entry) => ({
+      role: entry.role,
+      label: entry.roleLabel,
+      sampleSize: entry.sampleSize,
+      indexable: Boolean(entry.indexable),
+    }));
+  return {
+    updatedAt: now.toISOString().slice(0, 10),
+    activePoolVacancies,
+    sourcesCount: sources.length,
+    sourceGroups,
+    topSources,
+    topSalaryRoles,
+    topSkills,
+  };
 }

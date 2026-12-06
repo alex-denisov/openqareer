@@ -5,7 +5,7 @@ import { staticSitemapUrls } from '../server/seo/sitemapXml';
 import { RELOCATION_PLACE } from '../server/vacancies/catalogChips';
 
 const report: PublicPage = {
-  path: '/reports/rynok-vakansiy-2026-10',
+  path: '/reports/job-market-2026-10',
   title: 'Рынок вакансий, октябрь 2026',
   description: 'Число вакансий, медианы зарплат по периодам, доля удалёнки и топ ролей.',
   updatedAt: '2026-11-01',

@@ -116,7 +116,9 @@ function QuotaNote({ quota }: { readonly quota: PrepData['quota'] }) {
   if (!quota) return null;
   return (
     <p className="note num">
-      Пробные интервью: осталось {quota.remaining} из {quota.limit}
+      {quota.limit === null || quota.remaining === null
+        ? 'Пробные интервью: без лимита'
+        : `Пробные интервью: осталось ${quota.remaining} из ${quota.limit}`}
     </p>
   );
 }

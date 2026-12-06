@@ -1,4 +1,5 @@
 import type { ProposedRole } from '../../../shared/roleProposals';
+import { withLadderText } from '../tariffs/ladderRefusals';
 import { apiFetch, malformedResponseError, throwApiError } from '../coach/apiClient';
 import {
   chooseCareerStrategyRole,
@@ -113,5 +114,5 @@ export async function changeCareerRole(action: 'add' | 'remove', title: string):
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, title }),
   });
-  if (!response.ok) await throwApiError(response);
+  if (!response.ok) await throwApiError(response).catch(withLadderText);
 }

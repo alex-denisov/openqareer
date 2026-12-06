@@ -279,7 +279,7 @@ const NON_CITY_WORDS = new Set([
   'specified',
   'n/a',
   'na',
-  // Название организации — не место.
+  // Название организации или уличного объекта — не место.
   'corporation',
   'corp',
   'inc',
@@ -287,6 +287,15 @@ const NON_CITY_WORDS = new Set([
   'llc',
   'gmbh',
   'company',
+  'corporate',
+  'hospital',
+  'street',
+  'avenue',
+  'boulevard',
+  'road',
+  'building',
+  'plaza',
+  'campus',
 ]);
 
 /**
@@ -377,6 +386,8 @@ export function latinCityName(label?: string): string | undefined {
   // бывает, а заглушек такого вида у площадок много.
   if (latin.replace(/[^a-z0-9]/gu, '').length < 3) return undefined;
 
+  // Город не начинается с цифры («11000», «1102 W 32nd Street», «00000 Burlington Corporate»).
+  if (/^\d/u.test(latin)) return undefined;
   const words = latin.split(' ');
   if (words.some((word) => NON_CITY_WORDS.has(word))) return undefined;
   if (words.length > 1 && STREET_TAIL_WORDS.has(words[words.length - 1]!)) return undefined;

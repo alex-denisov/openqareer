@@ -120,7 +120,9 @@ export function limitOf(
   refused: TurnRefusal | null,
 ): ConsultantLimit | null {
   const quota = summary?.quotas.find((item) => item.key === 'coach_turns');
-  const spent = Boolean(summary && !summary.unlimited && quota && quota.remaining <= 0);
+  const spent = Boolean(
+    summary && !summary.unlimited && quota && quota.remaining !== null && quota.remaining <= 0,
+  );
   if (!refused && !spent) return null;
   const upgrade = quota?.upgradePlan ?? refused?.upgradePlan ?? null;
   const endsAt = summary?.period ? parseDate(summary.period.endsAt) : null;

@@ -32,6 +32,7 @@ export function draftQuotaPlan(tier: string): QuotaPlanId {
 /** Сколько черновиков этого вида можно получить за день; 0 — вида нет на тарифе. */
 export function linkedinDraftsPerDay(tier: string, kind: LinkedinDraftKind): number {
   const plan = draftQuotaPlan(tier);
-  if (TARIFF_QUOTAS[plan].linkedin_drafts <= 0) return 0;
+  const monthly = TARIFF_QUOTAS[plan].linkedin_drafts;
+  if (monthly !== null && monthly <= 0) return 0;
   return LINKEDIN_DRAFTS_PER_DAY[plan][kind];
 }

@@ -357,6 +357,12 @@ function vacancyText(detail: VacancyDetail, structured: boolean): string {
   );
 }
 
+const VACANCY_PREP_LINKS =
+  '<p class="cat-note">openqareer не кадровое агентство: вакансия из открытого источника, ' +
+  'отклик у работодателя. <a href="/tools/resume">Проверить резюме на ATS</a>, ' +
+  '<a href="/tools/interview-questions">вопросы интервью</a>, ' +
+  '<a href="/salaries">зарплаты</a>.</p>';
+
 export function renderVacancyDocument(detail: VacancyDetail): string {
   const { entry } = detail;
   const posting = detail.indexable
@@ -391,8 +397,7 @@ export function renderVacancyDocument(detail: VacancyDetail): string {
       ? `<ul class="cat-skills">${entry.skills.map((skill) => `<li>${escapeHtml(skill)}</li>`).join('')}</ul>`
       : '') +
     vacancyText(detail, Boolean(posting)) +
-    '<p class="cat-note">openqareer не кадровое агентство: вакансия собрана с открытого источника, ' +
-    'отклик подаётся на сайте работодателя.</p>' +
+    VACANCY_PREP_LINKS +
     // B574: the cabinet offer leads the column; «О вакансии» keeps one button.
     '</article><aside class="cat-side">' +
     CTA_BOX +

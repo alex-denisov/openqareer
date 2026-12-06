@@ -41,7 +41,6 @@ const HELP_DOCUMENTS: Record<string, string> = {
   '/faq': 'faq.html',
   '/support': 'support.html',
   '/tariffs': 'tariffs.html',
-  '/tools/country-fit': 'country-fit.html',
   '/tools/resume': 'resume-builder.html',
   '/tools/relocation': 'relocation.html',
   '/tools/salary-calculator': 'salary-calculator.html',
@@ -476,6 +475,14 @@ function registerEntryFallback(app: FastifyInstance, config: ServerConfig): void
   });
 }
 
+function registerLegacyRedirects(app: FastifyInstance): void {
+  app.get('/tools/country-fit', (request, reply) => {
+    const qIndex = request.url.indexOf('?');
+    const query = qIndex >= 0 ? request.url.slice(qIndex) : '';
+    return reply.redirect(`/tools/salary-calculator${query}`, 301);
+  });
+}
+
 export async function registerStaticDelivery(
   app: FastifyInstance,
   config: ServerConfig,
@@ -484,6 +491,7 @@ export async function registerStaticDelivery(
   readAuthorPhoto?: AuthorPhotoReader,
 ): Promise<void> {
   if (serveStatic) {
+    registerLegacyRedirects(app);
     registerAeoRoutes(app);
     registerSalaryMarketRoutes(app, config);
     registerInterviewQuestionRoutes(app, { ...config, signedIn });
