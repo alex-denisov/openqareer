@@ -8,9 +8,11 @@ export type TariffQuotaPlanId = 'free' | 'basic' | 'pro' | 'max';
 export interface TariffQuotaStatus {
   readonly key: TariffQuotaKey;
   readonly label: string;
-  readonly limit: number;
+  /** `null` — без лимита на этом тарифе (Max: отклики, тренировки, диалоги). */
+  readonly limit: number | null;
   readonly used: number;
-  readonly remaining: number;
+  readonly remaining: number | null;
+  readonly unlimited: boolean;
   readonly upgradePlan: TariffQuotaPlanId | null;
 }
 

@@ -31,10 +31,14 @@ export function TariffQuotaNote({ quota, refreshKey, onlyWhenLow }: TariffQuotaN
 }
 
 export function isQuotaLow(status: TariffQuotaStatus): boolean {
+  if (status.unlimited || status.limit === null || status.remaining === null) return false;
   return status.remaining <= status.limit * LOW_QUOTA_SHARE;
 }
 
 export function quotaNoteText(status: TariffQuotaStatus): string {
+  if (status.unlimited || status.limit === null || status.remaining === null) {
+    return `${status.label}: без лимита`;
+  }
   const counts = `${formatQuotaNumber(status.remaining)} из ${formatQuotaNumber(status.limit)}`;
   if (status.remaining > 0) return `${status.label}: осталось ${counts} в этом месяце`;
   const upgrade = status.upgradePlan

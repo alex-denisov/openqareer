@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TariffQuotaList } from './TariffQuotaPanel';
 import { isQuotaLow, quotaNoteText } from './TariffQuotaNote';
-import type { TariffQuotaSummary } from './tariffQuotaApi';
+import type { TariffQuotaStatus, TariffQuotaSummary } from './tariffQuotaApi';
 
 const freeSummary: TariffQuotaSummary = {
   plan: 'free',
@@ -16,6 +16,7 @@ const freeSummary: TariffQuotaSummary = {
       limit: 20,
       used: 2,
       remaining: 18,
+      unlimited: false,
       upgradePlan: 'basic',
     },
     {
@@ -24,14 +25,16 @@ const freeSummary: TariffQuotaSummary = {
       limit: 0,
       used: 0,
       remaining: 0,
+      unlimited: false,
       upgradePlan: 'pro',
     },
     {
       key: 'coach_turns',
-      label: 'Ходы консультанта',
+      label: 'Диалоги с консультантом',
       limit: 30,
       used: 30,
       remaining: 0,
+      unlimited: false,
       upgradePlan: 'basic',
     },
     {
@@ -40,6 +43,7 @@ const freeSummary: TariffQuotaSummary = {
       limit: 0,
       used: 0,
       remaining: 0,
+      unlimited: false,
       upgradePlan: 'basic',
     },
     {
@@ -48,6 +52,7 @@ const freeSummary: TariffQuotaSummary = {
       limit: 0,
       used: 0,
       remaining: 0,
+      unlimited: false,
       upgradePlan: 'pro',
     },
   ],
@@ -72,7 +77,7 @@ describe('остаток квот тарифа (B579)', () => {
       'Отклики с резюме и письмом: осталось 18 из 20 в этом месяце',
     );
     expect(quotaNoteText(coach!)).toBe(
-      'Ходы консультанта: квота месяца исчерпана. Больше — на тарифе Standard.',
+      'Диалоги с консультантом: квота месяца исчерпана. Больше — на тарифе Standard.',
     );
   });
 
@@ -82,5 +87,34 @@ describe('остаток квот тарифа (B579)', () => {
     expect(isQuotaLow({ ...coach, limit: 30, used: 26, remaining: 4 })).toBe(false);
     expect(isQuotaLow({ ...coach, limit: 30, used: 27, remaining: 3 })).toBe(true);
     expect(isQuotaLow(coach)).toBe(true);
+  });
+
+  it('B837: на Max отклики, тренировки и диалоги показаны «без лимита», счётчика «N из M» нет', () => {
+    const unlimited = (key: TariffQuotaStatus['key'], label: string): TariffQuotaStatus => ({
+      key,
+      label,
+      limit: null,
+      used: 7,
+      remaining: null,
+      unlimited: true,
+      upgradePlan: null,
+    });
+    const max: TariffQuotaSummary = {
+      ...freeSummary,
+      plan: 'max',
+      fitPercentLimit: null,
+      quotas: [
+        unlimited('applications', 'Отклики с резюме и письмом'),
+        unlimited('coach_turns', 'Диалоги с консультантом'),
+        { ...freeSummary.quotas[4]!, limit: 210, used: 10, remaining: 200 },
+      ],
+    };
+    const html = renderToStaticMarkup(<TariffQuotaList summary={max} />);
+    expect(html.match(/без лимита/gu)).toHaveLength(2);
+    expect(html).toContain('200 из 210');
+    expect(html).not.toMatch(/из\s*null/u);
+    const coach = max.quotas[1]!;
+    expect(quotaNoteText(coach)).toBe('Диалоги с консультантом: без лимита');
+    expect(isQuotaLow(coach)).toBe(false);
   });
 });

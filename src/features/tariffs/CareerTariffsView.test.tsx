@@ -24,7 +24,7 @@ describe('CareerTariffsView (B442)', () => {
     expect(html).toContain('Профиль из LinkedIn и hh.ru, источник у каждого факта');
     expect(html).toContain('Резюме и письма под вакансии');
     expect(html).toContain('Резюме и письма под вакансии: 150 в месяц');
-    expect(html).toContain('Консультант без ограничений');
+    expect(html).toContain('Диалоги с консультантом без лимита');
     expect(html).not.toContain('Эксперт проверит');
     expect(html).toContain('Скрытый рынок и рекрутеры');
 

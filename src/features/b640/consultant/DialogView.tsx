@@ -151,7 +151,7 @@ function LimitLine({ limit, tariffsPath }: { limit: ConsultantLimit; tariffsPath
   return (
     <>
       <span className="cmp-line-t">
-        Лимит сообщений исчерпан
+        Лимит диалогов исчерпан
         {limit.resetLabel ? (
           <>
             {' · '}
@@ -178,7 +178,7 @@ interface AskProps {
   readonly tariffsPath: string;
 }
 
-/** Ввод вопроса: текст или диктовка (K1b), предел сообщений (K3). */
+/** Ввод вопроса: текст или диктовка (K1b), предел диалогов (K3). */
 function Ask({ onSubmit, busy, limit, tariffsPath }: AskProps) {
   const [text, setText] = useState('');
   const dictation = useVoiceInput(setText);
@@ -239,7 +239,7 @@ export function DialogView({
       <Ask
         onSubmit={dialog.send}
         busy={dialog.reply !== null || dialog.sendFailed}
-        limit={limitOf(quotas, dialog.refused)}
+        limit={limitOf(quotas, dialog.refused, dialog.messages.length > 0)}
         tariffsPath={tariffsPath}
       />
     </>

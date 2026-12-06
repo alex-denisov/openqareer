@@ -114,13 +114,25 @@ export function refusalOf(details: Readonly<Record<string, unknown>>): TurnRefus
   return { upgradePlan: known ? (plan as TariffQuotaPlanId) : null };
 }
 
-/** Предел сообщений: по остатку квоты или по отказу сервера на отправку. */
+/**
+ * Предел диалогов: по остатку квоты или по отказу сервера на отправку. Квота считает диалоги,
+ * поэтому открытый разговор с репликами при нулевом остатке продолжается: ввод закрывается,
+ * только когда следующий вопрос открыл бы новый диалог.
+ */
 export function limitOf(
   summary: TariffQuotaSummary | null,
   refused: TurnRefusal | null,
+  openDialog = false,
 ): ConsultantLimit | null {
   const quota = summary?.quotas.find((item) => item.key === 'coach_turns');
-  const spent = Boolean(summary && !summary.unlimited && quota && quota.remaining <= 0);
+  const spent = Boolean(
+    !openDialog &&
+    summary &&
+    !summary.unlimited &&
+    quota &&
+    !quota.unlimited &&
+    (quota.remaining ?? 1) <= 0,
+  );
   if (!refused && !spent) return null;
   const upgrade = quota?.upgradePlan ?? refused?.upgradePlan ?? null;
   const endsAt = summary?.period ? parseDate(summary.period.endsAt) : null;

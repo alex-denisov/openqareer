@@ -207,8 +207,7 @@ export class SqliteBillingRepository {
     const plan = this.getEffectivePlan(user.id, now);
     return {
       plan,
-      unlimited: plan === 'max'
-        || (user.is_test === 1 && !QUOTA_ENFORCED_TEST_USERNAMES.has(user.username))
+      unlimited: (user.is_test === 1 && !QUOTA_ENFORCED_TEST_USERNAMES.has(user.username))
         || QUOTA_EXEMPT_USERNAMES.has(user.username),
       period: subscription
         ? { startedAt: subscription.currentPeriodStartedAt, endsAt: subscription.currentPeriodEndsAt }

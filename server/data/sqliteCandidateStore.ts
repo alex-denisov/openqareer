@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- facade: B837 adds one consultant dialog declaration on a file already at the cap */
 import { recordCandidateGoal, readSeoGoalSummary } from './seoGoalRepository';
 import { SnapshotMemo } from './sqliteSnapshotMemo';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -441,11 +442,11 @@ export class SqliteCandidateStore implements CandidateStore {
     this.requireCandidate(candidateId);
     return this.conversations.getMessages(candidateId, stage, subject);
   }
-
   declare listConsultantConversations: CandidateStore['listConsultantConversations'];
   declare getConsultantConversation: CandidateStore['getConsultantConversation'];
   declare deleteConsultantConversation: CandidateStore['deleteConsultantConversation'];
   declare closeConsultantConversation: CandidateStore['closeConsultantConversation'];
+  declare consultantDialogForTurn: CandidateStore['consultantDialogForTurn'];
   declare resumeConsultantConversation: CandidateStore['resumeConsultantConversation'];
   declare currentConsultantConversation: CandidateStore['currentConsultantConversation'];
   declare consultantReplyResults: CandidateStore['consultantReplyResults'];

@@ -51,7 +51,7 @@ export function buildAutomationView(
     on: snapshot.settings.enabled && !paused && !snapshot.schedulerRuntime.emergencyPaused,
     sentToday: snapshot.deliveryStats?.sentToday ?? 0,
     dayLimit: dayLimitOf(snapshot),
-    needsPlan: quotas !== null && !quotas.unlimited && (quota?.limit ?? 0) === 0,
+    needsPlan: quotas !== null && !quotas.unlimited && !quota?.unlimited && (quota?.limit ?? 0) === 0,
     canSendAtOnce: consentKeys.includes('automatic_submission'),
     consentKeys,
   };

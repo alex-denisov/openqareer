@@ -40,6 +40,7 @@ function quotas(over: Partial<TariffQuotaSummary> = {}, remaining = 0): TariffQu
         limit: 30,
         used: 30 - remaining,
         remaining,
+        unlimited: false,
         upgradePlan: 'basic',
       },
     ],
@@ -104,6 +105,11 @@ describe('модель «Консультанта»', () => {
     expect(limitOf(quotas({}, 5), null)).toBeNull();
     expect(limitOf(quotas({ unlimited: true }), null)).toBeNull();
     expect(limitOf(null, null)).toBeNull();
+    // B837: квота считает диалоги — открытый разговор при нулевом остатке продолжается.
+    expect(limitOf(quotas(), null, true)).toBeNull();
+    const max = quotas();
+    const unlimitedQuota = { ...max.quotas[0]!, limit: null, remaining: null, unlimited: true };
+    expect(limitOf({ ...max, plan: 'max', quotas: [unlimitedQuota] }, null)).toBeNull();
   });
 
   it('предел после отказа сервера показывается и без данных квот', () => {

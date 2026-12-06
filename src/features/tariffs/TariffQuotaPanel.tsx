@@ -16,7 +16,7 @@ export function TariffQuotaPanel() {
 }
 
 export function TariffQuotaList({ summary }: { readonly summary: TariffQuotaSummary }) {
-  const available = summary.quotas.filter((quota) => quota.limit > 0);
+  const available = summary.quotas.filter((quota) => quota.unlimited || (quota.limit ?? 0) > 0);
   const resetsOn = summary.period ? DATE_FORMAT.format(new Date(summary.period.endsAt)) : null;
   const titleId = useId();
   return (
@@ -35,7 +35,9 @@ export function TariffQuotaList({ summary }: { readonly summary: TariffQuotaSumm
           >
             <span className="career-quota-label">{quota.label}</span>
             <span className="career-quota-value">
-              {formatQuotaNumber(quota.remaining)} из {formatQuotaNumber(quota.limit)}
+              {quota.unlimited || quota.limit === null || quota.remaining === null
+                ? 'без лимита'
+                : `${formatQuotaNumber(quota.remaining)} из ${formatQuotaNumber(quota.limit)}`}
             </span>
           </li>
         ))}

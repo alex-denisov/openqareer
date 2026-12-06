@@ -38,12 +38,12 @@ const n = (value: string | null): string | null => value?.replace(/\s/gu, ' ') ?
 
 describe('тарифы и подписка', () => {
   it('сетка квот утверждена 28.10: Free, Standard, Pro, Max — без суточного Pro и Executive', () => {
-    const grid = TARIFF_TIERS.map((tier) => [tier.id, n(tier.applications), n(tier.coachTurns), tier.interviews, tier.posts]);
+    const grid = TARIFF_TIERS.map((tier) => [tier.id, n(tier.applications), n(tier.coachDialogs), tier.interviews, tier.posts]);
     expect(grid).toEqual([
-      ['free', '2', '30', null, null],
-      ['basic', '30', '300', '3', null],
-      ['pro', '150', '1 000', '15', '90'],
-      ['max', 'без лимита', '3 000', 'без лимита', '210'],
+      ['free', '2', '3', null, null],
+      ['basic', '30', '10', '3', null],
+      ['pro', '150', '40', '15', null],
+      ['max', 'без лимита', 'без лимита', 'без лимита', '210'],
     ]);
     expect(tierOf('pro').name).toBe('Pro');
   });
