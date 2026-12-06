@@ -1,4 +1,5 @@
 import { isVacancySort, type VacancySort } from '../../../shared/vacancySort';
+import { withLadderText } from '../tariffs/ladderRefusals';
 import type { MatchedVacancyFacets } from '../../../shared/matchedVacancyFacets';
 import type { VacanciesScreenState } from '../vacancies/VacanciesScreenFilters';
 import type { MatchedVacancyItem } from './cabinetTypes';
@@ -230,7 +231,7 @@ export async function saveCandidateCampaign(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  return readData<CampaignMetaView>(response);
+  return readData<CampaignMetaView>(response).catch(withLadderText);
 }
 
 export async function updateCampaignRoles(
