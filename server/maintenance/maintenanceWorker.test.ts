@@ -144,7 +144,7 @@ describe('MaintenanceWorker (B230)', () => {
   const directories: string[] = [];
   afterEach(() => {
     for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+      rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('one wave writes a source slice while another process keeps writing', async () => {
