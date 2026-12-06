@@ -8,6 +8,7 @@ import { OwnCardScreen } from './card/OwnCardScreen';
 import { CardScreen } from './card/CardScreen';
 import { ListScreen, SavedScreen } from './list';
 import { useB640Title } from '../kit/useB640Title';
+import './tabs-m.css';
 
 /** B792: первая страница подборки — рядом с вопросом о сессии. */
 export function preload(code: string, search: string): void {

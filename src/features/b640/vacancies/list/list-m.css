@@ -1,0 +1,158 @@
+/* B840 (g14, g15, g16 на 390): подборка и сохранённые — список ячеек с данными, как в макетах B821.
+   Эталон: v2/g2-m.css (`.o13-vl .vr`). От 768 px не действует. */
+@layer b640.sections {
+  @media (max-width: 767px) {
+    /* Список: одна карточка, строки разделены линией. */
+    .b640 .vt tbody {
+      background: var(--career-bg-elevated);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-md);
+      overflow: clip;
+    }
+    .b640 .vt-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'main pct' 'geo date' 'pay act';
+      column-gap: var(--career-space-3);
+      row-gap: 2px;
+      align-items: center;
+      padding: var(--career-space-3) var(--career-space-3) var(--career-space-1)
+        var(--career-space-4);
+      border-block-end: 0;
+    }
+    .b640 .vt tbody > tr:not(:first-child) {
+      border-block-start: var(--career-border-width) solid var(--career-line);
+    }
+    .b640 .vt-row > .vt-role {
+      grid-area: main;
+      min-inline-size: 0;
+    }
+    .b640 .vt-row > .vt-fitc {
+      grid-area: pct;
+      justify-self: end;
+      text-align: end;
+    }
+    .b640 .vt-row > .vt-geo {
+      grid-area: geo;
+      color: var(--career-text-dim);
+      font-size: var(--career-text-xs);
+      line-height: 1.5;
+    }
+    .b640 .vt-row > .vt-date {
+      grid-area: date;
+      margin: 0;
+      color: var(--career-text-dim);
+      font-size: var(--career-text-xs);
+    }
+    .b640 .vt-row > .vt-money {
+      grid-area: pay;
+      padding: 0;
+      font-weight: 600;
+      font-size: var(--career-text-sm);
+    }
+    .b640 .vt-row > .vt-acts {
+      grid-area: act;
+      justify-self: end;
+      margin-inline-end: calc(var(--career-space-2) * -1);
+    }
+    .b640 .vt-row > .vt-company,
+    .b640 .vt-row > .vt-format {
+      display: none;
+    }
+    .b640 .vt-row.is-open {
+      box-shadow: inset 0 0 0 var(--career-border-width) var(--career-accent);
+    }
+
+    .b640 .vt-row > .vt-money::before,
+    .b640 .vt-row > .vt-fitc::before {
+      content: none;
+    }
+
+    /* «Своя вакансия» и «Помочь выбрать» — текстовые действия. */
+    .b640 .vl-count {
+      font-size: var(--career-text-md);
+      font-weight: 700;
+    }
+    .b640 .vl-countbar .va-lact {
+      gap: 0;
+    }
+    .b640 .vl-countbar .va-lact .btn {
+      padding-inline: var(--career-space-2);
+      border-color: transparent;
+      background: none;
+      color: var(--career-accent-text, var(--career-accent));
+    }
+
+    /* Название и компания под ним; формат работы рядом с городом. */
+    .b640 .vt-toggle span {
+      font-size: var(--career-text-md);
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: start;
+    }
+    .b640 .vt-co-u {
+      display: block;
+      color: var(--career-text-soft);
+      font-size: var(--career-text-xs);
+    }
+    .b640 .vt-row .vt-co-u .vt-co {
+      display: inline;
+      min-block-size: 0;
+    }
+    .b640 .vt-fmt-u {
+      display: inline;
+    }
+    .b640 .vt-fmt-u::before {
+      content: ' · ';
+    }
+
+    /* Процент: крупно, рядом четыре деления, под ним «по N треб.». */
+    .b640 .vt-fitc .fit {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: var(--career-space-1);
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+    .b640 .vt-fitc .fit small {
+      font-size: var(--career-text-xs);
+      font-weight: 600;
+    }
+    .b640 .vt-lv {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      align-self: center;
+    }
+    .b640 .vt-lv i {
+      inline-size: 4px;
+      block-size: 14px;
+      border-radius: 2px;
+      background: var(--career-line-strong);
+    }
+    .b640 .vt-lv i.on {
+      background: currentColor;
+    }
+    .b640 .vt-fit-n {
+      display: block;
+      flex: 0 0 100%;
+      color: var(--career-text-soft);
+      font-size: var(--career-text-xs);
+      font-weight: 400;
+      text-align: end;
+    }
+
+    /* Действия строки: три кнопки по 44 px. */
+    .b640 .va {
+      display: flex;
+      align-items: center;
+      gap: var(--career-space-1);
+    }
+    .b640 .va-b {
+      inline-size: var(--career-target-min);
+      block-size: var(--career-target-min);
+    }
+  }
+}

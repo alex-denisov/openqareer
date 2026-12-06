@@ -177,8 +177,8 @@ test.describe('B654: карточка вакансии нового кабине
     expect(m.row).toEqual({ h: 44, font: '14px', line: '21px', padStart: '12px' });
     expect(m.frame).toEqual({ radius: '12px', border: '1px' });
     if ((page.viewportSize()?.width ?? 0) < 768) {
-      // На 390 «Откликнуться» закреплена внизу (B700): рамка — во всю ширину колонки, как в макете.
-      expect({ x: m.box.x, w: m.box.w }).toEqual({ x: 16, w: 358 });
+      // На 390 «Откликнуться» закреплена внизу (B700); B840 (макет g16): блок-карточка с полями 16, рамка внутри неё.
+      expect({ x: m.box.x, w: m.box.w }).toEqual({ x: 33, w: 324 });
     } else {
       expect({ x: m.box.x, w: m.box.w }).toEqual({ x: m.act.x, w: m.act.w });
       expect(Math.round(m.act.top - m.box.bottom)).toBe(12);
@@ -262,10 +262,12 @@ test.describe('B654: карточка вакансии нового кабине
     const apply = dock.locator('.is-primary');
     await expect(apply).toBeVisible();
     const box = await apply.boundingBox();
-    // Макет v04: кнопка в правой половине (195, 179), полоса 61 px.
+    // Макет v04: кнопка в правой половине (195, 179); B840: полоса 52 px (8 + кнопка 44), нижний край на 10 px выше меню.
     expect(Math.round(box?.x ?? 0)).toBe(195);
     expect(Math.round(box?.width ?? 0)).toBe(179);
-    expect(Math.round((await dock.boundingBox())?.height ?? 0)).toBe(61);
+    expect(Math.round((await dock.boundingBox())?.height ?? 0)).toBe(52);
+    const nav = await page.locator('.bottomnav').boundingBox();
+    expect(Math.round((nav?.y ?? 0) - ((box?.y ?? 0) + (box?.height ?? 0)))).toBe(10);
     const height = page.viewportSize()?.height ?? 0;
     expect(box && box.y + box.height).toBeLessThanOrEqual(height);
     const hasScroll = await page.evaluate(

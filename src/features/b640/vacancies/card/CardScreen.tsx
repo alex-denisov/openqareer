@@ -9,6 +9,7 @@ import { ActBar } from './ActBar';
 import { rememberClusters } from '../../shell/vacancyNames';
 import { companyNodePath } from '../companyPath';
 import './card.css';
+import './card-m.css';
 import { CompanyBlock } from './CompanyBlock';
 import { ComposeView } from './ComposeView';
 import { fitBlockState } from './fitRows';
