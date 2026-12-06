@@ -587,8 +587,8 @@ test.describe('B657: единый экран отклика', () => {
     const steps = page.getByRole('navigation', { name: 'Отклик' });
     if (testInfo.project.name === 'mobile-390') {
       await expect(crumbs).toBeHidden();
-      // Макет o02/o06a на 390: шаги сразу под верхней полосой (y44), строки пути нет.
-      expect((await steps.boundingBox())?.y).toBe(44);
+      // Макет o02/o06a на 390: шаги сразу под верхней полосой (y52 после шапки B821 вместо 44), строки пути нет.
+      expect((await steps.boundingBox())?.y).toBe(52);
     } else {
       await expect(crumbs).toBeVisible();
     }
