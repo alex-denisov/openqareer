@@ -51,12 +51,26 @@ function buildSignature(files: readonly SitemapFile[], now: Date): string {
 const DAY_MS = 86_400_000;
 
 /**
+ * 02.12 (owner): the sitemap held 233 519 cards while Google knew ~950 pages and
+ * Googlebot met ~50 cards a day, and 0 of 20 sampled cards were known to it. The
+ * file now offers a portion: cards with a Russian summary first, then the
+ * freshest. A card outside it keeps its page and its links; it is just not asked
+ * for. Widen the portion only after the share of the listed cards that Google
+ * indexes is measured. `OPENQAREER_SITEMAP_CARD_PORTION` overrides, 0 lists none.
+ */
+export const SITEMAP_CARD_PORTION_DEFAULT = 5_000;
+
+export function sitemapCardPortion(raw: string | undefined): number {
+  return raw !== undefined && /^\d+$/u.test(raw) ? Number(raw) : SITEMAP_CARD_PORTION_DEFAULT;
+}
+
+/**
  * Same rule as `isIndexableCard`, in SQL: live (seen within the window) and
  * passing the quality rules. `GLOB '*[1-9]*'` is `hasKnownSalary`: a stored
  * «0 $» is no salary. A card in `catalog_card_rollout` needs no salary. No
  * withdrawal date is stored here; a withdrawn vacancy leaves the active set.
  */
-function indexableJobs(database: DatabaseSync, now: Date): SitemapUrl[] {
+function indexableJobs(database: DatabaseSync, now: Date, portion: number): SitemapUrl[] {
   const restricted = SEARCH_RESTRICTED_JSON_NEEDLES.map(() => 'instr(c.cluster_json, ?) > 0').join(
     ' OR ',
   );
@@ -76,13 +90,19 @@ function indexableJobs(database: DatabaseSync, now: Date): SitemapUrl[] {
                            WHERE s.cluster_id = catalog_entries.cluster_id
                              AND s.status = 'ready' AND s.version = ?))
           AND trim(company) <> '' AND role_slug IS NOT NULL
-        ORDER BY published_ms DESC, entry_key ASC`,
+        ORDER BY EXISTS (SELECT 1 FROM catalog_ru_summaries s2
+                          WHERE s2.cluster_id = catalog_entries.cluster_id
+                            AND s2.status = 'ready' AND s2.version = ?) DESC,
+                 published_ms DESC, entry_key ASC
+        LIMIT ?`,
     )
     .all(
       ...SEARCH_RESTRICTED_JSON_NEEDLES,
       now.getTime() - SITEMAP_CARD_SEEN_WITHIN_DAYS * DAY_MS,
       INDEXED_CARD_SUMMARY_MIN,
       CATALOG_RU_SUMMARY_VERSION,
+      CATALOG_RU_SUMMARY_VERSION,
+      portion,
     ) as Array<{
     path: string;
     published_at: string;
@@ -160,6 +180,7 @@ export function computeCatalogSitemaps(
   now: Date,
   writer: DatabaseSync = database,
   pause: () => void = () => undefined,
+  cardPortion: number = sitemapCardPortion(process.env.OPENQAREER_SITEMAP_CARD_PORTION),
 ): SitemapFile[] {
   writer.exec(CATALOG_RU_SUMMARIES_TABLE_SQL);
   writer.exec(CATALOG_CARD_ROLLOUT_TABLE_SQL);
@@ -169,7 +190,7 @@ export function computeCatalogSitemaps(
       ...listings(database, now, writer, pause),
       ...salaryMarketSitemapUrls(database, (code) => countryCatalogFrom(database, code)),
     ],
-    jobs: indexableJobs(database, now),
+    jobs: indexableJobs(database, now, cardPortion),
     extraPages: marketReportPages(database),
   });
 }
