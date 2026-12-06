@@ -652,8 +652,9 @@ test.describe('B691: сигналы на «Сегодня»', () => {
     );
     const width = page.viewportSize()!.width;
     const btn = (await lead.boundingBox())!;
-    expect(Math.round(btn.x)).toBe(16);
-    expect(Math.round(btn.width)).toBe(width - 32);
+    // B838: ведущий блок — карточка с полями 16 внутри страницы с полями 16.
+    expect(Math.round(btn.x)).toBe(32);
+    expect(Math.round(btn.width)).toBe(width - 64);
     await lead.scrollIntoViewIfNeeded();
     const reachable = await lead.evaluate((el) => {
       const r = el.getBoundingClientRect();
