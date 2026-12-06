@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { FREE_SELECTION_FIT_LIMIT } from '../routes/fitSelectionSweep';
 import type { RouteDeps } from '../routes/deps';
 import { authenticateCandidate, withDeps } from '../routes/helpers';
+import { readCampaign } from '../routes/campaignContext';
 
 /**
  * B579: остаток квот за текущий период — для экрана «Тарифы» и мест, где квота
@@ -14,14 +15,24 @@ function handleGetQuotas(deps: RouteDeps, request: FastifyRequest, reply: Fastif
   reply.header('Cache-Control', 'no-store');
   if (config.billingEnforcement !== true || !billingRepository) {
     return {
-      data: { plan: null, unlimited: true, period: null, quotas: [], fitPercentLimit: null },
+      data: {
+        plan: null,
+        unlimited: true,
+        period: null,
+        quotas: [],
+        fitPercentLimit: null,
+        ladder: null,
+      },
       meta: { requestId: request.id },
     };
   }
-  const summary = billingRepository.getQuotaSummary(candidate.id, new Date().toISOString());
+  const now = new Date().toISOString();
+  const summary = billingRepository.getQuotaSummary(candidate.id, now);
+  const selected = readCampaign(candidateStore, candidate.id).roles.value.length;
   return {
     data: {
       ...summary,
+      ladder: billingRepository.ladder.getState(candidate.id, selected, now),
       fitPercentLimit: summary.plan === 'free' ? FREE_SELECTION_FIT_LIMIT : null,
     },
     meta: { requestId: request.id },

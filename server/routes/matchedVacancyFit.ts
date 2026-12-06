@@ -1,4 +1,8 @@
 import { leanFitView } from '../vacancies/leanMatchedPage';
+import { admitBackgroundFit, enqueueTicketed } from './fitCalculationGate';
+import { requeueStaleRows, type FitOrderLog } from './matchedVacancyFitQueue';
+
+export { requestFitForShownPage, vacanciesAwaitingFit, STALE_REFIT_LIMIT } from './matchedVacancyFitQueue';
 import { isCountedLine } from '../../shared/vacancyWorkTerm';
 import { VACANCY_FIT_ALGORITHM_VERSION } from '../../shared/vacancyFit';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
@@ -21,12 +25,6 @@ import { queueRowsYielding } from './queueRowsYielding';
 const FIT_ORDER_WINDOW_MS = 60_000;
 /** Столько точных разборов считается между уступками event loop при фоновом пересчёте. */
 const FIT_REFRESH_SLICE = 25;
-/**
- * B562: a vacancy with a stored result whose profile key changed (imported facts now count) has a
- * completed queue row, so the shown page never asks again. One read re-queues at most this many;
- * the worker spends within the B522 budget.
- */
-export const STALE_REFIT_LIMIT = 50;
 type FitViews = ReadonlyMap<string, VacancyFitView>;
 const fitViewsCache = createCandidateWindowCache<FitViews>(FIT_ORDER_WINDOW_MS);
 const refreshingFitViews = new Set<string>();
@@ -39,10 +37,6 @@ interface PreparedFitViews {
 const NOTHING_PREPARED: PreparedFitViews = { rows: 0, views: new Map() };
 const preparingFitViews = new Map<string, Promise<PreparedFitViews>>();
 
-/** Where a failed background write of the fit order goes (the request's logger on the route). */
-interface FitOrderLog {
-  warn(details: { readonly errorName: string; readonly rows: number }, message: string): void;
-}
 
 /**
  * `background` builds the order with no reader waiting: it only reads. Queueing belongs to a read:
@@ -265,7 +259,7 @@ function createFitViewReader(
       ),
     );
     const stale = view.state === 'not_requested' || view.state === 'refreshing';
-    return { id, view: compact, staleInput: stale ? input : undefined };
+    return { id, view: compact, staleInput: stale ? { input, system: view.state === 'refreshing' && (runtime.hasPreviousVersionResult?.(input) ?? false) } : undefined };
   };
   const collect = (rows: readonly ReturnType<typeof readRow>[]) => {
     const present = rows.flatMap((row) => (row ? [row] : []));
@@ -273,6 +267,8 @@ function createFitViewReader(
       requeueStaleRows(
         runtime,
         present.flatMap((row) => (row.staleInput ? [row.staleInput] : [])),
+        // Лестница 03.12: новая пара тратит квоту платного тарифа, пересчёт по смене версии — нет; Free фоном не считает.
+        ({ input, system }) => admitBackgroundFit(deps, candidateId, input, system ? 'system' : 'charge'),
         log,
       );
     }
@@ -290,32 +286,6 @@ function createFitViewReader(
     restore: (key) => restoreFitViews(runtime, candidateId, key),
     keep: (key, views) => void keepFitViews(runtime, candidateId, key, views, log),
   };
-}
-
-/** PRB-041: each row retries, seals and writes, so it runs after the read and in slices. */
-function requeueStaleRows<Input>(
-  runtime: {
-    enqueue(input: Input): unknown;
-    fitJobHoldsKey?(input: Input): boolean;
-    takeFitRefreshSlot?(): boolean;
-  },
-  inputs: readonly Input[],
-  log?: FitOrderLog,
-): void {
-  if (inputs.length === 0) return;
-  const rows = inputs.slice(0, STALE_REFIT_LIMIT);
-  void yieldToEventLoop()
-    .then(() => queueRowsYielding(rows, (input) => {
-        // B794: a reread selection spends the day's ceiling too; the shown page and the card do not.
-        if (runtime.fitJobHoldsKey?.(input)) return;
-        if (runtime.takeFitRefreshSlot?.() ?? true) runtime.enqueue(input);
-      }))
-    .catch((error: unknown) =>
-      log?.warn(
-        { errorName: error instanceof Error ? error.name : 'UnknownError', rows: rows.length },
-        'fit-requeue-failed',
-      ),
-    );
 }
 
 function prepareFitViews(
@@ -593,7 +563,6 @@ export function explanationWithFitView(
   };
 }
 
-const FIT_PAGE_LIMIT = 20;
 const MAX_FIT_POINTS = 24;
 const MAX_FIT_POINT_CHARS = 120;
 
@@ -649,20 +618,6 @@ export function compactFitView(view: VacancyFitView): VacancyFitView {
   };
 }
 
-/** Вакансии страницы без расчёта или с упавшим расчётом (B524). */
-export function vacanciesAwaitingFit(items: readonly MatchedVacancyItem[]): string[] {
-  return (
-    items
-      // Упавший расчёт (провайдер недоступен) повторяется при следующем показе, а не ждёт нажатия.
-      // `refreshing` shows the previous version's percent: the current one still has to be queued (B562-r).
-      .filter((item) =>
-        ['not_requested', 'failed', 'refreshing'].includes(item.explanation.fitView?.state ?? ''),
-      )
-      .slice(0, FIT_PAGE_LIMIT)
-      .map((item) => item.cluster.id)
-  );
-}
-
 const WARM_UNCOUNTED_LIMIT = 20;
 const WARM_STATES = new Set(['not_requested', 'failed', 'refreshing', 'no_description']);
 
@@ -715,46 +670,31 @@ export async function requestFitForVacancyIds(
       // 01.11: `refreshing` shows the old version's percent; the sweep queues the current one too.
       const state = runtime.view(input).state;
       if (!['not_requested', 'failed', 'refreshing'].includes(state)) return;
+      // Лестница 03.12: сначала допуск (Free его не проходит), потом слот очереди; отказ слота возвращает талон.
+      const ticket = admitBackgroundFit(
+        deps,
+        candidateId,
+        input,
+        state === 'refreshing' && (runtime.hasPreviousVersionResult?.(input) ?? false) ? 'system' : 'charge',
+      );
+      if (!ticket) return;
       // Only the background precompute passes a slot: a counted row keeps its old percent past the day's ceiling.
       // 04.11: a row with its job held spent a slot on every sweep and queued nothing.
       if (
         state === 'refreshing' &&
         refreshSlot &&
         (runtime.fitJobHoldsKey(input) || !refreshSlot())
-      )
+      ) {
+        ticket.release();
         return;
-      runtime.enqueue(input, {
-        ...(backgroundRank === undefined ? {} : { backgroundRank: backgroundRank + index }),
-        // `refreshing` has just spent its slot above.
-        ...(refreshSlot && state !== 'refreshing' ? { reviveSlot: refreshSlot } : {}),
-      });
-    },
-    slicing,
-  );
-}
-
-/**
- * Показанная страница сама ставит расчёт в очередь фонового воркера: процент
- * появляется по мере обработки, без кнопки на каждой вакансии. Расход
- * ограничен бюджетом B522 в воркере.
- *
- * PRB-041: each row's enqueue retries, seals and writes; a 100-row page did it in one piece
- * (1.3 s, 6 s at offset 333 on prod 03.11), so rows go in slices with turns between them.
- */
-export async function requestFitForShownPage(
-  deps: RouteDeps,
-  candidateId: string,
-  items: readonly MatchedVacancyItem[],
-  slicing: { readonly sliceMs?: number; readonly now?: () => number } = {},
-): Promise<void> {
-  const runtime = deps.vacancyMechanics;
-  if (!runtime) return;
-  const context = createVacancyFitContextReader(deps, candidateId);
-  await queueRowsYielding(
-    vacanciesAwaitingFit(items),
-    (id) => {
-      const target = readVacancyFitTarget(deps, id);
-      if (target) runtime.enqueue(context(target, []));
+      }
+      enqueueTicketed(ticket, () =>
+        runtime.enqueue(input, {
+          ...(backgroundRank === undefined ? {} : { backgroundRank: backgroundRank + index }),
+          // `refreshing` has just spent its slot above.
+          ...(refreshSlot && state !== 'refreshing' ? { reviveSlot: refreshSlot } : {}),
+        }),
+      );
     },
     slicing,
   );

@@ -12,6 +12,7 @@ describe('политика публичных адресов (B209)', () => {
   it('отклоняет транслит русских слов и называет причину', () => {
     expect(isValidPublicPath('/vakansii/moskva')).toBe(false);
     expect(isValidPublicPath('/rabota/razrabotchik-interfeisov')).toBe(false);
+    expect(isValidPublicPath('/reports/rynok-vakansiy-2026-10')).toBe(false);
     expect(publicPathViolation('/vakansii/moskva')).toContain('vakansii');
   });
 
