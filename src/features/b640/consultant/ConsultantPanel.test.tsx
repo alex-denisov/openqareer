@@ -74,22 +74,20 @@ const feed = [
   },
 ];
 
-function quotas(remaining: number) {
+function quotas(state: 'ok' | 'full' | 'dialog_full', used = 1) {
   return {
     plan: 'free',
     unlimited: false,
     period: { startedAt: '2026-10-20T00:00:00.000Z', endsAt: '2026-11-20T09:00:00.000Z' },
-    quotas: [
-      {
-        key: 'coach_turns',
-        label: 'Сообщения',
-        limit: 30,
-        used: 30 - remaining,
-        remaining,
-        upgradePlan: 'basic',
-      },
-    ],
+    quotas: [],
     fitPercentLimit: null,
+    consultation: {
+      dialogsUsed: used,
+      dialogsLimit: 3,
+      state,
+      resetsAt: '2026-11-20T09:00:00.000Z',
+      upgradePlan: 'basic',
+    },
   };
 }
 
@@ -146,7 +144,7 @@ function ask(root: HTMLElement, value: string): HTMLTextAreaElement {
 beforeEach(() => {
   vi.clearAllMocks();
   api.getCandidateWithMessages.mockResolvedValue({ messages: feed, memory: [fact] });
-  api.fetchTariffQuotas.mockResolvedValue(quotas(12));
+  api.fetchTariffQuotas.mockResolvedValue(quotas('ok', 1));
   api.changeMemory.mockResolvedValue(undefined);
   api.confirmFact.mockResolvedValue(undefined);
   api.closeCurrentConversation.mockResolvedValue(undefined);
@@ -370,7 +368,7 @@ describe('панель консультанта: разговор (K1)', () => {
     await settle();
     const form = root.querySelector('form.compose.cmp.is-off') as HTMLFormElement;
     expect(form.querySelector('.cmp-line-t')?.textContent).toBe(
-      'Лимит сообщений исчерпан · обновится 20 ноября',
+      'Лимит диалогов исчерпан · обновится 20 ноября',
     );
     const link = form.querySelector('a.cmp-line-a') as HTMLAnchorElement;
     expect(link.textContent).toBe('Перейти на Standard');
@@ -441,10 +439,58 @@ describe('панель консультанта: разговор (K1)', () => {
     expect(api.sendCoachTurn.mock.calls[0][0]).toMatchObject({ stage: 'profile' });
   });
 
-  it('остаток 0 закрывает ввод сразу при открытии', async () => {
-    api.fetchTariffQuotas.mockResolvedValue(quotas(0));
+  it('диалогов нет (full): пустая лента — ввод закрыт, открытый диалог дописывается', async () => {
+    api.fetchTariffQuotas.mockResolvedValue(quotas('full', 3));
+    api.getCandidateWithMessages.mockResolvedValueOnce({ messages: [], memory: [] });
+    api.fetchCurrentConversation.mockResolvedValueOnce({
+      id: 'current',
+      stage: 'vacancies',
+      messages: [],
+      replies: [],
+    });
+    const empty = await open({ kind: 'dialog' });
+    expect(empty.querySelector('form.compose.is-off .cmp-line')).not.toBeNull();
+    view?.unmount();
+    view = null;
+    const opened = await open({ kind: 'dialog' });
+    expect(opened.querySelector('form.compose.is-off')).toBeNull();
+  });
+
+  it('строка остатка: «осталось N из M в этом месяце»', async () => {
     const root = await open({ kind: 'dialog' });
-    expect(root.querySelector('form.compose.is-off .cmp-line')).not.toBeNull();
+    expect(root.textContent).toContain('Диалоги с консультантом: осталось 2 из 3 в этом месяце');
+  });
+
+  it('диалог заполнен: «Начать новый» открывает новый разговор', async () => {
+    api.fetchTariffQuotas.mockResolvedValue(quotas('dialog_full', 2));
+    const root = await open({ kind: 'dialog' });
+    const form = root.querySelector('form.compose.is-off') as HTMLFormElement;
+    expect(form.querySelector('.cmp-line-t')?.textContent).toBe('Диалог заполнен');
+    click(form.querySelector('button.cmp-line-a'));
+    await settle();
+    expect(api.closeCurrentConversation).toHaveBeenCalled();
+  });
+
+  it('отказ consultation_dialog_full: ввод закрыт строкой «Диалог заполнен»', async () => {
+    api.sendCoachTurn.mockRejectedValueOnce(
+      new CoachApiError('Заполнен', 'consultation_dialog_full', false, {}, {}),
+    );
+    const root = await open({ kind: 'dialog' });
+    ask(root, 'Продолжим?');
+    await settle();
+    const form = root.querySelector('form.compose.cmp.is-off') as HTMLFormElement;
+    expect(form.querySelector('.cmp-line-t')?.textContent).toBe('Диалог заполнен');
+  });
+
+  it('отказ consultation_dialogs_exhausted: «Лимит диалогов исчерпан» и тариф', async () => {
+    api.sendCoachTurn.mockRejectedValueOnce(
+      new CoachApiError('Лимит', 'consultation_dialogs_exhausted', false, {}, { upgradePlan: 'pro' }),
+    );
+    const root = await open({ kind: 'dialog' });
+    ask(root, 'Как это сформулировать?');
+    await settle();
+    const form = root.querySelector('form.compose.cmp.is-off') as HTMLFormElement;
+    expect((form.querySelector('a.cmp-line-a') as HTMLAnchorElement).textContent).toBe('Перейти на Pro');
   });
 
   it('лента не загрузилась: строка с «Повторить» на месте ленты', async () => {

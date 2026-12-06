@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CandidateMemory, CoachTurnStage, CoachTurnSubject } from '../../coach/coachApi';
+import { consultationLine, type TariffConsultation } from '../../tariffs/tariffQuotaApi';
 import { useTariffQuotas } from '../../tariffs/useTariffQuotas';
 import { Composer } from '../kit/Composer';
 import { Icon } from '../kit/Icon';
@@ -32,6 +33,8 @@ export interface DialogViewProps {
   readonly reviewPath: string;
   readonly onReview: () => void;
   readonly tariffsPath: string;
+  /** «Начать новый» в состоянии «диалог заполнен». */
+  readonly onStartNew?: () => void;
   /** B786: закрытие прошлого разговора, после которого лента читается и вопросы уходят. */
   readonly opening?: Promise<void>;
 }
@@ -147,11 +150,31 @@ function Feed({ dialog, placed, onDecide, resumeFactId, resumeReason }: FeedProp
 }
 
 /** Строка закрытого ввода (K3): причина, дата новых сообщений и путь к тарифам. */
-function LimitLine({ limit, tariffsPath }: { limit: ConsultantLimit; tariffsPath: string }) {
+function LimitLine({
+  limit,
+  tariffsPath,
+  onStartNew,
+}: {
+  limit: ConsultantLimit;
+  tariffsPath: string;
+  onStartNew?: () => void;
+}) {
+  if (limit.kind === 'dialog_full') {
+    return (
+      <>
+        <span className="cmp-line-t">Диалог заполнен</span>
+        {onStartNew ? (
+          <button type="button" className="cmp-line-a" onClick={onStartNew}>
+            Начать новый
+          </button>
+        ) : null}
+      </>
+    );
+  }
   return (
     <>
       <span className="cmp-line-t">
-        Лимит сообщений исчерпан
+        Лимит диалогов исчерпан
         {limit.resetLabel ? (
           <>
             {' · '}
@@ -176,10 +199,11 @@ interface AskProps {
   readonly busy: boolean;
   readonly limit: ConsultantLimit | null;
   readonly tariffsPath: string;
+  readonly onStartNew?: () => void;
 }
 
-/** Ввод вопроса: текст или диктовка (K1b), предел сообщений (K3). */
-function Ask({ onSubmit, busy, limit, tariffsPath }: AskProps) {
+/** Ввод вопроса: текст или диктовка (K1b), предел диалогов (K3). */
+function Ask({ onSubmit, busy, limit, tariffsPath, onStartNew }: AskProps) {
   const [text, setText] = useState('');
   const dictation = useVoiceInput(setText);
   return (
@@ -191,8 +215,20 @@ function Ask({ onSubmit, busy, limit, tariffsPath }: AskProps) {
       text={text}
       onText={setText}
       dictation={dictation}
-      closed={limit ? <LimitLine limit={limit} tariffsPath={tariffsPath} /> : null}
+      closed={
+        limit ? <LimitLine limit={limit} tariffsPath={tariffsPath} onStartNew={onStartNew} /> : null
+      }
     />
+  );
+}
+
+/** «Диалоги с консультантом: осталось N из M в этом месяце»; на Max — «без ограничений». */
+function ConsultationLine({ consultation }: { readonly consultation?: TariffConsultation | null }) {
+  if (!consultation) return null;
+  return (
+    <p className="cmp-line">
+      <span className="cmp-line-t">{consultationLine(consultation)}</span>
+    </p>
   );
 }
 
@@ -205,10 +241,12 @@ export function DialogView({
   reviewPath,
   onReview,
   tariffsPath,
+  onStartNew,
   opening,
 }: DialogViewProps) {
   const dialog = useDialog(stage, subject, opening);
   const quotas = useTariffQuotas(dialog.turnCount);
+  const limit = limitOf(quotas, dialog.refused, dialog.messages.length > 0);
   // Записи, по которым решение принято здесь: их итог остаётся в ленте.
   const [decided, setDecided] = useState<readonly string[]>([]);
   const pending = useMemo(() => proposedFacts(dialog.memory), [dialog.memory]);
@@ -236,11 +274,13 @@ export function DialogView({
         resumeFactId={resumeFactId}
         resumeReason={resumeReason}
       />
+      {limit ? null : <ConsultationLine consultation={quotas?.consultation} />}
       <Ask
         onSubmit={dialog.send}
         busy={dialog.reply !== null || dialog.sendFailed}
-        limit={limitOf(quotas, dialog.refused)}
+        limit={limit}
         tariffsPath={tariffsPath}
+        onStartNew={onStartNew}
       />
     </>
   );

@@ -140,7 +140,7 @@ function KitLimitLine() {
   return (
     <>
       <span className="cmp-line-t">
-        Лимит сообщений исчерпан ·{' '}
+        Лимит диалогов исчерпан ·{' '}
         <span className="cmp-line-d">
           обновится <span className="num">20 ноября</span>
         </span>

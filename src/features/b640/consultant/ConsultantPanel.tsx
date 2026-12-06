@@ -225,6 +225,7 @@ function PanelBody({
       reviewPath={pathOf({ kind: 'review' })}
       onReview={() => onView({ kind: 'review' })}
       tariffsPath={TARIFFS_PATH}
+      onStartNew={fresh.startNew}
     />
   );
 }
