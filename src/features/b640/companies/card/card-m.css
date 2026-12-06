@@ -1,0 +1,31 @@
+/* B840 (g19 на 390): карточка компании — шапка-карточка, вакансии и связи отдельными блоками. Эталон: v2/company.html. */
+@layer b640.sections {
+  @media (max-width: 767px) {
+    .b640 .page[data-b640-node='v10b'] .co-head {
+      padding: var(--career-space-4);
+      background: var(--career-bg-elevated);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-md);
+    }
+    .b640 .page[data-b640-node='v10b'] .co-head h1,
+    .b640 .page[data-b640-node='v10b'] .co-head h2,
+    .b640 .page[data-b640-node='v10b'] .co-head .lead-title {
+      font-size: var(--career-text-lg);
+      font-weight: 700;
+      line-height: 1.25;
+    }
+    /* Закреплённая кнопка: нижний край на 10 px выше меню, без полосы-подложки, не закрывает меню. */
+    .b640 :is(.page.v4, .page[data-b640-node='v10b']) .act-dock {
+      inset-block-end: var(--career-mobile-nav-height);
+      padding-block: var(--career-space-2) 0;
+      background: transparent;
+      border-block-start: 0;
+    }
+    .b640 .page[data-b640-node='v10b'] .col > .mod:not(.co-head) {
+      padding: var(--career-space-4);
+      background: var(--career-bg-elevated);
+      border: var(--career-border-width) solid var(--career-line);
+      border-radius: var(--career-radius-md);
+    }
+  }
+}

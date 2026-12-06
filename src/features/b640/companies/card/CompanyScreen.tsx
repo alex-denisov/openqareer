@@ -12,6 +12,7 @@ import { CompanyPeople, personRowId, type PeopleNext } from './CompanyPeople';
 import { CompanyVacancies } from './CompanyVacancies';
 import { useCompany, type CompanyCard } from './useCompany';
 import { usePeople } from './usePeople';
+import './card-m.css';
 
 function Notice({ card }: { readonly card: CompanyCard }) {
   if (card.load === 'loading') return <StatusLine state="wait" text="Загружаем компанию…" />;

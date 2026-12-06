@@ -1,0 +1,35 @@
+/* B840: вкладки раздела «Вакансии» на 390 (g14, g15, g16, g18). От 768 px не действует. */
+@layer b640.sections {
+  @media (max-width: 767px) {
+    /* Вкладки «Подборка · Сохранённые · Компании»: стеклянный сегмент, текущая — приподнятая плашка. */
+    .b640 .sec-tabs:has(a[href$='/vacancies/saved']) {
+      padding: var(--career-space-2) var(--career-space-4) 0;
+    }
+    .b640 .sec-tabs:has(a[href$='/vacancies/saved']) .sec-tabs-in {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(max-content, 1fr);
+      gap: 0;
+      padding: 2px;
+      border: var(--career-border-width) solid var(--career-m-rim);
+      border-radius: 14px;
+      background: var(--career-surface);
+    }
+    .b640 .sec-tabs:has(a[href$='/vacancies/saved']) a {
+      justify-content: center;
+      min-block-size: var(--career-target-min);
+      padding: 0 10px;
+      margin: 0;
+      border: 0;
+      border-radius: 12px;
+      font-size: var(--career-text-xs);
+    }
+    .b640 .sec-tabs:has(a[href$='/vacancies/saved']) a[aria-current='page'] {
+      background: var(--career-bg-elevated);
+      color: var(--career-text);
+      box-shadow:
+        0 1px 3px oklch(20% 0.02 var(--hue) / 0.16),
+        inset 0 0 0 var(--career-border-width) var(--career-m-rim);
+    }
+  }
+}

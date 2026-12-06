@@ -247,6 +247,16 @@ test.describe('B655/B677: «Компании и люди» нового каби
   test('найти компанию, отметить «Хочу» и отменить', async ({ page }) => {
     await openList(page);
     const row = page.locator('tr.co-row', { hasText: 'Ладога Банк' });
+    if ((page.viewportSize()?.width ?? 1440) < 768) {
+      // B840 (макет g18 на 390): в строке списка кнопки нет, «Хочу в компанию» стоит в закреплённой панели карточки.
+      await expect(row.locator('.co-want')).toBeHidden();
+      await row.locator('a.co-nm').click();
+      const dockWant = page.locator('.co-head .act-dock .co-want');
+      await dockWant.click();
+      await page.locator('#career-main').getByRole('button', { name: 'Отменить' }).click();
+      await expect(dockWant).toBeVisible();
+      return;
+    }
     const want = row.getByRole('button', { name: 'Хочу в компанию: Ладога Банк' });
     await want.click();
     await expect(want).toHaveAttribute('aria-pressed', 'true');

@@ -5,6 +5,8 @@ import { CompanyScreen } from './card/CompanyScreen';
 import { CompanyListScreen } from './list/CompanyListScreen';
 import '../responses/responses.css';
 import './companies.css';
+import './companies-m.css';
+import '../vacancies/tabs-m.css';
 import { useB640Title } from '../kit/useB640Title';
 
 /** Вход раздела «Компании и люди»: список компаний подборки и карточка компании. */
