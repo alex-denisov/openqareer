@@ -123,7 +123,7 @@ function activateBasic(databasePath: string) {
       .prepare(
         `INSERT INTO billing_invoices (user_id, plan_id, amount_kopecks, idempotency_key, status,
          auto_renew_opt_in, test_mode, created_at, paid_at, updated_at)
-       VALUES (?, 'basic', 399000, ?, 'paid', 0, 1, ?, ?, ?)`,
+       VALUES (?, 'basic', 99000, ?, 'paid', 0, 1, ?, ?, ?)`,
       )
       .run(userId, randomUUID(), now, now, now);
     database

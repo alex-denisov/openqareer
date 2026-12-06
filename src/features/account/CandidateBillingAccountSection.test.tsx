@@ -14,7 +14,7 @@ const summary: billingApi.CandidateBillingSummary = {
     autoRenew: true,
   },
   plans: [
-    { id: 'basic', name: 'Standard', amountKopecks: 399_000, currency: 'RUB', interval: 'month' },
+    { id: 'basic', name: 'Standard', amountKopecks: 99_000, currency: 'RUB', interval: 'month' },
   ],
 };
 
@@ -22,7 +22,7 @@ const emptyReceipts = { receipts: [], nextCursor: null };
 const receiptWithoutUrl: billingApi.CandidateBillingReceipt = {
   invoiceId: 41,
   planId: 'basic',
-  amountKopecks: 399_000,
+  amountKopecks: 99_000,
   currency: 'RUB',
   paidAt: '2026-10-10T10:00:00.000Z',
   paymentMethod: null,
@@ -72,7 +72,7 @@ describe('CandidateBillingAccountSection', () => {
 
     expect(container.textContent).toContain('Standard');
     expect(container.textContent).toContain('Следующее списание');
-    expect(container.textContent?.replace(/\u00a0/gu, ' ')).toContain('3 990 ₽');
+    expect(container.textContent?.replace(/\u00a0/gu, ' ')).toContain('990 ₽');
     expect(container.textContent).toContain('Ссылка на чек пока не получена');
     expect(container.textContent).toContain('Сменить тариф');
   });

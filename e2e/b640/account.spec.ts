@@ -156,12 +156,28 @@ test.describe('B661: «Аккаунт» нового кабинета, част�
   test('n00: разделы аккаунта ведут в свои экраны', async ({ page }) => {
     await openAccount(page, '/app/account');
     const screen = page.locator('[data-b640-node="n00"]');
+    if ((page.viewportSize()?.width ?? 0) >= 768) {
+      // B830 (К8): от 768 px «Аккаунт» — боковая карточка разделов и «Подключения» справа.
+      await expect(page.locator('.acc-nav a[aria-current="page"]')).toHaveText('Подключения');
+      await expect(page.locator('.acc-nav a')).toHaveText([
+        'Подключения',
+        'Уведомления',
+        'Вход и безопасность',
+        'Согласия и данные',
+        'Подписка и оплата',
+        'Приложение',
+      ]);
+      await expect(screen.locator('.set-h')).toHaveText('Подключено 2 из 4');
+      await page.locator('.acc-nav a', { hasText: 'Вход и безопасность' }).click();
+      await expect(page).toHaveURL(/\/app\/account\/security$/u);
+      return;
+    }
     // Макет n00 (B645): «Назад: Сегодня» — в пути на 1440, в шапке на 390.
     await expect(screen).toHaveCSS('padding-top', '8px');
     const phone = (page.viewportSize()?.width ?? 0) < 768;
     const back = page.locator(phone ? '.topbar .mob-back' : '.crumbs .crumb-back');
     await expect(back).toHaveAccessibleName('Назад: Сегодня');
-    await expect(page.locator('.topbar h1')).toHaveCSS('font-size', phone ? '17px' : '20px');
+    await expect(page.locator('.topbar h1')).toHaveCSS('font-size', phone ? '16px' : '20px');
     const links = screen.locator('.set-list a.set-t.set-a');
     await expect(links).toHaveText([
       'Вход и безопасность',
@@ -305,7 +321,7 @@ test.describe('B661: «Аккаунт» нового кабинета, част�
       await expect(page).toHaveURL(/\/app\/account$/u);
       return;
     }
-    const tabs = page.locator('.b640 nav.acct-tabs a');
+    const tabs = page.locator('.b640 nav.acc-nav a');
     await expect(tabs.filter({ hasText: 'Вход и безопасность' })).toHaveAttribute(
       'aria-current',
       'page',

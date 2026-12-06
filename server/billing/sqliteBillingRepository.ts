@@ -105,8 +105,12 @@ export class SqliteBillingRepository {
       timeout: 5_000, enableForeignKeyConstraints: true, defensive: true,
     });
     applySqliteBusyTimeout(this.database);
-    this.ladder = new LadderRepository(this.database, (candidateId, now) => this.quotaAccount(candidateId, now));
-    this.consultation = new ConsultationRepository(this.database, (candidateId, now) => this.quotaAccount(candidateId, now));
+    const ladderAccount = (candidateId: string, now: string) => {
+      const account = this.quotaAccount(candidateId, now);
+      return { plan: account.plan, unlimited: account.exempt, period: account.period };
+    };
+    this.ladder = new LadderRepository(this.database, ladderAccount);
+    this.consultation = new ConsultationRepository(this.database, ladderAccount);
   }
 
   reserveCheckout(input: {
@@ -210,12 +214,19 @@ export class SqliteBillingRepository {
     const user = this.database.prepare(
       'SELECT id, username, is_test FROM users WHERE candidate_id = ?',
     ).get(candidateId) as { id: string; username: string; is_test: number } | undefined;
-    if (!user) return { plan: 'free' as const, unlimited: false, period: calendarMonthPeriod(now) };
+    if (!user) {
+      return { plan: 'free' as const, unlimited: false, exempt: false, period: calendarMonthPeriod(now) };
+    }
     const subscription = this.getSubscription(user.id, now);
+    const plan = this.getEffectivePlan(user.id, now);
+    // Служебные и тестовые аккаунты без квот: лестница их не трогает. Max тоже без счётчика квот
+    // (`unlimited`), но защита от автоматизации на него действует, поэтому `exempt` — отдельно.
+    const exempt = (user.is_test === 1 && !QUOTA_ENFORCED_TEST_USERNAMES.has(user.username))
+      || QUOTA_EXEMPT_USERNAMES.has(user.username);
     return {
-      plan: this.getEffectivePlan(user.id, now),
-      unlimited: (user.is_test === 1 && !QUOTA_ENFORCED_TEST_USERNAMES.has(user.username))
-        || QUOTA_EXEMPT_USERNAMES.has(user.username),
+      plan,
+      unlimited: plan === 'max' || exempt,
+      exempt,
       period: subscription
         ? { startedAt: subscription.currentPeriodStartedAt, endsAt: subscription.currentPeriodEndsAt }
         : calendarMonthPeriod(now),

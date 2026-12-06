@@ -150,8 +150,8 @@ async function settle(): Promise<void> {
   });
 }
 
-async function open(element: ReactElement): Promise<HTMLElement> {
-  const value = {
+function shellValue() {
+  return {
     session,
     path: '/app/account',
     search: '',
@@ -162,7 +162,10 @@ async function open(element: ReactElement): Promise<HTMLElement> {
     theme: 'light' as const,
     setTheme: () => undefined,
   };
-  view = mount(<ShellProvider value={value}>{element}</ShellProvider>);
+}
+
+async function open(element: ReactElement): Promise<HTMLElement> {
+  view = mount(<ShellProvider value={shellValue()}>{element}</ShellProvider>);
   await settle();
   return view.container;
 }
@@ -359,7 +362,11 @@ describe('n02 «Уведомления»', () => {
   it('n02: чтения «Как присылать» и Telegram начинаются при открытии, не после таблицы', async () => {
     let release: (value: unknown) => void = () => undefined;
     api.getNotificationPreferences.mockImplementationOnce(() => new Promise((done) => (release = done)));
-    const view = mount(<NotificationSettingsScreen node={node('n02')} />);
+    const view = mount(
+      <ShellProvider value={shellValue()}>
+        <NotificationSettingsScreen node={node('n02')} />
+      </ShellProvider>,
+    );
     expect(early.delivery.start).toHaveBeenCalledTimes(1);
     expect(early.telegram.start).toHaveBeenCalledTimes(1);
     view.unmount();
