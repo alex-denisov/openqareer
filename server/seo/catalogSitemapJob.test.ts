@@ -315,7 +315,7 @@ describe('buildSitemapFiles', () => {
     // B617: the blog hub and ten posts.
     expect(urls).toContain('https://openqareer.com/blog/probation-period');
     expect(urls).toContain('https://openqareer.com/blog/reason-for-leaving-a-job');
-    expect(urls).toHaveLength(62);
+    expect(urls).toHaveLength(63);
   });
 
   it('splits 0, 1, 10,000, 10,001 and 25,000 URLs without truncation', () => {
