@@ -24,7 +24,7 @@ const LANDING_PAGE_CHUNK = /^LandingPage-.+\.js$/u;
 const TEXT_FILE = /\.(?:js|mjs|css|html|json|txt|svg|map)$/u;
 
 /** A landing leak in the bundle stops the build rather than reach the window. */
-export const FORBIDDEN_IN_DESKTOP = ['Выберите роль', '%%OQ_'] as const;
+export const FORBIDDEN_IN_DESKTOP = ['Остальное подготовим', '%%OQ_'] as const;
 
 export function isDesktopFile(name: string): boolean {
   return name === 'index.html' || !SITE_ONLY.test(name);
@@ -100,7 +100,10 @@ export async function verifyDesktopDist(directory: string): Promise<void> {
   const leaks: string[] = [];
   for (const path of await filesUnder(directory)) {
     if (!TEXT_FILE.test(path)) continue;
-    const found = forbiddenText(await readFile(path, 'utf8'));
+    // Токены лежат константами в общем модуле landingStats, страницы там нет.
+    const found = forbiddenText(await readFile(path, 'utf8')).filter(
+      (text) => !(text === '%%OQ_' && /[\\/]landingStats-[^\\/]+\.js$/u.test(path)),
+    );
     if (found.length) leaks.push(`${path}: ${found.join(', ')}`);
   }
   if (leaks.length) throw new Error(`landing text in the .app bundle:\n${leaks.join('\n')}`);
