@@ -226,12 +226,33 @@ const fold = (value: string): string =>
   value.toLocaleLowerCase('ru').replace(/[^\p{L}\p{N}]+/gu, '');
 export const SLUG_AGREE_MIN_SAMPLES = 2;
 
+/** Placeholders sources put where a company name belongs: never a name. */
+const PLACEHOLDER_NAMES: ReadonlySet<string> = new Set([
+  'unavailable',
+  'unknown',
+  'undefined',
+  'null',
+  'none',
+  'n/a',
+  'na',
+  'confidential',
+  'anonymous',
+  'company',
+  'employer',
+  'not specified',
+  'not available',
+  'test',
+]);
+export const isPlaceholderName = (name: string): boolean =>
+  PLACEHOLDER_NAMES.has(name.trim().toLowerCase());
+
 /** Names the company's own vacancies carry. All the same (≥2 samples) → safe; otherwise a proposal. */
 export function nameFromVotes(votes: readonly NameVote[], companyKey: string): SlugOutcome {
   const cleaned = new Map<string, { name: string; count: number }>();
   for (const vote of votes) {
     const name = (safeClean(vote.name)?.after ?? vote.name).trim();
-    if (letters(name) < MIN_LETTERS || looksLikeSlug(name, companyKey)) continue;
+    if (letters(name) < MIN_LETTERS || looksLikeSlug(name, companyKey) || isPlaceholderName(name))
+      continue;
     const key = fold(name);
     if (key === '') continue;
     const seen = cleaned.get(key);
