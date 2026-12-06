@@ -42,7 +42,7 @@ describe('Robokassa invoice gateway', () => {
       userId: 'user-1',
       userEmail: 'buyer@example.test',
       planId: 'basic',
-      amountKopecks: 399_000,
+      amountKopecks: 99_000,
       autoRenew: true,
     })).resolves.toEqual({
       invoiceId: 731,
@@ -62,9 +62,9 @@ describe('Robokassa invoice gateway', () => {
       MerchantLogin: 'shop-test',
       InvId: 731,
       InvoiceType: 'OneTime',
-      OutSum: 3990,
+      OutSum: 990,
       Description: 'Оплата тарифа Standard',
-      InvoiceItems: [{ Name: 'Подписка Standard', Quantity: 1, Cost: 3990, Tax: 'none', PaymentMethod: 'full_payment', PaymentObject: 'service' }],
+      InvoiceItems: [{ Name: 'Подписка Standard', Quantity: 1, Cost: 990, Tax: 'none', PaymentMethod: 'full_payment', PaymentObject: 'service' }],
       Aliases: ['BankCard'],
       AdditionalParameters: {
         Email: 'buyer@example.test',
@@ -89,7 +89,7 @@ describe('Robokassa invoice gateway', () => {
       userId: 'user-1',
       userEmail: null,
       planId: 'basic',
-      amountKopecks: 399_000,
+      amountKopecks: 99_000,
       autoRenew: false,
     });
 
@@ -99,7 +99,7 @@ describe('Robokassa invoice gateway', () => {
     expect(payload.Description).toBe('Оплата тарифа Standard');
     expect(payload.InvoiceItems[0]?.Name).toBe('Подписка Standard');
     expect(payload.InvId).toBe(732);
-    expect(payload.OutSum).toBe(3990);
+    expect(payload.OutSum).toBe(990);
     expect(raw).not.toMatch(/Basic/u);
     expect(raw).not.toMatch(/Shp_/u);
   });
@@ -116,7 +116,7 @@ describe('Robokassa invoice gateway', () => {
       userId: 'user-1',
       userEmail: null,
       planId: 'basic',
-      amountKopecks: 399_000,
+      amountKopecks: 99_000,
       autoRenew: true,
     })).rejects.toThrow('robokassa_invoice_api_rejected');
   });
@@ -133,7 +133,7 @@ describe('Robokassa invoice gateway', () => {
       userId: 'user-1',
       userEmail: null,
       planId: 'basic',
-      amountKopecks: 399_000,
+      amountKopecks: 99_000,
       autoRenew: false,
     });
     const [, init] = vi.mocked(fetchImpl).mock.calls[0] as unknown as [string, RequestInit];
@@ -153,7 +153,7 @@ describe('Robokassa invoice gateway', () => {
       previousInvoiceId: 731,
       userId: 'user-1',
       planId: 'basic',
-      amountKopecks: 399_000,
+      amountKopecks: 99_000,
     })).resolves.toEqual({ invoiceId: 732, accepted: true });
 
     const [url, init] = vi.mocked(fetchImpl).mock.calls[0] as unknown as [string, RequestInit];
@@ -161,24 +161,24 @@ describe('Robokassa invoice gateway', () => {
     const form = new URLSearchParams(String(init.body));
     expect(form.get('PreviousInvoiceID')).toBe('731');
     expect(form.get('InvoiceID')).toBe('732');
-    expect(form.get('OutSum')).toBe('3990.00');
+    expect(form.get('OutSum')).toBe('990.00');
     const receipt = form.get('Receipt');
     expect(receipt).toContain('%7B');
     expect(form.get('SignatureValue')).toBe(createHash('sha256')
-      .update(`shop-test:3990.00:732:${receipt}:test-password-one`)
+      .update(`shop-test:990.00:732:${receipt}:test-password-one`)
       .digest('hex').toUpperCase());
   });
 
   it('reconciles a production recurring charge through the signed operation-state query', async () => {
     const fetchImpl = vi.fn(async () => new Response(
       '<OperationStateResponse><Result><Code>0</Code></Result><State><Code>100</Code></State>'
-        + '<Info><OutSum>3990.00</OutSum><PaymentMethod><Code>BankCard</Code></PaymentMethod></Info>'
+        + '<Info><OutSum>990.00</OutSum><PaymentMethod><Code>BankCard</Code></PaymentMethod></Info>'
         + '</OperationStateResponse>',
       { status: 200, headers: { 'content-type': 'application/xml' } },
     )) as unknown as typeof fetch;
     const gateway = createRobokassaGateway({ ...config, testMode: false }, fetchImpl);
     await expect(gateway.getRecurringChargeStatus({ invoiceId: 732, testMode: false })).resolves.toEqual({
-      state: 'paid', amountKopecks: 399_000, paymentMethod: 'BankCard',
+      state: 'paid', amountKopecks: 99_000, paymentMethod: 'BankCard',
     });
     const [url] = vi.mocked(fetchImpl).mock.calls[0] as unknown as [URL, RequestInit];
     expect(url.toString()).toContain('OpStateExt?');
@@ -198,11 +198,11 @@ describe('Robokassa invoice gateway', () => {
   it('verifies ResultURL with the invoice mode password and rejects amount or mode changes', () => {
     const gateway = createRobokassaGateway(config, vi.fn() as unknown as typeof fetch);
     const signatureValue = createHash('sha256')
-      .update('3990.000000:731:test-password-two')
+      .update('990.000000:731:test-password-two')
       .digest('hex').toUpperCase();
     expect(gateway.verifyResultSignature({
       invoiceId: 731,
-      outSum: '3990.000000',
+      outSum: '990.000000',
       signatureValue,
       testMode: true,
     })).toBe(true);
@@ -214,7 +214,7 @@ describe('Robokassa invoice gateway', () => {
     })).toBe(false);
     expect(gateway.verifyResultSignature({
       invoiceId: 731,
-      outSum: '3990.000000',
+      outSum: '990.000000',
       signatureValue,
       testMode: false,
     })).toBe(false);

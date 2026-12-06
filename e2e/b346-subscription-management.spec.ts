@@ -24,7 +24,7 @@ test('B346 subscription management is usable on desktop and mobile', async ({ pa
     await account.getByRole('tab', { name: 'Подписка и платежи' }).click();
   }
   await expect(account.getByText('Следующее списание')).toBeVisible();
-  await expect(account.locator('.career-billing-overview')).toContainText(/3\s+990\s+₽/u);
+  await expect(account.locator('.career-billing-overview')).toContainText(/990\s+₽/u);
   const receiptHistory = isMobile
     ? account.locator('.career-billing-receipt-cards:visible')
     : account.locator('.career-billing-table:visible');
