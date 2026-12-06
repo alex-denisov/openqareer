@@ -115,6 +115,19 @@ export class ConsultationRepository {
     return fresh;
   }
 
+  /** Служебный ход приходит от клиента и диалога не открывает: у него свой месячный потолок. */
+  private serviceGate(
+    candidateId: string,
+    plan: QuotaPlanId,
+    now: string,
+    dialogTurnCeiling: number,
+  ): ConsultationGateDecision {
+    if (countServiceTurnsInMonth(this.database, candidateId, now) < dialogTurnCeiling)
+      return { kind: 'ok' };
+    recordGuardEvent(this.database, candidateId, 'coach_turns_per_day', now);
+    return { kind: 'fuse', plan };
+  }
+
   /**
    * Решение перед ходом. Суточный потолок и месячный предохранитель действуют на всех тарифах. Новый
    * диалог после исчерпания квоты не создаётся; открытый, уже посчитанный диалог дописывается, пока не
@@ -139,14 +152,7 @@ export class ConsultationRepository {
       recordGuardEvent(this.database, candidateId, 'coach_turns_per_day', now);
       return { kind: 'fuse', plan: account.plan };
     }
-    if (target.service) {
-      // Служебный ход приходит от клиента и диалога не открывает: у него свой месячный потолок.
-      if (countServiceTurnsInMonth(this.database, candidateId, now) >= dialogTurnCeiling) {
-        recordGuardEvent(this.database, candidateId, 'coach_turns_per_day', now);
-        return { kind: 'fuse', plan: account.plan };
-      }
-      return { kind: 'ok' };
-    }
+    if (target.service) return this.serviceGate(candidateId, account.plan, now, dialogTurnCeiling);
     const limit = dialogsLimitOf(account.plan);
     const used = countDialogsInMonth(this.database, candidateId, now);
     const reserved = this.pendingNewDialogs(candidateId, idempotencyKey, now);
