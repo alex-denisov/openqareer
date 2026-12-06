@@ -4,6 +4,7 @@ import { Icon } from '../kit/Icon';
 import { StatusLine } from '../kit/ResultLine';
 import { buildNodePath } from '../routes';
 import { Link } from './Link';
+import './resumeBanner-390.css';
 
 /** Экраны, где ход разбора уже показан на месте. */
 const OWN_STATUS = 'p04';

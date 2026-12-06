@@ -1,0 +1,27 @@
+/* B838 (макет B821, today-start oshibki-razbora): ход и итог разбора резюме карточкой. Только до 768 px. */
+@layer b640.sections {
+  @media (max-width: 767px) {
+    .b640 .rimp {
+      padding: var(--career-space-3) var(--career-space-4) 0;
+    }
+    .b640 .rimp .re-line {
+      flex-wrap: wrap;
+      gap: var(--career-space-3);
+      padding: var(--career-space-4);
+      border-radius: var(--career-radius-md);
+      background: var(--career-bg-elevated);
+      font-size: var(--career-text-sm);
+      font-weight: 700;
+    }
+    .b640 .rimp .re-line.is-err > span {
+      font-weight: 400;
+      color: var(--career-text-soft);
+    }
+    .b640 .rimp .re-line > span {
+      flex: 1 1 0;
+    }
+    .b640 .rimp .re-line .row-act {
+      font-weight: 600;
+    }
+  }
+}
