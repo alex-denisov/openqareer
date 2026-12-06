@@ -111,6 +111,11 @@ describe('модель «Консультанта»', () => {
     expect(limitOf(null, null)).toBeNull();
   });
 
+  it('предел: при full открытый диалог дописывается, ввод закрыт только на новый', () => {
+    expect(limitOf(quotas('full'), null, true)).toBeNull();
+    expect(limitOf(quotas('full'), null, false)).toMatchObject({ kind: 'exhausted' });
+  });
+
   it('предел: диалог заполнен (dialog_full) отдельно от «диалогов нет»', () => {
     expect(limitOf(quotas('dialog_full'), null)).toMatchObject({ kind: 'dialog_full' });
   });

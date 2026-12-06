@@ -246,7 +246,7 @@ export function DialogView({
 }: DialogViewProps) {
   const dialog = useDialog(stage, subject, opening);
   const quotas = useTariffQuotas(dialog.turnCount);
-  const limit = limitOf(quotas, dialog.refused);
+  const limit = limitOf(quotas, dialog.refused, dialog.messages.length > 0);
   // Записи, по которым решение принято здесь: их итог остаётся в ленте.
   const [decided, setDecided] = useState<readonly string[]>([]);
   const pending = useMemo(() => proposedFacts(dialog.memory), [dialog.memory]);

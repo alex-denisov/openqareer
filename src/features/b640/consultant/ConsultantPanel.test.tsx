@@ -439,10 +439,21 @@ describe('панель консультанта: разговор (K1)', () => {
     expect(api.sendCoachTurn.mock.calls[0][0]).toMatchObject({ stage: 'profile' });
   });
 
-  it('диалогов нет (full) закрывает ввод сразу при открытии', async () => {
+  it('диалогов нет (full): пустая лента — ввод закрыт, открытый диалог дописывается', async () => {
     api.fetchTariffQuotas.mockResolvedValue(quotas('full', 3));
-    const root = await open({ kind: 'dialog' });
-    expect(root.querySelector('form.compose.is-off .cmp-line')).not.toBeNull();
+    api.getCandidateWithMessages.mockResolvedValueOnce({ messages: [], memory: [] });
+    api.fetchCurrentConversation.mockResolvedValueOnce({
+      id: 'current',
+      stage: 'vacancies',
+      messages: [],
+      replies: [],
+    });
+    const empty = await open({ kind: 'dialog' });
+    expect(empty.querySelector('form.compose.is-off .cmp-line')).not.toBeNull();
+    view?.unmount();
+    view = null;
+    const opened = await open({ kind: 'dialog' });
+    expect(opened.querySelector('form.compose.is-off')).toBeNull();
   });
 
   it('строка остатка: «осталось N из M в этом месяце»', async () => {

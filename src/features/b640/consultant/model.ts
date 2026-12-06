@@ -128,11 +128,15 @@ export function refusalOf(
 export function limitOf(
   summary: TariffQuotaSummary | null,
   refused: TurnRefusal | null,
+  openDialog = false,
 ): ConsultantLimit | null {
   const consultation = summary?.consultation ?? null;
   const state = consultation?.state ?? 'ok';
-  const kind =
-    refused?.kind ?? (state === 'ok' ? null : state === 'full' ? 'exhausted' : 'dialog_full');
+  // Открытый посчитанный диалог сервер дописывает и при `full`: ввод закрыт, только когда
+  // следующий вопрос открыл бы новый диалог.
+  const fromState =
+    state === 'dialog_full' ? 'dialog_full' : state === 'full' && !openDialog ? 'exhausted' : null;
+  const kind = refused?.kind ?? fromState;
   if (!kind) return null;
   const upgrade = refused?.upgradePlan ?? consultation?.upgradePlan ?? null;
   const resetsAt = consultation?.resetsAt ?? summary?.period?.endsAt ?? null;
