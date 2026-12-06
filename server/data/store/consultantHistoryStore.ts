@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { recordCompletedTurn } from '../../billing/consultationDialogs';
 import type { DatabaseSync } from 'node:sqlite';
 import type { CoachMessage, CoachTurnInput, CoachTurnStage } from '../../domain/coach';
 import type { CoachProviderResult } from '../../providers/coachProvider';
@@ -185,6 +186,38 @@ export class ConsultantHistoryStore {
     return row?.subject_kind === 'company' ? row.subject_id : null;
   }
 
+  /**
+   * Одно решение для записи хода и для проверки квоты диалогов: продолжается открытый диалог или ход
+   * откроет новый (сменился раздел, тема компании или диалог простоял).
+   * 28.10: беседа о компании («Компании и люди») не продолжает беседу о вакансии того же раздела.
+   */
+  private decideDialog(
+    candidateId: string,
+    request: TurnRequest,
+  ): { readonly active: ConversationRow | null; readonly rotation: 'stage_changed' | 'idle_timeout' | null } {
+    const stage = request.stage ?? 'today';
+    const active = this.activeConversation(candidateId);
+    if (!active) return { active: null, rotation: null };
+    const topicChanged = companyTopic(request.subject) !== this.activeCompany(candidateId, active.id);
+    if (active.stage !== stage || topicChanged) return { active, rotation: 'stage_changed' };
+    return { active, rotation: this.isIdle(candidateId, active, Date.now()) ? 'idle_timeout' : null };
+  }
+
+  /** В какой диалог попадёт ход, без записи: ключ уже записан, продолжается открытый или ход откроет новый. */
+  peekDialog(
+    candidateId: string,
+    idempotencyKey: string,
+    request: TurnRequest,
+  ): { readonly conversationId: string | null; readonly opensNew: boolean } {
+    this.ensureLegacyHistory(candidateId);
+    const existing = this.database
+      .prepare('SELECT conversation_id FROM consultant_conversation_turns WHERE candidate_id = ? AND idempotency_key = ?')
+      .get(candidateId, idempotencyKey) as { conversation_id: string } | undefined;
+    if (existing) return { conversationId: existing.conversation_id, opensNew: false };
+    const { active, rotation } = this.decideDialog(candidateId, request);
+    return active && !rotation ? { conversationId: active.id, opensNew: false } : { conversationId: null, opensNew: true };
+  }
+
   recordUserTurn(
     candidateId: string,
     idempotencyKey: string,
@@ -197,15 +230,13 @@ export class ConsultantHistoryStore {
     if (existingMapping) {
       return { currentConversationId: existingMapping.conversation_id, closedConversations: [] };
     }
-    const stage = request.stage ?? 'today';
     const now = new Date().toISOString();
-    const active = this.activeConversation(candidateId);
+    const { active, rotation } = this.decideDialog(candidateId, request);
+    const stage = request.stage ?? 'today';
     const closedConversations: ConsultantSummaryTask[] = [];
     let conversation = active;
-    // 28.10: беседа о компании («Компании и люди») не продолжает беседу о вакансии того же раздела.
-    const topicChanged = active !== null && companyTopic(request.subject) !== this.activeCompany(candidateId, active.id);
-    if (active && (active.stage !== stage || topicChanged || this.isIdle(candidateId, active, Date.now()))) {
-      const reason = active.stage === stage && !topicChanged ? 'idle_timeout' : 'stage_changed';
+    if (active && rotation) {
+      const reason = rotation;
       const task = this.close(active, reason, now);
       if (task) closedConversations.push(task);
       conversation = null;
@@ -228,6 +259,11 @@ export class ConsultantHistoryStore {
       if (owner) this.attachMessage(candidateId, owner, request.messageId, existingMessage.role, existingMessage.body_cipher, existingMessage.created_at);
     }
     return { currentConversationId: storedTurn.conversation_id, closedConversations };
+  }
+
+  /** Журнал диалогов консультации (квота): завершённый ход с его диалогом. */
+  recordUsage(candidateId: string, idempotencyKey: string): void {
+    recordCompletedTurn(this.database, candidateId, idempotencyKey, new Date().toISOString());
   }
 
   recordAssistantTurn(candidateId: string, idempotencyKey: string): void {

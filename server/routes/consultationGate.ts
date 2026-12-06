@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { ConsultationGateDecision, DialogTarget } from '../billing/consultationRepository';
 import type { RouteDeps } from './deps';
 import { sendError } from './helpers';
 
@@ -23,21 +24,20 @@ export function gateConsultationTurn(
   reply: FastifyReply,
   candidateId: string,
   idempotencyKey: string,
-  turn: { readonly stage: string; readonly service: boolean },
+  target: DialogTarget,
 ): boolean {
   const billing = deps.config?.billingEnforcement === true ? deps.billingRepository : undefined;
   if (!billing) return true;
   const now = new Date().toISOString();
   const ceiling = ceilingOf(deps);
-  const target = billing.consultation.predictTarget(
-    candidateId,
-    idempotencyKey,
-    turn.stage,
-    now,
-    turn.service,
-  );
   const decision = billing.consultation.gate(candidateId, idempotencyKey, target, now, ceiling);
-  if (decision.kind === 'ok') return true;
+  return decision.kind === 'ok' || refuse(reply, request, decision);
+}
+
+type Refusal = Exclude<ConsultationGateDecision, { readonly kind: 'ok' }>;
+
+/** Отправляет отказ ворот; всегда `false` («ответ уже отправлен»). */
+function refuse(reply: FastifyReply, request: FastifyRequest, decision: Refusal): false {
   if (decision.kind === 'daily' || decision.kind === 'fuse') {
     request.log.warn(
       { guard: decision.kind === 'daily' ? 'coach_turns_per_day' : 'coach_turns_per_month' },
@@ -51,9 +51,7 @@ export function gateConsultationTurn(
       'Слишком много запросов. Попробуйте позже.',
       true,
     );
-    return false;
-  }
-  if (decision.kind === 'dialogs_exhausted') {
+  } else if (decision.kind === 'dialogs_exhausted') {
     sendError(
       reply,
       request,
@@ -67,20 +65,20 @@ export function gateConsultationTurn(
         upgradePlan: decision.upgradePlan,
       },
     );
-    return false;
+  } else {
+    sendError(
+      reply,
+      request,
+      409,
+      'consultation_dialog_full',
+      'Диалог стал слишком длинным. Начните новый.',
+      false,
+      undefined,
+      {
+        ...decision.state,
+      },
+    );
   }
-  sendError(
-    reply,
-    request,
-    409,
-    'consultation_dialog_full',
-    'Диалог стал слишком длинным. Начните новый.',
-    false,
-    undefined,
-    {
-      ...decision.state,
-    },
-  );
   return false;
 }
 

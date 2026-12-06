@@ -171,3 +171,38 @@ export function countTurnsToday(database: DatabaseSync, candidateId: string, now
     .get(candidateId, `${now.slice(0, 10)}T00:00:00.000Z`) as { n: number };
   return row.n;
 }
+
+/** Дописывает ход в журнал вместе с его диалогом из истории консультанта (если ход к диалогу привязан). */
+export function recordCompletedTurn(
+  database: DatabaseSync,
+  candidateId: string,
+  idempotencyKey: string,
+  now: string,
+): void {
+  const mapping = database
+    .prepare(
+      'SELECT conversation_id FROM consultant_conversation_turns WHERE candidate_id = ? AND idempotency_key = ?',
+    )
+    .get(candidateId, idempotencyKey) as { conversation_id: string } | undefined;
+  recordConsultationUsage(
+    database,
+    candidateId,
+    idempotencyKey,
+    mapping?.conversation_id ?? null,
+    now,
+  );
+}
+
+/** Служебные ходы месяца (без диалога): их присылает клиент, потолок у них свой. */
+export function countServiceTurnsInMonth(
+  database: DatabaseSync,
+  candidateId: string,
+  now: string,
+): number {
+  const row = database
+    .prepare(
+      "SELECT COALESCE(SUM(uses), 0) AS n FROM consultation_usage_events WHERE candidate_id = ? AND period_started_at = ? AND conversation_id = ''",
+    )
+    .get(candidateId, calendarMonthPeriod(now).startedAt) as { n: number };
+  return row.n;
+}

@@ -462,13 +462,14 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
     stageContext = body.subject.kind === 'vacancy' ? withLetterDraft(context, screenDraft) : context;
   }
 
-  if (!gateConsultationTurn(deps, request, reply, candidate.id, key, {
-      stage: body.stage ?? 'today',
-      service: body.isService === true,
-    })) return undefined;
+  const turnRequest = { ...body, phase, stageContext };
+  const target = body.isService === true
+    ? { conversationId: null, opensNew: false, service: true }
+    : candidateStore.peekConsultantDialog(candidate.id, key, turnRequest);
+  if (!gateConsultationTurn(deps, request, reply, candidate.id, key, target)) return undefined;
   const adaptationContext = adaptationContextFromInput({ stageContext });
   if (adaptationContext) body.content = labelAdaptationMessage(deps, candidate.id, key, adaptationContext, body.content);
-  const started = candidateStore.startTurn(candidate.id, key, { ...body, phase, stageContext });
+  const started = candidateStore.startTurn(candidate.id, key, turnRequest);
   if (body.stage === 'diary' && started.state === 'ready') started.input.knowledgeContext = scopeAdaptationKnowledge(started.input.knowledgeContext, stageContext ?? '');
   if (started.state === 'ready' && !body.isService && body.stage !== 'diary') attachStarStories(deps, request, candidate.id, body.content, started);
   if (started.state === 'ready' && candidatePlan(deps, candidate.id) === 'free') started.input.modelTier = 'free';

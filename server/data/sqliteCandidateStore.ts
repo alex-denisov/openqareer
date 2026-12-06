@@ -448,6 +448,7 @@ export class SqliteCandidateStore implements CandidateStore {
   declare closeConsultantConversation: CandidateStore['closeConsultantConversation'];
   declare resumeConsultantConversation: CandidateStore['resumeConsultantConversation'];
   declare currentConsultantConversation: CandidateStore['currentConsultantConversation'];
+  declare peekConsultantDialog: CandidateStore['peekConsultantDialog'];
   declare consultantReplyResults: CandidateStore['consultantReplyResults'];
   declare exportConsultantConversations: CandidateStore['exportConsultantConversations'];
   declare listPendingConsultantSummaries: CandidateStore['listPendingConsultantSummaries'];

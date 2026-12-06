@@ -232,6 +232,43 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
     });
   });
 
+  it('служебные ходы от клиента (isService) диалоговую квоту не обходят: у них свой месячный потолок', async () => {
+    const { app, headers, databasePath } = await createQuotaApp('quota.candidate', successProvider, {}, 5);
+    seedDialogs(databasePath, 3);
+    const service = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/coach/turn',
+        headers: { ...headers, 'idempotency-key': randomUUID() },
+        payload: { messageId: randomUUID(), content: 'Служебный ход', isService: true },
+      });
+    for (let index = 0; index < 5; index += 1) expect((await service()).statusCode).toBe(200);
+    expect((await service()).statusCode).toBe(429);
+  });
+
+  it('параллельные новые диалоги резервируют место: ход в работе держит одну из трёх квот', async () => {
+    const { turn, databasePath } = await createQuotaApp();
+    seedDialogs(databasePath, 2);
+    const candidateId = withDatabase(databasePath, (database) =>
+      (database.prepare('SELECT candidate_id FROM users').get() as { candidate_id: string }).candidate_id);
+    const now = new Date().toISOString();
+    withDatabase(databasePath, (database) => {
+      database.exec('PRAGMA foreign_keys = OFF');
+      database
+        .prepare(
+          `INSERT INTO turns (candidate_id, idempotency_key, conversation_id, user_message_id, phase, status, created_at, updated_at)
+           VALUES (?, 'inflight', 'c', 'm-inflight', 'discovery', 'pending', ?, ?)`,
+        )
+        .run(candidateId, now, now);
+    });
+    const refused = await turn();
+    expect(refused.statusCode).toBe(402);
+    withDatabase(databasePath, (database) =>
+      database.exec("UPDATE turns SET updated_at = '2000-01-01T00:00:00.000Z'"),
+    );
+    expect((await turn()).statusCode).toBe(200);
+  });
+
   it('суточный потолок 100 ходов действует на любом тарифе: 429 и запись в журнал защиты', async () => {
     const { turn, databasePath } = await createQuotaApp();
     seedTurns(databasePath, 'seed-day', 100);

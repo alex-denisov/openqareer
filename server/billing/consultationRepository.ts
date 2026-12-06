@@ -5,6 +5,7 @@ import {
   countDialogTurns,
   countDialogsInMonth,
   countTurnsInMonth,
+  countServiceTurnsInMonth,
   countTurnsToday,
   dialogCountedThisMonth,
   dialogsLimitOf,
@@ -13,7 +14,6 @@ import {
   type ConsultationState,
   type UpgradePlan,
 } from './consultationDialogs';
-import { IDLE_CLOSE_MS } from '../data/store/consultantHistoryStore';
 import { recordGuardEvent } from './tariffLadder';
 import type { QuotaPlanId } from './tariffQuotas';
 
@@ -32,6 +32,9 @@ export interface DialogTarget {
   readonly service?: boolean;
 }
 
+/** Окно, в течение которого ход в работе держит место под диалог. */
+const PENDING_WINDOW_MS = 10 * 60_000;
+
 export type ConsultationGateDecision =
   | { readonly kind: 'ok' }
   | { readonly kind: 'daily' }
@@ -49,53 +52,6 @@ export class ConsultationRepository {
     private readonly database: DatabaseSync,
     private readonly accountOf: (candidateId: string, now: string) => ConsultationAccount,
   ) {}
-
-  /**
-   * В какой диалог попадёт ход, до его записи. Повторяет решение истории консультанта (`recordUserTurn`):
-   * ключ уже записан — тот же диалог; открытого нет, сменился раздел или он простоял — ход откроет новый.
-   * Смену темы внутри раздела (компания) не угадываем: ошибка там даёт не более одного лишнего диалога.
-   */
-  predictTarget(
-    candidateId: string,
-    idempotencyKey: string,
-    stage: string,
-    now: string,
-    service = false,
-  ): DialogTarget {
-    if (service) return { conversationId: null, opensNew: false, service: true };
-    const mapped = this.database
-      .prepare(
-        'SELECT conversation_id FROM consultant_conversation_turns WHERE candidate_id = ? AND idempotency_key = ?',
-      )
-      .get(candidateId, idempotencyKey) as { conversation_id: string } | undefined;
-    if (mapped) return { conversationId: mapped.conversation_id, opensNew: false };
-    const active = this.database
-      .prepare(
-        'SELECT id, stage, last_message_at FROM consultant_conversations WHERE candidate_id = ? AND closed_at IS NULL ORDER BY opened_at DESC LIMIT 1',
-      )
-      .get(candidateId) as { id: string; stage: string; last_message_at: string } | undefined;
-    if (!active) return { conversationId: null, opensNew: true };
-    const idle =
-      Date.parse(now) -
-        Math.max(Date.parse(active.last_message_at), this.resumedAt(candidateId, active.id)) >
-      IDLE_CLOSE_MS;
-    return active.stage !== stage || idle
-      ? { conversationId: null, opensNew: true }
-      : { conversationId: active.id, opensNew: false };
-  }
-
-  private resumedAt(candidateId: string, conversationId: string): number {
-    try {
-      const row = this.database
-        .prepare(
-          'SELECT resumed_at FROM consultant_conversation_resumes WHERE candidate_id = ? AND conversation_id = ?',
-        )
-        .get(candidateId, conversationId) as { resumed_at: string } | undefined;
-      return row ? Date.parse(row.resumed_at) : 0;
-    } catch {
-      return 0; // таблица возобновлений создаётся лениво: нет таблицы — не возобновляли
-    }
-  }
 
   /** Открытый диалог кандидата: на нём строится шкала `dialog_full`. */
   private activeConversationId(candidateId: string): string | null {
@@ -132,6 +88,33 @@ export class ConsultationRepository {
     );
   }
 
+  /** Ход считается «в работе» не дольше этого окна: зависший `pending` (сбой до завершения) место не держит. */
+  private pendingSince(now: string): string {
+    return new Date(Date.parse(now) - PENDING_WINDOW_MS).toISOString();
+  }
+
+  /**
+   * Резерв места под диалоги, которые уже идут, но ещё не записаны в журнал (гонка параллельных новых
+   * диалогов): ходы в работе, чей диалог в этом месяце не посчитан, по одному на диалог.
+   */
+  private pendingNewDialogs(candidateId: string, idempotencyKey: string, now: string): number {
+    const rows = this.database
+      .prepare(
+        `SELECT COALESCE(c.conversation_id, t.idempotency_key) AS dialog
+         FROM turns t
+         LEFT JOIN consultant_conversation_turns c
+           ON c.candidate_id = t.candidate_id AND c.idempotency_key = t.idempotency_key
+         WHERE t.candidate_id = ? AND t.status = 'pending' AND t.idempotency_key != ? AND t.updated_at >= ?`,
+      )
+      .all(candidateId, idempotencyKey, this.pendingSince(now)) as Array<{ dialog: string }>;
+    const dialogs = new Set(rows.map((row) => row.dialog));
+    let fresh = 0;
+    for (const dialog of dialogs) {
+      if (!dialogCountedThisMonth(this.database, candidateId, dialog, now)) fresh += 1;
+    }
+    return fresh;
+  }
+
   /**
    * Решение перед ходом. Суточный потолок и месячный предохранитель действуют на всех тарифах. Новый
    * диалог после исчерпания квоты не создаётся; открытый, уже посчитанный диалог дописывается, пока не
@@ -156,14 +139,22 @@ export class ConsultationRepository {
       recordGuardEvent(this.database, candidateId, 'coach_turns_per_day', now);
       return { kind: 'fuse', plan: account.plan };
     }
-    if (target.service) return { kind: 'ok' };
+    if (target.service) {
+      // Служебный ход приходит от клиента и диалога не открывает: у него свой месячный потолок.
+      if (countServiceTurnsInMonth(this.database, candidateId, now) >= dialogTurnCeiling) {
+        recordGuardEvent(this.database, candidateId, 'coach_turns_per_day', now);
+        return { kind: 'fuse', plan: account.plan };
+      }
+      return { kind: 'ok' };
+    }
     const limit = dialogsLimitOf(account.plan);
     const used = countDialogsInMonth(this.database, candidateId, now);
+    const reserved = this.pendingNewDialogs(candidateId, idempotencyKey, now);
     const counted =
       target.conversationId !== null &&
       !target.opensNew &&
       dialogCountedThisMonth(this.database, candidateId, target.conversationId, now);
-    if (!counted && limit !== null && used >= limit) {
+    if (!counted && limit !== null && used + reserved >= limit) {
       const state = consultationState(account.plan, used, 0, dialogTurnCeiling, now);
       return { kind: 'dialogs_exhausted', state, upgradePlan: nextPlanOf(account.plan) };
     }
