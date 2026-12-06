@@ -39,7 +39,7 @@ describe('GET b640/application-quota', () => {
   it('returns plan, limit, used, remaining and the next period start', async () => {
     const { get, databasePath, candidateIds } = await setup();
     const period = calendarMonthPeriod(new Date().toISOString());
-    seedUsed(databasePath, candidateIds['flagged.test'], 1, period.startedAt);
+    seedUsed(databasePath, candidateIds['flagged.test'], 7, period.startedAt);
     const response = await get(URL, 'flagged.test');
     expect(response.statusCode).toBe(200);
     expect(response.json().data).toEqual({
