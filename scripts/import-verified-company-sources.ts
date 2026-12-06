@@ -23,6 +23,10 @@ const ATS_PROVIDERS = [
   'join',
   'paycom',
   'workday',
+  'gem',
+  'rippling',
+  'avature',
+  'mokahr',
 ] as const;
 const PROFILE_FIELDS = [
   'websiteUrl',

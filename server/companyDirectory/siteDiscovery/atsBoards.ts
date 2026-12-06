@@ -2,6 +2,14 @@
  * B627: ATS boards of a company — found as links on its own pages, checked by
  * the provider's public API. A board counts only when the API lists jobs.
  */
+import {
+  boardJobsExtended,
+  countExtendedJobs,
+  extendedBoardApi,
+  isExtendedProvider,
+} from './atsBoardsExtended';
+import { avatureBoardParts, mokahrBoardParts } from '../../vacancies/atsBoardExternalProviders';
+
 export type DiscoveredProvider =
   | 'greenhouse'
   | 'lever'
@@ -13,7 +21,11 @@ export type DiscoveredProvider =
   | 'pinpoint'
   | 'personio'
   | 'bamboohr'
-  | 'teamtailor';
+  | 'teamtailor'
+  | 'gem'
+  | 'rippling'
+  | 'avature'
+  | 'mokahr';
 
 export interface BoardCandidate {
   readonly provider: DiscoveredProvider;
@@ -26,7 +38,10 @@ export interface BoardCandidate {
  * The third item prefixes the slug the way our adapter addresses the board.
  */
 const LINK_PATTERNS: readonly (readonly [RegExp, DiscoveredProvider, string?])[] = [
-  [/(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_board(?:\/js)?\?for=)?([\w-]+)/gi, 'greenhouse'],
+  [
+    /(?:job-)?boards(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_board(?:\/js)?\?for=)?([\w-]+)/gi,
+    'greenhouse',
+  ],
   [/boards-api\.greenhouse\.io\/v1\/boards\/([\w-]+)/gi, 'greenhouse'],
   [/jobs\.lever\.co\/([\w.-]+)/gi, 'lever'],
   [/jobs\.eu\.lever\.co\/([\w.-]+)/gi, 'lever', 'eu-'],
@@ -42,22 +57,49 @@ const LINK_PATTERNS: readonly (readonly [RegExp, DiscoveredProvider, string?])[]
   [/([\w-]+)\.jobs\.personio\.(?:de|com)/gi, 'personio'],
   [/([\w-]+)\.bamboohr\.com/gi, 'bamboohr'],
   [/([\w-]+)\.teamtailor\.com/gi, 'teamtailor'],
+  [/jobs\.gem\.com\/([\w-]+)(?:\/|$)/gi, 'gem'],
+  [/ats\.rippling\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([\w-]+)(?:\/jobs)?(?:[/?#]|$)/gi, 'rippling'],
+  [
+    /app\.mokahr\.com\/(?:social-recruitment|campus_apply|campus-recruitment)\/([\w.-]+\/\d+)/gi,
+    'mokahr',
+  ],
+  [/([\w.-]+\.avature\.net\/(?:[a-z]{2}_[A-Z]{2}\/)?[\w-]+)/gi, 'avature'],
 ];
 // Platform's own hosts and paths, never a tenant (freehire board_platform.go platformLabels).
 const NOT_A_SLUG =
   /^(embed|api|www|jobs|careers|app|static|assets|js|css|v1|search|widget|job_board|cdn|oneclick-ui|dashboard|admin|support|help|blog|docs|tt)$/i;
+const AVATURE_NON_BOARD_PATH = /^(?:jobdetail|searchjobs|error)$/i;
 const MAX_CANDIDATES = 6;
 
 export const PROVIDER_NAMES: ReadonlySet<string> = new Set(LINK_PATTERNS.map(([, p]) => p));
+
+function discoveredSlug(provider: DiscoveredProvider, raw: string, prefix: string): string | null {
+  if (!raw || NOT_A_SLUG.test(raw)) return null;
+  if (provider === 'avature') {
+    try {
+      const parts = decodeURIComponent(raw).split('/');
+      const path = /^[a-z]{2}_[A-Z]{2}$/i.test(parts[1] ?? '') ? parts[2] : parts[1];
+      if (!path || AVATURE_NON_BOARD_PATH.test(path)) return null;
+      const board = encodeURIComponent(`${parts[0]}/${path}`);
+      return avatureBoardParts(board) ? `${prefix}${board}` : null;
+    } catch {
+      return null;
+    }
+  }
+  if (provider === 'mokahr') {
+    const board = encodeURIComponent(raw);
+    return mokahrBoardParts(board) ? `${prefix}${board}` : null;
+  }
+  return `${prefix}${raw}`;
+}
 
 /** Boards linked from page HTML, first seen first, without duplicates. */
 export function boardsFromHtml(html: string): readonly BoardCandidate[] {
   const found: BoardCandidate[] = [];
   for (const [pattern, provider, prefix = ''] of LINK_PATTERNS) {
     for (const match of html.matchAll(pattern)) {
-      const raw = match[1] ?? '';
-      if (!raw || NOT_A_SLUG.test(raw)) continue;
-      const slug = `${prefix}${raw}`;
+      const slug = discoveredSlug(provider, match[1] ?? '', prefix);
+      if (!slug) continue;
       if (found.some((c) => c.provider === provider && c.slug.toLowerCase() === slug.toLowerCase()))
         continue;
       found.push({ provider, slug });
@@ -67,6 +109,12 @@ export function boardsFromHtml(html: string): readonly BoardCandidate[] {
 }
 
 const SLUG = /^[\w.-]{2,80}$/;
+
+function validBoardSlug(candidate: BoardCandidate): boolean {
+  if (candidate.provider === 'avature') return avatureBoardParts(candidate.slug) !== null;
+  if (candidate.provider === 'mokahr') return mokahrBoardParts(candidate.slug) !== null;
+  return SLUG.test(candidate.slug);
+}
 
 function boardApi(candidate: BoardCandidate): string {
   const s = encodeURIComponent(candidate.slug);
@@ -96,21 +144,27 @@ function boardApi(candidate: BoardCandidate): string {
     case 'teamtailor':
       return `https://${s}.teamtailor.com/jobs.rss`;
   }
+  return extendedBoardApi(candidate);
 }
 
 /** Number of jobs the board's API lists; -1 when the board does not answer. */
 export function countJobs(provider: DiscoveredProvider, body: string): number {
   if (provider === 'personio') return (body.match(/<position>/g) ?? []).length;
-  if (provider === 'teamtailor') return body.includes('<rss') ? (body.match(/<item>/g) ?? []).length : -1;
+  if (provider === 'teamtailor')
+    return body.includes('<rss') ? (body.match(/<item>/g) ?? []).length : -1;
+  if (isExtendedProvider(provider)) return countExtendedJobs(provider, body);
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
   } catch {
     return -1;
   }
-  if (Array.isArray(parsed)) return provider === 'lever' || provider === 'breezy' ? parsed.length : -1;
+  if (Array.isArray(parsed)) {
+    return provider === 'lever' || provider === 'breezy' ? parsed.length : -1;
+  }
   const record = (parsed ?? {}) as Record<string, unknown>;
-  const list = (key: string) => (Array.isArray(record[key]) ? (record[key] as unknown[]).length : -1);
+  const list = (key: string) =>
+    Array.isArray(record[key]) ? (record[key] as unknown[]).length : -1;
   if (provider === 'recruitee') return list('offers');
   if (provider === 'bamboohr') return list('result');
   if (provider === 'pinpoint') return list('data');
@@ -124,7 +178,10 @@ export async function boardJobs(
   fetchImpl: typeof fetch,
   timeoutMs = 12_000,
 ): Promise<number> {
-  if (!SLUG.test(candidate.slug)) return -1;
+  if (!validBoardSlug(candidate)) return -1;
+  if (isExtendedProvider(candidate.provider)) {
+    return boardJobsExtended(candidate, fetchImpl, timeoutMs);
+  }
   try {
     const response = await fetchImpl(boardApi(candidate), {
       headers: { accept: 'application/json' },

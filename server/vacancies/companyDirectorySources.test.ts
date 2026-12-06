@@ -123,9 +123,9 @@ describe('readDirectoryCompanies', () => {
     const db = new DatabaseSync(':memory:');
     expect(readDirectoryCompanies(db)).toEqual([]);
     db.exec(`CREATE TABLE company_directory (company_key TEXT, company_name TEXT, website_url TEXT,
-      careers_url TEXT, linkedin_org_id TEXT, ats_provider TEXT, ats_slug TEXT, status TEXT)`);
+      careers_url TEXT, linkedin_org_id TEXT, ats_provider TEXT, ats_slug TEXT, status TEXT, evidence TEXT)`);
     db.exec(`INSERT INTO company_directory VALUES
-      ('a','A',NULL,NULL,'1',NULL,NULL,'active'), ('b','B',NULL,NULL,'2',NULL,NULL,'dormant')`);
+      ('a','A',NULL,NULL,'1',NULL,NULL,'active','{}'), ('b','B',NULL,NULL,'2',NULL,NULL,'dormant','{}')`);
     expect(readDirectoryCompanies(db).map((c) => c.companyKey)).toEqual(['a']);
     db.close();
   });

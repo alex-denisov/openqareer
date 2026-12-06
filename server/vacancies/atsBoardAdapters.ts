@@ -25,6 +25,13 @@ import {
   readPaycom,
   readPaylocity,
 } from './atsListingReaders';
+import { EXTERNAL_ATS_PROVIDERS } from './atsBoardExternalProviders';
+import {
+  readAvatureBoard,
+  readGemBoard,
+  readMokaHRBoard,
+  readRipplingBoard,
+} from './atsBoardExtendedReaders';
 
 /**
  * Текст Lever лежит в трёх местах: вступление, списки («Requirements»,
@@ -73,7 +80,11 @@ export type AtsProvider =
   | 'teamtailor'
   | 'paylocity'
   | 'join'
-  | 'paycom';
+  | 'paycom'
+  | 'gem'
+  | 'rippling'
+  | 'avature'
+  | 'mokahr';
 
 /**
  * Что площадка разрешила словами в своём `robots.txt` на 2026-09-05. Запрет —
@@ -93,9 +104,15 @@ export interface AtsProviderContract {
   readonly crawlPermission: AtsCrawlPermission;
   readonly robotsNote: string;
   readonly measuredAt: string;
+  /** Slower public boards can declare a lower polling rate than the default. */
+  readonly refreshIntervalMinutes?: number;
+  /** Public APIs with per-posting detail calls can bound each source pass. */
+  readonly maxDetailRequestsPerSync?: number;
+  /** Minimum gap between all requests to this provider host in this process. */
+  readonly minRequestIntervalMs?: number;
 }
 
-export const ATS_PROVIDERS: readonly AtsProviderContract[] = [
+const CORE_ATS_PROVIDERS: readonly AtsProviderContract[] = [
   {
     provider: 'greenhouse',
     name: 'Greenhouse',
@@ -241,6 +258,11 @@ export const ATS_PROVIDERS: readonly AtsProviderContract[] = [
       'robots.txt хоста API разрешает только /api/ats/job-postings/ и /api/ats/company-name; список /api/ats/job-posting-previews/search под Disallow: / (CHOC — 11 вакансий, замер 2026-11-11, B646-5)',
     measuredAt: '2026-11-11',
   },
+];
+
+export const ATS_PROVIDERS: readonly AtsProviderContract[] = [
+  ...CORE_ATS_PROVIDERS,
+  ...EXTERNAL_ATS_PROVIDERS,
 ];
 
 const CONTRACTS: Readonly<Record<AtsProvider, AtsProviderContract>> = Object.fromEntries(
@@ -527,6 +549,11 @@ const READERS: Readonly<Record<AtsProvider, BoardReader>> = {
         publishedAt: fromLooseDate(job.published_at ?? job.created_at ?? job.updated_at),
       });
     }),
+
+  gem: readGemBoard,
+  rippling: readRipplingBoard,
+  avature: readAvatureBoard,
+  mokahr: readMokaHRBoard,
 
   bamboohr: readBamboohr,
   paylocity: readPaylocity,

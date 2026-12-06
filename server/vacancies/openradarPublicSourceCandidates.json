@@ -1,0 +1,485 @@
+{
+  "sourceAttributionUrl": "https://github.com/MikhailSagalaev/openradar/blob/main/docs/SOURCES_ROBOTS.md",
+  "checkedAt": "2026-12-05",
+  "provenanceNote": "OpenRadar provided discovery leads only. These public URL facts were independently compared and rechecked where possible; no AGPL code or raw roster text was copied.",
+  "summary": {
+    "telegramUrlsDiscovered": 35,
+    "telegramAlreadyEnabledDuplicates": 10,
+    "newTelegramCandidatesWithRobotsUnconfirmed": 25,
+    "newRssSourcesActivatedInCode": 12
+  },
+  "candidates": [
+    {
+      "type": "telegram",
+      "name": "Хабр Карьера",
+      "url": "https://t.me/s/habr_career",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "publicPagePreview": "A separate web preview returned public posts, including job links; this is not the OpenQareer request route.",
+      "reason": "robots.txt timed out on the current audit route; OpenQareer must keep this source in candidate state while robots permission is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Game Development Jobs",
+      "url": "https://t.me/s/devjobs",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for Frontend",
+      "url": "https://t.me/s/forfrontend",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "СЕТИ — IT и Digital вакансии",
+      "url": "https://t.me/s/it_vakansii_jobs",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "Data Science Jobs",
+      "url": "https://t.me/s/datasciencejobs",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "Вакансии для продактов и проджектов",
+      "url": "https://t.me/s/product_jobs",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "Gamedev Jobs (Inflow)",
+      "url": "https://t.me/s/gamedevjobs",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "Marketing jobs",
+      "url": "https://t.me/s/marketing_jobs",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "careerspace",
+      "url": "https://t.me/s/careerspace",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "IT Job Hub (Proglib)",
+      "url": "https://t.me/s/proglib_jobs",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for Python",
+      "url": "https://t.me/s/forpython",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for Sysadmin и DevOps",
+      "url": "https://t.me/s/fordevops",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for Analysts и Data Scientists",
+      "url": "https://t.me/s/foranalysts",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for C#, .NET",
+      "url": "https://t.me/s/forcsharp",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for Gamedev",
+      "url": "https://t.me/s/forgamedev",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for C, C++",
+      "url": "https://t.me/s/forcpp",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for HR (IT и Digital)",
+      "url": "https://t.me/s/forhr",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Job for Junior",
+      "url": "https://t.me/s/jobforjunior",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Remocate: релокация и удалёнка",
+      "url": "https://t.me/s/remocate",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Design Hunters",
+      "url": "https://t.me/s/designhunters",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Вакансии айти IT",
+      "url": "https://t.me/s/vakansii_it",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "Remote Jobs RU",
+      "url": "https://t.me/s/remote_jobs_ru",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "Freelance Таверна",
+      "url": "https://t.me/s/freelancetaverna",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "WorkASAP: удалённая работа",
+      "url": "https://t.me/s/workasap",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@forproducts: вакансии продукта",
+      "url": "https://t.me/s/forproducts",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@hireproproduct: продукт",
+      "url": "https://t.me/s/hireproproduct",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "@product_design_jobs: продуктовый дизайн",
+      "url": "https://t.me/s/product_design_jobs",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@motion_design_jobs: motion-дизайн",
+      "url": "https://t.me/s/motion_design_jobs",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@juno_jobs: джуны и стажировки",
+      "url": "https://t.me/s/juno_jobs",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "@jobs_juniors_remote: удалёнка для джунов",
+      "url": "https://t.me/s/jobs_juniors_remote",
+      "status": "duplicate",
+      "reason": "Already enabled in the OpenQareer Telegram registry."
+    },
+    {
+      "type": "telegram",
+      "name": "@job4analyst_junior: аналитики без опыта",
+      "url": "https://t.me/s/job4analyst_junior",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@stagirovky: стажировки",
+      "url": "https://t.me/s/stagirovky",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@startup_job_russia: стартапы",
+      "url": "https://t.me/s/startup_job_russia",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@vacancysmm: SMM и маркетинг",
+      "url": "https://t.me/s/vacancysmm",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "telegram",
+      "name": "@ai_machinelearning_big_data: AI/ML и Big Data",
+      "url": "https://t.me/s/ai_machinelearning_big_data",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsUrl": "https://t.me/robots.txt",
+      "robotsHttpStatus": 0,
+      "reason": "robots.txt timed out on the current audit route; the channel page was not requested because OpenQareer fails closed while robots status is unconfirmed."
+    },
+    {
+      "type": "rss",
+      "name": "Jobspresso",
+      "url": "https://jobspresso.co/feed/",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 200,
+      "parserCount": 0,
+      "reason": "The endpoint returned RSS, but OpenQareer’s existing parser produced no vacancy records."
+    },
+    {
+      "type": "rss",
+      "name": "CryptoJobsList",
+      "url": "https://api.cryptojobslist.com/jobs.rss",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 0,
+      "reason": "The feed request timed out; current content and parser compatibility remain unconfirmed."
+    },
+    {
+      "type": "rss",
+      "name": "Landing.jobs",
+      "url": "https://landing.jobs/feed",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 200,
+      "contentType": "application/atom+xml",
+      "parserCount": 0,
+      "reason": "The feed is Atom; the existing RSS parser returned no items."
+    },
+    {
+      "type": "rss",
+      "name": "LaraJobs",
+      "url": "https://larajobs.com/feed",
+      "status": "robots_forbidden",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "disallowed",
+      "reason": "Current robots rules disallow this feed path; the endpoint was not fetched."
+    },
+    {
+      "type": "rss",
+      "name": "Real Work From Anywhere",
+      "url": "https://www.realworkfromanywhere.com/rss.xml",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 0,
+      "reason": "The feed request timed out; current content and parser compatibility remain unconfirmed."
+    },
+    {
+      "type": "rss",
+      "name": "Djinni",
+      "url": "https://djinni.co/jobs/rss/",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=utf-8",
+      "parserCount": 0,
+      "reason": "The URL returned an HTML page instead of a feed; the existing RSS parser produced no vacancy records."
+    },
+    {
+      "type": "rss",
+      "name": "DOU Jobs",
+      "url": "https://jobs.dou.ua/vacancies/feeds/",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 0,
+      "robotsVerdict": "unconfirmed",
+      "reason": "The robots request timed out; the feed endpoint was not fetched because permission is unconfirmed."
+    },
+    {
+      "type": "rss",
+      "name": "JSJobbs",
+      "url": "https://jsjobbs.com/rss",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 0,
+      "reason": "The feed request timed out; current content and parser compatibility remain unconfirmed."
+    },
+    {
+      "type": "rss",
+      "name": "Elixir Jobs",
+      "url": "https://elixirjobs.net/rss",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 200,
+      "parserCount": 10,
+      "directJobUrlCount": 0,
+      "reason": "The existing parser returned items but no direct job URLs; candidate remains until item links are resolved."
+    },
+    {
+      "type": "rss",
+      "name": "Dribbble Jobs",
+      "url": "https://dribbble.com/jobs.rss",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 200,
+      "robotsVerdict": "allowed",
+      "httpStatus": 200,
+      "parserCount": 41,
+      "directJobUrlCount": 41,
+      "descriptionCount": 0,
+      "reason": "The feed has direct job links but no descriptions; a detail fetcher is needed before it can support vacancy matching well."
+    },
+    {
+      "type": "json_api",
+      "name": "Jobbie US Tech Internships",
+      "url": "https://api.jobbie.bot/public/internships.json",
+      "status": "candidate",
+      "checkedAt": "2026-12-05",
+      "robotsHttpStatus": 401,
+      "robotsVerdict": "allowed_missing_file",
+      "httpStatus": 200,
+      "etag": "present",
+      "reason": "The public JSON endpoint responded with an ETag, but OpenQareer has no source-specific JSON adapter yet. OpenRadar documents a 30 requests/minute cap and descriptive User-Agent; implement a dedicated adapter before activation."
+    },
+    {
+      "type": "json_feed",
+      "name": "Dreamwork feeds",
+      "urlTemplate": "https://raw.githubusercontent.com/dreamworkhq/<Repo>/main/data/listings.json",
+      "status": "candidate",
+      "reason": "This is a URL pattern rather than one feed; repositories must be enumerated and checked before any source can be registered."
+    },
+    {
+      "type": "rss",
+      "name": "Freelancehunt projects",
+      "url": "https://freelancehunt.com/projects.rss",
+      "status": "candidate",
+      "reason": "This feed advertises freelance projects rather than employer vacancies; keep separate until OpenQareer explicitly supports contract-project sources."
+    },
+    {
+      "type": "rss",
+      "name": "Freelancer.com projects",
+      "url": "https://www.freelancer.com/rss/all.xml",
+      "status": "candidate",
+      "reason": "This feed advertises freelance projects rather than employer vacancies; keep separate until OpenQareer explicitly supports contract-project sources."
+    }
+  ]
+}
