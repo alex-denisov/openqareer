@@ -7,6 +7,7 @@
  * Страницы из базы (месячные отчёты рынка) приходят тем же типом через
  * `extraPages` и проходят ту же проверку.
  */
+import { CALC_COUNTRIES } from './salaryCalculator';
 import { LEGAL_DOCS, LEGAL_PACK_PUBLISHED_AT, legalPath } from './legalRegistry';
 import { GUIDES, GUIDES_ROOT, guidePath } from './guides';
 import { BLOG_POSTS, BLOG_ROOT, blogPath } from './blog';
@@ -47,7 +48,7 @@ export type PublicPageGroup =
   | 'Правовые документы';
 
 /** Последнее изменение лендинга и страниц помощи (B535). */
-export const PUBLIC_PAGES_UPDATED_AT = '2026-10-20';
+export const PUBLIC_PAGES_UPDATED_AT = '2026-12-03';
 
 function newest(dates: readonly string[]): string | undefined {
   return [...dates].sort().at(-1);
@@ -58,9 +59,9 @@ function interviewPages(): PublicPage[] {
   return [
     {
       path: INTERVIEW_HUB_PATH,
-      title: 'Вопросы на собеседовании по профессиям',
+      title: 'Вопросы на собеседовании и ответы по профессиям',
       description:
-        'Вопросы работодателей с разбором сильного ответа; у темы — доля вакансий каталога за 90 дней, где она встречается.',
+        'Какие вопросы задают на собеседовании по вашей профессии и как на них отвечать. Разбор сильного ответа, тест без регистрации. Темы сверены с вакансиями.',
       updatedAt,
       group: 'Вопросы на собеседовании',
     },
@@ -82,7 +83,7 @@ function salaryPages(): PublicPage[] {
       path: `/salaries/${slug}`,
       title: `Зарплаты ${country.in}`,
       description: `Сколько остаётся на руки ${country.in} по ставкам 2026 года и вилки из открытых вакансий.`,
-      updatedAt: '2026-10-27',
+      updatedAt: '2026-12-03',
       group: 'Зарплаты' as const,
     })),
     ...Object.entries(SALARY_POOL_COUNTRIES).map(([slug, country]) => ({
@@ -101,37 +102,40 @@ export function publicPages(): PublicPage[] {
       path: '/',
       title: 'openqareer — поиск работы с ИИ',
       description:
-        'Платформа поиска работы с прямыми ATS-досками компаний без дублей, адаптацией резюме по фактам, тёплым входом в компании, умными откликами и подготовкой к интервью.',
-      updatedAt: '2026-11-27',
+        'Загрузите резюме и узнайте, какую работу выбрать и кем можно работать: должности по опыту, зарплаты и вакансии с процентом совпадения.',
+      updatedAt: '2026-12-03',
       group: 'Продукт',
     },
     {
       path: '/faq',
       title: 'Вопросы и ответы',
-      description: 'Ответы на частые вопросы о поиске работы и о том, как устроен openqareer.',
+      description:
+        'Как найти работу, кем можно работать, как составить резюме и пройти собеседование, и как устроен openqareer.',
       updatedAt: PUBLIC_PAGES_UPDATED_AT,
       group: 'Продукт',
     },
     {
       path: '/support',
       title: 'Поддержка',
-      description: 'Как связаться с поддержкой openqareer и что приложить к обращению.',
+      description:
+        'Как связаться с поддержкой openqareer: почта, Telegram, возврат денег по письму и что приложить к обращению.',
       updatedAt: PUBLIC_PAGES_UPDATED_AT,
       group: 'Продукт',
     },
     {
       path: '/tariffs',
       title: 'Тарифы',
-      description: 'Тарифы Free, Standard, Pro, Max и Executive: цена и что входит в каждый.',
-      updatedAt: '2026-10-27',
+      description:
+        'Тарифы Free, Standard, Pro и Max: цена, число ролей в подборе, откликов с резюме и письмом, тренировок и объём консультации.',
+      updatedAt: '2026-12-03',
       group: 'Продукт',
     },
     {
       path: '/tools/resume',
-      title: 'Конструктор резюме',
+      title: 'Конструктор резюме онлайн и образец резюме',
       description:
-        'Три шаблона резюме и проверка на ATS без регистрации; PDF и DOCX — после бесплатной регистрации.',
-      updatedAt: '2026-10-27',
+        'Составьте резюме онлайн бесплатно по образцу. Три шаблона, подсказки к полям, проверка на ATS. Составлять без регистрации, PDF и DOCX после неё.',
+      updatedAt: '2026-12-03',
       group: 'Инструменты',
     },
     ...interviewPages(),
@@ -139,7 +143,7 @@ export function publicPages(): PublicPage[] {
       path: GUIDES_ROOT,
       title: 'Материалы для кандидата',
       description:
-        'Разборы частых трудностей поиска работы: резюме, сопроводительное письмо, отклики.',
+        'Как найти работу, составить резюме и написать сопроводительное письмо: разборы частых трудностей поиска работы.',
       updatedAt: newest(GUIDES.map((guide) => guide.updatedAt)),
       group: 'Материалы для кандидата',
     },
@@ -153,7 +157,8 @@ export function publicPages(): PublicPage[] {
     {
       path: BLOG_ROOT,
       title: 'Блог openqareer',
-      description: 'Статьи о поиске работы, собеседованиях, оффере и испытательном сроке.',
+      description:
+        'Статьи о том, как найти работу, пройти собеседование, оценить оффер и пройти испытательный срок.',
       updatedAt: newest(BLOG_POSTS.map((post) => post.updatedAt)),
       group: 'Блог',
     },
@@ -166,18 +171,20 @@ export function publicPages(): PublicPage[] {
     })),
     {
       path: '/tools/relocation',
-      title: 'В какую страну переехать',
+      title: 'Работа за границей и релокация, пути по странам',
       description:
-        'Лучший проверенный путь переезда по работе для выбранных стран: требования со ссылкой на официальный источник.',
-      updatedAt: '2026-10-27',
+        'Шесть вопросов о работе за границей. По каждой стране лучший путь релокации, требования с официальным источником и зарплата до налогов.',
+      updatedAt: '2026-12-03',
       group: 'Инструменты',
     },
     {
       path: '/tools/salary-calculator',
-      title: 'Калькулятор зарплаты на руки в 13 странах',
+      title: 'Калькулятор зарплаты на руки и НДФЛ 2026',
       description:
-        'НДФЛ РФ по месяцам, налоги и взносы ещё в 12 странах по ставкам 2026 года, личный бюджет расходов и сравнение двух стран; не налоговая консультация.',
-      updatedAt: '2026-11-27',
+        'Расчёт зарплаты на руки после вычета налогов. НДФЛ 2026 по месяцам и ещё ' +
+        (CALC_COUNTRIES.length - 1) +
+        ' стран. Личный бюджет и сравнение двух стран. Не налоговая консультация.',
+      updatedAt: '2026-12-03',
       group: 'Инструменты',
     },
     {

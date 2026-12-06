@@ -14,7 +14,7 @@ describe('relocation public first paint (B354)', () => {
       expect(html).toContain(`<h3>${country}</h3>`);
     expect(html).toContain('make-it-in-germany.com');
     expect(html).toContain('Предварительная оценка');
-    expect(html).toContain('Сохранить оценку — бесплатно');
+    expect(html).toContain('Загрузить резюме');
     expect(html).toContain('Скопировать ссылку');
     expect(html).toContain('Полная оценка в Pro');
     expect(html).toContain('Что дальше');
@@ -41,6 +41,6 @@ describe('relocation public first paint (B354)', () => {
   it('asks the first question with the step counter', () => {
     expect(html).toContain('Вопрос 1 из 6');
     expect(html).toContain('Какое у вас гражданство?');
-    expect((html.match(/itemProp="mainEntity"/gu) ?? []).length).toBe(6);
+    expect((html.match(/itemProp="mainEntity"/gu) ?? []).length).toBe(7);
   });
 });

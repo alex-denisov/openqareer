@@ -30,9 +30,9 @@ import type {
   SalaryMarketSnapshot,
 } from '../../../shared/salaryMarketSnapshot';
 
-export const SALARY_MARKET_TITLE = 'Зарплаты и навыки по профессиям | openqareer';
+export const SALARY_MARKET_TITLE = 'Сколько зарабатывают по профессиям | openqareer';
 export const SALARY_MARKET_DESCRIPTION =
-  'Зарплаты и навыки по профессиям из каталога: медиана вилок по валютам и периодам оплаты и частота навыков за 90 дней.';
+  'Сколько зарабатывают по профессиям по вакансиям каталога. Медиана вилок по валютам и периодам оплаты, навыки за 90 дней, выборка и дата.';
 export const SALARY_MARKET_TEMPLATE = 'salary-market.html';
 
 type SalaryGroup = Extract<
@@ -49,7 +49,7 @@ const RANKS = ['p25', 'p50', 'p75', 'p90'] as const;
 
 export function salaryPageTitle(snapshot: SalaryMarketSnapshot | null): string {
   return snapshot
-    ? `Зарплаты и навыки: ${salaryRoleLabel(snapshot)} | openqareer`
+    ? `Зарплаты и навыки ${salaryRoleLabel(snapshot)} | openqareer`
     : SALARY_MARKET_TITLE;
 }
 export function salaryGroupLabel(group: SalaryGroup): string {
@@ -586,10 +586,10 @@ function DirectoryHeading() {
         <span>/</span>
         <span>Зарплаты и навыки</span>
       </nav>
-      <h1>Зарплаты и навыки по профессиям</h1>
+      <h1>Сколько зарабатывают по профессиям</h1>
       <p className="ps-intro">
-        Выберите профессию, чтобы увидеть вилки и навыки. Вилку показываем, только когда данных
-        хватает для сравнения.
+        Медианы зарплатных вилок из вакансий каталога. Выберите профессию, чтобы увидеть вилки,
+        навыки и размер выборки. Вилку показываем, только когда данных хватает для сравнения.
       </p>
     </header>
   );

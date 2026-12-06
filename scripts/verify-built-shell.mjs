@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { preview } from 'vite';
 
 // B535: hero of the v18 landing.
-const LANDING_HEADING = /Вы выбираете работу/u;
+const LANDING_HEADING = /Выберите роль\. Остальное подготовим/u;
 
 const BROWSER_WALK_MESSAGES = [
   {

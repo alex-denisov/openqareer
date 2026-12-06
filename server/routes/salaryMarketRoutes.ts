@@ -156,13 +156,39 @@ function readCatalog(code: string, options: SalaryRouteOptions): CountryCatalog 
   }
 }
 
+const TITLE_BRAND = ' | openqareer';
+const TITLE_MAX = 60;
+/** First variant that fits 60 characters with the brand; the shortest one otherwise. */
+const DESCRIPTION_LIMIT = 155;
+
+/** The first sentences of the answer that fit a search snippet. */
+function fitDescription(answer: string): string {
+  if (answer.length <= DESCRIPTION_LIMIT) return answer;
+  const sentences = answer.split(/(?<=[.!?])\s+/u);
+  let result = '';
+  for (const sentence of sentences) {
+    const next = result ? `${result} ${sentence}` : sentence;
+    if (next.length > DESCRIPTION_LIMIT) break;
+    result = next;
+  }
+  return result || `${answer.slice(0, DESCRIPTION_LIMIT - 1).trimEnd()}…`;
+}
+
+function fitTitle(...variants: readonly string[]): string {
+  const fit = variants.find((variant) => variant.length + TITLE_BRAND.length <= TITLE_MAX);
+  return `${fit ?? variants[variants.length - 1]}${TITLE_BRAND}`;
+}
+
 function poolCountryPage(slug: string, options: SalaryRouteOptions): PublicSalaryPage | null {
   if (!isSalaryPoolCountrySlug(slug)) return null;
   const catalog = readCatalog(SALARY_POOL_COUNTRIES[slug].code, options);
   const view = salaryPoolCountryView(slug, catalog ?? undefined);
   return {
-    title: `Зарплаты ${view.inName} в 2026 году по вакансиям | openqareer`,
-    description: view.answer,
+    title: fitTitle(
+      `Сколько зарабатывают ${view.inName} в 2026 году`,
+      `Зарплаты ${view.inName} по вакансиям`,
+    ),
+    description: fitDescription(view.answer),
     crumb: view.name,
     faqs: view.faqs,
     indexable: view.indexable,
@@ -193,8 +219,11 @@ function countryPage(slug: string, options: SalaryRouteOptions): PublicSalaryPag
           ),
         }
       : {}),
-    title: `Зарплата ${view.inName} на руки в ${view.taxYear} году | openqareer`,
-    description: view.answer,
+    title: fitTitle(
+      `Сколько зарабатывают ${view.inName} на руки в ${view.taxYear}`,
+      `Зарплата ${view.inName} на руки`,
+    ),
+    description: fitDescription(view.answer),
     crumb: view.name,
     faqs: view.faqs,
     element: React.createElement(SalaryCountryPage, { view }),
@@ -205,15 +234,18 @@ function professionPage(snapshot: SalaryMarketSnapshot | null): PublicSalaryPage
   const view = snapshot ? salaryProfessionView(snapshot) : null;
   if (!view) return null;
   return {
-    title: `Зарплата ${view.labelGenitive} в 2026 году по городам | openqareer`,
-    description: view.answer,
+    title: fitTitle(
+      `Сколько зарабатывает ${view.label.toLowerCase()} в 2026 году`,
+      `Зарплата ${view.labelGenitive} в 2026 году`,
+    ),
+    description: fitDescription(view.answer),
     crumb: view.label,
     faqs: view.faqs,
     occupation: view.label,
     dataset: {
       '@type': 'Dataset',
       name: `Зарплата ${view.labelGenitive} в вакансиях`,
-      description: view.answer,
+      description: fitDescription(view.answer),
       url: `${SITE_ORIGIN}/salaries/${view.role}`,
       creator: { '@type': 'Organization', name: 'openqareer', url: `${SITE_ORIGIN}/` },
       isAccessibleForFree: true,

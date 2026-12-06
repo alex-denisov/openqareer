@@ -304,8 +304,8 @@ function HubHeader({ year, updatedAt }: { readonly year: string; readonly update
         <div>
           <h1>{marketReportTitle(year)}</h1>
           <p className="mr-lead">
-            Сколько вакансий сейчас в каталоге, какие зарплаты в них указаны и какие роли и навыки
-            встречаются чаще всего.
+            Статистика вакансий открытого каталога. Сколько вакансий на рынке труда сейчас, какие
+            зарплаты в них указаны и какие роли и навыки встречаются чаще всего.
           </p>
         </div>
         <span className="mr-meta">Обновлено {date(updatedAt)}</span>

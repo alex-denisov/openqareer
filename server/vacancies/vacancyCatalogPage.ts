@@ -291,16 +291,16 @@ export function buildCatalogPageFromEntries(
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = requestedPage >= 1 && requestedPage <= pageCount ? Math.trunc(requestedPage) : 1;
   return {
-    heading: 'Вакансии',
+    heading: 'Свежие вакансии',
     documentTitle:
       page > 1
         ? `Вакансии — страница ${page} · openqareer`
-        : 'Вакансии и удалённая работа с сайтов работодателей · openqareer',
+        : 'Свежие вакансии и удалённая работа · openqareer',
     description:
       total === 0
         ? 'Каталог вакансий openqareer: сейчас в нём нет ни одной записи с публичным адресом.'
-        : `Свежие вакансии, в том числе удалённые: ${countLabel(total)} с сайтов ` +
-          'работодателей и открытых площадок. У каждой — источник, дата и ссылка на отклик.',
+        : `Свежие вакансии и удалённая работа. ${countLabel(total)} с сайтов ` +
+          'работодателей и открытых площадок, у каждой источник, дата и ссылка на отклик.',
     page,
     pageCount,
     total,
@@ -557,14 +557,27 @@ function listingHeading(summary: ListingSummary): string {
       ? `${summary.roleLabel} — удалённые вакансии`
       : `${summary.roleLabel} — вакансии, ${summary.placeLabel}`;
   }
-  return remote ? 'Удалённые вакансии и удалённая работа' : `Вакансии — ${summary.placeLabel}`;
+  return remote ? 'Удалённая работа и вакансии' : `Вакансии — ${summary.placeLabel}`;
+}
+
+function listingDescription(summary: ListingSummary, heading: string, total: number): string {
+  const tail =
+    'У каждой вакансии работодатель, источник и дата публикации. Отклик подаётся на сайте работодателя.';
+  if (summary.place === RELOCATION_PLACE) {
+    return `Работа с релокацией. ${countLabel(total)}, где работодатель пишет о помощи с переездом. ${tail}`;
+  }
+  if (summary.place === 'remote' && !summary.roleLabel) {
+    return `Удалённая работа и вакансии. ${countLabel(total)} с источником, датой и ссылкой на отклик на сайте работодателя.`;
+  }
+  return `${heading}: ${countLabel(total)}. ${tail}`;
 }
 
 /** Число вакансий в title первой страницы — сниппет отвечает «сколько» до клика. */
 function listingTitle(heading: string, page: number, total: number): string {
-  return page > 1
-    ? `${heading} — страница ${page} · openqareer`
-    : `${heading}: ${countLabel(total)} · openqareer`;
+  if (page > 1) return `${heading} — страница ${page} · openqareer`;
+  const withCount = `${heading}: ${countLabel(total)} · openqareer`;
+  // Title до 60 знаков: длинный заголовок отдаёт число, а не обрезается в сниппете.
+  return withCount.length <= 60 ? withCount : `${heading} · openqareer`;
 }
 
 /** Страница списка по месту и роли (B209, срез 2b). */
@@ -606,9 +619,7 @@ export function buildListingPageFromEntries(
   return {
     heading,
     documentTitle: listingTitle(heading, page, total),
-    description:
-      `${heading}: ${countLabel(total)}. ` +
-      'У каждой вакансии — работодатель, источник и дата публикации. Отклик подаётся на сайте работодателя.',
+    description: listingDescription(summary, heading, total),
     indexable: isIndexableListing(total, Boolean(summary.role)),
     listing: pageListingOf(summary),
     page,

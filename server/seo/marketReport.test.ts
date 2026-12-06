@@ -107,7 +107,7 @@ describe('computeMarketReport', () => {
     expect(refreshMarketReports(database, new Date('2026-11-02T03:00:00Z'))).toBe(1);
     const pages = marketReportPages(database);
     expect(pages.map((page) => page.path)).toEqual(['/reports']);
-    expect(pages[0]!.title).toBe('Рынок вакансий в 2026 году');
+    expect(pages[0]!.title).toBe('Рынок труда и вакансии 2026');
     expect(pages.every((page) => page.description.length > 0)).toBe(true);
 
     const [staticFile] = buildSitemapFiles({ listings: [], jobs: [], extraPages: pages });

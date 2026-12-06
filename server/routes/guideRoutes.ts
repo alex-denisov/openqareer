@@ -18,8 +18,7 @@ import { SALARY_MARKET_TEMPLATE } from '../../src/features/site/SalaryMarketPage
 import { escapeHtml } from '../vacancies/catalogHtml';
 
 /** B616: опорные материалы рендерит сервер из того же шаблона, что /salaries. */
-export const GUIDES_HUB_TITLE =
-  'Материалы для кандидата: резюме, письмо, поиск работы · openqareer';
+export const GUIDES_HUB_TITLE = 'Материалы для кандидата: резюме и письмо · openqareer';
 export const GUIDES_HUB_DESCRIPTION =
   'Разборы для кандидатов: почему не получается найти работу, как составить резюме и проверить его на ATS, как написать сопроводительное письмо — с примерами.';
 

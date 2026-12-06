@@ -24,9 +24,9 @@ import { COUNTRY_CODES } from './countryFitScenario';
 import { RELOCATION_PATH, parseRelocationQuery, relocationQuery } from './relocationQuery';
 import { ToolCrumbs } from './ToolCrumbs';
 
-export const RELOCATION_TITLE = 'Куда переехать работать в 2026: пути по странам | openqareer';
+export const RELOCATION_TITLE = 'Работа за границей и релокация, пути по странам | openqareer';
 export const RELOCATION_DESCRIPTION =
-  'Шесть вопросов — и по карточке на каждую выбранную страну: лучший путь переезда, требования с официальным источником и зарплата до налогов для нужной суммы на руки.';
+  'Шесть вопросов о работе за границей. По каждой стране лучший путь релокации, требования с официальным источником и зарплата до налогов.';
 
 type ThresholdRequirement = Extract<
   MobilityRequirement,
@@ -84,11 +84,12 @@ function Hero({
       <div className="ps-wrap rl-grid">
         <div className="rl-copy-col">
           <span className="rl-eyebrow">Оценка переезда · 6 вопросов · без регистрации</span>
-          <h1>В какую страну вы можете переехать работать</h1>
+          <h1>Работа за границей: в какую страну вы можете переехать</h1>
           <p className="rl-lead">
-            Не рейтинг «лучших стран», а пути, которые открыты именно вам: с вашим гражданством,
-            профессией, языком и семьёй. По официальным правилам 2026 года, у каждой цифры —
-            источник.
+            Работа за границей для россиян и не только. Не рейтинг «лучших стран», а пути релокации,
+            которые открыты именно вам, с вашим гражданством, профессией, языком и семьёй. По
+            официальным правилам 2026 года, у каждой цифры есть источник. Хотите сравнить зарплаты
+            после налогов? <a href="/tools/salary-calculator">Калькулятор зарплаты на руки</a>.
           </p>
         </div>
         <RelocationWizard initial={answers} onComplete={onComplete} />
@@ -103,7 +104,7 @@ function ThreeWays() {
     <section className="rl-s" aria-labelledby="rl-ways">
       <div className="ps-wrap">
         <span className="ps-label">Как уезжают работать</span>
-        <h2 id="rl-ways">Три способа переехать</h2>
+        <h2 id="rl-ways">Как найти работу за границей</h2>
         <div className="rl-paths">
           <div>
             <span className="rl-ib">
@@ -134,9 +135,9 @@ function ThreeWays() {
           </div>
         </div>
         <p className="rl-answer">
-          <b>Коротко:</b> Blue Card в Германии — от {amountOf(facts.blueCard)} в год до налогов (
+          <b>Коротко:</b> Blue Card в Германии от {amountOf(facts.blueCard)} в год до налогов (
           {amountOf(facts.blueCardReduced)} для IT-специалистов без диплома и отдельных категорий);
-          Chancenkarte — {amountOf(facts.opportunity)} в месяц на счёте; удалёнка из ОАЭ — от{' '}
+          Chancenkarte от {amountOf(facts.opportunity)} в месяц на счёте; удалёнка из ОАЭ — от{' '}
           {amountOf(facts.uaeRemote)} дохода в месяц. Пороги из официальных правил 2026 года,
           проверены {formatDate(facts.checkedAt)}.
         </p>
@@ -174,9 +175,9 @@ function AfterSignup() {
         <div className="rl-sh">
           <div>
             <span className="ps-label">После регистрации</span>
-            <h2 id="rl-after">Полная оценка: от документов до вакансий в стране</h2>
+            <h2 id="rl-after">Документы и вакансии в стране</h2>
           </div>
-          <p>Ответы из шести вопросов уже будут в анкете — начинать заново не придётся.</p>
+          <p>Ответы из шести вопросов уже будут в анкете, начинать заново не придётся.</p>
         </div>
         <div className="rl-after">
           {AFTER.map(([Icon, title, plan, text]) => (
@@ -198,6 +199,7 @@ function AfterSignup() {
 // «Вакансии с релокацией» returns with a live /vacancies/relocation (410 for now).
 const NEXT_LINKS = [
   ['/vacancies/relocation', 'Вакансии с релокацией в открытом каталоге'],
+  ['/tools/salary-calculator', 'Калькулятор зарплаты на руки по странам'],
   ['/salaries/germany', 'Зарплаты в Германии на руки'],
   ['/tools/resume', 'Резюме для работодателя за рубежом'],
   ['/tools/interview-questions', 'Вопросы на собеседовании'],
@@ -210,6 +212,10 @@ export function relocationFaq(): readonly (readonly [string, string])[] {
   const exampleGross = grossForNetMonthly('DE', 3_000);
   return [
     [
+      'Как найти работу за границей?',
+      'Выберите путь переезда под ваш профиль. Это оффер компании с разрешением на работу, виза для поиска работы или удалённая работа из другой страны. Оценка показывает, какие пути открыты вам.',
+    ],
+    [
       'Это гарантия, что мне дадут визу?',
       'Нет. Мы сверяем ваши ответы с официальными правилами и показываем, какие пути открыты. Решение принимает консульство или миграционная служба страны.',
     ],
@@ -219,11 +225,11 @@ export function relocationFaq(): readonly (readonly [string, string])[] {
     ],
     [
       'Какая зарплата нужна для Blue Card в Германии?',
-      `${amountOf(facts.blueCard)} в год до налогов по общему правилу и ${amountOf(facts.blueCardReduced)} — для IT-специалистов без диплома и отдельных категорий, которые называют правила.`,
+      `${amountOf(facts.blueCard)} в год до налогов по общему правилу и ${amountOf(facts.blueCardReduced)} для IT-специалистов без диплома и отдельных категорий, которые называют правила.`,
     ],
     [
       'Можно ли переехать без оффера?',
-      'Да, по визе для поиска работы — например, Chancenkarte в Германии — или как удалённый работник по визе цифрового кочевника.',
+      'Да. Есть визы для поиска работы, например Chancenkarte в Германии, и удалённая работа за границей по визе цифрового кочевника.',
     ],
     [
       'Откуда пороги зарплаты?',
@@ -231,7 +237,7 @@ export function relocationFaq(): readonly (readonly [string, string])[] {
     ],
     [
       'Сколько я буду получать на руки?',
-      `Например, с ${formatMoney(facts.germanGross, 'EUR')} до налогов в Германии остаётся ${formatMoney(facts.germanNet, 'EUR')} на руки в месяц (ставки 2026 года), а чтобы получать ${formatMoney(3_000, 'EUR')}, нужно около ${formatMoney(exampleGross ?? 0, 'EUR')} до налогов.`,
+      `Например, с ${formatMoney(facts.germanGross, 'EUR')} до налогов в Германии остаётся ${formatMoney(facts.germanNet, 'EUR')} на руки в месяц (ставки 2026 года). Чтобы получать ${formatMoney(3_000, 'EUR')} на руки, нужно около ${formatMoney(exampleGross ?? 0, 'EUR')} до налогов.`,
     ],
   ];
 }
@@ -252,7 +258,7 @@ function NextAndFaq() {
           </div>
         </nav>
         <span className="ps-label">Вопросы</span>
-        <h2 id="rl-faq">О переезде по работе</h2>
+        <h2 id="rl-faq">Вопросы о релокации</h2>
         <div className="ps-faq" itemScope itemType="https://schema.org/FAQPage">
           {faq.map(([question, answer]) => (
             <details

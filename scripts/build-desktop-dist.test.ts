@@ -14,13 +14,13 @@ const WEB_INDEX = `<!DOCTYPE html><html><head><title>Поиск работы</ti
 <!--oq-page-hints--><template id="oq-page-hints"><link rel="modulepreload" href="/assets/LandingPage-a.js"></template><!--/oq-page-hints-->
 <script type="module" src="/assets/index-a.js"></script></head>
 <body><div id="root" aria-busy="true"><div class="career-bootstrap-shell">
-<h1>Вы выбираете работу</h1><b>%%OQ_ACTIVE%%</b></div></div>
+<h1>Остальное подготовим</h1><b>%%OQ_ACTIVE%%</b></div></div>
 </body></html>`;
 
 const CABINET_ENTRY =
   'const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/LandingPage-a.js","assets/Shell-a.js","assets/landing-a.css"])))=>i.map(i=>d[i]);app';
 const LANDING_CHUNK =
-  'const h="Вы выбираете работу";export{h as LANDING_HERO_TITLE,a as LandingPage,r as readEmbeddedLandingStats};';
+  'const h="Остальное подготовим";export{h as LANDING_HERO_TITLE,a as LandingPage,r as readEmbeddedLandingStats};';
 
 describe('.app bundle without the landing (B589)', () => {
   const made: string[] = [];

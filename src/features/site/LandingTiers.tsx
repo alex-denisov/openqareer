@@ -4,10 +4,7 @@ import { HOME_TIERS, type HomeTier } from './landingHomeContent';
 
 function TierCard({ tier }: { readonly tier: HomeTier }) {
   return (
-    <div
-      className={tier.recommended ? 'tier hl' : 'tier'}
-      id={tier.id === 'exec' ? 'executive' : undefined}
-    >
+    <div className={tier.recommended ? 'tier hl' : 'tier'}>
       <span className="nm">
         {tier.name}
         {tier.recommended ? <span className="chip blue">Рекомендуем</span> : null}

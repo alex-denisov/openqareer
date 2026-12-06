@@ -21,8 +21,10 @@ import { SiteLink } from './SiteLink';
 import { PublicFooter, PublicHeader } from './PublicSiteChrome';
 import { ToolCrumbs } from './ToolCrumbs';
 import {
+  CALC_COUNTRY_COUNT,
   CALC_DESCRIPTION,
   CALC_FAQ,
+  CALC_H1,
   CALC_NEXT,
   CALC_SCALE,
   CALC_STRUCTURED_DATA,
@@ -139,7 +141,7 @@ function OutputRows({ result }: { readonly result: CalcResult }) {
       </div>
       {ru ? (
         <div className="sc-r2">
-          <span>Ставка выросла до 15 %</span>
+          <span>Ставка 15 % с месяца</span>
           <b>{result.raisedFrom ?? 'не выросла'}</b>
         </div>
       ) : null}
@@ -639,8 +641,8 @@ function ScaleSection() {
     <section className="sc-s">
       <div className="sc-wrap">
         <Sh
-          title="Пять ставок НДФЛ 2026"
-          text={`С 3 млн ₽ за год 13 % берут с первых ${(RU_HIGH_RATE_FROM / 1e6).toLocaleString('ru-RU')} млн ₽, а 15 % с оставшихся 600 тыс. ₽.`}
+          title="Ставки НДФЛ 2026, таблица"
+          text={`Прогрессивная ставка НДФЛ в 2026 году растёт с доходом за год. При 3 млн ₽ 13 % берут с первых ${(RU_HIGH_RATE_FROM / 1e6).toLocaleString('ru-RU')} млн ₽, а 15 % с оставшихся ${((3_000_000 - RU_HIGH_RATE_FROM) / 1e3).toLocaleString('ru-RU')} тыс. ₽.`}
         />
         <div className="sc-scale">
           {CALC_SCALE.map((band, index) => (
@@ -666,7 +668,7 @@ function NextSection({ onNavigate }: { readonly onNavigate: (path: string) => vo
   return (
     <section className="sc-s">
       <div className="sc-wrap">
-        <Sh title="Куда перейти после расчёта" one />
+        <Sh title="Что дальше" one />
         <div className="sc-hint">
           {CALC_NEXT.map((item) => (
             <SiteLink key={item.href} to={item.href} onNavigate={onNavigate}>
@@ -684,7 +686,7 @@ function FaqSection() {
   return (
     <section className="sc-s">
       <div className="sc-wrap">
-        <Sh title="Вопросы про НДФЛ и налоги" one />
+        <Sh title="Вопросы о расчёте зарплаты" one />
         <div className="sc-faq">
           {[CALC_FAQ.slice(0, 3), CALC_FAQ.slice(3)].map((column) => (
             <div key={column[0].q}>
@@ -708,7 +710,7 @@ function Lower({ onNavigate }: { readonly onNavigate: (path: string) => void }) 
       <section className="sc-s">
         <div className="sc-wrap">
           <Sh
-            title="Популярные зарплаты в РФ"
+            title="Зарплата на руки в России"
             text="Налоговый резидент РФ, без вычетов, ставки 2026 года."
           />
           <QuickTable />
@@ -721,14 +723,18 @@ function Lower({ onNavigate }: { readonly onNavigate: (path: string) => void }) 
   );
 }
 
-function Hero() {
+function Hero({ onNavigate }: { readonly onNavigate: (path: string) => void }) {
   return (
     <section className="sc-hero">
       <div className="sc-wrap">
-        <h1>Калькулятор зарплаты на руки и НДФЛ в 13 странах</h1>
+        <h1>{CALC_H1}</h1>
         <p className="sc-lead">
-          Сколько останется на руки после налогов: НДФЛ России по месяцам и ещё 12 стран по ставкам
-          2026 года.
+          Расчёт зарплаты на руки в {CALC_COUNTRY_COUNT} странах. НДФЛ России по месяцам и ещё{' '}
+          {CALC_COUNTRY_COUNT - 1} стран по ставкам 2026 года. Выбираете страну для работы?{' '}
+          <SiteLink to="/tools/relocation" onNavigate={onNavigate}>
+            Оцените пути переезда
+          </SiteLink>
+          .
         </p>
       </div>
     </section>
@@ -759,7 +765,7 @@ export function SalaryCalculatorPage({ onNavigate, signedIn = false, isAdmin = f
       />
       <main id="main">
         <ToolCrumbs trail={[{ label: 'Калькулятор зарплаты на руки' }]} />
-        <Hero />
+        <Hero onNavigate={onNavigate} />
         <Calculator onNavigate={onNavigate} signedIn={signedIn} />
         <Lower onNavigate={onNavigate} />
       </main>

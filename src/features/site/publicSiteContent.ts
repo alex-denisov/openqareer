@@ -5,7 +5,14 @@
  * and the published privacy policy. No company names of real vacancies, no
  * long dashes, no invented metrics or support response times.
  */
-import { TARIFF_LEVELS } from '../tariffs/tariffsData';
+import { PUBLIC_TARIFF_LEVELS } from './publicTariffs';
+
+/** «Standard 990 ₽, Pro 2 400 ₽, Max 5 900 ₽» from tariffsData.ts, so prices never drift. */
+function tierPrices(): string {
+  return PUBLIC_TARIFF_LEVELS.filter((level) => ['go', 'pro', 'max'].includes(level.id))
+    .map((level) => `${level.name} ${level.price}`)
+    .join(', ');
+}
 
 export const SITE_ORIGIN = 'https://openqareer.com';
 export const SUPPORT_EMAIL = 'support@openqareer.com';
@@ -15,10 +22,9 @@ export const OPERATOR_TAX_ID = '774315089677';
 export const ORG_ID = `${SITE_ORIGIN}/#org`;
 export const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
 
-export const LANDING_TITLE_SEO =
-  'Поиск работы с ИИ: вакансии со всего рынка и отклики · openqareer';
+export const LANDING_TITLE_SEO = 'Какую работу выбрать и кем работать по резюме · openqareer';
 export const LANDING_DESCRIPTION =
-  'Найдите работу быстрее: свежие вакансии с hh.ru, LinkedIn, сайтов компаний и Telegram-каналов в одном списке, сильное резюме из вашего опыта и отклики по вашим правилам.';
+  'Загрузите резюме и узнайте, какую работу выбрать и кем можно работать: должности по опыту, зарплаты и вакансии с процентом совпадения.';
 
 export interface PipelineStep {
   readonly title: string;
@@ -81,9 +87,8 @@ export const CONTROL_POINTS: readonly ControlPoint[] = [
 const TARIFF_BLURB: Record<string, string> = {
   free: 'Процент совпадения по каждой вакансии и проверка резюме на ATS.',
   go: 'Резюме и письма под вакансию, подготовка к собеседованию.',
-  pro: 'Всё из Standard, плюс отклики за вас каждый день по вашим правилам и подготовка к торгу.',
-  max: 'Всё из Pro в большем объёме, плюс самая сильная модель консультанта.',
-  exec: 'Поиск командой: вакансии вне открытых источников и представления работодателю через связи.',
+  pro: 'Всё из Standard, подбор по всем ролям, 150 откликов в месяц и подготовка к собеседованиям.',
+  max: 'Всё из Pro, автоотклики, отклики и тренировки без лимита, LinkedIn и помощь в торге по офферу.',
 };
 
 const TARIFF_TERM: Record<string, string> = {
@@ -91,7 +96,6 @@ const TARIFF_TERM: Record<string, string> = {
   go: 'в месяц',
   pro: 'в месяц',
   max: 'в месяц',
-  exec: 'разово, по заявке',
 };
 
 const TARIFF_ACTION: Record<string, { label: string; href: string }> = {
@@ -99,7 +103,6 @@ const TARIFF_ACTION: Record<string, { label: string; href: string }> = {
   go: { label: 'Выбрать Standard', href: '/signup?plan=basic' },
   pro: { label: 'Выбрать Pro', href: '/signup?plan=pro' },
   max: { label: 'Выбрать Max', href: '/signup?plan=max' },
-  exec: { label: 'Оставить заявку', href: '/signup?plan=executive' },
 };
 
 export interface LandingTariff {
@@ -113,7 +116,7 @@ export interface LandingTariff {
   readonly recommended: boolean;
 }
 
-export const LANDING_TARIFFS: readonly LandingTariff[] = TARIFF_LEVELS.map((level) => ({
+export const LANDING_TARIFFS: readonly LandingTariff[] = PUBLIC_TARIFF_LEVELS.map((level) => ({
   id: level.id,
   name: level.name,
   sub: level.sub,
@@ -238,7 +241,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         id: 'auto-apply',
         question: 'Отправляет ли openqareer отклики за меня?',
         answer:
-          'На Pro и выше, по правилам, которые вы задаёте сами. На Free и Standard отправляете вы сами. Нужна автоотправка: выберите Pro в «Тарифах».',
+          'Сейчас нет: резюме и письмо под вакансию готовит openqareer, а вы проверяете и отправляете. Автоотклики появятся на Max.',
       },
       {
         id: 'limits',
@@ -267,14 +270,13 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
       {
         id: 'price',
         question: 'Сколько это стоит?',
-        answer:
-          'Free бесплатный и без срока: профиль, роли, вакансии, проверка резюме на ATS и отклики вручную. Standard 3 990 ₽, Pro 9 900 ₽, Max 39 900 ₽ в месяц, отмена в один клик. Executive от 150 до 300 тыс. ₽ разово, по заявке. Начните с Free: платный уровень можно включить позже.',
+        answer: `Free бесплатный и без срока, карта не нужна: профиль, роли, подбор по одной роли и 2 отклика в месяц. ${tierPrices()} в месяц, отмена в один клик. Начните с Free: платный уровень можно включить позже.`,
       },
       {
         id: 'plans-diff',
         question: 'Чем отличаются тарифы?',
         answer:
-          'Free: профиль, роли и вакансии. Standard: резюме и письма под вакансию, подготовка к собеседованию. Pro: всё из Standard и отклики за вас по вашим правилам. Max: всё из Pro в большем объёме и самая сильная модель консультанта. Executive: поиск командой по заявке. Не уверены, какой нужен: начните с Free.',
+          'Free: профиль, роли, подбор по одной роли и 2 отклика в месяц. Standard: до трёх ролей, 30 откликов с резюме и письмом, тренировки собеседования. Pro: всё из Standard, подбор по всем ролям, 150 откликов в месяц, тренировки и вопросы к собеседованию под вашу вакансию. Max: всё из Pro, автоотклики, ведение LinkedIn, разбор прохождения интервью и помощь в торге по офферу. Не уверены, какой нужен: начните с Free.',
       },
       {
         id: 'cancel',

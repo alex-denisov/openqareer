@@ -53,7 +53,7 @@ describe('market report routes', () => {
     const server = await app();
     const page = await server.inject('/reports');
     expect(page.statusCode).toBe(200);
-    expect(page.body).toContain('Рынок вакансий в 2026 году');
+    expect(page.body).toContain('Рынок труда и вакансии 2026');
     expect(page.body).toContain('"@type":"Dataset"');
     expect(page.body).toContain('"temporalCoverage":"2026-01-01/2026-11-01"');
     expect(page.body).toContain('/authors/alexey-denisov');
@@ -67,11 +67,18 @@ describe('market report routes', () => {
   it('sends every retired per-month address to the yearly report with 301', async () => {
     setMarketReports([REPORT]);
     const server = await app();
-    for (const slug of ['job-market-2026-10', 'rynok-vakansiy-2026-10', 'anything']) {
+    for (const slug of ['job-market-2026-10', 'rynok-vakansiy-2026-10']) {
       const moved = await server.inject(`/reports/${slug}`);
       expect(moved.statusCode).toBe(301);
       expect(moved.headers.location).toBe('/reports');
     }
+  });
+
+  it('answers 404 for an address that was never a monthly report', async () => {
+    setMarketReports([REPORT]);
+    const server = await app();
+    const missing = await server.inject('/reports/anything');
+    expect(missing.statusCode).toBe(404);
   });
 
   it('answers a temporary 503 with Retry-After while the report is being built', async () => {
