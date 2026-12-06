@@ -22,7 +22,7 @@ import {
   relatedConsultantStages,
 } from './consultantContextBudget';
 
-const IDLE_CLOSE_MS = 30 * 60 * 1_000;
+export const IDLE_CLOSE_MS = 30 * 60 * 1_000;
 const SUMMARY_ASSOCIATED_DATA = (candidateId: string, conversationId: string, count: number, version: number) =>
   `candidate:${candidateId}:consultant-summary:${conversationId}:${count}:${version}`;
 

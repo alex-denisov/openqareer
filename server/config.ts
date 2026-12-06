@@ -72,6 +72,8 @@ const configSchema = z.object({
   // Подбор по смыслу (B267 S3): по умолчанию старое поведение, включается
   // явно, пока не приняты срезы S4/S5 (план §7, риски §8).
   OPENQAREER_MATCH_MODE: z.enum(['legacy', 'semantic']).default('legacy'),
+  // Потолок длины одного диалога консультанта, в ходах: дальше ответ с состоянием dialog_full и предложением начать новый.
+  OPENQAREER_COACH_DIALOG_TURN_CEILING: z.coerce.number().int().min(5).max(1_000).default(60),
   OPENQAREER_LINKEDIN_RUNTIME_ROOT: blankAsUnset(z.string().min(1).max(1_024)),
   OPENQAREER_AI_MODEL: z.enum(supportedModels).default('gpt-5.6-sol'),
   OPENQAREER_PERSONAL_AI_PROVIDER: z.enum(PROVIDER_IDS).default('openai'),
@@ -311,6 +313,8 @@ export interface ServerConfig {
   secureCookies: boolean;
   /** Runtime enforcement of paid AI entitlements; absent in test config literals. */
   billingEnforcement?: boolean;
+  /** Потолок длины диалога консультанта в ходах; по умолчанию 60. */
+  coachDialogTurnCeiling?: number;
   allowedOrigins: string[];
   seedAccounts: Array<{
     username: string;
@@ -486,6 +490,7 @@ export function readServerConfig(
     emailVerificationFixedCode: parsed.OPENQAREER_TEST_FIXED_CODE,
     secureCookies,
     billingEnforcement: true,
+    coachDialogTurnCeiling: parsed.OPENQAREER_COACH_DIALOG_TURN_CEILING,
     allowedOrigins: secureCookies
       ? [
           'https://openqareer.com',

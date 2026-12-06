@@ -112,6 +112,7 @@ export const CANDIDATE_TABLE_COVERAGE: Readonly<Record<string, CandidateTableCov
   consultant_conversation_resumes: { internal: 'отметка возобновления разговора консультанта' },
   hh_text_role_targets: { internal: 'очередь опроса hh.ru по роли поиска' },
   billing_quota_events: { internal: 'счётчик расхода квоты тарифа' },
+  consultation_usage_events: { internal: 'журнал диалогов консультации для месячной квоты' },
   billing_ladder_events: { internal: 'счётчик ручных процентов и расчётов подбора' },
   candidate_role_changes: { internal: 'даты смены роли подбора' },
   automation_guard_events: { internal: 'журнал мягких блокировок защиты от автоматизации' },

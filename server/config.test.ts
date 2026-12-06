@@ -434,4 +434,17 @@ describe('cabinet B640 flag configuration', () => {
     expect(() => read('ab')).toThrow();
     expect(() => read('first.test,*.test')).toThrow();
   });
+
+  it('потолок длины диалога консультанта: 60 по умолчанию, из окружения, неверное значение — ошибка при старте', () => {
+    expect(readServerConfig(validEnvironment, import.meta.url).coachDialogTurnCeiling).toBe(60);
+    expect(
+      readServerConfig({ ...validEnvironment, OPENQAREER_COACH_DIALOG_TURN_CEILING: '40' }, import.meta.url)
+        .coachDialogTurnCeiling,
+    ).toBe(40);
+    for (const bad of ['0', 'abc', '5000']) {
+      expect(() =>
+        readServerConfig({ ...validEnvironment, OPENQAREER_COACH_DIALOG_TURN_CEILING: bad }, import.meta.url),
+      ).toThrow();
+    }
+  });
 });

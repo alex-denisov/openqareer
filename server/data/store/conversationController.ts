@@ -1,4 +1,5 @@
 import { ImportSourceStore } from './importSourceStore';
+import { recordConsultationUsage } from '../../billing/consultationDialogs';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   type CoachMessage,
@@ -268,6 +269,11 @@ export class ConversationController {
         candidateId,
         idempotencyKey,
       );
+    // Журнал диалогов консультации дописывается вместе с ходом и переживает удаление беседы.
+    const mapping = this.database
+      .prepare('SELECT conversation_id FROM consultant_conversation_turns WHERE candidate_id = ? AND idempotency_key = ?')
+      .get(candidateId, idempotencyKey) as { conversation_id: string } | undefined;
+    recordConsultationUsage(this.database, candidateId, idempotencyKey, mapping?.conversation_id ?? null, now);
   }
 
   failTurn(
