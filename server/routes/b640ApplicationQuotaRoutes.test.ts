@@ -45,8 +45,8 @@ describe('GET b640/application-quota', () => {
     expect(response.json().data).toEqual({
       plan: 'free',
       limit: TARIFF_QUOTAS.free.applications!,
-      used: 1,
-      remaining: TARIFF_QUOTAS.free.applications! - 1,
+      used: 7,
+      remaining: Math.max(0, TARIFF_QUOTAS.free.applications! - 7),
       renewsAt: period.endsAt,
     });
   });

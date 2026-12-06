@@ -96,9 +96,9 @@ const session: AuthUser = {
 };
 
 const plans = [
-  { id: 'basic', name: 'Standard', amountKopecks: 399000, currency: 'RUB', interval: 'month' },
-  { id: 'pro', name: 'Pro', amountKopecks: 990000, currency: 'RUB', interval: 'month' },
-  { id: 'max', name: 'Max', amountKopecks: 3990000, currency: 'RUB', interval: 'month' },
+  { id: 'basic', name: 'Standard', amountKopecks: 99000, currency: 'RUB', interval: 'month' },
+  { id: 'pro', name: 'Pro', amountKopecks: 240000, currency: 'RUB', interval: 'month' },
+  { id: 'max', name: 'Max', amountKopecks: 590000, currency: 'RUB', interval: 'month' },
 ];
 const paid = {
   currentPlan: 'pro',
@@ -114,7 +114,7 @@ const free = { currentPlan: 'free', subscription: null, plans };
 const receipt = (invoiceId: number, receiptUrl: string | null) => ({
   invoiceId,
   planId: 'pro',
-  amountKopecks: 990000,
+  amountKopecks: 240000,
   currency: 'RUB',
   paidAt: '2026-11-15T09:00:00.000Z',
   paymentMethod: null,
@@ -538,9 +538,9 @@ describe('t03 «Подписка и оплата»', () => {
       n(row.querySelector('.set-v')?.textContent),
     ]);
     expect(rows).toEqual([
-      ['Pro', '9 900 ₽ в месяц · до 14 декабря'],
+      ['Pro', '2 400 ₽ в месяц · до 14 декабря'],
       ['Автопродление', 'Следующее списание 15 декабря'],
-      ['Pro', '15 ноября · 9 900 ₽'],
+      ['Pro', '15 ноября · 2 400 ₽'],
       ['Живой консультант', '5 000 ₽ в час'],
     ]);
     expect(button(root, 'Сменить тариф')?.getAttribute('href')).toBe('/app/tariffs');
@@ -571,7 +571,7 @@ describe('t03 «Подписка и оплата»', () => {
     api.getSummary.mockResolvedValue(free);
     api.getReceipts.mockResolvedValue({ receipts: [], nextCursor: null });
     const root = await open(<BillingScreen node={node('t03')} />);
-    expect(n(root.querySelector('.set-row .set-v')?.textContent)).toBe('20 откликов в месяц');
+    expect(n(root.querySelector('.set-row .set-v')?.textContent)).toBe('2 отклика в месяц');
     expect(root.querySelector('input[aria-label="Автопродление"]')).toBeNull();
     expect(root.textContent).toContain('Платежей нет');
     expect(button(root, 'Выбрать тариф')?.getAttribute('href')).toBe('/app/tariffs');
@@ -581,7 +581,7 @@ describe('t03 «Подписка и оплата»', () => {
     api.getSummary.mockResolvedValue({ ...free, currentPlan: 'max' });
     api.getReceipts.mockResolvedValue({ receipts: [], nextCursor: null });
     const root = await open(<BillingScreen node={node('t03')} />);
-    expect(n(root.querySelector('.set-row .set-v')?.textContent)).toBe('2 000 откликов в месяц · подключён без оплаты');
+    expect(n(root.querySelector('.set-row .set-v')?.textContent)).toBe('Отклики без лимита · подключён без оплаты');
     expect(root.textContent).toContain('Платежей нет');
     expect(button(root, 'Выбрать тариф')).toBeNull();
   });
@@ -614,7 +614,7 @@ describe('t03b «Перейти к оплате»', () => {
   const checkout = (status: string, paymentUrl: string | null) => ({
     invoiceId: 731,
     planId: 'basic',
-    amountKopecks: 399000,
+    amountKopecks: 99000,
     currency: 'RUB',
     status,
     autoRenew: false,
@@ -629,8 +629,8 @@ describe('t03b «Перейти к оплате»', () => {
     expect(root.querySelector('.lead-title')?.textContent).toBe('Перейти к оплате Standard');
     const pairs = [...root.querySelectorAll('dl.kv > dt')].map((dt) => [dt.textContent, n(dt.nextElementSibling?.textContent)]);
     expect(pairs).toEqual([
-      ['Тариф', 'Standard · 100 откликов в месяц'],
-      ['Сумма', '3 990 ₽'],
+      ['Тариф', 'Standard · 30 откликов в месяц'],
+      ['Сумма', '990 ₽'],
       ['Период', '30 дней от даты оплаты'],
     ]);
     expect(button(root, 'Остаться на Free')?.getAttribute('href')).toBe('/app/tariffs');

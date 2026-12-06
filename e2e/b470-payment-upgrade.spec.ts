@@ -31,15 +31,15 @@ test('S10-VIS: actual tariff page keeps every listed price and locates current-p
   if (isMobile) {
     await expect(tariffView.locator('.career-mob-row')).toHaveCount(5);
     await expect(tariffView).toContainText('Standard');
-    await expect(tariffView).toContainText('3 990 ₽');
+    await expect(tariffView).toContainText('990 ₽');
     await expect(tariffView).toContainText('Ваш тариф');
     await captureS10Tariffs(page, 'tariffs-390');
   } else {
     const prices = [
       ['#lvl-free', '0 ₽'],
-      ['#lvl-go', '3 990 ₽'],
-      ['#lvl-pro', '9 900 ₽'],
-      ['#lvl-max', '39 900 ₽'],
+      ['#lvl-go', '990 ₽'],
+      ['#lvl-pro', '2 400 ₽'],
+      ['#lvl-max', '5 900 ₽'],
       ['#lvl-exec', '150–300 тыс. ₽'],
     ] as const;
     for (const [selector, price] of prices) {
@@ -124,7 +124,7 @@ test('B470: Standard/Pro checkout follows verified invoice status on desktop and
   const dialog = page.getByTestId('career-paywall-modal');
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('Standard');
-  await expect(dialog).toContainText('3 990');
+  await expect(dialog).toContainText('990');
   await expect(dialog).not.toContainText('письмо за 2 дня');
   await capture(page, 'payment-offer', viewport);
 

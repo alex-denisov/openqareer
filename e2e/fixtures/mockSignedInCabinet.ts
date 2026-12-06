@@ -1424,10 +1424,10 @@ export async function mockSignedInCabinet(
             planId: billingCurrentPlan,
             amountKopecks:
               billingCurrentPlan === 'basic'
-                ? 399000
+                ? 99000
                 : billingCurrentPlan === 'pro'
-                  ? 990000
-                  : 3990000,
+                  ? 240000
+                  : 590000,
             currency: 'RUB' as const,
             paidAt: '2026-10-10T10:00:00.000Z',
             paymentMethod: null,
@@ -1751,15 +1751,15 @@ export async function mockSignedInCabinet(
               {
                 id: 'basic',
                 name: 'Standard',
-                amountKopecks: 399000,
+                amountKopecks: 99000,
                 currency: 'RUB',
                 interval: 'month',
               },
-              { id: 'pro', name: 'Pro', amountKopecks: 990000, currency: 'RUB', interval: 'month' },
+              { id: 'pro', name: 'Pro', amountKopecks: 240000, currency: 'RUB', interval: 'month' },
               {
                 id: 'max',
                 name: 'Max',
-                amountKopecks: 3990000,
+                amountKopecks: 590000,
                 currency: 'RUB',
                 interval: 'month',
               },
@@ -1773,7 +1773,7 @@ export async function mockSignedInCabinet(
         planId?: FixturePaidPlan;
         autoRenew?: boolean;
       };
-      const amounts: Record<FixturePaidPlan, number> = { basic: 399000, pro: 990000, max: 3990000 };
+      const amounts: Record<FixturePaidPlan, number> = { basic: 99000, pro: 240000, max: 590000 };
       const key = route.request().headers()['idempotency-key'] ?? 'fixture-idempotency-key';
       if (!body.planId || !(body.planId in amounts)) {
         return route.fulfill({

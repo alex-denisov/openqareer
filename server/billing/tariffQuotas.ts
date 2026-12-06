@@ -20,8 +20,8 @@ const PLAN_ORDER: readonly QuotaPlanId[] = ['free', 'basic', 'pro', 'max'];
 
 /**
  * 0 — квоты на тарифе нет, `null` — без лимита. Автоотклики — часть откликов с резюме и письмом.
- * Лестница 03.12.2026 (стартовые гипотезы): отклики 2 / 30 / 150 / без лимита, тренировки
- * 0 / 3 / 15 / без лимита. Остальные поля лестницы (роли, расчёты подбора) — в tariffLadder.ts.
+ * 03.12 (решение владельца, спека tariff-grid; значения совпадают с PR 1486): отклики 2 / 30 / 150 /
+ * без лимита, тренировки 0 / 3 / 15 / без лимита. У Max квоты не ведутся (`unlimited`), `null` — без лимита. Остальные поля лестницы (роли, расчёты подбора) — в tariffLadder.ts.
  */
 export const TARIFF_QUOTAS: Readonly<
   Record<QuotaPlanId, Readonly<Record<QuotaKey, number | null>>>
@@ -42,7 +42,7 @@ export const TARIFF_QUOTAS: Readonly<
   },
   pro: {
     applications: 150,
-    auto_applications: 500,
+    auto_applications: 150,
     coach_turns: 1_000,
     interview_trainings: 15,
     linkedin_drafts: 90,

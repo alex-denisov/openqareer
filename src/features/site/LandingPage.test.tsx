@@ -117,7 +117,7 @@ describe('LandingPage (B569, mockup 01-home)', () => {
     expect(html).toMatch(
       /class="btn primary" href="\/signup\?plan=pro&amp;from=home">Выбрать Pro</u,
     );
-    expect(html).toContain('9 900 ₽');
+    expect(html).toContain('2 400 ₽');
     expect(html).toContain('от 150 тыс. ₽');
     expect(html.match(/aria-label="(Free|Standard|Pro|Max|Executive)"/gu)).toHaveLength(5);
     expect(html).not.toMatch(/пробн|24 час|без карты|возврат/iu);
