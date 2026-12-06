@@ -98,6 +98,13 @@ for (const name of ['employer-boards.ndjson', 'LICENSE', 'CONTRIBUTIONS.md']) {
   await copyFile(`server/companyDirectory/careerOps/data/${name}`, `dist/data/careerOps/${name}`);
 }
 
+// B817: name clean-up run on the host by hand.
+await build({
+  ...shared,
+  entryPoints: ['server/companyDirectory/curation/cleanupCli.ts'],
+  outfile: 'dist/company-cleanup.mjs',
+});
+
 // B803: salary slices from stdin into the database, run by hand.
 await build({
   ...shared,
