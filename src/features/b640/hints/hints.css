@@ -74,7 +74,14 @@
   @media (max-width: 767px) {
     /* Над нижним меню: окно живёт в видимой области, её считает код. */
     .b640 .rw-hint {
-      inline-size: calc(100vw - 24px);
+      inline-size: min(320px, calc(100vw - 32px));
+    }
+    /* Макет B821 (today-podskazki): заголовок 700, кнопки 8/16 px по бокам. */
+    .b640 .rw-ht {
+      font-weight: 700;
+    }
+    .b640 .rw-ha .btn.is-quiet {
+      padding-inline: var(--career-space-2);
     }
   }
 }
