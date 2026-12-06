@@ -125,10 +125,26 @@ export interface MergeDecision {
   readonly targetName: string;
 }
 
+/** One hand-picked rename; skipped unless the company still carries `from`. */
+export interface RenameDecision {
+  readonly key: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+/** One brand put under a group; skipped unless the child still carries `childName`. */
+export interface ParentDecision {
+  readonly child: string;
+  readonly childName: string;
+  readonly parent: string;
+}
+
 export interface Decisions {
   readonly accept?: readonly number[];
   readonly reject?: readonly number[];
   readonly merge?: readonly MergeDecision[];
+  readonly rename?: readonly RenameDecision[];
+  readonly parent?: readonly ParentDecision[];
 }
 
 export function applyDecisions(
@@ -167,6 +183,32 @@ export function applyDecisions(
       tally.merge_failed = (tally.merge_failed ?? 0) + 1;
     }
   }
+  const nameOf = (key: string): string | null =>
+    (
+      db
+        .prepare('SELECT company_name AS n FROM company_directory WHERE company_key = ?')
+        .get(key) as { n: string } | undefined
+    )?.n ?? null;
+  const guarded = (label: string, ok: boolean, run: () => void): void => {
+    if (!ok) {
+      tally[`${label}_stale`] = (tally[`${label}_stale`] ?? 0) + 1;
+      return;
+    }
+    try {
+      run();
+      tally[label] = (tally[label] ?? 0) + 1;
+    } catch {
+      tally[`${label}_failed`] = (tally[`${label}_failed`] ?? 0) + 1;
+    }
+  };
+  for (const r of decisions.rename ?? [])
+    guarded('renamed', nameOf(r.key) === r.from, () =>
+      curation.editFields(r.key, { name: r.to }, AUTO_ACTOR),
+    );
+  for (const c of decisions.parent ?? [])
+    guarded('parented', nameOf(c.child) === c.childName && nameOf(c.parent) !== null, () =>
+      curation.editFields(c.child, { parentKey: c.parent }, AUTO_ACTOR),
+    );
   return tally;
 }
 

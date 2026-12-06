@@ -154,3 +154,24 @@ describe('merge decisions', () => {
     expect(status('acme-careers')).not.toBe('hidden');
   });
 });
+
+describe('rename and parent decisions', () => {
+  it('apply when the name still matches, skip otherwise', () => {
+    dir('grp', 'Group');
+    const tally = applyDecisions(
+      db,
+      curation,
+      {
+        rename: [
+          { key: 'c', from: 'Fine Co', to: 'Fine' },
+          { key: 'd', from: 'Wrong', to: 'Nope' },
+        ],
+        parent: [{ child: 'c', childName: 'Fine', parent: 'grp' }],
+      },
+      NOW,
+    );
+    expect(tally).toEqual({ renamed: 1, renamed_stale: 1, parented: 1 });
+    expect(nameOf('c')).toBe('Fine');
+    expect(nameOf('d')).toBe('Beta Jobs');
+  });
+});
