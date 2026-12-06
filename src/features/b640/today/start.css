@@ -187,7 +187,7 @@
     .b640 .st-open h2 {
       font-size: var(--career-text-md);
     }
-    .b640 .st-open-acts {
+    .b640 .st-open-list {
       display: flex;
       flex-wrap: wrap;
       gap: var(--career-space-2);

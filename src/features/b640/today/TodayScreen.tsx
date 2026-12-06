@@ -27,12 +27,7 @@ import { moduleLayout, withoutEvents } from './todayModel';
 import { useLoad } from './useLoad';
 import { useRoleSkip } from './useRoleSkip';
 import { StartScreen } from './StartScreen';
-import {
-  isWideViewport,
-  readStartSkipped,
-  rememberStartSkipped,
-  startFlowAtEntry,
-} from './startModel';
+import { readStartSkipped, rememberStartSkipped, startFlowAtEntry } from './startModel';
 
 function weeklyTitle(today: TodayDay, fallback: string): string {
   const count = today.snapshot?.digest.newVacancies ?? 0;
@@ -168,8 +163,7 @@ function useStartFlow(status: ReturnType<typeof useLoad<CandidateStatusToday>>) 
   const [startFlow, setStartFlow] = useState<boolean | null>(null);
   const flowOn =
     startFlow ??
-    (status.state === 'ready' &&
-      startFlowAtEntry(status.data.chosen, readStartSkipped(), isWideViewport()));
+    (status.state === 'ready' && startFlowAtEntry(status.data.chosen, readStartSkipped()));
   return { flowOn, setStartFlow };
 }
 

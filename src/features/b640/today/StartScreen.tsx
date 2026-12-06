@@ -19,7 +19,7 @@ function OpenNow() {
   return (
     <section className="st-card st-open" aria-labelledby="st-open-t">
       <h2 id="st-open-t">Можно уже сейчас</h2>
-      <div className="st-open-acts">
+      <div className="st-open-list">
         <Link className="btn is-quiet" to={buildNodePath('s07')}>
           <Icon name="brief2" />
           Открыть вакансии
@@ -209,7 +209,7 @@ function ReadingStep({ onFinish }: { readonly onFinish: () => void }) {
 
 function DoneStep({ onFinish }: { readonly onFinish: () => void }) {
   return (
-    <section className="st-card st-next" aria-labelledby="st-next-t" aria-live="polite">
+    <section className="st-card st-next st-done" aria-labelledby="st-next-t" aria-live="polite">
       <h2 id="st-next-t">Ваш опыт из резюме</h2>
       <p>По нему найдём роли, где вы подходите лучше всего, с зарплатой и вакансиями.</p>
       <div className="st-act">
