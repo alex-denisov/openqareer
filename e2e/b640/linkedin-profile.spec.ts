@@ -79,7 +79,7 @@ interface MockOptions {
 }
 
 async function mock(page: Page, options: MockOptions = {}) {
-  await mockSignedInCabinet(page, { cabinetB640: true });
+  await mockSignedInCabinet(page, { cabinetB640: true, billing: { initialPlan: 'max' } });
   await page
     .context()
     .grantPermissions(['clipboard-read', 'clipboard-write'])
