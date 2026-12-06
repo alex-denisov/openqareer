@@ -2,7 +2,7 @@
  * B817: `node dist/company-cleanup.mjs <mode> [...]` on the host. Modes:
  *   --backup <file>              names + edit layer as NDJSON (reads only)
  *   --report <file>              «было → станет» for the whole directory (reads only)
- *   --apply-safe [--max N]       safe renames in portions through the edit layer
+ *   --apply-safe [--max N] [--skip-keys file]       safe renames in portions through the edit layer
  *   --refresh-proposals          fill the proposal list (writes company_cleanup_proposal only)
  *   --apply-proposals <file>     {"accept":[ids],"reject":[ids]}
  *   --rollback [--dry-run] [--since-edit N] [--limit N]
@@ -60,7 +60,21 @@ async function main(): Promise<void> {
   if (has('--report')) return print(writeReport(db, flag('--report')!, opts));
   if (has('--apply-safe'))
     return print(
-      await applySafeBatches(db, curation(), opts, flag('--after') ?? '', num('--max', Infinity)),
+      await applySafeBatches(
+        db,
+        curation(),
+        opts,
+        flag('--after') ?? '',
+        num('--max', Infinity),
+        new Set(
+          flag('--skip-keys')
+            ? readFileSync(flag('--skip-keys')!, 'utf8')
+                .split('\n')
+                .map((l) => l.trim())
+                .filter(Boolean)
+            : [],
+        ),
+      ),
     );
   if (has('--refresh-proposals')) return print({ added: await refreshAll(db, opts, Date.now()) });
   if (has('--apply-proposals'))

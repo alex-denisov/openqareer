@@ -70,6 +70,7 @@ export async function applySafeBatches(
   opts: RunOptions,
   start = '',
   limitTotal = Number.POSITIVE_INFINITY,
+  skip: ReadonlySet<string> = new Set(),
 ): Promise<ApplyResult> {
   let afterKey = start;
   let applied = 0;
@@ -86,6 +87,7 @@ export async function applySafeBatches(
       kinds: SAFE_KINDS,
     });
     for (const item of page.items) {
+      if (skip.has(item.companyKey)) continue;
       try {
         curation.editFields(item.companyKey, { name: item.after }, AUTO_ACTOR);
         applied += 1;
