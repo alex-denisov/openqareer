@@ -16,6 +16,7 @@ import {
   writeReport,
 } from './cleanupRun';
 import { CompanyCuration } from './companyCuration';
+import { isPlaceholderName } from './nameCleanup';
 import { curationQueues } from './curationQueues';
 
 const KEY = Buffer.alloc(32, 9);
@@ -111,5 +112,45 @@ describe('cleanup run', () => {
     expect(writeBackup(db, file).company_directory).toBe(4);
     await refreshAll(db, opts, NOW);
     expect(applyDecisions(db, curation, { reject: [], accept: [] }, NOW)).toEqual({});
+  });
+});
+
+describe('skip keys and placeholders', () => {
+  it('leaves skipped keys untouched', async () => {
+    const r = await applySafeBatches(db, curation, opts, '', Infinity, new Set(['a']));
+    expect(r.applied).toBe(1);
+    expect(nameOf('a')).toBe('«Аксиома-Софт» Careers');
+  });
+  it('a placeholder is never a name', () => {
+    expect(isPlaceholderName(' UNAVAILABLE ')).toBe(true);
+    expect(isPlaceholderName('Orion')).toBe(false);
+  });
+});
+
+describe('merge decisions', () => {
+  it('merges a decorated duplicate into its target, skips stale evidence, rolls back', () => {
+    dir('acme', 'Acme');
+    dir('acme-careers', 'Acme Careers');
+    const tally = applyDecisions(
+      db,
+      curation,
+      {
+        merge: [
+          { source: 'acme-careers', target: 'acme', targetName: 'Acme' },
+          { source: 'a', target: 'acme', targetName: 'Other' },
+        ],
+      },
+      NOW,
+    );
+    expect(tally).toEqual({ merged: 1, merge_stale: 1 });
+    const status = (key: string): string =>
+      (
+        db.prepare('SELECT status FROM company_directory WHERE company_key = ?').get(key) as {
+          status: string;
+        }
+      ).status;
+    expect(status('acme-careers')).toBe('hidden');
+    expect(rollbackCleanup(db, curation, { dryRun: false }).blocked).toBe(0);
+    expect(status('acme-careers')).not.toBe('hidden');
   });
 });
