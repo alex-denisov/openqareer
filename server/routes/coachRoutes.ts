@@ -1,4 +1,5 @@
 import { refreshDialogSummary } from './coachDialogSummaryRefresh';
+import { guardRoleRejection } from './campaignRoleGuard';
 import { withoutWriteClaims } from '../domain/factCorrection';
 import { withoutWishRequest } from '../domain/resumeEditReply';
 import { correctionCards } from '../domain/factCorrectionProposals';
@@ -32,7 +33,7 @@ import {
   withDeps,
 } from './helpers';
 import { registerCoachResultRoute } from './coachResultRoute';
-import { requireTariffQuota } from './tariffQuotaGuard';
+import { gateConsultationTurn, withConsultationMeta } from './consultationGate';
 import { recordNotificationFromSource } from './notificationRepositoryAccess';
 import { registerRoleSkillAssessmentRoutes } from './roleSkillAssessmentRoutes';
 import { coachTurnRequestSchema, coachProposalRejectRequestSchema } from './schemas';
@@ -447,10 +448,8 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
   }
   const key = parsedKey.data;
   const { screenDraft, ...body } = coachTurnRequestSchema.parse(request.body);
-  if (body.subject?.kind === 'adaptation' && body.content.length > 7000) return sendError(reply, request, 400, 'adaptation_message_too_long', 'Сократите вопрос до 7000 символов.', false);
-  if (body.subject?.kind === 'adaptation' && body.stage !== 'diary') {
-    return sendError(reply, request, 400, 'adaptation_stage_required', 'Откройте обсуждение из карьерного дневника.', false);
-  }
+  const refusal = adaptationRefusal(body);
+  if (refusal) return sendError(reply, request, 400, refusal.code, refusal.message, false);
   const phase = body.stage
     ? STAGE_TO_PHASE[body.stage]
     : nextCoachPhase(candidateStore.getSnapshot(candidate.id), body.content);
@@ -464,24 +463,60 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
     stageContext = body.subject.kind === 'vacancy' ? withLetterDraft(context, screenDraft) : context;
   }
 
-  if (!requireTariffQuota(deps, request, reply, candidate.id, 'coach_turns', key)) return undefined;
+  const turnRequest = { ...body, phase, stageContext };
+  const target = body.isService === true
+    ? { conversationId: null, opensNew: false, service: true }
+    : candidateStore.peekConsultantDialog(candidate.id, key, turnRequest);
+  if (!gateConsultationTurn(deps, request, reply, candidate.id, key, target)) return undefined;
   const adaptationContext = adaptationContextFromInput({ stageContext });
   if (adaptationContext) body.content = labelAdaptationMessage(deps, candidate.id, key, adaptationContext, body.content);
-  const started = candidateStore.startTurn(candidate.id, key, { ...body, phase, stageContext });
+  const started = candidateStore.startTurn(candidate.id, key, turnRequest);
   if (body.stage === 'diary' && started.state === 'ready') started.input.knowledgeContext = scopeAdaptationKnowledge(started.input.knowledgeContext, stageContext ?? '');
-  if (started.state === 'ready' && !body.isService && body.stage !== 'diary') {
-    started.input.knowledgeContext = withStarStories(deps, request, candidate.id, body.content, started.input.knowledgeContext);
-  }
+  if (started.state === 'ready' && !body.isService && body.stage !== 'diary') attachStarStories(deps, request, candidate.id, body.content, started);
   if (started.state === 'ready' && candidatePlan(deps, candidate.id) === 'free') started.input.modelTier = 'free';
-  if (started.state === 'ready' && !body.subject) {
-    const career = readCareerContext(deps, request, candidate.id);
-    const selection = career ? await readCoachSelection(deps, request, candidate.id) : undefined;
-    started.input.careerContext = career && selection ? { ...career, selection } : career;
-  }
+  if (started.state === 'ready' && !body.subject) await attachCareerContext(deps, request, candidate.id, started);
   // A chosen vacancy is the topic itself: its turn needs no live market sample (block C R5).
   const marketQuery = body.subject?.kind === 'vacancy' ? undefined : body.marketQuery;
-  return continueStartedTurn(deps, request, reply, candidate.id, key, started, marketQuery);
+  const outcome = await continueStartedTurn(deps, request, reply, candidate.id, key, started, marketQuery);
+  return withConsultationMeta(deps, candidate.id, outcome);
 };
+
+/** Обсуждение шага плана адаптации: длина вопроса и раздел дневника. */
+function adaptationRefusal(body: {
+  readonly subject?: { readonly kind: string };
+  readonly content: string;
+  readonly stage?: string;
+}): { readonly code: string; readonly message: string } | null {
+  if (body.subject?.kind !== 'adaptation') return null;
+  if (body.content.length > 7000) {
+    return { code: 'adaptation_message_too_long', message: 'Сократите вопрос до 7000 символов.' };
+  }
+  return body.stage === 'diary'
+    ? null
+    : { code: 'adaptation_stage_required', message: 'Откройте обсуждение из карьерного дневника.' };
+}
+
+function attachStarStories(
+  deps: RouteDeps,
+  request: FastifyRequest,
+  candidateId: string,
+  content: string,
+  started: Extract<ReturnType<CandidateStore['startTurn']>, { state: 'ready' }>,
+): void {
+  started.input.knowledgeContext = withStarStories(deps, request, candidateId, content, started.input.knowledgeContext);
+}
+
+/** Карьерный контекст и подборка в ход без привязанного объекта. */
+async function attachCareerContext(
+  deps: RouteDeps,
+  request: FastifyRequest,
+  candidateId: string,
+  started: Extract<ReturnType<CandidateStore['startTurn']>, { state: 'ready' }>,
+): Promise<void> {
+  const career = readCareerContext(deps, request, candidateId);
+  const selection = career ? await readCoachSelection(deps, request, candidateId) : undefined;
+  started.input.careerContext = career && selection ? { ...career, selection } : career;
+}
 
 /** Истории кандидата — подсказка консультанту; их сбой не роняет ход. */
 function withStarStories(
@@ -517,6 +552,8 @@ const handleRejectProposal: Handler = async (deps, request, reply) => {
   if (!candidate) return undefined;
 
   const body = coachProposalRejectRequestSchema.parse(request.body);
+  const refused = guardRoleRejection(deps, request, reply, candidate.id, body.proposalKey);
+  if (refused) return refused;
   candidateStore.rejectConsultantProposal(candidate.id, body.proposalKey, body.reason);
   return reply.code(200).send({ data: { ok: true, proposalKey: body.proposalKey } });
 };

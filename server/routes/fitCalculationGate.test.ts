@@ -74,6 +74,13 @@ describe('ворота расчёта процента: фон', () => {
     expect(ladder.releaseFitCalculation).not.toHaveBeenCalled();
   });
 
+  it('возврат единицы сообщает результат: false, если база была занята и единица не вернулась', () => {
+    const lost = fakeDeps('basic', { releaseFitCalculation: vi.fn(() => false) });
+    expect(admitBackgroundFit(lost.deps, 'c1', INPUT)?.release()).toBe(false);
+    const ok = fakeDeps('basic', { releaseFitCalculation: vi.fn(() => true) });
+    expect(admitBackgroundFit(ok.deps, 'c1', INPUT)?.release()).toBe(true);
+  });
+
   it('постановка со статусом failed тоже возвращает единицу', () => {
     const release = vi.fn();
     enqueueTicketed({ release }, () => ({ status: 'failed' }));

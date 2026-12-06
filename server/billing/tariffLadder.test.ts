@@ -39,10 +39,11 @@ describe('лестница тарифов: единая конфигурация
     expect(TARIFF_QUOTAS.max.interview_trainings).toBeNull();
   });
 
-  it('LinkedIn: нет / нет / да / да', () => {
+  it('LinkedIn и автоотклики только на Max', () => {
     expect(TARIFF_QUOTAS.free.linkedin_drafts).toBe(0);
     expect(TARIFF_QUOTAS.basic.linkedin_drafts).toBe(0);
-    expect(TARIFF_QUOTAS.pro.linkedin_drafts).toBeGreaterThan(0);
+    expect(TARIFF_QUOTAS.pro.linkedin_drafts).toBe(0);
+    expect(TARIFF_QUOTAS.pro.auto_applications).toBe(0);
     expect(TARIFF_QUOTAS.max.linkedin_drafts).toBeGreaterThan(0);
   });
 

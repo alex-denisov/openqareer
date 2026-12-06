@@ -15,10 +15,11 @@ export interface FitRefusal {
 
 /** Талон на единицу, списанную именно этим вызовом: `release` возвращает только её. */
 export interface FitTicket {
-  readonly release: () => void;
+  /** `false` — единица не вернулась (база занята): вызывающий пишет предупреждение. */
+  readonly release: () => boolean;
 }
 
-const NO_TICKET: FitTicket = { release: () => undefined };
+const NO_TICKET: FitTicket = { release: () => true };
 const NEEDS_CALCULATION = new Set(['not_requested', 'failed', 'refreshing']);
 
 /** Ключ пары «вакансия + версия профиля»: повтор пары не считается новым расчётом. */
@@ -58,14 +59,14 @@ export function admitFitCalculation(
   const manual = ladder.consumeManualFit(candidateId, fitPairKey(input), now, account);
   if (manual.kind === 'busy') return { refusal: BUSY, ticket: NO_TICKET };
   if (manual.kind === 'exhausted') return { refusal: manualLimit(manual), ticket: NO_TICKET };
-  const releaseManual = () => {
-    if (manual.charged) ladder.releaseManualFit(candidateId, fitPairKey(input), now);
-  };
+  const releaseManual = () =>
+    !manual.charged || ladder.releaseManualFit(candidateId, fitPairKey(input), now);
   const paid = ladder.consumeFitCalculation(candidateId, fitPairKey(input), now, account);
   if (paid.kind === 'allowed') {
     const release = () => {
-      releaseManual();
-      if (paid.charged) ladder.releaseFitCalculation(candidateId, fitPairKey(input), now);
+      const manualBack = releaseManual();
+      const paidBack = !paid.charged || ladder.releaseFitCalculation(candidateId, fitPairKey(input), now);
+      return manualBack && paidBack;
     };
     return { refusal: null, ticket: { release } };
   }

@@ -18,6 +18,7 @@ type PublicHistoryMethods = Pick<CandidateStore,
   | 'closeConsultantConversation'
   | 'resumeConsultantConversation'
   | 'currentConsultantConversation'
+  | 'peekConsultantDialog'
   | 'consultantReplyResults'
   | 'exportConsultantConversations'
   | 'listPendingConsultantSummaries'
@@ -47,6 +48,8 @@ export function createSqliteCandidateStoreConsultantMethods(input: {
       input.transaction(() => {
         input.conversations.completeTurn(candidateId, key, result);
         input.history.recordAssistantTurn(candidateId, key);
+        // Журнал диалогов консультации дописывается вместе с ходом и переживает удаление беседы.
+        input.history.recordUsage(candidateId, key);
       });
     },
     proposeCandidateFacts(candidateId, facts) {
@@ -109,7 +112,7 @@ function createPublicHistoryMethods(
  */
 function createConversationControls(
   input: Parameters<typeof createSqliteCandidateStoreConsultantMethods>[0],
-): Pick<ConsultantStoreMethods, 'closeConsultantConversation' | 'resumeConsultantConversation' | 'currentConsultantConversation' | 'consultantReplyResults'> {
+): Pick<ConsultantStoreMethods, 'closeConsultantConversation' | 'resumeConsultantConversation' | 'currentConsultantConversation' | 'consultantReplyResults' | 'peekConsultantDialog'> {
   const now = () => new Date().toISOString();
   return {
     closeConsultantConversation(candidateId) {
@@ -119,6 +122,10 @@ function createConversationControls(
     resumeConsultantConversation(candidateId, conversationId) {
       input.requireCandidate(candidateId);
       return input.transaction(() => input.history.resume(candidateId, conversationId, now())?.conversation ?? null);
+    },
+    peekConsultantDialog(candidateId, key, request) {
+      input.requireCandidate(candidateId);
+      return input.history.peekDialog(candidateId, key, request);
     },
     currentConsultantConversation(candidateId, stage) {
       input.requireCandidate(candidateId);

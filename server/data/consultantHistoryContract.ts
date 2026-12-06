@@ -6,6 +6,7 @@ import type {
   ConsultantConversationExport,
   ConsultantConversationPage,
   ConsultantSummaryTask,
+  TurnRequest,
 } from './candidateStore';
 
 /** Экспорт беседы с её скользящей сводкой (расшифрованной), если сводка есть. */
@@ -31,6 +32,12 @@ export interface ConsultantHistoryMethods {
   closeConsultantConversation(candidateId: string): string | null;
   resumeConsultantConversation(candidateId: string, conversationId: string): ConsultantConversationDetail | null;
   currentConsultantConversation(candidateId: string, stage: CoachTurnStage): ConsultantConversationDetail | null;
+  /** Квота диалогов: в какой диалог попадёт ход, без записи. */
+  peekConsultantDialog(
+    candidateId: string,
+    idempotencyKey: string,
+    request: TurnRequest,
+  ): { readonly conversationId: string | null; readonly opensNew: boolean };
   /** B688: результаты завершённых ходов разговора по id ответа консультанта. */
   consultantReplyResults(
     candidateId: string,

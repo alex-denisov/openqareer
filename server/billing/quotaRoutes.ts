@@ -22,6 +22,7 @@ function handleGetQuotas(deps: RouteDeps, request: FastifyRequest, reply: Fastif
         quotas: [],
         fitPercentLimit: null,
         ladder: null,
+        consultation: null,
       },
       meta: { requestId: request.id },
     };
@@ -33,6 +34,11 @@ function handleGetQuotas(deps: RouteDeps, request: FastifyRequest, reply: Fastif
     data: {
       ...summary,
       ladder: billingRepository.ladder.getState(candidate.id, selected, now),
+      consultation: billingRepository.consultation.getState(
+        candidate.id,
+        now,
+        config.coachDialogTurnCeiling ?? 60,
+      ),
       fitPercentLimit: summary.plan === 'free' ? FREE_SELECTION_FIT_LIMIT : null,
     },
     meta: { requestId: request.id },

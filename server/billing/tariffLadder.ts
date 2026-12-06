@@ -240,7 +240,11 @@ export function consumeLadderUnits(
   }
 }
 
-export type GuardKind = 'applications_per_day' | 'fit_calculations_per_month' | 'release_failed';
+export type GuardKind =
+  | 'applications_per_day'
+  | 'coach_turns_per_day'
+  | 'fit_calculations_per_month'
+  | 'release_failed';
 
 /** Одна запись на кандидата и вид не чаще раза в 10 минут: журнал не раздувается повторными отказами. */
 const GUARD_DEDUP_MS = 10 * 60_000;

@@ -19,9 +19,9 @@ export type QuotaKey = (typeof QUOTA_KEYS)[number];
 const PLAN_ORDER: readonly QuotaPlanId[] = ['free', 'basic', 'pro', 'max'];
 
 /**
- * 0 — квоты на тарифе нет, `null` — без лимита. Автоотклики — часть откликов с резюме и письмом.
+ * 0 — квоты на тарифе нет, `null` — без лимита. coach_turns без числа: консультация считается диалогами (consultationDialogs.ts). Автоотклики — часть откликов с резюме и письмом.
  * 03.12 (решение владельца, спека tariff-grid; значения совпадают с PR 1486): отклики 2 / 30 / 150 /
- * без лимита, тренировки 0 / 3 / 15 / без лимита. У Max квоты не ведутся (`unlimited`), `null` — без лимита. Остальные поля лестницы (роли, расчёты подбора) — в tariffLadder.ts.
+ * без лимита, тренировки 0 / 3 / 15 / без лимита. У Max квоты не ведутся (`unlimited`), `null` — без лимита. Решение владельца 06.12 (сетка лендинга): LinkedIn и автоотклики только на Max, у Pro 0. Остальные поля лестницы (роли, расчёты подбора) — в tariffLadder.ts.
  */
 export const TARIFF_QUOTAS: Readonly<
   Record<QuotaPlanId, Readonly<Record<QuotaKey, number | null>>>
@@ -29,28 +29,28 @@ export const TARIFF_QUOTAS: Readonly<
   free: {
     applications: 2,
     auto_applications: 0,
-    coach_turns: 30,
+    coach_turns: null,
     interview_trainings: 0,
     linkedin_drafts: 0,
   },
   basic: {
     applications: 30,
     auto_applications: 0,
-    coach_turns: 300,
+    coach_turns: null,
     interview_trainings: 3,
     linkedin_drafts: 0,
   },
   pro: {
     applications: 150,
-    auto_applications: 150,
-    coach_turns: 1_000,
+    auto_applications: 0,
+    coach_turns: null,
     interview_trainings: 15,
-    linkedin_drafts: 90,
+    linkedin_drafts: 0,
   },
   max: {
     applications: null,
     auto_applications: 2_000,
-    coach_turns: 3_000,
+    coach_turns: null,
     interview_trainings: null,
     linkedin_drafts: 210,
   },

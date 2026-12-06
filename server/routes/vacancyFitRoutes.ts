@@ -6,6 +6,11 @@ import { readVacancyFitTarget, vacancyFitContext } from './vacancyFitContext';
 import { admitFitCalculation, sendFitRefusal } from './fitCalculationGate';
 import { vacancyFitCitedView } from './vacancyFitCitedView';
 
+/** Единица не вернулась (база занята): запись в журнал запроса, чтобы квота не терялась молча. */
+function warnIfNotReleased(request: { log: { warn(fields: object, message: string): void } }, released: boolean): void {
+  if (!released) request.log.warn({ guard: 'release_failed' }, 'fit-unit-not-released');
+}
+
 export async function registerVacancyFitRoutes(app: FastifyInstance, deps: RouteDeps) {
   app.route({
     method: ['GET', 'POST'], url: '/api/v1/candidate/vacancies/:id/fit',
@@ -28,12 +33,12 @@ export async function registerVacancyFitRoutes(app: FastifyInstance, deps: Route
         if (refusal) return sendFitRefusal(reply, request, refusal);
         const queued = await retryOnSqliteBusy(() => runtime.enqueue(input)).then(
           (result) => {
-            if (result.status === 'failed') ticket.release();
+            if (result.status === 'failed') warnIfNotReleased(request, ticket.release());
             return result;
           },
           (error: unknown) => {
             // Единица возвращается один раз — после того, как повторы при занятой базе исчерпаны.
-            ticket.release();
+            warnIfNotReleased(request, ticket.release());
             throw error;
           },
         );
