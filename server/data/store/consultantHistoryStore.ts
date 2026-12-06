@@ -185,24 +185,6 @@ export class ConsultantHistoryStore {
     return row?.subject_kind === 'company' ? row.subject_id : null;
   }
 
-  /**
-   * B837: диалог — это беседа. Ход попадает в беседу, уже записанную за его ключом, либо в
-   * открытую и живую; `null` — ход откроет новую. Решение то же, что в `recordUserTurn`,
-   * но ничего не пишет: квота диалогов списывается до записи хода.
-   */
-  dialogForTurn(candidateId: string, idempotencyKey: string, request: TurnRequest): string | null {
-    this.ensureLegacyHistory(candidateId);
-    const mapped = this.database
-      .prepare('SELECT conversation_id FROM consultant_conversation_turns WHERE candidate_id = ? AND idempotency_key = ?')
-      .get(candidateId, idempotencyKey) as { conversation_id: string } | undefined;
-    if (mapped) return mapped.conversation_id;
-    const active = this.activeConversation(candidateId);
-    if (!active) return null;
-    const stage = request.stage ?? 'today';
-    const topicChanged = companyTopic(request.subject) !== this.activeCompany(candidateId, active.id);
-    return active.stage !== stage || topicChanged || this.isIdle(candidateId, active, Date.now()) ? null : active.id;
-  }
-
   recordUserTurn(
     candidateId: string,
     idempotencyKey: string,
@@ -228,7 +210,7 @@ export class ConsultantHistoryStore {
       if (task) closedConversations.push(task);
       conversation = null;
     }
-    if (!conversation) conversation = this.createConversation(candidateId, stage, now, request.newConversationId);
+    if (!conversation) conversation = this.createConversation(candidateId, stage, now);
     this.database
       .prepare(
         `INSERT OR IGNORE INTO consultant_conversation_turns
@@ -591,9 +573,9 @@ export class ConsultantHistoryStore {
     return row ? { id: messageId, role: row.role, content: this.openMessage(candidateId, messageId, row.body_cipher) } : null;
   }
 
-  private createConversation(candidateId: string, stage: CoachTurnStage, at: string, id?: string): ConversationRow {
+  private createConversation(candidateId: string, stage: CoachTurnStage, at: string): ConversationRow {
     const row: ConversationRow = {
-      id: id ?? randomUUID(), stage, opened_at: at, last_message_at: at, closed_at: null,
+      id: randomUUID(), stage, opened_at: at, last_message_at: at, closed_at: null,
       message_count: 0, first_user_message_id: null,
     };
     this.database.prepare(

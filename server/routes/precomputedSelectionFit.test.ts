@@ -33,12 +33,10 @@ describe('the background precompute queues fits without a list read (02.11, prod
     expect(requested.flatMap(({ ids }) => ids)).toEqual(snapshot.map((row) => row.cluster.id));
   });
 
-  it('keeps the Free limit of 300 rows and does not repeat the same selection inside its window', async () => {
+  it('Free не считается автоматически: фоновый проход не ставит ни одной строки (лестница 03.12)', async () => {
     requested.length = 0;
     const snapshot = Array.from({ length: 400 }, (_, index) => item(`f${index}`));
     await queuePrecomputedSelectionFit(deps('free'), 'candidate-free', snapshot);
-    expect(requested.flatMap(({ ids }) => ids)).toHaveLength(300);
-    await queuePrecomputedSelectionFit(deps('free'), 'candidate-free', snapshot);
-    expect(requested.flatMap(({ ids }) => ids)).toHaveLength(300);
+    expect(requested.flatMap(({ ids }) => ids)).toHaveLength(0);
   });
 });

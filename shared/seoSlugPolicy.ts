@@ -53,6 +53,7 @@ const TRANSLITERATED_ROOTS = [
   'strana',
   'navyk',
   'opyt',
+  'rynok',
 ] as const;
 
 /** Сегмент про российский программный продукт — исключение, данное владельцем. */

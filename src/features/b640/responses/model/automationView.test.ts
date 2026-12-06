@@ -35,7 +35,7 @@ function quotas(limit: number): TariffQuotaSummary {
     plan: limit > 0 ? 'pro' : 'free',
     unlimited: false,
     period: null,
-    quotas: [{ key: 'auto_applications', label: '', limit, used: 0, remaining: limit, unlimited: false, upgradePlan: null }],
+    quotas: [{ key: 'auto_applications', label: '', limit, used: 0, remaining: limit, upgradePlan: null }],
     fitPercentLimit: null,
   };
 }

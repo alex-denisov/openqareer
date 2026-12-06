@@ -21,8 +21,8 @@ import { listingHistoryKey, readListingHistory } from './catalogListingHistory';
 import { createGoogleIndexingNotifier } from './googleIndexing';
 import { createIndexNowNotifier } from './indexNow';
 import type { SitemapFile } from './sitemapXml';
-import { ensureMarketReport, previousMonth, readMarketReports } from './marketReport';
-import { setMarketReports } from './marketReportSnapshot';
+import { readMarketDashboardExtras, readMarketReports, refreshMarketReports } from './marketReport';
+import { setMarketDashboardExtras, setMarketReports } from './marketReportSnapshot';
 
 interface SitemapLog {
   info(details: Record<string, unknown>, message: string): void;
@@ -86,12 +86,16 @@ async function runCardRollout(database: DatabaseSync, log: SitemapLog, now: Date
   }
 }
 
-/** GEO 09.11: the last finished month, once; a failure never stops the sitemap files. */
+/** Rebuilds the yearly market report once a day; failure never stops sitemaps. */
 function runMarketReport(database: DatabaseSync, log: SitemapLog, now: Date): void {
   try {
     const started = Date.now();
-    if (ensureMarketReport(database, now))
-      log.info({ month: previousMonth(now), ms: Date.now() - started }, 'market-report-written');
+    const written = refreshMarketReports(database, now);
+    if (written > 0)
+      log.info(
+        { year: now.getUTCFullYear(), written, ms: Date.now() - started },
+        'market-report-written',
+      );
   } catch (error: unknown) {
     log.error(sitemapFailure(error), 'market-report-failed');
   }
@@ -172,6 +176,7 @@ export function scheduleCatalogSitemapRefresh(databasePath: string, log: Sitemap
       setListingHistory(await readListingHistory(database));
       await nextTurn();
       setMarketReports(readMarketReports(database));
+      setMarketDashboardExtras(await readMarketDashboardExtras(database));
     } catch (error: unknown) {
       log.error(sitemapFailure(error), 'catalog-sitemaps-refresh-failed');
     } finally {

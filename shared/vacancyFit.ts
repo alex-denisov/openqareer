@@ -10,7 +10,11 @@ export interface VacancyFitView {
     | 'ready'
     | 'no_description'
     | 'no_requirements'
-    | 'failed';
+    | 'failed'
+    /** Расчёты месяца исчерпаны: до `resetsAt` новый процент не считается. */
+    | 'limited';
+  /** ISO-дата обновления для состояния `limited`. */
+  readonly resetsAt?: string;
   readonly requirements: readonly VacancyRequirement[];
   readonly result?: VacancyFitResult;
   /** Why a `failed` job stopped, from its error class; the row names it instead of «try again». */

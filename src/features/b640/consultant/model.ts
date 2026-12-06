@@ -86,6 +86,8 @@ export function factsByMessage(
 }
 
 export interface ConsultantLimit {
+  /** `exhausted` — диалогов в месяце больше нет; `dialog_full` — текущий диалог заполнен. */
+  readonly kind: 'exhausted' | 'dialog_full';
   /** «20 ноября»; `null` — дата неизвестна. */
   readonly resetLabel: string | null;
   /** Название тарифа, на который можно перейти; `null` — выше тарифа нет. */
@@ -100,43 +102,43 @@ function parseDate(iso: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Отказ сервера на отправку: тариф, который он назвал для перехода. */
+/** Отказ сервера на отправку: что именно закончилось и тариф, который он назвал для перехода. */
 export interface TurnRefusal {
+  readonly kind: ConsultantLimit['kind'];
   readonly upgradePlan: TariffQuotaPlanId | null;
 }
 
 const PLAN_IDS = Object.keys(QUOTA_PLAN_NAMES);
 
-/** Тариф из ответа сервера: только известные названия. */
-export function refusalOf(details: Readonly<Record<string, unknown>>): TurnRefusal {
+/** Тариф из ответа сервера: только известные названия. `full` — заполненный диалог. */
+export function refusalOf(
+  details: Readonly<Record<string, unknown>>,
+  kind: TurnRefusal['kind'] = 'exhausted',
+): TurnRefusal {
   const plan = details.upgradePlan;
   const known = typeof plan === 'string' && PLAN_IDS.includes(plan);
-  return { upgradePlan: known ? (plan as TariffQuotaPlanId) : null };
+  return { kind, upgradePlan: known ? (plan as TariffQuotaPlanId) : null };
 }
 
 /**
- * Предел диалогов: по остатку квоты или по отказу сервера на отправку. Квота считает диалоги,
- * поэтому открытый разговор с репликами при нулевом остатке продолжается: ввод закрывается,
- * только когда следующий вопрос открыл бы новый диалог.
+ * Предел консультанта: по `consultation` из остатка квот или по отказу сервера на отправку.
+ * Квота считает диалоги: при `full` новый диалог не открыть, при `dialog_full` текущий
+ * заполнен и нужен новый. Без `consultation` (сервер ещё не отдаёт) предел только по отказу.
  */
 export function limitOf(
   summary: TariffQuotaSummary | null,
   refused: TurnRefusal | null,
-  openDialog = false,
 ): ConsultantLimit | null {
-  const quota = summary?.quotas.find((item) => item.key === 'coach_turns');
-  const spent = Boolean(
-    !openDialog &&
-    summary &&
-    !summary.unlimited &&
-    quota &&
-    !quota.unlimited &&
-    (quota.remaining ?? 1) <= 0,
-  );
-  if (!refused && !spent) return null;
-  const upgrade = quota?.upgradePlan ?? refused?.upgradePlan ?? null;
-  const endsAt = summary?.period ? parseDate(summary.period.endsAt) : null;
+  const consultation = summary?.consultation ?? null;
+  const state = consultation?.state ?? 'ok';
+  const kind =
+    refused?.kind ?? (state === 'ok' ? null : state === 'full' ? 'exhausted' : 'dialog_full');
+  if (!kind) return null;
+  const upgrade = refused?.upgradePlan ?? consultation?.upgradePlan ?? null;
+  const resetsAt = consultation?.resetsAt ?? summary?.period?.endsAt ?? null;
+  const endsAt = resetsAt ? parseDate(resetsAt) : null;
   return {
+    kind,
     resetLabel: endsAt ? DAY_MONTH.format(endsAt) : null,
     upgradePlan: upgrade ? QUOTA_PLAN_NAMES[upgrade] : null,
   };

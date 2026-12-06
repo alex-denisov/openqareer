@@ -230,7 +230,10 @@ describe('computeCatalogSitemaps', () => {
 
   it('lists a card only if it was seen within 3 days, so it outlives the crawl (11.11)', () => {
     const files = computeCatalogSitemaps(
-      database([{ id: 'fresh', seen: 2 }, { id: 'fading', seen: 4 }]),
+      database([
+        { id: 'fresh', seen: 2 },
+        { id: 'fading', seen: 4 },
+      ]),
       NOW,
     );
     const jobs = files.find((file) => file.name === 'jobs-1.xml')!;
@@ -301,7 +304,8 @@ describe('buildSitemapFiles', () => {
     expect(urls).toContain('https://openqareer.com/tariffs');
     expect(urls).toContain('https://openqareer.com/legal/privacy');
     expect(urls).toContain('https://openqareer.com/vacancies');
-    expect(urls).toContain('https://openqareer.com/tools/country-fit');
+    // country-fit redirects (301) to the calculator and is not listed.
+    expect(urls).not.toContain('https://openqareer.com/tools/country-fit');
     expect(urls).toContain('https://openqareer.com/tools/resume');
     // B574: the calculator and the relocation list answer 200 and belong in the map.
     expect(urls).toContain('https://openqareer.com/tools/salary-calculator');
@@ -315,7 +319,7 @@ describe('buildSitemapFiles', () => {
     // B617: the blog hub and ten posts.
     expect(urls).toContain('https://openqareer.com/blog/probation-period');
     expect(urls).toContain('https://openqareer.com/blog/reason-for-leaving-a-job');
-    expect(urls).toHaveLength(62);
+    expect(urls).toHaveLength(61);
   });
 
   it('splits 0, 1, 10,000, 10,001 and 25,000 URLs without truncation', () => {

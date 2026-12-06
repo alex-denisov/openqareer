@@ -255,7 +255,6 @@ async function mockApply(page: Page, options: ApplyOptions = {}): Promise<ApplyM
                 limit: 20,
                 used: 20,
                 remaining: 0,
-                unlimited: false,
                 upgradePlan: 'basic',
               },
             ],

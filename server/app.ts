@@ -100,6 +100,7 @@ import { meteredVertexFetchFor } from './providers/meteredVertexFetch';
 import { currentVacancyFitProfileValidator } from './domain/vacancyFitProfileStamp';
 import { VacancyMechanicsRuntime } from './domain/vacancyMechanicsRuntime';
 import { registerVacancyFitRoutes } from './routes/vacancyFitRoutes';
+import { registerRoleLimit } from './routes/campaignContext';
 import { registerBulkLlmSpendRoutes } from './routes/bulkLlmSpendRoutes';
 import { storedHhVacancySample } from './vacancies/storedHhVacancySample';
 
@@ -473,7 +474,7 @@ function assembleRouteDeps(
     candidateStore,
     uploadStaging: createUploadStaging(),
     coachProvider,
-    ...createBillingRouteDependencies(options, config),
+    ...createBillingRouteDependencies(options, config, candidateStore),
     importProfile,
     resumeStructurer,
     roleNamer,
@@ -522,9 +523,22 @@ function withPrecomputedFit<T extends RouteDeps>(deps: T): T {
   return deps;
 }
 
+/** Лестница 03.12: подбор читает роли со срезом по тарифу кандидата (только при включённом биллинге). */
+function registerBillingRoleLimit(
+  config: ServerConfig,
+  candidateStore: RouteDeps['candidateStore'],
+  billing: SqliteBillingRepository | undefined,
+): void {
+  if (config.billingEnforcement !== true || !billing) return;
+  registerRoleLimit(candidateStore, (candidateId) =>
+    billing.ladder.roleLimit(candidateId, new Date().toISOString()),
+  );
+}
+
 function createBillingRouteDependencies(
   options: BuildAppOptions,
   config: ServerConfig,
+  candidateStore: RouteDeps['candidateStore'],
 ): Pick<RouteDeps, 'robokassaGateway' | 'billingRepository'> {
   const robokassaGateway = options.robokassaGateway
     ?? (config.robokassa?.recurringApproved ? createRobokassaGateway(config.robokassa) : undefined);
@@ -532,6 +546,7 @@ function createBillingRouteDependencies(
     ?? (config.databasePath === ':memory:'
       ? undefined
       : new SqliteBillingRepository({ databasePath: config.databasePath }));
+  registerBillingRoleLimit(config, candidateStore, billingRepository);
   return {
     ...(robokassaGateway ? { robokassaGateway } : {}),
     ...(billingRepository ? { billingRepository } : {}),

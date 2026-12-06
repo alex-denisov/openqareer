@@ -4,6 +4,12 @@ import { careerRoleId } from '../../shared/roleProposals';
 import type { CandidateWorkspaceState } from '../domain/candidateWorkspace';
 import { campaignMeta, readCampaign } from './campaignContext';
 import type { RouteDeps } from './deps';
+import {
+  checkCampaignRoles,
+  recordRoleChange,
+  sendCampaignRoleRefusal,
+  sendRoleChangeBusy,
+} from './campaignRoleGuard';
 import { authenticateCandidate, csrfError, hasSafeMutationOrigin, sendError } from './helpers';
 
 const MAX_WIZARD_ROLES = 10;
@@ -44,6 +50,13 @@ export async function handleChangeCareerRole(
   if (!stored) {
     const message = 'Сначала заполните профиль: роли «Карьеры» строятся по нему.';
     return sendError(reply, request, 409, 'workspace_required', message, false);
+  }
+  const now = new Date().toISOString();
+  const guard = checkCampaignRoles(deps, candidate.id, (current) => nextRoles(current, parsed.data), now);
+  if (guard.refused) return sendCampaignRoleRefusal(reply, request, guard.refusal);
+  // Закрыто по умолчанию: смена записывается до сохранения ролей; не записалась — роли не меняем.
+  if (guard.changed && !recordRoleChange(deps, candidate.id, now)) {
+    return sendRoleChangeBusy(reply, request);
   }
   const applied = applyRoleChange(deps, candidate.id, stored, parsed.data);
   if (!applied) {
@@ -86,4 +99,14 @@ function applyRoleChange(
     },
   });
   return true;
+}
+
+/** Набор ролей после действия, от тех же ролей, что видит проверка тарифа. */
+function nextRoles(
+  current: readonly string[],
+  { action, title }: z.infer<typeof careerRoleChangeSchema>,
+): string[] {
+  const id = careerRoleId(title);
+  const others = current.filter((role) => careerRoleId(role) !== id);
+  return action === 'add' ? [...others, title] : others;
 }

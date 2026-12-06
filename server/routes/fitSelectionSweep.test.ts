@@ -81,16 +81,14 @@ describe('whole-selection fit sweep (CPO 28.10 evening)', () => {
     expect(requestFit).toHaveBeenCalledTimes(2);
   });
 
-  it('B580: on Free counts only the first 300 rows by relevance, the rest wait for an opened card', () => {
+  it('Лестница 03.12: на Free автоматического подсчёта нет, процент — только вручную при открытии карточки', () => {
     const items = Array.from({ length: 450 }, (_, index) =>
       row(`r${index}`, index === 5 ? 'ready' : undefined, index === 5 ? 70 : undefined),
     );
     const ids = selectionToCount(items, selectionFitLimit('free'));
 
-    expect(FREE_SELECTION_FIT_LIMIT).toBe(300);
-    expect(ids).toHaveLength(299);
-    expect(ids.at(-1)).toBe('r299');
-    expect(ids).not.toContain('r5');
+    expect(FREE_SELECTION_FIT_LIMIT).toBe(0);
+    expect(ids).toHaveLength(0);
     expect(selectionToCount(items, selectionFitLimit('pro'))).toHaveLength(449);
   });
 

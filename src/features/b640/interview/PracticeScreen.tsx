@@ -163,7 +163,9 @@ function TaskStep(props: {
   const started = useStart(load, props.onSession);
   const running = practiceChoice(load.session, load.response.id) === 'resume';
   const { quota } = load;
-  const spent = quota !== null && ((quota.remaining ?? 1) <= 0 || started.error === 'paywall');
+  const spent =
+    quota !== null &&
+    ((quota.remaining !== null && quota.remaining <= 0) || started.error === 'paywall');
   const upgrade = spent ? quota.upgradePlan : null;
   return (
     <div className="col">

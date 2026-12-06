@@ -42,7 +42,7 @@ describe('тарифы и подписка', () => {
     expect(grid).toEqual([
       ['free', '2', '3', null, null],
       ['basic', '30', '10', '3', null],
-      ['pro', '150', '40', '15', null],
+      ['pro', '150', '40', '15', '90'],
       ['max', 'без лимита', 'без лимита', 'без лимита', '210'],
     ]);
     expect(tierOf('pro').name).toBe('Pro');

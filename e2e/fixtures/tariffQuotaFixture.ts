@@ -5,7 +5,7 @@ type FixtureQuotaPlan = 'free' | 'basic' | 'pro' | 'max';
 const LIMITS: Record<FixtureQuotaPlan, readonly (number | null)[]> = {
   free: [2, 0, 3, 0, 0],
   basic: [30, 0, 10, 3, 0],
-  pro: [150, 0, 40, 15, 0],
+  pro: [150, 150, 40, 15, 90],
   max: [null, null, null, null, 210],
 };
 
@@ -25,8 +25,7 @@ export function tariffQuotaSummary(plan: FixtureQuotaPlan) {
     fitPercentLimit: plan === 'free' ? 300 : null,
     quotas: KEYS.map(([key, label], index) => {
       const limit = LIMITS[plan][index] ?? null;
-      if (limit === null)
-        return { key, label, limit, used: 3, remaining: null, unlimited: true, upgradePlan: null };
+      if (limit === null) return { key, label, limit, used: 3, remaining: null, upgradePlan: null };
       const used = Math.min(limit, 3);
       return {
         key,
@@ -34,7 +33,6 @@ export function tariffQuotaSummary(plan: FixtureQuotaPlan) {
         limit,
         used,
         remaining: limit - used,
-        unlimited: false,
         upgradePlan: null,
       };
     }),

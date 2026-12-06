@@ -16,7 +16,6 @@ type PublicHistoryMethods = Pick<CandidateStore,
   | 'getConsultantConversation'
   | 'deleteConsultantConversation'
   | 'closeConsultantConversation'
-  | 'consultantDialogForTurn'
   | 'resumeConsultantConversation'
   | 'currentConsultantConversation'
   | 'consultantReplyResults'
@@ -110,13 +109,9 @@ function createPublicHistoryMethods(
  */
 function createConversationControls(
   input: Parameters<typeof createSqliteCandidateStoreConsultantMethods>[0],
-): Pick<ConsultantStoreMethods, 'closeConsultantConversation' | 'consultantDialogForTurn' | 'resumeConsultantConversation' | 'currentConsultantConversation' | 'consultantReplyResults'> {
+): Pick<ConsultantStoreMethods, 'closeConsultantConversation' | 'resumeConsultantConversation' | 'currentConsultantConversation' | 'consultantReplyResults'> {
   const now = () => new Date().toISOString();
   return {
-    consultantDialogForTurn(candidateId, key, request) {
-      input.requireCandidate(candidateId);
-      return input.transaction(() => input.history.dialogForTurn(candidateId, key, request));
-    },
     closeConsultantConversation(candidateId) {
       input.requireCandidate(candidateId);
       return input.transaction(() => input.history.closeActive(candidateId, now()).closedId);

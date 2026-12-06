@@ -13715,6 +13715,60 @@
     }
   },
   {
+    "companyKey": "core42",
+    "companyName": "Core42",
+    "websiteUrl": "https://www.core42.ai/",
+    "careersUrl": "https://www.linkedin.com/company/core42ai/jobs/",
+    "linkedinUrl": "https://www.linkedin.com/company/core42ai/jobs/",
+    "linkedinOrgId": "20800",
+    "sourceType": "linkedin_guest",
+    "atsProvider": null,
+    "atsSlug": null,
+    "status": "active",
+    "geo": "UAE",
+    "industry": "AI, Cloud Infrastructure",
+    "domainGroup": "AI, Data, ML",
+    "notes": "G42 sovereign cloud & AI infrastructure company; corporate careers portal https://careers.g42.ai/core42/global/en/search-results?m=3 uses Phenom People (not yet supported by genericCorporateSiteAdapter), polling via verified LinkedIn org_id 20800.",
+    "createdAt": "2026-11-27T12:00:00Z",
+    "updatedAt": "2026-11-27T12:00:00Z",
+    "evidence": {
+      "websiteUrl": {
+        "value": "https://www.core42.ai/",
+        "how": "HTTP 200 live check on 2026-11-27",
+        "confirmed": true
+      },
+      "corporateCareersPortal": {
+        "value": "https://careers.g42.ai/core42/global/en/search-results?m=3",
+        "how": "linked from https://www.core42.ai/ on 2026-11-27; Phenom People portal returns 0 items in genericCorporateSiteAdapter"
+      },
+      "careersUrl": {
+        "value": "https://www.linkedin.com/company/core42ai/jobs/",
+        "how": "fallback to LinkedIn jobs page until Phenom People adapter is supported"
+      },
+      "linkedinUrl": {
+        "value": "https://www.linkedin.com/company/core42ai/jobs/",
+        "how": "https://www.linkedin.com/company/core42ai linked directly from https://www.core42.ai/ on 2026-11-27"
+      },
+      "linkedinOrgId": {
+        "value": "20800",
+        "how": "confirmed on 2026-11-27 via /jobs/view/4487273089/ and guest feed f_C=20800 (10 cards on page 0)",
+        "confirmed": true
+      },
+      "geo": {
+        "value": "UAE",
+        "how": "companySeeds buildin:careerstation-ru-abroad and live LinkedIn Abu Dhabi jobs"
+      },
+      "industry": {
+        "value": "AI, Cloud Infrastructure",
+        "how": "verified from https://www.core42.ai/"
+      },
+      "domainGroup": {
+        "value": "AI, Data, ML",
+        "how": "classified into canonical companyDirectorySeed domainGroup"
+      }
+    }
+  },
+  {
     "companyKey": "corefy-payment-orchestration",
     "companyName": "Corefy",
     "websiteUrl": "https://corefy.com/",
@@ -23371,6 +23425,60 @@
       "domainGroup": {
         "value": "Software & IT",
         "how": "existing row (agent import), not re-checked"
+      }
+    }
+  },
+  {
+    "companyKey": "g42",
+    "companyName": "G42",
+    "websiteUrl": "https://www.g42.ai/",
+    "careersUrl": "https://www.linkedin.com/company/g42ai/jobs/",
+    "linkedinUrl": "https://www.linkedin.com/company/g42ai/jobs/",
+    "linkedinOrgId": "14598162",
+    "sourceType": "linkedin_guest",
+    "atsProvider": null,
+    "atsSlug": null,
+    "status": "active",
+    "geo": "UAE",
+    "industry": "AI",
+    "domainGroup": "AI, Data, ML",
+    "notes": "G42 AI holding; corporate portals https://careers.g42.ai/careers-home/ (Phenom People) and https://jobs.g42.ai/ (SAP SuccessFactors, 42 sitemap jobs) are not yet supported by adapters, polling via verified LinkedIn org_id 14598162.",
+    "createdAt": "2026-11-27T12:00:00Z",
+    "updatedAt": "2026-11-27T12:00:00Z",
+    "evidence": {
+      "websiteUrl": {
+        "value": "https://www.g42.ai/",
+        "how": "HTTP 200 live check on 2026-11-27",
+        "confirmed": true
+      },
+      "corporateCareersPortal": {
+        "value": "https://careers.g42.ai/careers-home/",
+        "how": "Phenom People portal (41 jobs via /widgets) and SAP SuccessFactors https://jobs.g42.ai/ (42 jobs in sitemap.xml) checked on 2026-11-27; neither adapter is supported yet"
+      },
+      "careersUrl": {
+        "value": "https://www.linkedin.com/company/g42ai/jobs/",
+        "how": "fallback to LinkedIn jobs page until Phenom People / SAP SuccessFactors adapter is supported"
+      },
+      "linkedinUrl": {
+        "value": "https://www.linkedin.com/company/g42ai/jobs/",
+        "how": "canonical LinkedIn company slug g42ai confirmed via live jobView /jobs/view/4487424430/; careers.g42.ai footer links group42ai"
+      },
+      "linkedinOrgId": {
+        "value": "14598162",
+        "how": "confirmed on 2026-11-27 via /jobs/view/4487424430/ and guest feed f_C=14598162 (9 cards on page 0)",
+        "confirmed": true
+      },
+      "geo": {
+        "value": "UAE",
+        "how": "companySeeds buildin:careerstation-ru-abroad and live Abu Dhabi jobs"
+      },
+      "industry": {
+        "value": "AI",
+        "how": "companySeeds buildin:careerstation-ru-abroad and https://www.g42.ai/"
+      },
+      "domainGroup": {
+        "value": "AI, Data, ML",
+        "how": "classified into canonical companyDirectorySeed domainGroup"
       }
     }
   },

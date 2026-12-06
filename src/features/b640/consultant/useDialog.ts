@@ -18,6 +18,7 @@ import {
 } from '../../coach/coachApi';
 import { consultantTurns } from '../../journey/consultantHistory';
 import { confirmFact, fetchCurrentConversation } from './consultantApi';
+import { CONSULTATION_EXHAUSTED_CODE, CONSULTATION_FULL_CODE } from '../../tariffs/tariffQuotaApi';
 import { refusalOf, type ChatMessage, type TurnRefusal } from './model';
 import type { ConsultantReplyExtras } from './replyModel';
 
@@ -211,7 +212,9 @@ async function sendAfter(opening: Promise<void> | undefined, input: TurnInput) {
 }
 
 function refusalIn(error: unknown): TurnRefusal | null {
-  const spent = error instanceof CoachApiError && error.code === 'quota_exhausted';
+  if (!(error instanceof CoachApiError)) return null;
+  if (error.code === CONSULTATION_FULL_CODE) return refusalOf(error.details, 'dialog_full');
+  const spent = error.code === CONSULTATION_EXHAUSTED_CODE || error.code === 'quota_exhausted';
   return spent ? refusalOf(error.details) : null;
 }
 

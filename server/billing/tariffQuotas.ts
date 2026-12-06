@@ -19,65 +19,47 @@ export type QuotaKey = (typeof QUOTA_KEYS)[number];
 const PLAN_ORDER: readonly QuotaPlanId[] = ['free', 'basic', 'pro', 'max'];
 
 /**
- * 03.12 (решение владельца, B837): Free 2 / Standard 30 / Pro 150 откликов, тренировки
- * 0 / 3 / 15, диалоги с консультантом 3 / 10 / 40. Max: отклики, автоотклики, тренировки и
- * диалоги без лимита (`UNLIMITED_QUOTAS`); числа Max — лишь ориентир для `upgradePlanFor`.
- * Автоотклики и черновики LinkedIn — только Max (сетка лендинга, 06.12); автоотклики там пока «скоро».
- * 0 — квоты на тарифе нет. Автоотклики — часть откликов с резюме и письмом. */
-export const TARIFF_QUOTAS: Readonly<Record<QuotaPlanId, Readonly<Record<QuotaKey, number>>>> = {
+ * 0 — квоты на тарифе нет, `null` — без лимита. Автоотклики — часть откликов с резюме и письмом.
+ * 03.12 (решение владельца, спека tariff-grid; значения совпадают с PR 1486): отклики 2 / 30 / 150 /
+ * без лимита, тренировки 0 / 3 / 15 / без лимита. У Max квоты не ведутся (`unlimited`), `null` — без лимита. Остальные поля лестницы (роли, расчёты подбора) — в tariffLadder.ts.
+ */
+export const TARIFF_QUOTAS: Readonly<
+  Record<QuotaPlanId, Readonly<Record<QuotaKey, number | null>>>
+> = {
   free: {
     applications: 2,
     auto_applications: 0,
-    coach_turns: 3,
+    coach_turns: 30,
     interview_trainings: 0,
     linkedin_drafts: 0,
   },
   basic: {
     applications: 30,
     auto_applications: 0,
-    coach_turns: 10,
+    coach_turns: 300,
     interview_trainings: 3,
     linkedin_drafts: 0,
   },
   pro: {
     applications: 150,
-    auto_applications: 0,
-    coach_turns: 40,
+    auto_applications: 150,
+    coach_turns: 1_000,
     interview_trainings: 15,
-    linkedin_drafts: 0,
+    linkedin_drafts: 90,
   },
   max: {
-    applications: 0,
-    auto_applications: 0,
-    coach_turns: 0,
-    interview_trainings: 0,
+    applications: null,
+    auto_applications: 2_000,
+    coach_turns: 3_000,
+    interview_trainings: null,
     linkedin_drafts: 210,
   },
 };
 
-/** Квоты без лимита по тарифам: сервер не отказывает, экран пишет «без лимита». */
-export const UNLIMITED_QUOTAS: Readonly<Record<QuotaPlanId, ReadonlySet<QuotaKey>>> = {
-  free: new Set(),
-  basic: new Set(),
-  pro: new Set(),
-  max: new Set<QuotaKey>(['applications', 'auto_applications', 'coach_turns', 'interview_trainings']),
-};
-
-/**
- * B837: единица квоты `coach_turns` — диалог (беседа консультанта), а не сообщение. Ключ
- * `dialog:<id беседы>`; прежние события по ключам ходов в счёт не идут. Имя ключа осталось
- * прежним: в базе на нём CHECK.
- */
-export const COACH_DIALOG_UNIT_PREFIX = 'dialog:';
-
-export function coachDialogUnitKey(conversationId: string): string {
-  return `${COACH_DIALOG_UNIT_PREFIX}${conversationId}`;
-}
-
 export const QUOTA_LABELS: Readonly<Record<QuotaKey, string>> = {
   applications: 'Отклики с резюме и письмом',
   auto_applications: 'Автоотклики',
-  coach_turns: 'Диалоги с консультантом',
+  coach_turns: 'Ходы ИИ-консультанта',
   interview_trainings: 'Тренировки интервью',
   linkedin_drafts: 'Черновики LinkedIn',
 };
@@ -110,11 +92,11 @@ export interface QuotaPeriod {
 export interface QuotaStatus {
   readonly key: QuotaKey;
   readonly label: string;
-  /** `null` — без лимита на этом тарифе. */
+  /** `null` — без лимита. */
   readonly limit: number | null;
   readonly used: number;
+  /** `null` — без лимита. */
   readonly remaining: number | null;
-  readonly unlimited: boolean;
   readonly upgradePlan: QuotaPlanId | null;
 }
 
@@ -129,19 +111,15 @@ export type QuotaConsumeResult =
   | { readonly kind: 'allowed'; readonly status: QuotaStatus | null }
   | { readonly kind: 'exhausted'; readonly status: QuotaStatus; readonly plan: QuotaPlanId };
 
-function isUnlimited(plan: QuotaPlanId, key: QuotaKey): boolean {
-  return UNLIMITED_QUOTAS[plan].has(key);
-}
-
-function capacity(plan: QuotaPlanId, key: QuotaKey): number {
-  return isUnlimited(plan, key) ? Number.POSITIVE_INFINITY : TARIFF_QUOTAS[plan][key];
-}
-
 /** Первый тариф выше текущего, где этой квоты больше. */
 export function upgradePlanFor(plan: QuotaPlanId, key: QuotaKey): QuotaPlanId | null {
-  const current = capacity(plan, key);
+  const current = TARIFF_QUOTAS[plan][key];
+  if (current === null) return null;
   return (
-    PLAN_ORDER.slice(PLAN_ORDER.indexOf(plan) + 1).find((next) => capacity(next, key) > current) ?? null
+    PLAN_ORDER.slice(PLAN_ORDER.indexOf(plan) + 1).find((next) => {
+      const candidate = TARIFF_QUOTAS[next][key];
+      return candidate === null || candidate > current;
+    }) ?? null
   );
 }
 
@@ -156,9 +134,11 @@ export function calendarMonthPeriod(now: string): QuotaPeriod {
 /** Сообщение 402: название квоты и тариф, где её больше. */
 export function quotaExhaustedMessage(status: QuotaStatus): string {
   const base =
-    status.limit === 0
-      ? `${status.label} не входят в ваш тариф.`
-      : `${status.label}: квота месяца исчерпана (${status.limit}).`;
+    status.limit === null
+      ? `${status.label}: без лимита.`
+      : status.limit === 0
+        ? `${status.label} не входят в ваш тариф.`
+        : `${status.label}: квота месяца исчерпана (${status.limit}).`;
   return status.upgradePlan
     ? `${base} Больше — на тарифе ${PLAN_NAMES[status.upgradePlan]}.`
     : base;
@@ -176,11 +156,10 @@ export function countQuotaUse(
   key: QuotaKey,
   period: QuotaPeriod,
 ): number {
-  const unitFilter = key === 'coach_turns' ? ` AND unit_key LIKE '${COACH_DIALOG_UNIT_PREFIX}%'` : '';
   const row = database
     .prepare(
       `SELECT COUNT(*) AS used FROM billing_quota_events
-     WHERE candidate_id = ? AND quota_key = ? AND period_started_at = ?${unitFilter}`,
+     WHERE candidate_id = ? AND quota_key = ? AND period_started_at = ?`,
     )
     .get(candidateId, key, period.startedAt) as { used: number };
   return row.used;
@@ -192,8 +171,7 @@ function statusOf(
   account: QuotaAccount,
   key: QuotaKey,
 ): QuotaStatus {
-  const unlimited = isUnlimited(account.plan, key);
-  const limit = unlimited ? null : TARIFF_QUOTAS[account.plan][key];
+  const limit = TARIFF_QUOTAS[account.plan][key];
   const used = countQuotaUse(database, candidateId, key, account.period);
   return {
     key,
@@ -201,7 +179,6 @@ function statusOf(
     limit,
     used,
     remaining: limit === null ? null : Math.max(0, limit - used),
-    unlimited,
     upgradePlan: upgradePlanFor(account.plan, key),
   };
 }
@@ -256,17 +233,22 @@ function consumeInTransaction(
      WHERE candidate_id = ? AND quota_key = ? AND period_started_at = ? AND unit_key = ?`,
     )
     .get(candidateId, key, account.period.startedAt, unitKey);
-  if (counted || account.unlimited || isUnlimited(account.plan, key)) {
+  if (counted || account.unlimited) {
     if (!counted) insertQuotaEvent(database, candidateId, account.period, key, unitKey, now);
     return { kind: 'allowed', status: null };
   }
   const status = statusOf(database, candidateId, account, key);
-  const remaining = status.remaining ?? 0;
-  if (remaining <= 0) return { kind: 'exhausted', status, plan: account.plan };
+  if (status.remaining !== null && status.remaining <= 0) {
+    return { kind: 'exhausted', status, plan: account.plan };
+  }
   insertQuotaEvent(database, candidateId, account.period, key, unitKey, now);
   return {
     kind: 'allowed',
-    status: { ...status, used: status.used + 1, remaining: remaining - 1 },
+    status: {
+      ...status,
+      used: status.used + 1,
+      remaining: status.remaining === null ? null : status.remaining - 1,
+    },
   };
 }
 

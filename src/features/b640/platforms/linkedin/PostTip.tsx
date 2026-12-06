@@ -10,14 +10,7 @@ export function PostTip() {
   const quota = summary?.unlimited
     ? undefined
     : summary?.quotas.find((item) => item.key === 'linkedin_drafts');
-  if (
-    !quota ||
-    quota.unlimited ||
-    quota.limit === null ||
-    quota.limit <= 0 ||
-    quota.remaining === null
-  )
-    return null;
+  if (!quota || quota.limit === null || quota.limit <= 0) return null;
   return (
     <InfoTip
       label="О посте"

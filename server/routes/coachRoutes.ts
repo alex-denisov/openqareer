@@ -12,7 +12,7 @@ import { buildCoachCareerContext } from './coachCareerContext';
 import { adaptationContextFromInput, decorateAdaptationResult, labelAdaptationMessage, scopeAdaptationKnowledge, registerAdaptationCoachRoutes } from './adaptationCoach';
 import { extractCandidateFacts, type ExtractedFacts } from '../coach/candidateFactExtractor';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { STAGE_TO_PHASE, type CoachTurnInput, type MarketObservation } from '../domain/coach';
 import { checkGeneratedTextFacts } from '../domain/generatedTextFactGate';
@@ -20,7 +20,7 @@ import { selectCoachPhase } from '../orchestration/coachPhaseRouter';
 import { CoachProviderError, type CoachProvider } from '../providers/coachProvider';
 import { isFinishedReply, preferFinishedReply } from '../providers/coachReplyShape';
 import { COACH_TURN_BUDGET_MS } from '../providers/stageTimeout';
-import type { CandidateStore, TurnRequest } from '../data/candidateStore';
+import type { CandidateStore } from '../data/candidateStore';
 import type { HhVacancySample } from '../connectors/hhVacancySearch';
 import type { RouteDeps } from './deps';
 import {
@@ -32,7 +32,6 @@ import {
   withDeps,
 } from './helpers';
 import { registerCoachResultRoute } from './coachResultRoute';
-import { coachDialogUnitKey } from '../billing/tariffQuotas';
 import { requireTariffQuota } from './tariffQuotaGuard';
 import { recordNotificationFromSource } from './notificationRepositoryAccess';
 import { registerRoleSkillAssessmentRoutes } from './roleSkillAssessmentRoutes';
@@ -452,7 +451,9 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
   if (body.subject?.kind === 'adaptation' && body.stage !== 'diary') {
     return sendError(reply, request, 400, 'adaptation_stage_required', 'Откройте обсуждение из карьерного дневника.', false);
   }
-  const phase = body.stage ? STAGE_TO_PHASE[body.stage] : nextCoachPhase(candidateStore.getSnapshot(candidate.id), body.content);
+  const phase = body.stage
+    ? STAGE_TO_PHASE[body.stage]
+    : nextCoachPhase(candidateStore.getSnapshot(candidate.id), body.content);
 
   let stageContext: string | undefined;
   if (body.subject) {
@@ -463,11 +464,10 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
     stageContext = body.subject.kind === 'vacancy' ? withLetterDraft(context, screenDraft) : context;
   }
 
-  const turn = takeDialogQuota(deps, request, reply, candidate.id, key, { ...body, phase, stageContext });
-  if (!turn) return undefined;
+  if (!requireTariffQuota(deps, request, reply, candidate.id, 'coach_turns', key)) return undefined;
   const adaptationContext = adaptationContextFromInput({ stageContext });
   if (adaptationContext) body.content = labelAdaptationMessage(deps, candidate.id, key, adaptationContext, body.content);
-  const started = candidateStore.startTurn(candidate.id, key, turn);
+  const started = candidateStore.startTurn(candidate.id, key, { ...body, phase, stageContext });
   if (body.stage === 'diary' && started.state === 'ready') started.input.knowledgeContext = scopeAdaptationKnowledge(started.input.knowledgeContext, stageContext ?? '');
   if (started.state === 'ready' && !body.isService && body.stage !== 'diary') {
     started.input.knowledgeContext = withStarStories(deps, request, candidate.id, body.content, started.input.knowledgeContext);
@@ -482,27 +482,6 @@ const handleCoachTurn: Handler = async (deps, request, reply) => {
   const marketQuery = body.subject?.kind === 'vacancy' ? undefined : body.marketQuery;
   return continueStartedTurn(deps, request, reply, candidate.id, key, started, marketQuery);
 };
-
-/**
- * B837: квота считает диалоги, не сообщения. Ход в живой беседе единицу не берёт (она уже
- * списана); ход, открывающий новую, берёт её под id будущей беседы, который уходит в запись хода.
- * Возвращает запрос хода; `null` — ответ 402 уже отправлен.
- */
-function takeDialogQuota(
-  deps: RouteDeps,
-  request: FastifyRequest,
-  reply: FastifyReply,
-  candidateId: string,
-  key: string,
-  turn: TurnRequest,
-): TurnRequest | null {
-  // Флаг `isService` присылает клиент, поэтому служебный ход квоту не обходит: он вне бесед и берёт единицу под своим ключом.
-  const live = turn.isService ? null : deps.candidateStore.consultantDialogForTurn(candidateId, key, turn);
-  const conversationId = turn.isService ? `service:${key}` : (live ?? randomUUID());
-  if (!requireTariffQuota(deps, request, reply, candidateId, 'coach_turns', coachDialogUnitKey(conversationId))) return null;
-  // Id новой беседы ставит только сервер: то, что прислал клиент, затирается.
-  return { ...turn, newConversationId: live || turn.isService ? undefined : conversationId };
-}
 
 /** Истории кандидата — подсказка консультанту; их сбой не роняет ход. */
 function withStarStories(

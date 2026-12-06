@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- store contract: B837 adds one consultant dialog method and a turn field on a file already at the cap */
 import type { FactCorrectionMethods } from './factCorrectionMethods';
 import type { FactProvenance, ImportPlatform, ImportWalk } from '../domain/factProvenance';
 import type { ConsultantHistoryMethods } from './consultantHistoryContract';
@@ -303,7 +302,6 @@ export interface TurnRequest {
   subject?: CoachTurnSubject;
   stageContext?: string;
   isService?: boolean;
-  newConversationId?: string;
 }
 
 export interface ConsultantSummaryTask {

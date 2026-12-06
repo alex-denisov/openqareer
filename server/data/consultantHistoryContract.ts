@@ -6,7 +6,6 @@ import type {
   ConsultantConversationExport,
   ConsultantConversationPage,
   ConsultantSummaryTask,
-  TurnRequest,
 } from './candidateStore';
 
 /** Экспорт беседы с её скользящей сводкой (расшифрованной), если сводка есть. */
@@ -30,11 +29,6 @@ export interface ConsultantHistoryMethods {
   ): ConsultantConversationDetail | null;
   deleteConsultantConversation(candidateId: string, conversationId: string): boolean;
   closeConsultantConversation(candidateId: string): string | null;
-  /**
-   * B837: беседа, в которую упадёт ход `key`: уже записанная за ним или открытая и живая.
-   * `null` — ход откроет новый диалог. Ничего не пишет в беседы.
-   */
-  consultantDialogForTurn(candidateId: string, key: string, request: TurnRequest): string | null;
   resumeConsultantConversation(candidateId: string, conversationId: string): ConsultantConversationDetail | null;
   currentConsultantConversation(candidateId: string, stage: CoachTurnStage): ConsultantConversationDetail | null;
   /** B688: результаты завершённых ходов разговора по id ответа консультанта. */

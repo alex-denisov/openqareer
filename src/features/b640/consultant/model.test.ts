@@ -28,23 +28,24 @@ function memory(over: Partial<CandidateMemory>): CandidateMemory {
   };
 }
 
-function quotas(over: Partial<TariffQuotaSummary> = {}, remaining = 0): TariffQuotaSummary {
+function quotas(
+  state: 'ok' | 'full' | 'dialog_full' = 'ok',
+  over: Partial<TariffQuotaSummary> = {},
+  upgradePlan: 'basic' | null = 'basic',
+): TariffQuotaSummary {
   return {
     plan: 'free',
     unlimited: false,
     period: { startedAt: '2026-10-20T00:00:00.000Z', endsAt: '2026-11-20T09:00:00.000Z' },
-    quotas: [
-      {
-        key: 'coach_turns',
-        label: 'Сообщения ИИ-консультанту',
-        limit: 30,
-        used: 30 - remaining,
-        remaining,
-        unlimited: false,
-        upgradePlan: 'basic',
-      },
-    ],
+    quotas: [],
     fitPercentLimit: null,
+    consultation: {
+      dialogsUsed: state === 'full' ? 3 : 1,
+      dialogsLimit: 3,
+      state,
+      resetsAt: '2026-11-20T09:00:00.000Z',
+      upgradePlan,
+    },
     ...over,
   };
 }
@@ -100,35 +101,51 @@ describe('модель «Консультанта»', () => {
     expect([...placed.values()].flat().map((fact) => fact.id)).not.toContain('f3');
   });
 
-  it('предел: остаток 0 закрывает ввод, дата и тариф берутся из квот', () => {
-    expect(limitOf(quotas(), null)).toEqual({ resetLabel: '20 ноября', upgradePlan: 'Standard' });
-    expect(limitOf(quotas({}, 5), null)).toBeNull();
-    expect(limitOf(quotas({ unlimited: true }), null)).toBeNull();
+  it('предел: диалогов нет (full) закрывает ввод, дата и тариф берутся из consultation', () => {
+    expect(limitOf(quotas('full'), null)).toEqual({
+      kind: 'exhausted',
+      resetLabel: '20 ноября',
+      upgradePlan: 'Standard',
+    });
+    expect(limitOf(quotas('ok'), null)).toBeNull();
     expect(limitOf(null, null)).toBeNull();
-    // B837: квота считает диалоги — открытый разговор при нулевом остатке продолжается.
-    expect(limitOf(quotas(), null, true)).toBeNull();
-    const max = quotas();
-    const unlimitedQuota = { ...max.quotas[0]!, limit: null, remaining: null, unlimited: true };
-    expect(limitOf({ ...max, plan: 'max', quotas: [unlimitedQuota] }, null)).toBeNull();
+  });
+
+  it('предел: диалог заполнен (dialog_full) отдельно от «диалогов нет»', () => {
+    expect(limitOf(quotas('dialog_full'), null)).toMatchObject({ kind: 'dialog_full' });
+  });
+
+  it('счётчик ходов без consultation предел не задаёт: диалоги считает сервер', () => {
+    const turns = { ...quotas('ok'), consultation: undefined };
+    expect(limitOf(turns, null)).toBeNull();
   });
 
   it('предел после отказа сервера показывается и без данных квот', () => {
-    expect(limitOf(null, refusalOf({}))).toEqual({ resetLabel: null, upgradePlan: null });
+    expect(limitOf(null, refusalOf({}))).toEqual({
+      kind: 'exhausted',
+      resetLabel: null,
+      upgradePlan: null,
+    });
     expect(limitOf(null, refusalOf({ upgradePlan: 'pro' }))).toEqual({
+      kind: 'exhausted',
       resetLabel: null,
       upgradePlan: 'Pro',
     });
     expect(limitOf(null, refusalOf({ upgradePlan: '<b>x</b>' }))?.upgradePlan).toBeNull();
-    expect(limitOf(quotas({}, 5), refusalOf({}))).toEqual({
+    expect(limitOf(null, refusalOf({}, 'dialog_full'))).toMatchObject({ kind: 'dialog_full' });
+    expect(limitOf(quotas('ok'), refusalOf({}))).toEqual({
+      kind: 'exhausted',
       resetLabel: '20 ноября',
       upgradePlan: 'Standard',
     });
   });
 
   it('у высшего тарифа пути к другому тарифу нет', () => {
-    const max = quotas({ plan: 'max' });
-    const top = { ...max, quotas: [{ ...max.quotas[0], upgradePlan: null }] };
-    expect(limitOf(top, null)).toEqual({ resetLabel: '20 ноября', upgradePlan: null });
+    expect(limitOf(quotas('full', {}, null), null)).toEqual({
+      kind: 'exhausted',
+      resetLabel: '20 ноября',
+      upgradePlan: null,
+    });
   });
 
   it('тема разговора — первый вопрос одной строкой, без разметки; итог целиком не выводится', () => {

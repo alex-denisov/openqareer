@@ -152,7 +152,6 @@ async function mockConsultant(page: Page, mocks: ConsultantMocks = {}) {
               limit: 30,
               used: 18,
               remaining: 12,
-              unlimited: false,
               upgradePlan: 'basic',
             },
           ],

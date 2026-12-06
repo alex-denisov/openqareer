@@ -22,7 +22,7 @@ export interface TariffTier {
 export const TARIFF_TIERS: readonly TariffTier[] = [
   { id: 'free', name: 'Free', line: 'Начало поиска без оплаты', applications: '2', coachDialogs: '3', interviews: null, posts: null },
   { id: 'basic', name: 'Standard', line: 'Больше писем под вакансии и пробные интервью', applications: '30', coachDialogs: '10', interviews: '3', posts: null },
-  { id: 'pro', name: 'Pro', line: 'Работает по всем ролям, больше тренировок', applications: '150', coachDialogs: '40', interviews: '15', posts: null },
+  { id: 'pro', name: 'Pro', line: 'Работает по всем ролям и ведёт LinkedIn', applications: '150', coachDialogs: '40', interviews: '15', posts: '90' },
   { id: 'max', name: 'Max', line: 'Для активного поиска сразу в нескольких ролях', applications: 'без лимита', coachDialogs: 'без лимита', interviews: 'без лимита', posts: '210' },
 ];
 

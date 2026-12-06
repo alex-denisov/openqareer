@@ -9,6 +9,9 @@ describe('postal codes in place names (A9, B546)', () => {
     expect(stripPostalCode('Tokyo 100-6324')).toBe('Tokyo');
     expect(stripPostalCode('〒100-6324 東京都 千代田区')).toBe('東京都 千代田区');
     expect(stripPostalCode('Berlin 10115')).toBe('Berlin');
+    expect(stripPostalCode('08005 Barcelona')).toBe('Barcelona');
+    expect(stripPostalCode('10178 Berlin')).toBe('Berlin');
+    expect(stripPostalCode('1000 Brussels')).toBe('Brussels');
   });
 
   it('keeps names that only look like codes', () => {

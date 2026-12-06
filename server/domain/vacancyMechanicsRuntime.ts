@@ -203,6 +203,11 @@ export class VacancyMechanicsRuntime {
    * selection sweep decrypted every counted row to learn it was counted). The key covers the
    * profile, the text and the current extractor's requirements, so a hit is a current result.
    */
+  /** Пересчёт по смене версии алгоритма: у пары есть результат старой версии под тем же профилем. */
+  hasPreviousVersionResult(input: VacancyFitInput): boolean {
+    const extracted = this.requirements.getLatestOrLegacy(input.vacancyId, vacancyDescriptionHash(input.description));
+    return this.fit.hasPreviousVersionCache({ ...input, requirements: extracted?.requirements ?? [] });
+  }
   hasCurrentResult(input: VacancyFitInput): boolean {
     const extracted = this.requirements.getLatestOrLegacy(input.vacancyId, vacancyDescriptionHash(input.description));
     if (!input.description.trim() || extracted?.extractorVersion !== VACANCY_REQUIREMENTS_EXTRACTOR_VERSION) return false;
