@@ -279,7 +279,7 @@ describe('квоты тарифов (B579)', { timeout: 20_000 }, () => {
 
   it('называет ближайший тариф, где квоты больше', () => {
     expect(upgradePlanFor('free', 'interview_trainings')).toBe('basic');
-    expect(upgradePlanFor('basic', 'linkedin_drafts')).toBe('pro');
+    expect(upgradePlanFor('basic', 'linkedin_drafts')).toBe('max');
     expect(upgradePlanFor('max', 'coach_turns')).toBeNull();
   });
 

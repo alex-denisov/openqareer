@@ -19,7 +19,7 @@ export const LINKEDIN_DRAFTS_PER_DAY: Readonly<
 > = {
   free: { comment: 0, post: 0 },
   basic: { comment: 0, post: 0 },
-  pro: { comment: 3, post: 3 },
+  pro: { comment: 0, post: 0 },
   max: { comment: 5, post: 2 },
 };
 
