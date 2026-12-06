@@ -195,17 +195,19 @@ describe('static release delivery', () => {
     expect(landing.body).toContain('LandingPage-x.js');
   });
 
-  it('answers /faq and /support with their own prerendered documents', async () => {
+  it('answers /faq and /support with their own prerendered documents and redirects legacy /tools/country-fit', async () => {
     const app = await createStaticApp();
     for (const [url, marker] of [
       ['/faq', 'faq document'],
       ['/support', 'support document'],
-      ['/tools/country-fit', 'country fit document'],
     ] as const) {
       const response = await app.inject({ method: 'GET', url });
       expect(response.statusCode, url).toBe(200);
       expect(response.body, url).toContain(marker);
     }
+    const redirect = await app.inject({ method: 'GET', url: '/tools/country-fit?country=DE' });
+    expect(redirect.statusCode).toBe(301);
+    expect(redirect.headers.location).toBe('/tools/salary-calculator?country=DE');
   });
 
   it('answers unknown addresses with 404 and keeps client routes on 200 (B535)', async () => {

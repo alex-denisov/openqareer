@@ -6,10 +6,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SALARY_MARKET_TEMPLATE } from '../../src/features/site/SalaryMarketPage';
 import type { MarketReport } from '../../shared/marketReport';
 import { resetMarketReports, setMarketReports } from '../seo/marketReportSnapshot';
-import { monthFromSlug, registerMarketReportRoutes } from './marketReportRoutes';
+import { setLandingStats } from '../landing/landingStatsCache';
+import { LANDING_STATS_SNAPSHOT } from '../../shared/landingStats';
+import { registerMarketReportRoutes } from './marketReportRoutes';
 
 const REPORT: MarketReport = {
-  month: '2026-10',
+  year: '2026',
   generatedAt: '2026-11-01',
   vacancies: 1200,
   sourceRecords: 1900,
@@ -39,34 +41,45 @@ async function app() {
 afterEach(() => resetMarketReports());
 
 describe('market report routes', () => {
-  it('parses only rynok-vakansiy-YYYY-MM slugs', () => {
-    expect(monthFromSlug('rynok-vakansiy-2026-10')).toBe('2026-10');
-    expect(monthFromSlug('rynok-vakansiy-2026-13')).toBeUndefined();
-    expect(monthFromSlug('2026-10')).toBeUndefined();
+  it('renders the yearly report with live counts, sample, date and Dataset markup', async () => {
+    setMarketReports([REPORT]);
+    setLandingStats({
+      ...LANDING_STATS_SNAPSHOT,
+      activeCount: 1_072_319,
+      remoteCount: 232_586,
+      updatedAt: '2026-12-02',
+      reach: { companies: 115_070, careerSites: 62_548, newToday: 4_347 },
+    });
+    const server = await app();
+    const page = await server.inject('/reports');
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain('Рынок вакансий в 2026 году');
+    expect(page.body).toContain('"@type":"Dataset"');
+    expect(page.body).toContain('"temporalCoverage":"2026-01-01/2026-11-01"');
+    expect(page.body).toContain('/authors/alexey-denisov');
+    expect(page.body).toContain('1 072 319');
+    expect(page.body).toContain('02.12.2026');
+    expect(page.body).toContain('выборка 140');
+    expect(page.body).toContain('120 000');
+    expect(page.body).not.toContain('Как считали');
   });
 
-  it('renders the report with sample, source, date and Dataset markup', async () => {
+  it('sends every retired per-month address to the yearly report with 301', async () => {
     setMarketReports([REPORT]);
     const server = await app();
-    const page = await server.inject('/reports/rynok-vakansiy-2026-10');
-    expect(page.statusCode).toBe(200);
-    expect(page.body).toContain('"@type":"Dataset"');
-    expect(page.body).toContain('"temporalCoverage":"2026-10-01/2026-10-31"');
-    expect(page.body).toContain('/authors/alexey-denisov');
-    expect(page.body).toContain('выборка 140');
-    expect(page.body).toContain('Как считали');
-    expect(page.body).toContain('120 000');
-    const hub = await server.inject('/reports');
-    expect(hub.statusCode).toBe(200);
-    expect(hub.body).toContain('/reports/rynok-vakansiy-2026-10');
+    for (const slug of ['job-market-2026-10', 'rynok-vakansiy-2026-10', 'anything']) {
+      const moved = await server.inject(`/reports/${slug}`);
+      expect(moved.statusCode).toBe(301);
+      expect(moved.headers.location).toBe('/reports');
+    }
   });
 
-  it('answers 404 noindex for an unknown month and an empty hub', async () => {
+  it('answers a temporary 503 with Retry-After while the report is being built', async () => {
     const server = await app();
-    const missing = await server.inject('/reports/rynok-vakansiy-2026-09');
-    expect(missing.statusCode).toBe(404);
-    expect(missing.headers['x-robots-tag']).toBe('noindex');
-    expect((await server.inject('/reports')).statusCode).toBe(404);
+    const empty = await server.inject('/reports');
+    expect(empty.statusCode).toBe(503);
+    expect(empty.headers['retry-after']).toBe('600');
+    expect(empty.headers['x-robots-tag']).toBe('noindex');
   });
 });
 

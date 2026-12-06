@@ -80,8 +80,11 @@ describe('isIndexableCard', () => {
     expect(isIndexableCard({ ...valuable, salaryLabel: '0 $' }, NOW)).toBe(true);
   });
 
-  it('treats an unparseable date as not fresh', () => {
+  it('treats an unparseable or epoch-zero date as not indexable', () => {
     expect(isIndexableCard({ ...valuable, lastSeenAt: 'never' }, NOW)).toBe(false);
+    expect(isIndexableCard({ ...valuable, publishedAt: '1970-01-01T00:00:00.000Z' }, NOW)).toBe(
+      false,
+    );
   });
 });
 
