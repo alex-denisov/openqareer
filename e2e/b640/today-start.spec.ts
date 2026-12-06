@@ -47,11 +47,6 @@ async function openToday(page: Page, chosen: boolean): Promise<{ puts: string[] 
 }
 
 test.describe('B823: стартовый экран «Сегодня»', () => {
-  test.skip(
-    ({ viewport }) => (viewport?.width ?? 0) < 768,
-    'Стартовый экран нарисован от 768 px; 390 за B821',
-  );
-
   test('o01: статус не выбирали — «Что вы сейчас ищете?», цель по умолчанию «не знаю, кем»', async ({
     page,
   }) => {
